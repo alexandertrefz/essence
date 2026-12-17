@@ -10,7 +10,7 @@ export function payloadWritesTheCasesRecord(
 	caseType: common.CaseType,
 	value: common.typed.ExpressionNode,
 ): boolean {
-	if (value.type.type !== "Record") {
+	if (value.type.kind !== "Record") {
 		return false
 	}
 
@@ -29,7 +29,7 @@ export function payloadNamesUndeclared(
 ): boolean {
 	return (
 		(caseType.choiceGenerics ?? []).length === 0 &&
-		undeclaredMembers({ type: "Record", members: caseType.members }, value)
+		undeclaredMembers({ kind: "Record", members: caseType.members }, value)
 			.length > 0
 	)
 }

@@ -1,5 +1,7 @@
 import type { lexer, parser } from "@essence-lang/interfaces"
 
+import { isTypeRecord } from "../types/walks"
+
 export function stripPositionFromArray(
 	tokens: Array<lexer.Token | undefined>,
 ): Array<lexer.SimpleToken | undefined> {
@@ -55,7 +57,7 @@ export function forEachHeldRecord(
 
 		if (
 			typeof record.nodeType !== "string" &&
-			typeof record.type !== "string" &&
+			!isTypeRecord(record) &&
 			visit(record, field, holder)
 		) {
 			readFields(record)

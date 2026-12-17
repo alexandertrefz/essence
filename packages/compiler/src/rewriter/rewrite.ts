@@ -2357,7 +2357,7 @@ function calleeExpression(
 		node.omitsArguments === true &&
 		node.name.nodeType === "Lookup" &&
 		node.name.base.nodeType === "Identifier" &&
-		node.name.base.type.type === "Namespace"
+		node.name.base.type.kind === "Namespace"
 	) {
 		let callee = namespaceMember(
 			node.name.base.name,
@@ -2564,7 +2564,7 @@ function rewriteCombination(
 		return rewriteDictionaryCombination(node)
 	}
 
-	if (!isRecordLiteral(node.rhs) && node.rhs.type.type === "Record") {
+	if (!isRecordLiteral(node.rhs) && node.rhs.type.kind === "Record") {
 		return projectedCombination(
 			node.lhs,
 			node.rhs,
@@ -2602,9 +2602,9 @@ function rewriteCombination(
 // Whether a Combination with a base of this Type is a Dictionary update.
 // `essenceMethodReferences` asks it too, so its edges follow these calls.
 export function isDictionaryUpdate(lhsType: common.Type | undefined): boolean {
-	let baseType = lhsType?.type === "Refinement" ? lhsType.base : lhsType
+	let baseType = lhsType?.kind === "Refinement" ? lhsType.base : lhsType
 
-	return baseType?.type === "Dictionary"
+	return baseType?.kind === "Dictionary"
 }
 
 // The Dictionary Methods an update is emitted as calls of. `merge`'s first
@@ -3071,7 +3071,7 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 	// name. No Namespace is a value, so no other name can hold one.
 	if (
 		node.base.nodeType === "Identifier" &&
-		node.base.type.type === "Namespace"
+		node.base.type.kind === "Namespace"
 	) {
 		return namespaceMember(node.base.name, node.member.name, {
 			providedBy: node.providedBy,

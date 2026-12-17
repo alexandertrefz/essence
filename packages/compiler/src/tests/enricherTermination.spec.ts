@@ -23,17 +23,17 @@ const TERMINATION_BUDGET_MS = 60_000
 const RUNNER = path.join(import.meta.dir, "enricherTerminationRunner.ts")
 
 const generic = (name: string): common.Type => ({
-	type: "GenericUse",
+	kind: "GenericUse",
 	name,
 })
 
 const list = (itemType: common.Type): common.Type => ({
-	type: "List",
+	kind: "List",
 	itemType,
 })
 
 const record = (members: Record<string, common.Type>): common.Type => ({
-	type: "Record",
+	kind: "Record",
 	members,
 })
 

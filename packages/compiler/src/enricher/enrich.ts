@@ -1239,7 +1239,7 @@ function findRecursiveDeclarations(
 
 		for (let node of found.refused) {
 			recursiveNodes.push({ node, scope })
-			bindType(scope, node.name.content, { type: "Error" })
+			bindType(scope, node.name.content, { kind: "Error" })
 		}
 
 		addGroups(groups, found.groups)
@@ -1756,7 +1756,7 @@ function hoistDeclarationsInner(
 			let type = hoistedTypes.get(node)
 
 			if (
-				type?.type === "Namespace" &&
+				type?.kind === "Namespace" &&
 				node.nodeType === "NamespaceDefinitionStatement" &&
 				settleConformanceClauses(type, node, unit.scope)
 			) {
@@ -1787,7 +1787,7 @@ function hoistDeclarationsInner(
 			} catch (error) {
 				reportInternalError(error, node.position)
 
-				return { type: "Error" }
+				return { kind: "Error" }
 			}
 		})
 
@@ -1806,7 +1806,7 @@ function hoistDeclarationsInner(
 				let type = hoistedTypes.get(node)
 
 				return node.nodeType === "ProtocolDeclarationStatement" &&
-					type?.type === "Protocol"
+					type?.kind === "Protocol"
 					? [
 							{
 								type,

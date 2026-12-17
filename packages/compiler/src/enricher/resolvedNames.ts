@@ -102,7 +102,7 @@ function notePrintingNamespaces(
 	) {
 		for (let [name, value] of Object.entries(current.members)) {
 			if (
-				value.type === "Namespace" &&
+				value.kind === "Namespace" &&
 				value.targetType !== null &&
 				value.conformsTo?.includes(printableProtocolName) === true &&
 				declaredCasesOf(value.targetType).some((member) =>

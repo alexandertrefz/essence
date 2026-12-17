@@ -102,12 +102,12 @@ export function namespaceAnswersForBase(
 export function refinableBaseTag(type: common.Type): string {
 	let current = type
 
-	while (current.type === "Refinement" || current.type === "GenericAlias") {
+	while (current.kind === "Refinement" || current.kind === "GenericAlias") {
 		current =
-			current.type === "Refinement" ? current.base : current.aliasedType
+			current.kind === "Refinement" ? current.base : current.aliasedType
 	}
 
-	return current.type
+	return current.kind
 }
 
 // The two comparisons one leaf rules out, over its own Argument.

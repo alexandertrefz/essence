@@ -8266,7 +8266,7 @@ describe("two Protocols of one name", () => {
 					methods: protocol.methods,
 					nativeShims: [],
 					type: {
-						type: "Namespace",
+						kind: "Namespace",
 						name: "Tagged",
 						targetType: null,
 						generics: [],

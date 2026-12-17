@@ -110,7 +110,7 @@ function invocationsIn(node: unknown): Array<string> {
 			if (
 				callee.nodeType === "Lookup" &&
 				callee.base.nodeType === "Identifier" &&
-				callee.base.type.type === "Namespace" &&
+				callee.base.type.kind === "Namespace" &&
 				callee.member.nodeType === "Identifier"
 			) {
 				targets.push(`${callee.base.name}.${callee.member.name}`)
@@ -300,7 +300,7 @@ function propertyReadsIn(node: unknown): Array<string> {
 
 			if (
 				lookup.base.nodeType === "Identifier" &&
-				lookup.base.type.type === "Namespace" &&
+				lookup.base.type.kind === "Namespace" &&
 				lookup.member.nodeType === "Identifier"
 			) {
 				targets.push(`${lookup.base.name}.${lookup.member.name}`)

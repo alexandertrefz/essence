@@ -37,7 +37,7 @@ export function joinAlternativeBindings(
 				!alternative.bindings.some((own) => own.name.content === name)
 			) {
 				reportMissingName(alternative, binding)
-				joined.set(name, { ...binding, type: { type: "Error" } })
+				joined.set(name, { ...binding, type: { kind: "Error" } })
 			}
 		}
 	}

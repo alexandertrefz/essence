@@ -120,7 +120,7 @@ function isPureSegment(
 		return false
 	}
 
-	if (segment.expression.type.type !== namespaceName) {
+	if (segment.expression.type.kind !== namespaceName) {
 		return false
 	}
 
@@ -283,7 +283,7 @@ function isPureMethodInvocation(
 
 	return node.arguments.every(
 		(argument) =>
-			argument.value.type.type === valueType &&
+			argument.value.type.kind === valueType &&
 			isPureExpression(argument.value, shadowed),
 	)
 }

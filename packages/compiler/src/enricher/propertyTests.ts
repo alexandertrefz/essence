@@ -89,7 +89,7 @@ function enrichTestProperty(
 	// likewise.
 	let type: common.Type =
 		parameter.type === null
-			? { type: "Error" }
+			? { kind: "Error" }
 			: resolveType(parameter.type, scope)
 
 	if (parameter.internalName?.nodeType === "Pattern") {
@@ -97,7 +97,7 @@ function enrichTestProperty(
 			parameter.position,
 			"A generated Parameter has to be a name",
 			"this takes a value apart",
-			`Name the whole value — 'for any (value: ${type.type === "Error" ? "…" : spellType(type, spellingIn(scope))})' — and take it apart inside the body.`,
+			`Name the whole value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})' — and take it apart inside the body.`,
 			"A counterexample is reported beside the name it was generated for, and a Pattern names no value.",
 		)
 
@@ -112,7 +112,7 @@ function enrichTestProperty(
 					: annotated === bound.steps.length - 1 &&
 						  bound.type !== null
 						? resolveType(bound.type, scope)
-						: { type: "Error" }
+						: { kind: "Error" }
 
 			if (!named.has(bound.name.content)) {
 				declareVariableInScope(
@@ -131,7 +131,7 @@ function enrichTestProperty(
 			parameter.position,
 			"A generated Parameter has to be a name",
 			"this binds no name",
-			`Name the value — 'for any (value: ${type.type === "Error" ? "…" : spellType(type, spellingIn(scope))})'.`,
+			`Name the value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})'.`,
 			"A counterexample is reported beside the name it was generated for, and '_' names no value.",
 		)
 	}
@@ -225,10 +225,10 @@ function conformableTypeName(
 		return null
 	}
 
-	let cases = type.type === "Union" ? flattenUnionMembers(type) : [type]
-	let isChoice = cases.length > 0 && cases.every((one) => one.type === "Case")
+	let cases = type.kind === "Union" ? flattenUnionMembers(type) : [type]
+	let isChoice = cases.length > 0 && cases.every((one) => one.kind === "Case")
 
-	return (type.type === "Record" || isChoice) &&
+	return (type.kind === "Record" || isChoice) &&
 		generatableElsewhere(type, scope) === undefined
 		? written.type.content
 		: null
@@ -274,7 +274,7 @@ export function deriveGenerator(
 		return recursiveGenerator(folded, scope, position, enclosing, declared)
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 			return { kind: "boolean" }
 		case "Integer":
@@ -563,11 +563,11 @@ function narrowedBy(
 
 	// The Namespace must be the base's own, since a Program's own `isPositive`
 	// on Integer may mean something else.
-	if (conjunct.namespaceName !== base.type) {
+	if (conjunct.namespaceName !== base.kind) {
 		return false
 	}
 
-	if (base.type === "Integer" && conjunct.args.length === 1) {
+	if (base.kind === "Integer" && conjunct.args.length === 1) {
 		if (whole === null) {
 			return false
 		}
@@ -597,9 +597,9 @@ function narrowedBy(
 	// A Dictionary's length counts entries, so `NonEmptyDictionary` draws a
 	// Dictionary that holds something.
 	if (
-		(base.type === "List" ||
-			base.type === "String" ||
-			base.type === "Dictionary") &&
+		(base.kind === "List" ||
+			base.kind === "String" ||
+			base.kind === "Dictionary") &&
 		conjunct.args.length === 0 &&
 		conjunct.methodName === "isEmpty"
 	) {
@@ -684,7 +684,7 @@ export function predicateCheck(
 
 		if (
 			!containsErrors(attempt.diagnostics) &&
-			attempt.result.type.type === "Boolean"
+			attempt.result.type.kind === "Boolean"
 		) {
 			return attempt.result
 		}
@@ -836,8 +836,8 @@ function predicateSignatures(
 		return []
 	}
 
-	return method.type === "OverloadedMethod" ||
-		method.type === "OverloadedStaticMethod"
+	return method.kind === "OverloadedMethod" ||
+		method.kind === "OverloadedStaticMethod"
 		? method.overloads
 		: [method]
 }
@@ -853,11 +853,11 @@ function refinementBaseGeneric(
 		return base
 	}
 
-	if (base.type === "List") {
+	if (base.kind === "List") {
 		return base.itemType
 	}
 
-	if (base.type === "Dictionary") {
+	if (base.kind === "Dictionary") {
 		return name === "KeyType"
 			? base.keyType
 			: name === "ValueType"
@@ -877,17 +877,17 @@ function predicateArgument(
 	position: common.Position,
 ): parser.ExpressionNode | null {
 	let type =
-		declared.type === "GenericUse"
+		declared.kind === "GenericUse"
 			? (refinementBaseGeneric(declared.name, base) ?? declared)
 			: declared
 
 	if (typeof argument === "boolean") {
-		return type.type === "Boolean"
+		return type.kind === "Boolean"
 			? { nodeType: "BooleanValue", value: argument, position }
 			: null
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Integer":
 			return /^-?\d+$/.test(argument)
 				? { nodeType: "IntegerValue", value: argument, position }
@@ -988,7 +988,7 @@ function generatableConformance(
 			position,
 		}
 		let sourceScope = childScope(scope, {
-			members: { [source]: { type: "Randomness" } },
+			members: { [source]: { kind: "Randomness" } },
 			declarations: { [source]: position },
 			constants: new Set([source]),
 		})

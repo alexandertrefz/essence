@@ -22,7 +22,7 @@ export function isSpellableType(
 	type: common.Type,
 	at: SpellingScope | null = null,
 ): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 		case "String":
 		case "Integer":
@@ -186,7 +186,7 @@ function withoutUnreadableSpellings(
 		visiting.add(type)
 
 		try {
-			switch (type.type) {
+			switch (type.kind) {
 				case "Record": {
 					if (readable(type)) {
 						return type
@@ -204,7 +204,7 @@ function withoutUnreadableSpellings(
 						members[name] = strip(member)
 					}
 
-					return { type: "Record", members }
+					return { kind: "Record", members }
 				}
 				case "Union": {
 					if (readable(type)) {
@@ -217,32 +217,32 @@ function withoutUnreadableSpellings(
 						return imported
 					}
 
-					if (type.types.some((arm) => arm.type === "Case")) {
+					if (type.types.some((arm) => arm.kind === "Case")) {
 						return type
 					}
 
-					return { type: "Union", types: type.types.map(strip) }
+					return { kind: "Union", types: type.types.map(strip) }
 				}
 				case "List": {
 					let itemType = strip(type.itemType)
 
 					return itemType === type.itemType
 						? type
-						: { type: "List", itemType }
+						: { kind: "List", itemType }
 				}
 				case "Future": {
 					let valueType = strip(type.valueType)
 
 					return valueType === type.valueType
 						? type
-						: { type: "Future", valueType }
+						: { kind: "Future", valueType }
 				}
 				case "Started": {
 					let valueType = strip(type.valueType)
 
 					return valueType === type.valueType
 						? type
-						: { type: "Started", valueType }
+						: { kind: "Started", valueType }
 				}
 				case "Dictionary": {
 					let keyType = strip(type.keyType)
@@ -251,7 +251,7 @@ function withoutUnreadableSpellings(
 					return keyType === type.keyType &&
 						valueType === type.valueType
 						? type
-						: { type: "Dictionary", keyType, valueType }
+						: { kind: "Dictionary", keyType, valueType }
 				}
 				default:
 					return type

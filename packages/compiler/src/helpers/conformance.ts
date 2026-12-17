@@ -140,7 +140,7 @@ function stableSerialize(value: unknown): string {
 		}
 
 		// A back edge is keyed by its definition, whose body holds the edge.
-		if ((value as { type?: unknown }).type === "Recursive") {
+		if ((value as { kind?: unknown }).kind === "Recursive") {
 			let recursive = value as common.RecursiveType
 
 			return `<recursive:${JSON.stringify(recursive.definition.identity)}${serialize(recursive.typeArguments)}>`
@@ -156,13 +156,13 @@ function stableSerialize(value: unknown): string {
 			// A refinement whose predicate is still pending must not become a
 			// memo key, so this refuses it as `provenConjuncts` does.
 			if (
-				(value as Record<string, unknown>).type === "Refinement" &&
+				(value as Record<string, unknown>).kind === "Refinement" &&
 				(value as Record<string, unknown>).conjuncts === null
 			) {
 				refusePendingPredicate(value as common.RefinementType)
 			}
 
-			let spelled = (value as Record<string, unknown>).type === "Record"
+			let spelled = (value as Record<string, unknown>).kind === "Record"
 			let entries = Object.entries(value as Record<string, unknown>)
 				.filter(([key]) => !(spelled && displayFields.has(key)))
 				.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -213,13 +213,13 @@ export function protocolSelfBindings(
 
 		bindings.set(
 			projectionName("Self", member),
-			self.type === "GenericUse"
+			self.kind === "GenericUse"
 				? {
-						type: "GenericUse",
+						kind: "GenericUse",
 						name: projectionName(self.name, member),
 						...(bound === undefined ? {} : { constraint: bound }),
 					}
-				: (fixed[member] ?? { type: "Error" }),
+				: (fixed[member] ?? { kind: "Error" }),
 		)
 	}
 
@@ -234,7 +234,7 @@ export function providedBodyFulfils(
 	body: common.MethodType | undefined,
 	target: common.Type,
 ): boolean {
-	if (requirement?.type !== "SimpleMethod" || body?.type !== "SimpleMethod") {
+	if (requirement?.kind !== "SimpleMethod" || body?.kind !== "SimpleMethod") {
 		return false
 	}
 
@@ -262,7 +262,7 @@ export function writtenRequirementFulfils(
 	entry: common.MethodType,
 	target: common.Type,
 ): boolean {
-	if (entry.type !== "SimpleMethod") {
+	if (entry.kind !== "SimpleMethod") {
 		return true
 	}
 
@@ -293,19 +293,19 @@ export function restatementAccepts(
 	restated: common.MethodType,
 ): boolean {
 	let signatures = (method: common.MethodType): Array<common.BaseFunction> =>
-		method.type === "SimpleMethod" || method.type === "StaticMethod"
+		method.kind === "SimpleMethod" || method.kind === "StaticMethod"
 			? [method]
 			: method.overloads
 	let restatedSignatures = signatures(restated)
 
 	return (
-		inherited.type === restated.type &&
+		inherited.kind === restated.kind &&
 		signatures(inherited).length === restatedSignatures.length &&
 		signatures(inherited).every(
 			(signature, index) =>
 				findFulfillingMethod(methodName, signature, false, {
 					...restatedSignatures[index]!,
-					type: "SimpleMethod",
+					kind: "SimpleMethod",
 				}) !== null,
 		)
 	)
@@ -454,13 +454,13 @@ export function computeConformanceMethodMap(
 		let implementation = namespace.methods[methodName]
 
 		if (
-			substituted.type === "SimpleMethod" ||
-			substituted.type === "StaticMethod"
+			substituted.kind === "SimpleMethod" ||
+			substituted.kind === "StaticMethod"
 		) {
 			let fulfilling = findFulfillingMethod(
 				methodName,
 				substituted,
-				substituted.type === "StaticMethod",
+				substituted.kind === "StaticMethod",
 				implementation,
 			)
 
@@ -480,7 +480,7 @@ export function computeConformanceMethodMap(
 
 			methodMap[methodName] = fulfilling.name
 		} else {
-			let requiresStatic = substituted.type === "OverloadedStaticMethod"
+			let requiresStatic = substituted.kind === "OverloadedStaticMethod"
 
 			for (let [index, overload] of substituted.overloads.entries()) {
 				let fulfilling = findFulfillingMethod(

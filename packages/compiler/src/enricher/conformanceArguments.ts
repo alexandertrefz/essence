@@ -80,7 +80,7 @@ export function withConformanceArguments(
 	let substituted: GenericBindings = new Map(bindings)
 
 	for (let name of unboundGenerics) {
-		substituted.set(name, { type: "Error" })
+		substituted.set(name, { kind: "Error" })
 	}
 
 	competingByCall.set(unboundGenerics, competing)
@@ -147,7 +147,7 @@ function boundArguments(
 	if (
 		generic.constraint == null ||
 		binding === undefined ||
-		binding.type === "Error" ||
+		binding.kind === "Error" ||
 		[...mentionedGenericNames(binding)].some((name) => unbound.has(name))
 	) {
 		return { learnt, competing }
@@ -252,7 +252,7 @@ function conformedApplications(
 	scope: enricher.Scope,
 ): Array<string> {
 	let declared =
-		type.type === "GenericUse"
+		type.kind === "GenericUse"
 			? (composedParts(type.constraint ?? "") ??
 				(type.constraint === undefined ? [] : [type.constraint]))
 			: [...getAllNamespacesInScope(scope, null).values()].flatMap(

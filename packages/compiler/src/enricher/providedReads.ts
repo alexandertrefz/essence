@@ -74,7 +74,7 @@ export function providedBodyReads(
 	}
 	let receiverReach: Reach = "self"
 	let parameterTypes =
-		signature.type === "SimpleMethod"
+		signature.kind === "SimpleMethod"
 			? signature.parameterTypes.slice(1)
 			: []
 
@@ -625,8 +625,8 @@ function isOverloaded(
 	method: common.MethodType,
 ): method is common.OverloadedMethodType | common.OverloadedStaticMethodType {
 	return (
-		method.type === "OverloadedMethod" ||
-		method.type === "OverloadedStaticMethod"
+		method.kind === "OverloadedMethod" ||
+		method.kind === "OverloadedStaticMethod"
 	)
 }
 
@@ -645,7 +645,7 @@ function signaturesOf(method: common.MethodType): Array<common.BaseFunction> {
 }
 
 function isInstanceMethod(method: common.MethodType): boolean {
-	return method.type === "SimpleMethod" || method.type === "OverloadedMethod"
+	return method.kind === "SimpleMethod" || method.kind === "OverloadedMethod"
 }
 
 function reachOfType(type: common.Type | undefined): Reach {
@@ -653,7 +653,7 @@ function reachOfType(type: common.Type | undefined): Reach {
 		return "none"
 	}
 
-	if (type.type === "GenericUse" && type.name === "Self") {
+	if (type.kind === "GenericUse" && type.name === "Self") {
 		return "self"
 	}
 
@@ -714,7 +714,7 @@ function inferredReach(
 	return expected
 		.map((type): Reach => {
 			if (
-				type.type === "Function" &&
+				type.kind === "Function" &&
 				type.parameterTypes.length === literal.parameters.length
 			) {
 				return reachOfType(pick(type))

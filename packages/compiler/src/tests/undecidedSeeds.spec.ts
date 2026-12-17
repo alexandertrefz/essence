@@ -198,8 +198,8 @@ implementation {
 			}`
 
 			expect(typeOfSeedNode(source, "kept")).toEqual({
-				type: "List",
-				itemType: { type: "String" },
+				kind: "List",
+				itemType: { kind: "String" },
 			})
 		})
 	})
@@ -601,10 +601,10 @@ implementation {
 					"appended",
 				),
 			).toMatchObject({
-				type: "Refinement",
+				kind: "Refinement",
 				base: {
-					type: "List",
-					itemType: { type: "List", itemType: { type: "String" } },
+					kind: "List",
+					itemType: { kind: "List", itemType: { kind: "String" } },
 				},
 			})
 		})

@@ -111,11 +111,11 @@ const integerPrinting = {
 }
 
 const integerList: common.Type = {
-	type: "List",
-	itemType: { type: "Integer" },
+	kind: "List",
+	itemType: { kind: "Integer" },
 }
 
-const stringList: common.Type = { type: "List", itemType: { type: "String" } }
+const stringList: common.Type = { kind: "List", itemType: { kind: "String" } }
 
 describe("cross-representation reads", () => {
 	// The representation is not part of the value.

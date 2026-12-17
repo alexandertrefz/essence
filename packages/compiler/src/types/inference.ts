@@ -52,16 +52,16 @@ export function asynchronyMismatch(
 	actual: common.Type,
 ): AsynchronyMismatch | null {
 	if (
-		(actual.type === "Future" || actual.type === "Started") &&
-		expected.type !== actual.type &&
+		(actual.kind === "Future" || actual.kind === "Started") &&
+		expected.kind !== actual.kind &&
 		matchesType(expected, actual.valueType)
 	) {
-		return actual.type === "Future" ? "unstarted" : "in-flight"
+		return actual.kind === "Future" ? "unstarted" : "in-flight"
 	}
 
 	if (
-		expected.type === "Future" &&
-		actual.type !== "Future" &&
+		expected.kind === "Future" &&
+		actual.kind !== "Future" &&
 		matchesType(expected.valueType, actual)
 	) {
 		return "not-a-future"
@@ -81,7 +81,7 @@ export function mentionsUnsolvedTypeParameter(type: common.Type): boolean {
 	return typeWalkFinds(
 		type,
 		(record) =>
-			record.type === "GenericUse" &&
+			record.kind === "GenericUse" &&
 			typeof record.name === "string" &&
 			record.name.includes(freshGenericSeparator),
 	)
@@ -113,7 +113,7 @@ export function createFreshenedInference(signature: common.BaseFunction): {
 		let freshName = `${generic.name}${freshGenericSeparator}${(freshGenericCounter += 1)}`
 
 		freshToOriginal.set(freshName, generic.name)
-		rename.set(generic.name, { type: "GenericUse", name: freshName })
+		rename.set(generic.name, { kind: "GenericUse", name: freshName })
 	}
 
 	let bindableNames = new Set<common.GenericName>()
@@ -166,7 +166,7 @@ export function matchFreshened(
 	let decided: GenericBindings = new Map()
 
 	for (let [fresh, original] of inference.freshToOriginal) {
-		rename.set(fresh, { type: "GenericUse", name: original })
+		rename.set(fresh, { kind: "GenericUse", name: original })
 	}
 
 	for (let [fresh, bound] of inference.context.bindings) {
@@ -197,7 +197,7 @@ export function createFreshenedChoiceInference(
 		let freshName = `${generic.name}${freshGenericSeparator}${(freshGenericCounter += 1)}`
 
 		freshNames.push(freshName)
-		rename.set(generic.name, { type: "GenericUse", name: freshName })
+		rename.set(generic.name, { kind: "GenericUse", name: freshName })
 	}
 
 	return {
@@ -265,7 +265,7 @@ export function unfreshenBindings(
 	let reverse: GenericBindings = new Map()
 
 	for (let [fresh, original] of freshToOriginal) {
-		reverse.set(fresh, { type: "GenericUse", name: original })
+		reverse.set(fresh, { kind: "GenericUse", name: original })
 	}
 
 	let result: GenericBindings = new Map()
@@ -340,7 +340,7 @@ export function coversApartFromTypeArguments(
 	subject: common.Type,
 ): boolean {
 	let target = pattern.targetType
-	let members = target?.type === "Union" ? target.types : []
+	let members = target?.kind === "Union" ? target.types : []
 
 	return [target, ...members].some((targetType) => {
 		if (targetType === null) {
@@ -530,8 +530,8 @@ export function phantomParametersOf(
 	declared: common.Type,
 ): Array<[number, common.GenericName]> | null {
 	if (
-		declared.type !== "GenericAlias" ||
-		declared.aliasedType.type !== "Union"
+		declared.kind !== "GenericAlias" ||
+		declared.aliasedType.kind !== "Union"
 	) {
 		return null
 	}
@@ -541,7 +541,7 @@ export function phantomParametersOf(
 	if (remembered === undefined) {
 		let named = new Set(
 			flattenUnionMembers(declared.aliasedType).flatMap((member) =>
-				member.type === "Case"
+				member.kind === "Case"
 					? Object.values(member.members).flatMap((payload) => [
 							...genericNamesMentioned(payload),
 						])
@@ -607,7 +607,7 @@ export function phantomMismatchOf(
 			let original: GenericBindings = new Map(
 				[...renamed.freshToOriginal].map(([fresh, name]) => [
 					fresh,
-					{ type: "GenericUse", name },
+					{ kind: "GenericUse", name },
 				]),
 			)
 
@@ -696,7 +696,7 @@ export function disagreeingTypeArguments(
 	let index =
 		patternCase?.typeArguments?.findIndex(
 			(argument) =>
-				argument.type === "GenericUse" && argument.name === genericName,
+				argument.kind === "GenericUse" && argument.name === genericName,
 		) ?? -1
 
 	if (patternCase === undefined || index === -1) {
@@ -736,13 +736,13 @@ export function disagreeingTypeArguments(
 }
 
 function choiceCasesOf(type: common.Type): Array<common.CaseType> {
-	if (type.type === "Case") {
+	if (type.kind === "Case") {
 		return [type]
 	}
 
-	return type.type === "Union"
+	return type.kind === "Union"
 		? type.types.filter(
-				(member): member is common.CaseType => member.type === "Case",
+				(member): member is common.CaseType => member.kind === "Case",
 			)
 		: []
 }
@@ -785,7 +785,7 @@ export function renamedNamespaceTarget(
 		let freshName = `${generic.name}${freshGenericSeparator}${(freshGenericCounter += 1)}`
 
 		freshToOriginal.set(freshName, generic.name)
-		rename.set(generic.name, { type: "GenericUse", name: freshName })
+		rename.set(generic.name, { kind: "GenericUse", name: freshName })
 	}
 
 	let renamed: RenamedNamespaceTarget = {
@@ -869,7 +869,7 @@ export function resolveUnknownSlots(
 
 		// A decision never carries a refinement: a slot holds many values, and a
 		// refinement proves something of one.
-		if (stored.type === "Unknown") {
+		if (stored.kind === "Unknown") {
 			return decidesAnUndecidedSlot(written)
 				? withoutRefinements(written)
 				: stored
@@ -878,13 +878,13 @@ export function resolveUnknownSlots(
 		// A refinement over the container is looked through, and its proof dropped.
 		let value = written
 
-		while (value.type === "Refinement") {
+		while (value.kind === "Refinement") {
 			value = value.base
 		}
 
 		// A written Union is resolved member by member and merged by
 		// `agreedDecisions`, before the visiting guard, since each member is smaller.
-		if (value.type === "Union" && stored.type !== "Union") {
+		if (value.kind === "Union" && stored.kind !== "Union") {
 			return agreedDecisions(
 				stored,
 				value.types.map((member) => resolve(stored, member)),
@@ -894,43 +894,43 @@ export function resolveUnknownSlots(
 		visiting.add(stored)
 
 		try {
-			if (stored.type === "List" && value.type === "List") {
+			if (stored.kind === "List" && value.kind === "List") {
 				let itemType = resolve(stored.itemType, value.itemType)
 
 				return itemType === stored.itemType
 					? stored
-					: { type: "List", itemType }
+					: { kind: "List", itemType }
 			}
 
 			// One slot each, as a List's item Type.
-			if (stored.type === "Future" && value.type === "Future") {
+			if (stored.kind === "Future" && value.kind === "Future") {
 				let valueType = resolve(stored.valueType, value.valueType)
 
 				return valueType === stored.valueType
 					? stored
-					: { type: "Future", valueType }
+					: { kind: "Future", valueType }
 			}
 
-			if (stored.type === "Started" && value.type === "Started") {
+			if (stored.kind === "Started" && value.kind === "Started") {
 				let valueType = resolve(stored.valueType, value.valueType)
 
 				return valueType === stored.valueType
 					? stored
-					: { type: "Started", valueType }
+					: { kind: "Started", valueType }
 			}
 
 			// Each slot is filled independently.
-			if (stored.type === "Dictionary" && value.type === "Dictionary") {
+			if (stored.kind === "Dictionary" && value.kind === "Dictionary") {
 				let keyType = resolve(stored.keyType, value.keyType)
 				let valueType = resolve(stored.valueType, value.valueType)
 
 				return keyType === stored.keyType &&
 					valueType === stored.valueType
 					? stored
-					: { type: "Dictionary", keyType, valueType }
+					: { kind: "Dictionary", keyType, valueType }
 			}
 
-			if (stored.type === "Record" && value.type === "Record") {
+			if (stored.kind === "Record" && value.kind === "Record") {
 				let members: Record<string, common.Type> = {}
 				let pinned = false
 
@@ -945,14 +945,14 @@ export function resolveUnknownSlots(
 					pinned ||= resolved !== memberType
 				}
 
-				return pinned ? { type: "Record", members } : stored
+				return pinned ? { kind: "Record", members } : stored
 			}
 
-			if (stored.type === "Union" && value.type === "Union") {
+			if (stored.kind === "Union" && value.kind === "Union") {
 				// Arms pair by shape, only where exactly one written arm has it.
 				let types = stored.types.map((arm) => {
 					let candidates = value.types.filter(
-						(candidate) => candidate.type === arm.type,
+						(candidate) => candidate.kind === arm.kind,
 					)
 
 					return candidates.length === 1
@@ -962,7 +962,7 @@ export function resolveUnknownSlots(
 
 				// The name and the alias go with the arm they described.
 				return types.some((arm, index) => arm !== stored.types[index])
-					? { type: "Union", types }
+					? { kind: "Union", types }
 					: stored
 			}
 
@@ -981,9 +981,9 @@ function agreedDecisions(
 	stored: common.Type,
 	candidates: Array<common.Type>,
 ): common.Type {
-	if (stored.type === "Unknown") {
+	if (stored.kind === "Unknown") {
 		let [first, ...rest] = candidates.filter(
-			(candidate) => candidate.type !== "Unknown",
+			(candidate) => candidate.kind !== "Unknown",
 		)
 
 		if (first === undefined) {
@@ -997,11 +997,11 @@ function agreedDecisions(
 			: stored
 	}
 
-	if (stored.type === "List") {
+	if (stored.kind === "List") {
 		let itemType = agreedDecisions(
 			stored.itemType,
 			candidates.map((candidate) =>
-				candidate.type === "List"
+				candidate.kind === "List"
 					? candidate.itemType
 					: stored.itemType,
 			),
@@ -1009,15 +1009,15 @@ function agreedDecisions(
 
 		return itemType === stored.itemType
 			? stored
-			: { type: "List", itemType }
+			: { kind: "List", itemType }
 	}
 
-	if (stored.type === "Future" || stored.type === "Started") {
-		let shape = stored.type
+	if (stored.kind === "Future" || stored.kind === "Started") {
+		let shape = stored.kind
 		let valueType = agreedDecisions(
 			stored.valueType,
 			candidates.map((candidate) =>
-				candidate.type === shape
+				candidate.kind === shape
 					? candidate.valueType
 					: stored.valueType,
 			),
@@ -1028,15 +1028,15 @@ function agreedDecisions(
 		}
 
 		return shape === "Future"
-			? { type: "Future", valueType }
-			: { type: "Started", valueType }
+			? { kind: "Future", valueType }
+			: { kind: "Started", valueType }
 	}
 
-	if (stored.type === "Dictionary") {
+	if (stored.kind === "Dictionary") {
 		let keyType = agreedDecisions(
 			stored.keyType,
 			candidates.map((candidate) =>
-				candidate.type === "Dictionary"
+				candidate.kind === "Dictionary"
 					? candidate.keyType
 					: stored.keyType,
 			),
@@ -1044,7 +1044,7 @@ function agreedDecisions(
 		let valueType = agreedDecisions(
 			stored.valueType,
 			candidates.map((candidate) =>
-				candidate.type === "Dictionary"
+				candidate.kind === "Dictionary"
 					? candidate.valueType
 					: stored.valueType,
 			),
@@ -1052,12 +1052,12 @@ function agreedDecisions(
 
 		return keyType === stored.keyType && valueType === stored.valueType
 			? stored
-			: { type: "Dictionary", keyType, valueType }
+			: { kind: "Dictionary", keyType, valueType }
 	}
 
 	// Member by member, so `{ evens = [], odds = [] }` is decided one member per
 	// branch.
-	if (stored.type === "Record") {
+	if (stored.kind === "Record") {
 		let members: Record<string, common.Type> = {}
 		let pinned = false
 
@@ -1065,7 +1065,7 @@ function agreedDecisions(
 			let resolved = agreedDecisions(
 				memberType,
 				candidates.map((candidate) =>
-					candidate.type === "Record" &&
+					candidate.kind === "Record" &&
 					Object.hasOwn(candidate.members, name)
 						? candidate.members[name]
 						: memberType,
@@ -1076,18 +1076,18 @@ function agreedDecisions(
 			pinned ||= resolved !== memberType
 		}
 
-		return pinned ? { type: "Record", members } : stored
+		return pinned ? { kind: "Record", members } : stored
 	}
 
 	// Arm by arm and by position, since every candidate came from the same
 	// `stored`.
-	if (stored.type === "Union") {
+	if (stored.kind === "Union") {
 		let arms = stored.types
 		let types = arms.map((arm, index) =>
 			agreedDecisions(
 				arm,
 				candidates.map((candidate) =>
-					candidate.type === "Union" &&
+					candidate.kind === "Union" &&
 					candidate.types.length === arms.length
 						? candidate.types[index]
 						: arm,
@@ -1096,7 +1096,7 @@ function agreedDecisions(
 		)
 
 		return types.some((arm, index) => arm !== arms[index])
-			? { type: "Union", types }
+			? { kind: "Union", types }
 			: stored
 	}
 
@@ -1112,10 +1112,10 @@ export function findFulfillingMethod(
 	implementation: common.MethodType,
 ): { name: string; method: common.BaseFunction } | null {
 	if (
-		implementation.type === "SimpleMethod" ||
-		implementation.type === "StaticMethod"
+		implementation.kind === "SimpleMethod" ||
+		implementation.kind === "StaticMethod"
 	) {
-		if ((implementation.type === "StaticMethod") !== requiresStatic) {
+		if ((implementation.kind === "StaticMethod") !== requiresStatic) {
 			return null
 		}
 
@@ -1126,7 +1126,7 @@ export function findFulfillingMethod(
 			: null
 	}
 
-	if ((implementation.type === "OverloadedStaticMethod") !== requiresStatic) {
+	if ((implementation.kind === "OverloadedStaticMethod") !== requiresStatic) {
 		return null
 	}
 
@@ -1220,7 +1220,7 @@ function collectBindableGenerics(
 ): void {
 	typeWalkFinds(type, (record) => {
 		if (
-			record.type === "GenericUse" &&
+			record.kind === "GenericUse" &&
 			typeof record.name === "string" &&
 			context.bindableNames.has(record.name)
 		) {
@@ -1259,7 +1259,7 @@ function callbackWaitsOnError(
 	callback: common.Type,
 	context: GenericInferenceContext | null,
 ): boolean {
-	if (callback.type !== "Function" || context?.metError === undefined) {
+	if (callback.kind !== "Function" || context?.metError === undefined) {
 		return false
 	}
 
@@ -1319,7 +1319,7 @@ function deferredArgumentOrder(
 	// Nothing to reorder where the first waiting Parameter is the last.
 	let firstWaiting = parameters.findIndex(
 		(parameter, index) =>
-			parameter.type.type === "Function" ||
+			parameter.type.kind === "Function" ||
 			argumentFor(index)?.bindsNothing === true,
 	)
 
@@ -1340,7 +1340,7 @@ function deferredArgumentOrder(
 
 	for (let [index, parameter] of parameters.entries()) {
 		if (
-			parameter.type.type === "Function" &&
+			parameter.type.kind === "Function" &&
 			callbackWaitsOnUnboundGeneric(parameter.type, boundSoFar, context)
 		) {
 			deferred.push(index)
@@ -1414,7 +1414,7 @@ function argumentFits(
 	if (
 		parameter.defaultMembers === undefined ||
 		argument.spellsItsMembers !== true ||
-		expectedType.type !== "Record"
+		expectedType.kind !== "Record"
 	) {
 		return false
 	}
@@ -1427,7 +1427,7 @@ function argumentFits(
 			: effectiveType
 
 	return (
-		partial.type === "Record" &&
+		partial.kind === "Record" &&
 		isPartialOf(expectedType, partial, inferenceContext) &&
 		missingRecordMembers(expectedType, parameter.defaultMembers, partial)
 			.length === 0
@@ -1500,7 +1500,7 @@ export function matchArguments(
 				? parameter.type
 				: applyGenericBindings(
 						parameter.type,
-						parameter.type.type === "Function"
+						parameter.type.kind === "Function"
 							? bindingsWithErrorFallback(inferenceContext)
 							: inferenceContext.bindings,
 					)

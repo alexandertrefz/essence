@@ -484,7 +484,7 @@ function enrichRefusedValue(
 		nodeType: "RefusedValue",
 		base,
 		position: node.position,
-		type: { type: "Error" },
+		type: { kind: "Error" },
 	}
 }
 
@@ -492,7 +492,7 @@ function enrichRefusedValue(
 // then stays silent about which Choice or Type Arguments it means, since the
 // real error is reported elsewhere. An unknown Case is still reported.
 export function positionWasRefused(expectedType: common.Type | null): boolean {
-	return expectedType?.type === "Error"
+	return expectedType?.kind === "Error"
 }
 
 export function enrichCaseValue(
@@ -530,7 +530,7 @@ export function enrichCaseValue(
 
 	let value = payload.commit(type)
 
-	if (type.type === "Case") {
+	if (type.kind === "Case") {
 		// The one-member shorthand rewraps first, so `#Done(5)` and `#Done({
 		// value = 5 })` bind the Choice's Type Parameters from the same Record.
 		if (value !== null) {
@@ -570,7 +570,7 @@ export function enrichCaseValue(
 						content: node.choice.content,
 						position: node.choice.position,
 						type: findTypeInScope(node.choice.content, scope) ?? {
-							type: "Error",
+							kind: "Error",
 						},
 					},
 		caseName: {
@@ -595,7 +595,7 @@ function reportUncarriedTypeArgumentDisagreement(
 	inArgumentPosition: boolean,
 	scope: enricher.Scope,
 ): void {
-	if (node.typeArguments === null || written.type !== "Case") {
+	if (node.typeArguments === null || written.kind !== "Case") {
 		return
 	}
 
@@ -609,7 +609,7 @@ function reportUncarriedTypeArgumentDisagreement(
 	// compare against. Nor is one that mentions a Type Parameter the call has
 	// not solved.
 	let offered = unionArmsOf(expectedType).flatMap((member) =>
-		member.type === "Case" &&
+		member.kind === "Case" &&
 		member.name === written.name &&
 		member.choice === written.choice &&
 		member.typeArguments !== undefined &&
@@ -676,12 +676,12 @@ function reportUncarriedTypeArgumentDisagreement(
 // Record or the member's own Type. `null` for a declared Case, whose members
 // are the Choice's Type Parameters, and for anything that is no Case.
 function expectedPayloadType(caseType: common.Type): common.Type | null {
-	if (caseType.type !== "Case" || caseType.choiceGenerics !== undefined) {
+	if (caseType.kind !== "Case" || caseType.choiceGenerics !== undefined) {
 		return null
 	}
 
 	let recordShape: common.RecordType = {
-		type: "Record",
+		kind: "Record",
 		members: caseType.members,
 	}
 	let memberNames = Object.keys(caseType.members)
@@ -691,7 +691,7 @@ function expectedPayloadType(caseType: common.Type): common.Type | null {
 	}
 
 	return {
-		type: "Union",
+		kind: "Union",
 		types: [recordShape, exposed(caseType.members[memberNames[0]])],
 	}
 }
@@ -811,7 +811,7 @@ export function instantiateCaseFromPayload(
 	if (value !== null && mentionsGenerics) {
 		matchesTypeWithBindings(
 			applyGenericBindings(
-				{ type: "Record", members: caseType.members },
+				{ kind: "Record", members: caseType.members },
 				rename,
 			),
 			value.type,
@@ -828,7 +828,7 @@ export function instantiateCaseFromPayload(
 		bindings.set(
 			generic.name,
 			context.bindings.get(freshNames[index]) ?? {
-				type: "GenericUse",
+				kind: "GenericUse",
 				name: freshNames[index],
 			},
 		)
@@ -1006,7 +1006,7 @@ function enrichFunctionInvocation(
 		// A call answering an Error is no refusal while it selected a candidate.
 		// A lone signature says for itself whether it refused its Arguments.
 		arguments: withCallRefused(
-			refused ?? (type.type === "Error" && !selected),
+			refused ?? (type.kind === "Error" && !selected),
 			() =>
 				node.arguments.map((argument) =>
 					typer.enrichArgumentNode(argument),
@@ -1036,15 +1036,15 @@ export function enrichCombination(
 	// A distinct Record updates as its Record does.
 	let baseType =
 		distinctRecordOf(lhs.type) ??
-		(lhs.type.type === "Refinement" ? lhs.type.base : lhs.type)
+		(lhs.type.kind === "Refinement" ? lhs.type.base : lhs.type)
 
-	if (baseType.type === "Dictionary") {
+	if (baseType.kind === "Dictionary") {
 		return enrichDictionaryCombination(node, lhs, baseType, scope)
 	}
 
 	// Brackets over a Record are reported here and answer the base's Type, so
 	// the ordinary reading does not report a second time.
-	if (node.brackets === true && baseType.type === "Record") {
+	if (node.brackets === true && baseType.kind === "Record") {
 		reportUpdateBrackets(node, lhs, baseType)
 
 		return combinationOfWrongBrackets(node, lhs, scope)
@@ -1107,9 +1107,9 @@ function enrichDictionaryCombination(
 	}
 
 	let declaredKeyType =
-		baseType.keyType.type === "Unknown" ? null : baseType.keyType
+		baseType.keyType.kind === "Unknown" ? null : baseType.keyType
 	let declaredValueType =
-		baseType.valueType.type === "Unknown" ? null : baseType.valueType
+		baseType.valueType.kind === "Unknown" ? null : baseType.valueType
 
 	let rhs =
 		node.rhs.nodeType === "DictionaryValue"
@@ -1127,7 +1127,7 @@ function enrichDictionaryCombination(
 			: reportUnmergeableDictionary(node, baseType, rhs)
 
 	let type: common.DictionaryType = {
-		type: "Dictionary",
+		kind: "Dictionary",
 		keyType: declaredKeyType ?? dictionarySlotOf(merged, "keyType"),
 		valueType: declaredValueType ?? dictionarySlotOf(merged, "valueType"),
 	}
@@ -1140,7 +1140,7 @@ function enrichDictionaryCombination(
 	// with the keys the Dictionary already holds. A base without a key Type
 	// takes the update's, and an update that decided neither needs none.
 	let keyConformance =
-		type.keyType.type === "Unknown"
+		type.keyType.kind === "Unknown"
 			? null
 			: equatableKeyConformance(type.keyType, scope, node.position)
 
@@ -1174,7 +1174,7 @@ function enrichDictionaryUpdateKeys(
 		entries,
 		position: node.position,
 		type: {
-			type: "Dictionary",
+			kind: "Dictionary",
 			keyType: listItemTypeOf(entries.map((entry) => entry.key.type)),
 			valueType: listItemTypeOf(entries.map((entry) => entry.value.type)),
 		},
@@ -1186,7 +1186,7 @@ function dictionarySlotOf(
 	type: common.Type,
 	slot: "keyType" | "valueType",
 ): common.Type {
-	return type.type === "Dictionary" ? type[slot] : { type: "Unknown" }
+	return type.kind === "Dictionary" ? type[slot] : { kind: "Unknown" }
 }
 
 // Each entry measured against the slot it is written into. The Diagnostic
@@ -1264,7 +1264,7 @@ function reportUnmergeableDictionary(
 	baseType: common.DictionaryType,
 	rhs: common.typed.ExpressionNode,
 ): common.Type {
-	if (rhs.type.type === "Error" || matchesType(baseType, rhs.type)) {
+	if (rhs.type.kind === "Error" || matchesType(baseType, rhs.type)) {
 		return rhs.type
 	}
 
@@ -1292,7 +1292,7 @@ function reportUnmergeableDictionary(
 		},
 	)
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // Braces update a Record and brackets a Dictionary. A base that wants the other
@@ -1303,7 +1303,7 @@ function reportUpdateBrackets(
 	lhs: common.typed.ExpressionNode,
 	baseType: common.Type,
 ): boolean {
-	let wantsBrackets = baseType.type === "Dictionary"
+	let wantsBrackets = baseType.kind === "Dictionary"
 
 	if (wantsBrackets === (node.brackets === true)) {
 		return false
@@ -1387,7 +1387,7 @@ function updatableThroughPaths(
 	node: parser.ExpressionNode,
 	lhs: common.typed.ExpressionNode,
 ): boolean {
-	if (memberView(lhs.type).type !== "Record") {
+	if (memberView(lhs.type).kind !== "Record") {
 		return false
 	}
 
@@ -1525,7 +1525,7 @@ function pathUpdate(
 		let step = group[0].steps[0]
 		let stepType = pathKeyStepType(step, baseType, base.position)
 
-		if (stepType.type !== "Record") {
+		if (stepType.kind !== "Record") {
 			readDroppedEntries(group.flatMap(stepInto), null, scope)
 
 			continue
@@ -1594,13 +1594,13 @@ function pathKeyStepType(
 		base: basePosition,
 	})
 
-	if (stepType.type === "Record" || stepType.type === "Error") {
+	if (stepType.kind === "Record" || stepType.kind === "Error") {
 		return stepType
 	}
 
 	reportPathKeyStep(step.position, step.content, stepType)
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // The span of one level's keys, starting after the step that opened the level
@@ -1787,7 +1787,7 @@ function enrichFunctionDefinition(
 	let returnType =
 		contextualType?.returnType ??
 		(node.returnType === null
-			? { type: "Error" as const }
+			? { kind: "Error" as const }
 			: resolveType(node.returnType, newScope))
 
 	let completing = node.completing === true
@@ -1857,7 +1857,7 @@ function withInjectedBounds(
 
 	let boundedUses = injectedGenerics.map(
 		(generic): common.GenericUse => ({
-			type: "GenericUse",
+			kind: "GenericUse",
 			name: generic.name,
 			...(generic.constraint !== null
 				? { constraint: generic.constraint }
@@ -2048,7 +2048,7 @@ export function enrichRecordValue(
 		),
 		// Only a Record annotation is a declared Type.
 		declaredType:
-			resolvedAnnotation !== null && resolvedAnnotation.type === "Record"
+			resolvedAnnotation !== null && resolvedAnnotation.kind === "Record"
 				? resolvedAnnotation
 				: null,
 	}
@@ -2115,7 +2115,7 @@ function mergedLevel(
 			nodeType: "RecordValue",
 			members: inner.members,
 			position: groupPosition(group),
-			type: { type: "Record", members: innerTypes },
+			type: { kind: "Record", members: innerTypes },
 			declaredType: null,
 			memberPositions: inner.memberPositions,
 			merged: true,
@@ -2133,7 +2133,7 @@ function enrichStringValue(
 		nodeType: "StringValue",
 		value: node.value,
 		position: node.position,
-		type: { type: "String" },
+		type: { kind: "String" },
 	}
 }
 
@@ -2221,7 +2221,7 @@ function enrichInterpolatedStringValue(
 		nodeType: "InterpolatedStringValue",
 		segments,
 		position: node.position,
-		type: { type: "String" },
+		type: { kind: "String" },
 	}
 }
 
@@ -2233,7 +2233,7 @@ function enrichIntegerValue(
 		nodeType: "IntegerValue",
 		value: node.value,
 		position: node.position,
-		type: { type: "Integer" },
+		type: { kind: "Integer" },
 	}
 }
 
@@ -2246,7 +2246,7 @@ function enrichRationalValue(
 		numerator: node.numerator,
 		denominator: node.denominator,
 		position: node.position,
-		type: { type: "Rational" },
+		type: { kind: "Rational" },
 	}
 }
 
@@ -2258,7 +2258,7 @@ function enrichBooleanValue(
 		nodeType: "BooleanValue",
 		value: node.value,
 		position: node.position,
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}
 }
 
@@ -2484,7 +2484,7 @@ function expectedDictionarySlots(
 	}
 
 	let dictionaries = unionArmsOf(expectedType).flatMap((member) =>
-		member.type === "Dictionary" ? [member] : [],
+		member.kind === "Dictionary" ? [member] : [],
 	)
 
 	if (dictionaries.length === 0) {
@@ -2589,7 +2589,7 @@ function writtenKeyIdentity(key: common.typed.ExpressionNode): string | null {
 		case "BooleanValue":
 			return `Boolean ${key.value}`
 		case "CaseValue":
-			return key.value === null && key.type.type === "Case"
+			return key.value === null && key.type.kind === "Case"
 				? `Case ${key.type.choice}#${key.type.name}`
 				: null
 		default:
@@ -2634,13 +2634,13 @@ function enrichLookup(
 					position: node.base.position,
 					// Typed as what the author named, not as the fabricated
 					// Namespace, whose name Hover would otherwise show.
-					type: named.targetType ?? { type: "Error" },
+					type: named.targetType ?? { kind: "Error" },
 				}
 	// A Method a conformance puts in reach is read off the Namespace, as in
 	// `Number.isLessThan(a, b)`. Asked before `lookupTypeOf`, and only for a
 	// name the Namespace does not declare.
 	let provided =
-		base.type.type === "Namespace" &&
+		base.type.kind === "Namespace" &&
 		!Object.hasOwn(base.type.properties, node.member.content) &&
 		!Object.hasOwn(base.type.methods, node.member.content)
 			? providedNamespaceMember(base.type, node, scope, call)
@@ -2729,7 +2729,7 @@ function memberAccessContext(
 	isCalled: boolean,
 	writtenArguments: number,
 ): MemberAccessContext | null {
-	if (baseType.type === "Namespace") {
+	if (baseType.kind === "Namespace") {
 		return null
 	}
 
@@ -2784,7 +2784,7 @@ function fabricatedMember(
 } | null {
 	let namespace =
 		named ??
-		(baseType.type === "Namespace" && memberName === enumerableMethodName
+		(baseType.kind === "Namespace" && memberName === enumerableMethodName
 			? derivedEnumerableNamespaceFor(baseType, scope)
 			: null)
 
@@ -2803,13 +2803,13 @@ function fabricatedMember(
 		...(namespace.name === derivedEnumerableNamespaceName
 			? { derivedCases: derivedCaseTags(namespace.targetType) ?? [] }
 			: {}),
-		...(namespace.targetType.type === "GenericUse"
+		...(namespace.targetType.kind === "GenericUse"
 			? { conformanceName: namespace.name }
 			: {}),
 		// A Namespace that writes the Method the derive would answer. The base
 		// spells the Choice, so the emission needs the Namespace's name.
 		...(namespace.name !== derivedEnumerableNamespaceName &&
-		namespace.targetType.type !== "GenericUse"
+		namespace.targetType.kind !== "GenericUse"
 			? { namespaceName: namespace.name }
 			: {}),
 	}
@@ -2836,8 +2836,8 @@ function enrichMemberPath(
 
 		return memberPathNode(
 			node,
-			{ type: "Error" },
-			node.steps.map(() => ({ type: "Error" })),
+			{ kind: "Error" },
+			node.steps.map(() => ({ kind: "Error" })),
 		)
 	}
 
@@ -2855,7 +2855,7 @@ export function memberPathRootType(
 ): common.Type | null {
 	if (
 		expected === null ||
-		expected.type !== "Function" ||
+		expected.kind !== "Function" ||
 		expected.parameterTypes.length !== 1
 	) {
 		return null
@@ -2899,7 +2899,7 @@ function memberPathStepType(
 	basePosition: common.Position,
 	scope: enricher.Scope,
 ): common.Type {
-	if (baseType.type === "Record" || baseType.type === "Case") {
+	if (baseType.kind === "Record" || baseType.kind === "Case") {
 		return lookupTypeOf(baseType, step.content, {
 			member: step.position,
 			base: basePosition,
@@ -2909,12 +2909,12 @@ function memberPathStepType(
 	// Silent on an Error and an Unknown, which the Invocation reports itself.
 	// A Type Parameter the reader wrote has no members.
 	if (
-		baseType.type === "Error" ||
-		baseType.type === "Unknown" ||
-		(baseType.type === "GenericUse" &&
+		baseType.kind === "Error" ||
+		baseType.kind === "Unknown" ||
+		(baseType.kind === "GenericUse" &&
 			answersStepOffTypeParameter(node, step, baseType, scope))
 	) {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	reportError("A member path steps through Records only", step.position, {
@@ -2928,7 +2928,7 @@ function memberPathStepType(
 		...stepOffValueAdvice(baseType, step.content),
 	})
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // How a path is written, for Diagnostics that quote it.
@@ -2964,7 +2964,7 @@ function pathWithoutContextHelps(
 ): Array<string> {
 	let spelling = memberPathSpelling(node)
 
-	if (expected !== null && expected.type !== "Function") {
+	if (expected !== null && expected.kind !== "Function") {
 		return [
 			`This position expects ${withArticle(describeType(expected))} rather than a Function — read the members off a value instead, writing what this answers with in place of '<value>': '<value>${spelling}'.`,
 		]
@@ -2991,7 +2991,7 @@ function pathContextNote(expected: common.Type | null): string {
 		return "This position expects no particular Type."
 	}
 
-	if (expected.type === "Function") {
+	if (expected.kind === "Function") {
 		return `This position expects a Function of ${countOf(expected.parameterTypes.length, "Parameter")}, and a path reads its members off exactly one.`
 	}
 
@@ -3014,7 +3014,7 @@ function memberPathNode(
 			nodeType: "Identifier",
 			content: step.content,
 			position: step.position,
-			type: stepTypes[index] ?? { type: "Error" },
+			type: stepTypes[index] ?? { kind: "Error" },
 		})),
 		position: node.position,
 		type: memberPathSignature(rootType, returnType),
@@ -3028,7 +3028,7 @@ export function memberPathSignature(
 	returnType: common.Type,
 ): common.FunctionType {
 	return {
-		type: "Function",
+		kind: "Function",
 		generics: [],
 		parameterTypes: [{ name: null, type: rootType }],
 		returnType,
@@ -3104,7 +3104,7 @@ function enrichSelf(
 	type: common.Type = resolveSelfType(node, scope),
 ): common.typed.SelfNode {
 	// TODO: Can a namespace ever be a valid Type for Self?
-	if (type.type === "Namespace") {
+	if (type.kind === "Namespace") {
 		if (type.targetType) {
 			type = type.targetType
 		}
@@ -3129,8 +3129,8 @@ export function resolveWildcardMatcherType(
 			matchesType(handledMatcher, memberType),
 		)
 
-	if (valueType.type !== "Union") {
-		return isHandled(valueType) ? { type: "Unknown" } : valueType
+	if (valueType.kind !== "Union") {
+		return isHandled(valueType) ? { kind: "Unknown" } : valueType
 	}
 
 	// Handling is checked member by member, as the validator's exhaustiveness
@@ -3139,7 +3139,7 @@ export function resolveWildcardMatcherType(
 	let remainingTypes: Array<common.Type> = []
 
 	for (let memberType of unionMembersKeepingNames(valueType)) {
-		if (memberType.type === "Union") {
+		if (memberType.kind === "Union") {
 			let flattened = flattenUnionMembers(memberType)
 			let remaining = flattened.filter((member) => !isHandled(member))
 
@@ -3154,7 +3154,7 @@ export function resolveWildcardMatcherType(
 	}
 
 	if (remainingTypes.length === 0) {
-		return { type: "Unknown" }
+		return { kind: "Unknown" }
 	}
 
 	if (remainingTypes.length === 1) {
@@ -3190,7 +3190,7 @@ export function refuseRefinementMatcher(
 		labels: [
 			primary(
 				position,
-				type.type === "Refinement"
+				type.kind === "Refinement"
 					? "this is a checked refinement"
 					: "this carries a checked refinement",
 			),
@@ -3203,7 +3203,7 @@ export function refuseRefinementMatcher(
 		],
 	})
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // A distinct Type of a base other than a Record erases to its base, so no
@@ -3238,7 +3238,7 @@ function refuseDistinctMatcher(
 		},
 	)
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // What `start` and `complete` answer, member by member, as the runtime answers
@@ -3248,7 +3248,7 @@ function unwrapWork(
 	type: common.Type,
 	unwrap: (member: common.Type) => common.Type | null,
 ): common.Type | null {
-	if (type.type !== "Union") {
+	if (type.kind !== "Union") {
 		return unwrap(type)
 	}
 
@@ -3278,8 +3278,8 @@ function enrichStart(
 	let expression = enrichExpression(node.expression, scope)
 	let type = expression.type
 	let started = unwrapWork(type, (member) =>
-		member.type === "Future"
-			? { type: "Started", valueType: member.valueType }
+		member.kind === "Future"
+			? { kind: "Started", valueType: member.valueType }
 			: null,
 	)
 
@@ -3294,7 +3294,7 @@ function enrichStart(
 
 	if (!isReportedValue(type)) {
 		reportWarning(
-			type.type === "Started"
+			type.kind === "Started"
 				? "This is already in flight"
 				: "This is not a Future, so there is nothing to start",
 			node.position,
@@ -3310,7 +3310,7 @@ function enrichStart(
 				// A Started is already work, so its Note says it is in flight
 				// rather than that it is no work.
 				notes: [
-					type.type === "Started"
+					type.kind === "Started"
 						? "A Started is one run of a Future, and it belongs to whoever started it — there is no second run to ask for."
 						: "'start' puts a Future in flight and answers the one run of it — a value that is not a Future describes no work to run.",
 				],
@@ -3337,7 +3337,7 @@ function enrichComplete(
 	let expression = enrichExpression(node.expression, scope)
 	let type = expression.type
 	let answered = unwrapWork(type, (member) =>
-		member.type === "Future" || member.type === "Started"
+		member.kind === "Future" || member.kind === "Started"
 			? member.valueType
 			: null,
 	)
@@ -3395,8 +3395,8 @@ function reportMisplacedComplete(
 	// already reported.
 	if (
 		context === "top-level" ||
-		context?.type === "Future" ||
-		context?.type === "Error"
+		context?.kind === "Future" ||
+		context?.kind === "Error"
 	) {
 		return false
 	}
@@ -3714,7 +3714,7 @@ function settledAnswerType(
 	answers: Array<common.typed.ExpressionNode>,
 ): common.Type {
 	let offered =
-		expectedType.type === "Union" &&
+		expectedType.kind === "Union" &&
 		expectedType.name === undefined &&
 		expectedType.alias === undefined
 			? expectedType.types
@@ -4138,7 +4138,7 @@ function enrichNamespaceDefinitionStatement(
 			boundProperties[propertyKey] =
 				propertyValue.value === null
 					? namespaceType.properties[propertyKey]
-					: { type: "Error" }
+					: { kind: "Error" }
 		}
 
 		let selfScope = scopeWithNamespaceSelf(
@@ -4631,8 +4631,8 @@ export function weaveMethodBounds(
 		// Read back off the retained Type, so the two views agree by
 		// construction.
 		let retained =
-			methodType.type === "SimpleMethod" ||
-			methodType.type === "StaticMethod"
+			methodType.kind === "SimpleMethod" ||
+			methodType.kind === "StaticMethod"
 				? [methodType.generics]
 				: methodType.overloads.map((overload) => overload.generics)
 
@@ -4735,7 +4735,7 @@ function retainNamespaceBounds(
 		]
 	}
 
-	if (method.type === "SimpleMethod" || method.type === "StaticMethod") {
+	if (method.kind === "SimpleMethod" || method.kind === "StaticMethod") {
 		return {
 			...method,
 			generics: apply(
@@ -4777,7 +4777,7 @@ function enrichProtocolDeclarationStatement(
 
 	// A Protocol is not a Type, so its name carries Unknown rather than a
 	// Type borrowed from something else.
-	let name = enrichIdentifier(node.name, scope, { type: "Unknown" })
+	let name = enrichIdentifier(node.name, scope, { kind: "Unknown" })
 
 	refuseIncompatibleRestatements(node, protocolType, scope)
 
@@ -4855,7 +4855,7 @@ function enrichProvidedMethods(
 			position: node.name.position,
 		}
 		let boundSelf: common.GenericUse = {
-			type: "GenericUse",
+			kind: "GenericUse",
 			name: "Self",
 			constraint: protocolType.identity,
 		}
@@ -4872,7 +4872,7 @@ function enrichProvidedMethods(
 		methods[methodName] = {
 			nodeType: "SimpleMethod",
 			name: enrichIdentifier(methodValue.name, scope, {
-				type: "Unknown",
+				kind: "Unknown",
 			}),
 			method: {
 				nodeType: "FunctionValue",
@@ -5018,7 +5018,7 @@ function refuseIncompatibleRestatements(
 			let written = node.methods[methodName]
 			let overloads =
 				written.nodeType === "OverloadedProtocolMethod" &&
-				inherited.type === "SimpleMethod"
+				inherited.kind === "SimpleMethod"
 
 			reportError(
 				`Protocol '${node.name.content}' restates '${methodName}' with a signature '${ancestorName}' does not accept`,
@@ -5084,8 +5084,8 @@ function quotedSignatures(
 	method: common.MethodType,
 ): string {
 	let prefix =
-		method.type === "StaticMethod" ||
-		method.type === "OverloadedStaticMethod"
+		method.kind === "StaticMethod" ||
+		method.kind === "OverloadedStaticMethod"
 			? "static "
 			: ""
 
@@ -5137,7 +5137,7 @@ function enrichAliasPredicate(
 	scope: enricher.Scope,
 ): common.typed.ExpressionNode {
 	let refined =
-		type.type === "GenericAlias" && type.aliasedType.type === "Refinement"
+		type.kind === "GenericAlias" && type.aliasedType.kind === "Refinement"
 			? type.aliasedType
 			: type
 
@@ -5145,7 +5145,7 @@ function enrichAliasPredicate(
 		enrichExpression(
 			predicate,
 			scopeWithRefinedSelf(
-				refined.type === "Refinement" ? refined.base : refined,
+				refined.kind === "Refinement" ? refined.base : refined,
 				refinementPredicateScope(node, scope),
 			),
 		),
@@ -5167,12 +5167,12 @@ function enrichChoiceDeclarationStatement(
 	}
 
 	// A generic Choice is a Generic Alias over the Union of its Cases.
-	let bodyUnion = type.type === "GenericAlias" ? type.aliasedType : type
+	let bodyUnion = type.kind === "GenericAlias" ? type.aliasedType : type
 	let caseTypes =
-		bodyUnion.type === "Union"
+		bodyUnion.kind === "Union"
 			? bodyUnion.types.filter(
 					(member): member is common.CaseType =>
-						member.type === "Case",
+						member.kind === "Case",
 				)
 			: []
 	let isUnitChoice =
@@ -5192,7 +5192,7 @@ function enrichChoiceDeclarationStatement(
 			let caseType = caseTypes.find(
 				(candidate) => candidate.name === choiceCase.name.content,
 			) ?? {
-				type: "Case" as const,
+				kind: "Case" as const,
 				choice: choiceIdentity(modulePathOf(scope), node.name.content),
 				name: choiceCase.name.content,
 				members: {},
@@ -5237,7 +5237,7 @@ function enrichCasePayloadDefault(
 	}
 
 	let payloadType: common.RecordType = {
-		type: "Record",
+		kind: "Record",
 		members: caseType.members,
 	}
 	let value = enrichExpression(choiceCase.defaultValue, scope, payloadType)
@@ -5252,7 +5252,7 @@ function enrichCasePayloadDefault(
 	// refused here, and `payloadDefault` is present after this check.
 	if (
 		value.nodeType !== "RecordValue" ||
-		value.type.type !== "Record" ||
+		value.type.kind !== "Record" ||
 		caseType.payloadDefault === undefined
 	) {
 		reportCaseDefaultNotARecordLiteral(value, caseType)
@@ -5932,7 +5932,7 @@ export function enrichOverloadedFunctionStatement(
 ): Array<common.typed.FunctionStatementNode> {
 	let overloadedType =
 		hoistedType !== undefined &&
-		hoistedType.type === "OverloadedStaticMethod"
+		hoistedType.kind === "OverloadedStaticMethod"
 			? hoistedType
 			: resolveOverloadedFunctionStatementType(node, scope)
 
@@ -5946,7 +5946,7 @@ export function enrichOverloadedFunctionStatement(
 		// The hoisted `overloads[index]` as a Function Type, which call sites
 		// resolve against.
 		let type: common.FunctionType = {
-			type: "Function",
+			kind: "Function",
 			...overloadedType.overloads[index]!,
 		}
 
@@ -6178,7 +6178,7 @@ function expectedListItemType(
 	}
 
 	let itemTypes = unionArmsOf(expectedType).flatMap((member) =>
-		member.type === "List" ? [member.itemType] : [],
+		member.kind === "List" ? [member.itemType] : [],
 	)
 
 	return itemTypes.length === 0 ? null : buildUnion(itemTypes)
@@ -6194,7 +6194,7 @@ export function expectedRecordMembers(
 	}
 
 	let records = unionArmsOf(expectedType).flatMap((member) =>
-		member.type === "Record" ? [member] : [],
+		member.kind === "Record" ? [member] : [],
 	)
 
 	if (records.length === 0) {
@@ -6243,7 +6243,7 @@ function enrichNativeShim(
 
 	// `signaturesOf` already drops the receiver Parameter. An Overload block's
 	// entry is its numbered slot; any other Method has one entry.
-	let resolved = signaturesOf(methodType ?? { type: "Error" })?.[
+	let resolved = signaturesOf(methodType ?? { kind: "Error" })?.[
 		overloadIndex ?? 0
 	]
 
@@ -6322,7 +6322,7 @@ function enrichMethods(
 			nodeType: "Identifier",
 			content: memberKey,
 			position: memberValue.name.position,
-			type: methodTypes[memberKey] ?? { type: "Unknown" },
+			type: methodTypes[memberKey] ?? { kind: "Unknown" },
 		}
 
 		let injected = injectedGenerics.get(memberKey) ?? []
@@ -6531,7 +6531,7 @@ function enrichParameter(
 	let type =
 		contextualParameter?.type ??
 		(node.type === null
-			? { type: "Error" as const }
+			? { kind: "Error" as const }
 			: resolveType(node.type, scope))
 
 	let defaultValue = enrichParameterDefault(node, type, scope, barrier)
@@ -6626,8 +6626,8 @@ function enrichParameterDefault(
 	// written members carry their own evidence for a refinement.
 	if (
 		!undeclared &&
-		type.type === "Record" &&
-		valueType.type === "Record" &&
+		type.kind === "Record" &&
+		valueType.kind === "Record" &&
 		node.defaultValue.nodeType === "RecordValue" &&
 		isPartialOf(type, admittedPartialType(type, valueType, value))
 	) {

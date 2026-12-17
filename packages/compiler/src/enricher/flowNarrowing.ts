@@ -367,7 +367,7 @@ export function narrowingsFor(
 		// Evidence the binding's Type already carries counts, closed over what
 		// all the leaves imply together.
 		let keys = impliedConjunctKeys(
-			proven.receiverType.type === "Refinement"
+			proven.receiverType.kind === "Refinement"
 				? [...proven.conjuncts, ...provenConjuncts(proven.receiverType)]
 				: proven.conjuncts,
 			proven.receiverType,
@@ -472,11 +472,11 @@ function refinementCandidatesInScope(
 
 			let type = current.types[name]!
 
-			if (type.type === "Refinement") {
+			if (type.kind === "Refinement") {
 				concrete.push(type)
 			} else if (
-				type.type === "GenericAlias" &&
-				type.aliasedType.type === "Refinement"
+				type.kind === "GenericAlias" &&
+				type.aliasedType.kind === "Refinement"
 			) {
 				generic.push(type)
 			}
@@ -518,7 +518,7 @@ function instantiatedRefinementFor(
 ): common.RefinementType | null {
 	let refinement = alias.aliasedType
 
-	if (refinement.type !== "Refinement") {
+	if (refinement.kind !== "Refinement") {
 		return null
 	}
 
@@ -574,14 +574,14 @@ function instantiatedRefinementFor(
 	// An unchanged substitution is the declared object, whose base names the
 	// Alias' own Parameters. The stamp goes through
 	// `refinementWithTypeArguments`, like every refinement copy.
-	if (instantiated.type !== "Refinement" || instantiated === refinement) {
+	if (instantiated.kind !== "Refinement" || instantiated === refinement) {
 		return null
 	}
 
 	let stamped = refinementWithTypeArguments(
 		instantiated,
 		alias.generics.map(
-			(generic) => bindings.get(generic.name) ?? { type: "Error" },
+			(generic) => bindings.get(generic.name) ?? { kind: "Error" },
 		),
 	)
 
@@ -610,7 +610,7 @@ let instantiatedRefinementMemos = new WeakMap<
 // Whether `describeType` tells this Type apart from every other: scalars, and
 // Lists and Dictionaries of them.
 function spellingIdentifies(type: common.Type): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Integer":
 		case "Rational":
 		case "String":
@@ -708,13 +708,13 @@ let refinedReceiverAnswers = new WeakMap<
 function writtenReceiverKey(base: common.typed.ExpressionNode): string | null {
 	switch (base.nodeType) {
 		case "IntegerValue":
-			return base.type.type === "Integer" ? `I${base.value}` : null
+			return base.type.kind === "Integer" ? `I${base.value}` : null
 		case "RationalValue":
-			return base.type.type === "Rational"
+			return base.type.kind === "Rational"
 				? `R${base.numerator}/${base.denominator}`
 				: null
 		case "StringValue":
-			return base.type.type === "String" ? `S${base.value}` : null
+			return base.type.kind === "String" ? `S${base.value}` : null
 		case "BooleanValue":
 			return `B${base.value}`
 		default:
@@ -780,13 +780,13 @@ function provenLiteralReceiverType(
 		admitted.flatMap(provenConjuncts),
 	)
 	let name = `${describeType(base.type)} where ${describePredicate({
-		type: "Refinement",
+		kind: "Refinement",
 		name: "",
 		base: base.type,
 		conjuncts,
 	})}`
 	let conjunction: common.RefinementType = {
-		type: "Refinement",
+		kind: "Refinement",
 		name,
 		base: base.type,
 		conjuncts,
@@ -874,7 +874,7 @@ function derivedCaseArgument(
 	return condition.namespace.name === derivedEquatableNamespaceName &&
 		value.nodeType === "CaseValue" &&
 		value.value === null &&
-		value.type.type === "Case"
+		value.type.kind === "Case"
 		? `#${value.caseName.content}`
 		: null
 }
@@ -961,7 +961,7 @@ export function refinedSelfType(
 export function namedValueConjunct(
 	literal: common.typed.ExpressionNode,
 ): common.PredicateConjunct | null {
-	if (literal.type.type !== "Integer" && literal.type.type !== "String") {
+	if (literal.type.kind !== "Integer" && literal.type.kind !== "String") {
 		return null
 	}
 
@@ -970,7 +970,7 @@ export function namedValueConjunct(
 	return argument === null
 		? null
 		: {
-				namespaceName: literal.type.type,
+				namespaceName: literal.type.kind,
 				methodName: "is",
 				args: [argument],
 				negated: false,

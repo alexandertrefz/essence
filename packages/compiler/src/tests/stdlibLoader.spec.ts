@@ -31,7 +31,7 @@ function load(...files: Array<[string, string]>): Stdlib {
 function namespaceNamed(stdlib: Stdlib, name: string): common.NamespaceType {
 	let namespace = stdlib.members[name]
 
-	if (namespace === undefined || namespace.type !== "Namespace") {
+	if (namespace === undefined || namespace.kind !== "Namespace") {
 		throw new Error(`'${name}' did not load as a Namespace`)
 	}
 
@@ -174,15 +174,15 @@ describe("Standard Library Loader", () => {
 			"ItemType",
 		])
 		expect(namespace.targetType).toEqual({
-			type: "List",
-			itemType: { type: "GenericUse", name: "ItemType" },
+			kind: "List",
+			itemType: { kind: "GenericUse", name: "ItemType" },
 		})
 
 		let firstItem = namespace.methods["firstItem"]!
 
-		expect(firstItem.type).toBe("SimpleMethod")
+		expect(firstItem.kind).toBe("SimpleMethod")
 
-		if (firstItem.type === "SimpleMethod") {
+		if (firstItem.kind === "SimpleMethod") {
 			// The receiver Parameter is injected as for a bodied Method, and the
 			// Namespace Generic the signature mentions is merged in.
 			expect(firstItem.parameterTypes).toHaveLength(1)
@@ -204,16 +204,16 @@ describe("Standard Library Loader", () => {
 
 		let wrap = namespace.methods["wrap"]!
 
-		expect(wrap.type).toBe("StaticMethod")
+		expect(wrap.kind).toBe("StaticMethod")
 
-		if (wrap.type === "StaticMethod") {
+		if (wrap.kind === "StaticMethod") {
 			expect(wrap.parameterTypes).toHaveLength(1)
 			expect(wrap.generics.map((generic) => generic.name)).toEqual([
 				"Item",
 			])
 		}
 
-		expect(namespace.properties["emptyCount"]).toEqual({ type: "Integer" })
+		expect(namespace.properties["emptyCount"]).toEqual({ kind: "Integer" })
 
 		expect(stdlib.nativeBindings["Boxes"]).toEqual({
 			methods: { firstItem: [true], wrap: [true] },
@@ -247,14 +247,14 @@ describe("Standard Library Loader", () => {
 
 		let combine = namespaceNamed(stdlib, "Mixed").methods["combine"]!
 
-		expect(combine.type).toBe("OverloadedMethod")
+		expect(combine.kind).toBe("OverloadedMethod")
 
-		if (combine.type === "OverloadedMethod") {
+		if (combine.kind === "OverloadedMethod") {
 			expect(combine.overloads).toHaveLength(2)
 			expect(combine.overloads[0]!.returnType).toEqual({
-				type: "Integer",
+				kind: "Integer",
 			})
-			expect(combine.overloads[1]!.returnType).toEqual({ type: "String" })
+			expect(combine.overloads[1]!.returnType).toEqual({ kind: "String" })
 		}
 
 		expect(stdlib.nativeBindings["Mixed"]!.methods["combine"]).toEqual([
@@ -271,7 +271,7 @@ describe("Standard Library Loader", () => {
 		if (typedCombine.nodeType === "OverloadedMethod") {
 			expect(typedCombine.methods).toHaveLength(1)
 			expect(typedCombine.methods[0]!.type.returnType).toEqual({
-				type: "String",
+				kind: "String",
 			})
 		}
 	})
@@ -376,7 +376,7 @@ describe("Standard Library Loader", () => {
 		])
 
 		expect(namespaceNamed(stdlib, "Constants").properties["PI"]).toEqual({
-			type: "Transcendental",
+			kind: "Transcendental",
 		})
 		expect(stdlib.nativeBindings["Constants"]!.properties["PI"]).toBe(true)
 	})
@@ -519,7 +519,7 @@ describe("Standard Library Loader", () => {
 			}`,
 		])
 
-		expect(namespaceNamed(stdlib, "Doubler").methods["double"]?.type).toBe(
+		expect(namespaceNamed(stdlib, "Doubler").methods["double"]?.kind).toBe(
 			"SimpleMethod",
 		)
 		expect(stdlib.nativeBindings["Doubler"]!.methods["double"]).toEqual([
@@ -574,9 +574,9 @@ describe("Standard Library Loader", () => {
 		let namespace = namespaceNamed(stdlib, "Boxes")
 		let compare = namespace.methods["compare"]!
 
-		expect(compare.type).toBe("SimpleMethod")
+		expect(compare.kind).toBe("SimpleMethod")
 
-		if (compare.type === "SimpleMethod") {
+		if (compare.kind === "SimpleMethod") {
 			expect(compare.generics).toEqual([
 				{
 					name: "Item",
@@ -617,9 +617,9 @@ describe("Standard Library Loader", () => {
 
 		let alias = stdlib.types["NonZero"]
 
-		expect(alias?.type).toBe("Refinement")
+		expect(alias?.kind).toBe("Refinement")
 
-		if (alias?.type !== "Refinement") {
+		if (alias?.kind !== "Refinement") {
 			throw new Error("'NonZero' did not load as a refinement")
 		}
 
@@ -637,9 +637,9 @@ describe("Standard Library Loader", () => {
 
 		let halve = namespaceNamed(stdlib, "Integer").methods["halve"]
 
-		expect(halve?.type).toBe("SimpleMethod")
+		expect(halve?.kind).toBe("SimpleMethod")
 
-		if (halve?.type !== "SimpleMethod") {
+		if (halve?.kind !== "SimpleMethod") {
 			throw new Error("'halve' did not load as a simple Method")
 		}
 
@@ -669,11 +669,11 @@ describe("Standard Library Loader", () => {
 
 		let alias = stdlib.types["NonEmptyList"]
 
-		expect(alias?.type).toBe("GenericAlias")
+		expect(alias?.kind).toBe("GenericAlias")
 
 		if (
-			alias?.type !== "GenericAlias" ||
-			alias.aliasedType.type !== "Refinement"
+			alias?.kind !== "GenericAlias" ||
+			alias.aliasedType.kind !== "Refinement"
 		) {
 			throw new Error(
 				"'NonEmptyList' did not load as a generic refinement",
@@ -683,8 +683,8 @@ describe("Standard Library Loader", () => {
 		let declared = alias.aliasedType
 
 		expect(declared.base).toEqual({
-			type: "List",
-			itemType: { type: "GenericUse", name: "Item" },
+			kind: "List",
+			itemType: { kind: "GenericUse", name: "Item" },
 		})
 		expect(declared.conjuncts).toEqual([
 			// This bodiless `hasItems` is a leaf of its own. The standard
@@ -701,23 +701,23 @@ describe("Standard Library Loader", () => {
 		let namespace = namespaceNamed(stdlib, "NonEmptyList")
 		let firstOf = namespace.methods["firstOf"]
 
-		expect(firstOf?.type).toBe("SimpleMethod")
+		expect(firstOf?.kind).toBe("SimpleMethod")
 
-		if (firstOf?.type !== "SimpleMethod") {
+		if (firstOf?.kind !== "SimpleMethod") {
 			throw new Error("'firstOf' did not load as a simple Method")
 		}
 
 		let instantiated = firstOf.parameterTypes[1]?.type
 
-		expect(instantiated?.type).toBe("Refinement")
+		expect(instantiated?.kind).toBe("Refinement")
 
-		if (instantiated?.type !== "Refinement") {
+		if (instantiated?.kind !== "Refinement") {
 			throw new Error("'firstOf' does not take a refinement")
 		}
 
 		expect(instantiated.base).toEqual({
-			type: "List",
-			itemType: { type: "Integer" },
+			kind: "List",
+			itemType: { kind: "Integer" },
 		})
 		expect(instantiated.conjuncts).toBe(declared.conjuncts)
 		expect(printType(instantiated)).toBe("NonEmptyList<Integer>")
@@ -726,9 +726,9 @@ describe("Standard Library Loader", () => {
 		// prints tersely rather than echo the header.
 		let target = namespace.targetType
 
-		expect(target?.type).toBe("Refinement")
+		expect(target?.kind).toBe("Refinement")
 
-		if (target?.type !== "Refinement") {
+		if (target?.kind !== "Refinement") {
 			throw new Error(
 				"'namespace NonEmptyList' does not target a refinement",
 			)
@@ -761,8 +761,8 @@ describe("Standard Library Loader", () => {
 		let alias = stdlib.types["NonEmptyList"]
 
 		if (
-			alias?.type !== "GenericAlias" ||
-			alias.aliasedType.type !== "Refinement"
+			alias?.kind !== "GenericAlias" ||
+			alias.aliasedType.kind !== "Refinement"
 		) {
 			throw new Error(
 				"'NonEmptyList' did not load as a generic refinement",
@@ -786,42 +786,42 @@ describe("Standard Library Loader", () => {
 		let namespace = namespaceNamed(stdlib, "List")
 		let append = namespace.methods["append"]
 
-		if (append?.type !== "SimpleMethod") {
+		if (append?.kind !== "SimpleMethod") {
 			throw new Error("'append' did not load as a simple Method")
 		}
 
 		let grown = append.returnType
 
-		expect(grown.type).toBe("Refinement")
+		expect(grown.kind).toBe("Refinement")
 
-		if (grown.type !== "Refinement") {
+		if (grown.kind !== "Refinement") {
 			throw new Error("'append' does not answer with a refinement")
 		}
 
 		expect(grown.base).toEqual({
-			type: "List",
-			itemType: { type: "GenericUse", name: "Item" },
+			kind: "List",
+			itemType: { kind: "GenericUse", name: "Item" },
 		})
 		expect(grown.conjuncts).toBe(declared.conjuncts)
 		expect(printType(grown)).toBe("NonEmptyList")
 
 		let firstOf = namespace.methods["firstOf"]
 
-		if (firstOf?.type !== "SimpleMethod") {
+		if (firstOf?.kind !== "SimpleMethod") {
 			throw new Error("'firstOf' did not load as a simple Method")
 		}
 
 		let numbers = firstOf.parameterTypes[1]?.type
 
-		expect(numbers?.type).toBe("Refinement")
+		expect(numbers?.kind).toBe("Refinement")
 
-		if (numbers?.type !== "Refinement") {
+		if (numbers?.kind !== "Refinement") {
 			throw new Error("'firstOf' does not take a refinement")
 		}
 
 		expect(numbers.base).toEqual({
-			type: "List",
-			itemType: { type: "Integer" },
+			kind: "List",
+			itemType: { kind: "Integer" },
 		})
 		expect(numbers.conjuncts).toBe(declared.conjuncts)
 		expect(printType(numbers)).toBe("NonEmptyList<Integer>")
@@ -1266,8 +1266,8 @@ describe("Standard Library Loader", () => {
 		])
 
 		expect(namespaceNamed(stdlib, "Constants").properties).toEqual({
-			BASE: { type: "Integer" },
-			ECHO: { type: "Integer" },
+			BASE: { kind: "Integer" },
+			ECHO: { kind: "Integer" },
 		})
 	})
 
@@ -1305,7 +1305,7 @@ describe("Standard Library Loader", () => {
 		)
 
 		expect(namespaceNamed(stdlib, "Constants").properties).toEqual({
-			ECHO: { type: "Integer" },
+			ECHO: { kind: "Integer" },
 		})
 	})
 
@@ -1400,9 +1400,9 @@ declarations {
 
 		let identity = stdlib.members["identity"]!
 
-		expect(identity.type).toBe("Function")
+		expect(identity.kind).toBe("Function")
 
-		if (identity.type === "Function") {
+		if (identity.kind === "Function") {
 			expect(identity.documentation?.description).toBe(
 				"Answers with the value it was given.",
 			)
@@ -1507,8 +1507,8 @@ declarations {
 		for (let namespace of stdlib.libraryNamespaces) {
 			for (let method of Object.values(namespace.methods)) {
 				entries +=
-					method.type === "OverloadedMethod" ||
-					method.type === "OverloadedStaticMethod"
+					method.kind === "OverloadedMethod" ||
+					method.kind === "OverloadedStaticMethod"
 						? method.overloads.length
 						: 1
 			}
@@ -1556,21 +1556,21 @@ declarations {
 
 		let choicesOf = (type: common.Type | undefined): Array<string> => {
 			let body =
-				type?.type === "GenericAlias"
+				type?.kind === "GenericAlias"
 					? type.aliasedType
 					: (type ?? null)
 
-			if (body?.type === "Union") {
+			if (body?.kind === "Union") {
 				return [
 					...new Set(
 						body.types
-							.filter((member) => member.type === "Case")
+							.filter((member) => member.kind === "Case")
 							.map((member) => member.choice),
 					),
 				]
 			}
 
-			return body?.type === "Case" ? [body.choice] : []
+			return body?.kind === "Case" ? [body.choice] : []
 		}
 
 		for (let name of [
@@ -1635,7 +1635,7 @@ declarations {
 		for (let table of [stdlib.members, stdlib.types, stdlib.protocols]) {
 			expect(
 				Object.entries(table)
-					.filter(([, type]) => type.type === "Error")
+					.filter(([, type]) => type.kind === "Error")
 					.map(([name]) => name),
 			).toEqual([])
 		}
@@ -1647,9 +1647,9 @@ declarations {
 		let stdlib = loadStdlib()
 		let compare = stdlib.protocols["Comparable"]!.methods["compare"]!
 
-		expect(compare.type).toBe("SimpleMethod")
+		expect(compare.kind).toBe("SimpleMethod")
 
-		if (compare.type === "SimpleMethod") {
+		if (compare.kind === "SimpleMethod") {
 			// The very object `Ordering.es` declared, not a structural twin.
 			expect(compare.returnType).toBe(stdlib.types["Ordering"]!)
 		}
@@ -1783,15 +1783,15 @@ declarations {
 
 			let combine = stdlib.members["combine"]!
 
-			expect(combine.type).toBe("OverloadedStaticMethod")
+			expect(combine.kind).toBe("OverloadedStaticMethod")
 
-			if (combine.type === "OverloadedStaticMethod") {
+			if (combine.kind === "OverloadedStaticMethod") {
 				expect(combine.overloads).toHaveLength(2)
 				expect(combine.overloads[0]!.returnType).toEqual({
-					type: "Integer",
+					kind: "Integer",
 				})
 				expect(combine.overloads[1]!.returnType).toEqual({
-					type: "String",
+					kind: "String",
 				})
 			}
 
@@ -1891,11 +1891,11 @@ declarations {
 				expect(node?.nodeType).toBe("FunctionStatement")
 
 				if (node?.nodeType === "FunctionStatement") {
-					expect(node.type.type).toBe("Function")
+					expect(node.type.kind).toBe("Function")
 
-					if (node.type.type === "Function") {
+					if (node.type.kind === "Function") {
 						expect(node.type.returnType).toEqual({
-							type: "String",
+							kind: "String",
 						})
 					}
 				}
@@ -1992,9 +1992,9 @@ declarations {
 
 			let combine = stdlib.members["combine"]!
 
-			expect(combine.type).toBe("OverloadedStaticMethod")
+			expect(combine.kind).toBe("OverloadedStaticMethod")
 
-			if (combine.type === "OverloadedStaticMethod") {
+			if (combine.kind === "OverloadedStaticMethod") {
 				expect(combine.documentation?.description).toBe(
 					"Combines two values.",
 				)
@@ -2038,7 +2038,7 @@ declarations {
 			methodName: string,
 			entry: common.BaseFunction,
 		): void {
-			if (entry.returnType.type !== "Boolean") {
+			if (entry.returnType.kind !== "Boolean") {
 				return
 			}
 
@@ -2066,14 +2066,14 @@ declarations {
 		}
 
 		for (let [name, member] of Object.entries(stdlib.members)) {
-			if (member.type !== "Namespace") {
+			if (member.kind !== "Namespace") {
 				continue
 			}
 
 			for (let [methodName, method] of Object.entries(member.methods)) {
-				if (method.type === "SimpleMethod") {
+				if (method.kind === "SimpleMethod") {
 					readingOf(name, methodName, method)
-				} else if (method.type === "OverloadedMethod") {
+				} else if (method.kind === "OverloadedMethod") {
 					for (let entry of method.overloads) {
 						readingOf(name, methodName, entry)
 					}
@@ -2093,7 +2093,7 @@ declarations {
 					continue
 				}
 
-				if (method.type === "SimpleMethod") {
+				if (method.kind === "SimpleMethod") {
 					readingOf(`protocol ${name}`, methodName, method)
 				}
 			}

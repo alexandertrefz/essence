@@ -26,7 +26,7 @@ export function isOneShapeMatch(
 ): boolean {
 	let erased = eraseRefinements(valueType)
 	let namesValues =
-		(erased.type === "Integer" || erased.type === "String") &&
+		(erased.kind === "Integer" || erased.kind === "String") &&
 		node.handlers.some(({ matcher }) =>
 			(matcher.nodeType === "OrMatcher"
 				? matcher.alternatives
@@ -35,7 +35,7 @@ export function isOneShapeMatch(
 		)
 
 	return (
-		valueType.type !== "Union" &&
+		valueType.kind !== "Union" &&
 		!namesValues &&
 		!node.handlers.some((handler) => checksValueBelow(handler.matcher))
 	)
@@ -67,8 +67,8 @@ export function isUnknownMember(
 			: member.type === null
 	let unknown =
 		bare &&
-		carried.type === "Unknown" &&
-		valueType.type !== "Unknown" &&
+		carried.kind === "Unknown" &&
+		valueType.kind !== "Unknown" &&
 		!typeContainsError(valueType)
 
 	if (unknown && !oneShape) {
@@ -90,17 +90,17 @@ function reportUnknownPatternMember(
 	// instead, so no Type is offered there.
 	let shorthand =
 		path.length === 0 &&
-		valueType.type === "Case" &&
+		valueType.kind === "Case" &&
 		Object.keys(valueType.members).length === 1
 	let testable =
 		!shorthand &&
 		armsOf(valueType).some(
-			(arm) => arm.type === "Record" || arm.type === "Case",
+			(arm) => arm.kind === "Record" || arm.kind === "Case",
 		)
 	let memberNames = [
 		...new Set(
 			armsOf(valueType).flatMap((arm) =>
-				arm.type === "Record" || arm.type === "Case"
+				arm.kind === "Record" || arm.kind === "Case"
 					? Object.keys(arm.members)
 					: [],
 			),
@@ -139,7 +139,7 @@ function reportUnknownPatternMember(
 
 // A distinct Record's arm is its Record, whose members a Pattern names.
 function armsOf(type: common.Type): Array<common.Type> {
-	return (type.type === "Union" ? flattenUnionMembers(type) : [type]).map(
+	return (type.kind === "Union" ? flattenUnionMembers(type) : [type]).map(
 		memberView,
 	)
 }
@@ -191,13 +191,13 @@ export function misspellsPayloadMember(
 // such arm.
 function memberNamesOf(type: common.Type): Array<string> | null {
 	let arms = armsOf(type).filter(
-		(arm) => arm.type === "Record" || arm.type === "Case",
+		(arm) => arm.kind === "Record" || arm.kind === "Case",
 	)
 
 	return arms.length === 0
 		? null
 		: arms.flatMap((arm) =>
-				arm.type === "Record" || arm.type === "Case"
+				arm.kind === "Record" || arm.kind === "Case"
 					? Object.keys(arm.members)
 					: [],
 			)
@@ -206,7 +206,7 @@ function memberNamesOf(type: common.Type): Array<string> | null {
 function carries(type: common.Type, name: string): boolean {
 	return armsOf(type).some(
 		(arm) =>
-			(arm.type === "Record" || arm.type === "Case") &&
+			(arm.kind === "Record" || arm.kind === "Case") &&
 			Object.hasOwn(arm.members, name),
 	)
 }
@@ -239,6 +239,6 @@ export function unresolvedCaseBindings(binder: parser.CaseBinderNode): Array<{
 		member: binding.member,
 		path: binding.path,
 		stepPositions: binding.steps.map((step) => step.name.position),
-		type: { type: "Error" },
+		type: { kind: "Error" },
 	}))
 }

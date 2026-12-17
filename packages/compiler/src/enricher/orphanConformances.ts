@@ -117,7 +117,7 @@ function reportOrphan(
 			`Wrap ${shown} in a Record or Choice of this Module, or drop 'is ${written}' and keep its Methods as plain Methods.`,
 		],
 		// An alias of a Union with a foreign member is no more this Module's.
-	}[form === "shape" && target.type === "Union" ? "name" : form]
+	}[form === "shape" && target.kind === "Union" ? "name" : form]
 	// No Module of the reader's may declare it, so only the remedy is a Help.
 	let library =
 		home.kind !== "module" && protocolModulePath(protocolIdentity) === null
@@ -181,7 +181,7 @@ function libraryOnlyNote(
 		return `${only}, since it declares both.`
 	}
 
-	return type.type === "Union"
+	return type.kind === "Union"
 		? `${only}, since it declares the Protocol and ${shown} holds a member this Module does not declare.`
 		: `${only}, since it declares the Protocol and no Module declares ${shown}.`
 }
@@ -312,7 +312,7 @@ export function conformanceElsewhere(
 	// Only a shape or a Function Type is this Module's under an alias of it.
 	let fallback =
 		home.kind === "nowhere" &&
-		(culprit.type === "Record" || culprit.type === "Function")
+		(culprit.kind === "Record" || culprit.kind === "Function")
 			? aliasHelp(culprit)
 			: `Wrap ${shown} in a Record or Choice of this Module, and make that conform.`
 
@@ -347,7 +347,7 @@ function aliasNaming(
 	culprit: common.Type,
 	scope: enricher.Scope,
 ): string | null {
-	if (culprit.type !== "Function" && culprit.type !== "Record") {
+	if (culprit.kind !== "Function" && culprit.kind !== "Record") {
 		return null
 	}
 
@@ -358,7 +358,7 @@ function aliasNaming(
 	) {
 		for (let [name, type] of Object.entries(current.types)) {
 			if (
-				type.type === culprit.type &&
+				type.kind === culprit.kind &&
 				matchesType(type, culprit) &&
 				matchesType(culprit, type) &&
 				homeOfName(name, scope, new Set())?.kind === "here"
@@ -487,7 +487,7 @@ function homeOfName(
 
 		let type = current.types[name]
 
-		if (type.type === "Error" || type.type === "Unknown") {
+		if (type.kind === "Error" || type.kind === "Unknown") {
 			return null
 		}
 
@@ -525,14 +525,14 @@ function declaredHome(
 	scope: enricher.Scope,
 	seen: Set<string>,
 ): TypeHome | null {
-	if (type.type === "GenericAlias") {
+	if (type.kind === "GenericAlias") {
 		let body = type.aliasedType
 
-		if (body.type === "Function") {
+		if (body.kind === "Function") {
 			return here
 		}
 
-		return (body.type === "Record" || body.type === "Union") &&
+		return (body.kind === "Record" || body.kind === "Union") &&
 			body.name === undefined &&
 			body.alias === undefined
 			? shapeHome(body, scope, seen)
@@ -540,7 +540,7 @@ function declaredHome(
 	}
 
 	if (
-		(type.type === "Record" || type.type === "Union") &&
+		(type.kind === "Record" || type.kind === "Union") &&
 		(type.alias?.name ?? type.name) === name
 	) {
 		return shapeHome(type, scope, seen)
@@ -548,8 +548,8 @@ function declaredHome(
 
 	// A Function Type carries no name, so an alias of one is taken to write it.
 	if (
-		(type.type === "Refinement" && type.name === name) ||
-		type.type === "Function"
+		(type.kind === "Refinement" && type.name === name) ||
+		type.kind === "Function"
 	) {
 		return here
 	}
@@ -564,11 +564,11 @@ function shapeHome(
 	scope: enricher.Scope,
 	seen: Set<string>,
 ): TypeHome | null {
-	return type.type === "Record"
+	return type.kind === "Record"
 		? here
 		: unionHome(
 				type.types.map((member) =>
-					(member.type === "Record" || member.type === "Union") &&
+					(member.kind === "Record" || member.kind === "Union") &&
 					member.name === undefined &&
 					member.alias === undefined
 						? shapeHome(member, scope, seen)
@@ -588,7 +588,7 @@ function resolvedHome(
 		return choiceHome(identity, scope)
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Error":
 		case "Unknown":
 			return null
@@ -600,7 +600,7 @@ function resolvedHome(
 				return homeOfName(name, scope, seen) ?? elsewhere
 			}
 
-			return type.type === "Record"
+			return type.kind === "Record"
 				? nowhere
 				: unionHome(
 						flattenUnionMembers(type).map((member) =>

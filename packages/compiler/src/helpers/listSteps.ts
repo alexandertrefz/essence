@@ -51,18 +51,18 @@ export function listStepType(
 		return null
 	}
 
-	return step.kind === "item" ? items : { type: "List", itemType: items }
+	return step.kind === "item" ? items : { kind: "List", itemType: items }
 }
 
 // The item Type of a List, through refinements. Null for any other Type.
 export function listItemType(type: common.Type): common.Type | null {
 	let erased = type
 
-	while (erased.type === "Refinement") {
+	while (erased.kind === "Refinement") {
 		erased = erased.base
 	}
 
-	return erased.type === "List" ? erased.itemType : null
+	return erased.kind === "List" ? erased.itemType : null
 }
 
 // Each item of a List Pattern with the step that reads it. The items before

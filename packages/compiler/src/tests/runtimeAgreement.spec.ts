@@ -31,11 +31,11 @@ import { acceptsAllAtRuntime, overlapsAtRuntime } from "../validator/index"
 // edges reason about declared members only.
 type Sample = { name: string; type: common.Type; values: Array<AnyType> }
 
-const integerType: common.Type = { type: "Integer" }
-const stringType: common.Type = { type: "String" }
-const integerListType: common.Type = { type: "List", itemType: integerType }
+const integerType: common.Type = { kind: "Integer" }
+const stringType: common.Type = { kind: "String" }
+const integerListType: common.Type = { kind: "List", itemType: integerType }
 const callbackType: common.Type = {
-	type: "Function",
+	kind: "Function",
 	parameterTypes: [{ name: null, type: integerType }],
 	generics: [],
 	returnType: integerType,
@@ -56,7 +56,7 @@ const stdlibTypes = loadStdlib().types
 function optionalOf(itemType: common.Type): common.Type {
 	let optional = stdlibTypes.Optional
 
-	if (optional.type !== "GenericAlias") {
+	if (optional.kind !== "GenericAlias") {
 		throw new Error("`Optional` is no longer a generic Type Alias")
 	}
 
@@ -69,7 +69,7 @@ function optionalOf(itemType: common.Type): common.Type {
 let samples: Array<Sample> = [
 	{
 		name: "Boolean",
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 		values: [createBoolean(true), createBoolean(false)],
 	},
 	{
@@ -84,12 +84,12 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "Rational",
-		type: { type: "Rational" },
+		type: { kind: "Rational" },
 		values: [createRational(1n, 2n)],
 	},
 	{
 		name: "Algebraic",
-		type: { type: "Algebraic" },
+		type: { kind: "Algebraic" },
 		// √2. `createAlgebraic` answers a Rational for a radicand that
 		// collapses, which the sampling spec would catch.
 		values: [
@@ -102,7 +102,7 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "Transcendental",
-		type: { type: "Transcendental" },
+		type: { kind: "Transcendental" },
 		// π, as the single-term span `0 + 1·π`.
 		values: [
 			createTranscendental({ numerator: 0n, denominator: 1n }, [
@@ -117,19 +117,19 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "{ x: Integer }",
-		type: { type: "Record", members: { x: integerType } },
+		type: { kind: "Record", members: { x: integerType } },
 		values: [createRecord({ x: createInteger(1n) })],
 	},
 	{
 		name: "{ x: Integer, y: String }",
-		type: { type: "Record", members: { x: integerType, y: stringType } },
+		type: { kind: "Record", members: { x: integerType, y: stringType } },
 		values: [
 			createRecord({ x: createInteger(1n), y: createString("here") }),
 		],
 	},
 	{
 		name: "{ items: List<Integer> }",
-		type: { type: "Record", members: { items: integerListType } },
+		type: { kind: "Record", members: { items: integerListType } },
 		values: [
 			createRecord({ items: createList([]) }),
 			createRecord({ items: createList([createInteger(1n)]) }),
@@ -137,12 +137,12 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "{}",
-		type: { type: "Record", members: {} },
+		type: { kind: "Record", members: {} },
 		values: [createRecord({})],
 	},
 	{
 		name: "{ handler: (_ Integer) -> Integer }",
-		type: { type: "Record", members: { handler: callbackType } },
+		type: { kind: "Record", members: { handler: callbackType } },
 		values: [createRecord({ handler: callback() })],
 	},
 	{
@@ -160,26 +160,26 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "List<String>",
-		type: { type: "List", itemType: stringType },
+		type: { kind: "List", itemType: stringType },
 		values: [createList([]), createList([createString("here")])],
 	},
 	{
 		name: "List<List<Integer>>",
-		type: { type: "List", itemType: integerListType },
+		type: { kind: "List", itemType: integerListType },
 		values: [createList([]), createList([createList([createInteger(1n)])])],
 	},
 	{
 		name: "List",
 		type: {
-			type: "GenericList",
-			generics: [{ name: "ItemType", defaultType: { type: "Unknown" } }],
+			kind: "GenericList",
+			generics: [{ name: "ItemType", defaultType: { kind: "Unknown" } }],
 		},
 		values: [createList([]), createList([createString("here")])],
 	},
 	{
 		name: "Box#Full<Integer>",
 		type: {
-			type: "Case",
+			kind: "Case",
 			choice: "Box",
 			name: "Full",
 			members: { value: integerType },
@@ -189,7 +189,7 @@ let samples: Array<Sample> = [
 	{
 		name: "Box#Full<String>",
 		type: {
-			type: "Case",
+			kind: "Case",
 			choice: "Box",
 			name: "Full",
 			members: { value: stringType },
@@ -199,7 +199,7 @@ let samples: Array<Sample> = [
 	{
 		name: "Box#Full<List<Integer>>",
 		type: {
-			type: "Case",
+			kind: "Case",
 			choice: "Box",
 			name: "Full",
 			members: { value: integerListType },
@@ -211,7 +211,7 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "Box#Empty",
-		type: { type: "Case", choice: "Box", name: "Empty", members: {} },
+		type: { kind: "Case", choice: "Box", name: "Empty", members: {} },
 		values: [caseValue("Box#Empty")],
 	},
 	{
@@ -225,12 +225,12 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "Ordering#Less",
-		type: { type: "Case", choice: "Ordering", name: "Less", members: {} },
+		type: { kind: "Case", choice: "Ordering", name: "Less", members: {} },
 		values: [less as unknown as AnyType],
 	},
 	{
 		name: "Integer | String",
-		type: { type: "Union", types: [integerType, stringType] },
+		type: { kind: "Union", types: [integerType, stringType] },
 		values: [createInteger(1n), createString("here")],
 	},
 	// `Optional` is a Choice, so the edges agree about a Union of two Cases
@@ -256,10 +256,10 @@ let samples: Array<Sample> = [
 	// value, and `overlapsAtRuntime` does not count it as an overlap.
 	{
 		name: "ItemType",
-		type: { type: "GenericUse", name: "ItemType" },
+		type: { kind: "GenericUse", name: "ItemType" },
 		values: [],
 	},
-	{ name: "Unknown", type: { type: "Unknown" }, values: [] },
+	{ name: "Unknown", type: { kind: "Unknown" }, values: [] },
 ]
 
 describe("Runtime Agreement", () => {
@@ -339,7 +339,7 @@ describe("Runtime Agreement", () => {
 	// An empty List is a value of every List Type, so `case List<String>`
 	// before `case List<Integer>` takes an empty `List<Integer>`.
 	it("should leave the empty List between the two edges", () => {
-		let strings: common.Type = { type: "List", itemType: stringType }
+		let strings: common.Type = { kind: "List", itemType: stringType }
 
 		expect(acceptsAllAtRuntime(strings, integerListType)).toBe(false)
 		expect(overlapsAtRuntime(strings, integerListType)).toBe(true)
@@ -355,7 +355,7 @@ describe("Runtime Agreement", () => {
 	describe("A checked refinement", () => {
 		function refined(base: common.Type): common.Type {
 			return {
-				type: "Refinement",
+				kind: "Refinement",
 				name: "Proven",
 				base,
 				conjuncts: [
@@ -418,7 +418,7 @@ describe("Runtime Agreement", () => {
 		// `List<Integer>` to both.
 		it("should answer the same for one buried in a List", () => {
 			let refinedItems: common.Type = {
-				type: "List",
+				kind: "List",
 				itemType: refined(integerType),
 			}
 
@@ -430,7 +430,7 @@ describe("Runtime Agreement", () => {
 			)
 			expect(
 				acceptsAllAtRuntime(refinedItems, {
-					type: "List",
+					kind: "List",
 					itemType: stringType,
 				}),
 			).toBe(false)

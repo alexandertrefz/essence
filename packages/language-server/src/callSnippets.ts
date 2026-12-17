@@ -51,7 +51,7 @@ export function qualifiedCallSnippetsFor(
 	name: string,
 	type: common.Type,
 ): Array<CallSnippet> | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod":

@@ -1027,7 +1027,7 @@ function carriedInteger(
 	callbacks: Array<common.typedSimple.InlineLoopCallback>,
 ): CarriedState | null {
 	return callbacks.every(
-		(callback) => callback.parameters[parameter]?.type.type === "Integer",
+		(callback) => callback.parameters[parameter]?.type.kind === "Integer",
 	)
 		? { name, answer, parameter, bodies: [] }
 		: null

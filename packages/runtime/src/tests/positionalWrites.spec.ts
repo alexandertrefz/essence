@@ -115,11 +115,11 @@ const holdingWitness = (visit: (item: IntegerType) => void) => ({
 })
 
 const integerList: common.Type = {
-	type: "List",
-	itemType: { type: "Integer" },
+	kind: "List",
+	itemType: { kind: "Integer" },
 }
 
-const stringList: common.Type = { type: "List", itemType: { type: "String" } }
+const stringList: common.Type = { kind: "List", itemType: { kind: "String" } }
 
 // Reads a box's items without `materialise`, which would demote an upgraded
 // box.

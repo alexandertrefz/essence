@@ -69,7 +69,7 @@ function testExpression(
 			tag: test.check.tag,
 			negated: false,
 			optional: test.check.optional,
-			type: { type: "Boolean" },
+			type: { kind: "Boolean" },
 		}
 	}
 
@@ -81,9 +81,9 @@ function testExpression(
 			nodeType: "Intrinsic",
 			kind: "type-descriptor",
 			descriptor: test.check.matcher,
-			type: { type: "Unknown" },
+			type: { kind: "Unknown" },
 		},
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}
 }
 
@@ -99,7 +99,7 @@ function conjunctionOf(
 		operator: "and",
 		operand: left,
 		other: right,
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}))
 
 	return position === undefined ? test : { ...test, position }

@@ -105,11 +105,11 @@ export function choiceCaseNames(type: common.Type): Array<string> | null {
 // A Choice, or a Case of one, as its Cases. Null for anything else, a Union
 // mixing two Choices among it.
 function choiceCasesOf(type: common.Type): Array<common.CaseType> | null {
-	if (type.type === "Case") {
+	if (type.kind === "Case") {
 		return [type]
 	}
 
-	if (type.type !== "Union") {
+	if (type.kind !== "Union") {
 		return null
 	}
 
@@ -117,7 +117,7 @@ function choiceCasesOf(type: common.Type): Array<common.CaseType> | null {
 
 	for (let member of type.types) {
 		if (
-			member.type !== "Case" ||
+			member.kind !== "Case" ||
 			(cases.length > 0 && member.choice !== cases[0]!.choice)
 		) {
 			return null

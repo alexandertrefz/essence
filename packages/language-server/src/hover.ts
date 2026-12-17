@@ -407,7 +407,7 @@ function visitModuleSections(
 
 			// A Namespace reads back as its declaration head, since its bare name would
 			// repeat the word under the cursor.
-			if (type.type === "Namespace") {
+			if (type.kind === "Namespace") {
 				if (wins(state, identifier.position)) {
 					state.best = {
 						position: identifier.position,
@@ -559,7 +559,7 @@ function visitNode(node: TypedNode, state: State): void {
 		case "RequireStatement":
 			if (
 				node.matcher !== null &&
-				node.matcher.matcher.type === "Case" &&
+				node.matcher.matcher.kind === "Case" &&
 				wins(state, node.matcher.matcherPosition)
 			) {
 				state.best = {
@@ -643,7 +643,7 @@ function visitCaseMatchers(node: common.typed.MatchNode, state: State) {
 	for (let handler of node.handlers) {
 		for (let test of handler.alternatives ?? [handler]) {
 			if (
-				test.matcher.type === "Case" &&
+				test.matcher.kind === "Case" &&
 				wins(state, test.matcherPosition)
 			) {
 				state.best = {
@@ -953,7 +953,7 @@ function visitChoice(
 	// A generic Choice reads back with its Type Parameters, `choice Step<State,
 	// Answer>`, and its payloads in terms of them.
 	let generics =
-		node.type.type === "GenericAlias" && node.type.generics.length > 0
+		node.type.kind === "GenericAlias" && node.type.generics.length > 0
 			? `<${node.type.generics.map(printGenericDeclaration).join(", ")}>`
 			: ""
 
@@ -1145,7 +1145,7 @@ function visitCaseValue(node: common.typed.CaseValueNode, state: State) {
 		(child, state, field) => {
 			if (field !== "caseName" || child.nodeType !== "Identifier") {
 				visitNode(child, state)
-			} else if (node.type.type !== "Case") {
+			} else if (node.type.kind !== "Case") {
 				visitIdentifier(child, state)
 			} else if (wins(state, child.position)) {
 				state.best = {
@@ -1162,13 +1162,13 @@ function visitCaseValue(node: common.typed.CaseValueNode, state: State) {
 // What a refined Type Alias refines, or null. A generic one wraps the
 // refinement, one level further in.
 function refinedAliasBase(type: common.Type): common.Type | null {
-	if (type.type === "Refinement") {
+	if (type.kind === "Refinement") {
 		return type.base
 	}
 
 	if (
-		type.type === "GenericAlias" &&
-		type.aliasedType.type === "Refinement"
+		type.kind === "GenericAlias" &&
+		type.aliasedType.kind === "Refinement"
 	) {
 		return type.aliasedType.base
 	}
@@ -1181,13 +1181,13 @@ function refinedAliasBase(type: common.Type): common.Type | null {
 // unnamed Record. A generic Alias's body is unstamped, so any Record body
 // answers.
 function aliasedRecordShape(type: common.Type): common.Type | null {
-	if (type.type === "GenericAlias") {
-		return type.aliasedType.type === "Record" ? type.aliasedType : null
+	if (type.kind === "GenericAlias") {
+		return type.aliasedType.kind === "Record" ? type.aliasedType : null
 	}
 
-	return type.type === "Record" &&
+	return type.kind === "Record" &&
 		(type.name !== undefined || type.alias !== undefined)
-		? { type: "Record", members: type.members }
+		? { kind: "Record", members: type.members }
 		: null
 }
 
@@ -1225,8 +1225,8 @@ function describeProtocol(
 		.flatMap(([methodName, method]) => {
 			let signatures = signaturesOf(method) ?? []
 			let isStatic =
-				method.type === "StaticMethod" ||
-				method.type === "OverloadedStaticMethod"
+				method.kind === "StaticMethod" ||
+				method.kind === "OverloadedStaticMethod"
 
 			return signatures.map((signature) =>
 				printSignature(
@@ -1430,8 +1430,8 @@ function nativeSignatureEntries(
 	}
 
 	let resolved =
-		methodType.type === "OverloadedMethod" ||
-		methodType.type === "OverloadedStaticMethod"
+		methodType.kind === "OverloadedMethod" ||
+		methodType.kind === "OverloadedStaticMethod"
 			? methodType.overloads
 			: [methodType]
 
@@ -1477,7 +1477,7 @@ function visitNativeSignatures(
 		consider(
 			state,
 			property.name.position,
-			(type ?? { type: "Unknown" }) as common.Type,
+			(type ?? { kind: "Unknown" }) as common.Type,
 			`static ${name}`,
 			property.documentation,
 		)
@@ -1497,8 +1497,8 @@ function visitNativeSignatures(
 		}
 
 		let isStatic =
-			methodType.type === "StaticMethod" ||
-			methodType.type === "OverloadedStaticMethod"
+			methodType.kind === "StaticMethod" ||
+			methodType.kind === "OverloadedStaticMethod"
 		let label = isStatic ? `static ${name}` : name
 
 		// The name is typed as the Method itself, so it describes every Overload.
@@ -1564,8 +1564,8 @@ function protocolSignatureEntries(
 			: [member.signature]
 
 	let resolved =
-		methodType.type === "OverloadedMethod" ||
-		methodType.type === "OverloadedStaticMethod"
+		methodType.kind === "OverloadedMethod" ||
+		methodType.kind === "OverloadedStaticMethod"
 			? methodType.overloads
 			: [methodType]
 
@@ -1605,8 +1605,8 @@ function visitProtocolBodies(
 		}
 
 		let isStatic =
-			methodType.type === "StaticMethod" ||
-			methodType.type === "OverloadedStaticMethod"
+			methodType.kind === "StaticMethod" ||
+			methodType.kind === "OverloadedStaticMethod"
 		let label = isStatic ? `static ${name}` : name
 
 		// The name is the requirement itself, so it describes every Overload.

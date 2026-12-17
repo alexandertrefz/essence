@@ -254,7 +254,7 @@ function renderedHole(
 	let value = segment.expression
 
 	if (
-		value.type.type !== namespaceName ||
+		value.type.kind !== namespaceName ||
 		!isPureExpression(value, shadowed)
 	) {
 		return null
@@ -279,7 +279,7 @@ function foldableOperands(
 	}
 
 	for (let argument of node.arguments) {
-		if (argument.value.type.type !== kind) {
+		if (argument.value.type.kind !== kind) {
 			return null
 		}
 
@@ -360,7 +360,7 @@ function integerNode(
 	value: bigint,
 	node: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "Integer" || !withinCap(value)) {
+	if (node.type.kind !== "Integer" || !withinCap(value)) {
 		return node
 	}
 
@@ -377,7 +377,7 @@ function rationalNode(
 	node: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode {
 	if (
-		node.type.type !== "Rational" ||
+		node.type.kind !== "Rational" ||
 		!withinCap(value.numerator) ||
 		!withinCap(value.denominator)
 	) {
@@ -397,7 +397,7 @@ function booleanNode(
 	value: boolean,
 	node: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "Boolean") {
+	if (node.type.kind !== "Boolean") {
 		return node
 	}
 
@@ -413,7 +413,7 @@ function stringNode(
 	value: string,
 	node: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "String") {
+	if (node.type.kind !== "String") {
 		return node
 	}
 

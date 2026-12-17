@@ -14,7 +14,7 @@ export type DistinctType = common.RefinementType & {
 }
 
 export function isDistinct(type: common.Type): type is DistinctType {
-	return type.type === "Refinement" && type.distinct !== undefined
+	return type.kind === "Refinement" && type.distinct !== undefined
 }
 
 // The view of a distinct Type that every importer sees where its Module
@@ -47,7 +47,7 @@ export function distinctChain(type: common.Type): Array<DistinctType> {
 
 	for (
 		let current: common.Type = type;
-		current.type === "Refinement";
+		current.kind === "Refinement";
 		current = current.base
 	) {
 		if (isDistinct(current)) {
@@ -67,7 +67,7 @@ export function provenAlongChain(
 
 	for (
 		let current = refinement;
-		current.distinct !== undefined && current.base.type === "Refinement";
+		current.distinct !== undefined && current.base.kind === "Refinement";
 		current = current.base
 	) {
 		proven.push(...provenConjuncts(current.base))
@@ -91,11 +91,11 @@ function heldRecordOf(type: common.Type): common.RecordType | null {
 
 	let base: common.Type = type.base
 
-	while (base.type === "Refinement") {
+	while (base.kind === "Refinement") {
 		base = base.base
 	}
 
-	return base.type === "Record" ? base : null
+	return base.kind === "Record" ? base : null
 }
 
 // What members are read through: a distinct Record's Record, and any other
@@ -130,7 +130,7 @@ export function untestableRefinementIn(
 
 	typeWalkFinds(type, (record) => {
 		if (
-			record.type === "Refinement" &&
+			record.kind === "Refinement" &&
 			heldRecordOf(record as common.Type) === null
 		) {
 			found = record as unknown as common.RefinementType

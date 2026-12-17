@@ -30,7 +30,7 @@ export function printingScope(
 
 	let scope = childScope(bodyScope, { printed: { refused } })
 
-	scope.members[printedName] = { type: "String" }
+	scope.members[printedName] = { kind: "String" }
 	scope.constants.add(printedName)
 
 	return scope

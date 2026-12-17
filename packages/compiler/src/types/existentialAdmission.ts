@@ -40,12 +40,12 @@ export function boxedExistentialType(
 	actual: common.Type,
 ): common.ExistentialType | null {
 	let candidates =
-		expected.type === "Existential"
+		expected.kind === "Existential"
 			? [expected]
-			: expected.type === "Union"
+			: expected.kind === "Union"
 				? expected.types.filter(
 						(member): member is common.ExistentialType =>
-							member.type === "Existential",
+							member.kind === "Existential",
 					)
 				: []
 
@@ -54,8 +54,8 @@ export function boxedExistentialType(
 	// again, which the runtime folds into the box it already is.
 	if (
 		candidates.length === 0 ||
-		actual.type === "Error" ||
-		(actual.type === "Existential"
+		actual.kind === "Error" ||
+		(actual.kind === "Existential"
 			? candidates.some(
 					(candidate) => candidate.constraint === actual.constraint,
 				)
@@ -92,13 +92,13 @@ export function boxedItemsOf(
 	let given = containerOf(actual)
 
 	while (true) {
-		if (wanted.type === "List" && given.type === "List") {
+		if (wanted.kind === "List" && given.kind === "List") {
 			each.push("items")
 			wanted = wanted.itemType
 			given = containerOf(given.itemType)
 		} else if (
-			wanted.type === "Dictionary" &&
-			given.type === "Dictionary" &&
+			wanted.kind === "Dictionary" &&
+			given.kind === "Dictionary" &&
 			matchesType(wanted.keyType, given.keyType)
 		) {
 			each.push("values")
@@ -109,7 +109,7 @@ export function boxedItemsOf(
 		}
 	}
 
-	if (each.length === 0 || given.type === "Unknown") {
+	if (each.length === 0 || given.kind === "Unknown") {
 		return null
 	}
 
@@ -124,21 +124,21 @@ export function boxedItemsOf(
 function containerOf(type: common.Type): common.Type {
 	let base = type
 
-	while (base.type === "Refinement" && base.distinct === undefined) {
+	while (base.kind === "Refinement" && base.distinct === undefined) {
 		base = base.base
 	}
 
-	return base.type === "List" || base.type === "Dictionary" ? base : type
+	return base.kind === "List" || base.kind === "Dictionary" ? base : type
 }
 
 // Whether a position could box a part of what is written into it. That is an
 // `any P`, a Union holding one, or a List, Dictionary or Record holding one.
 export function existentialInside(type: common.Type): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Existential":
 			return true
 		case "Union":
-			return type.types.some((member) => member.type === "Existential")
+			return type.types.some((member) => member.kind === "Existential")
 		case "List":
 			return existentialInside(type.itemType)
 		case "Dictionary":

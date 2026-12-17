@@ -43,7 +43,7 @@ export function getAllNamespacesInScope(
 			if (Object.hasOwn(searchScope.members, name)) {
 				let value = searchScope.members[name]
 
-				if (value.type === "Namespace") {
+				if (value.kind === "Namespace") {
 					namespaces.set(name, value)
 				} else {
 					reportSpecifierIsNotANamespace(
@@ -84,7 +84,7 @@ export function getAllNamespacesInScope(
 
 	for (let key in scope.members) {
 		if (
-			scope.members[key]!.type === "Namespace" ||
+			scope.members[key]!.kind === "Namespace" ||
 			parentNamespaces.has(key)
 		) {
 			amends = true
@@ -100,7 +100,7 @@ export function getAllNamespacesInScope(
 		for (let key in scope.members) {
 			let value = scope.members[key]!
 
-			if (value.type === "Namespace") {
+			if (value.kind === "Namespace") {
 				result.set(key, value)
 				noteNamespaceName(key)
 			} else {
@@ -134,7 +134,7 @@ type IndexedNamespace = {
 type NamespaceIndex = {
 	// Targets that can match any receiver.
 	always: Array<IndexedNamespace>
-	byKind: Map<common.Type["type"], Array<IndexedNamespace>>
+	byKind: Map<common.Type["kind"], Array<IndexedNamespace>>
 	// Record targets, each filed under its rarest member name.
 	recordsByMember: Map<string, Array<IndexedNamespace>>
 	// `for {}` targets every Record, so no member name can file them.
@@ -178,7 +178,7 @@ function buildNamespaceIndex(
 
 		entries.push(entry)
 
-		if (namespace.targetType?.type === "Record") {
+		if (namespace.targetType?.kind === "Record") {
 			for (let memberName in namespace.targetType.members) {
 				memberCounts.set(
 					memberName,
@@ -197,24 +197,24 @@ function buildNamespaceIndex(
 		}
 
 		if (
-			targetType.type === "Union" ||
-			targetType.type === "Unknown" ||
-			targetType.type === "GenericUse"
+			targetType.kind === "Union" ||
+			targetType.kind === "Unknown" ||
+			targetType.kind === "GenericUse"
 		) {
 			index.always.push(entry)
 		} else if (
-			targetType.type === "List" ||
-			targetType.type === "GenericList"
+			targetType.kind === "List" ||
+			targetType.kind === "GenericList"
 		) {
 			// The two List spellings share a bucket.
 			pushInto(index.byKind, "List", entry)
 		} else if (
-			targetType.type === "Dictionary" ||
-			targetType.type === "GenericDictionary"
+			targetType.kind === "Dictionary" ||
+			targetType.kind === "GenericDictionary"
 		) {
 			// And the two Dictionary spellings, for the same reason.
 			pushInto(index.byKind, "Dictionary", entry)
-		} else if (targetType.type === "Record") {
+		} else if (targetType.kind === "Record") {
 			let rarest: string | null = null
 			let rarestCount = Infinity
 
@@ -233,7 +233,7 @@ function buildNamespaceIndex(
 				pushInto(index.recordsByMember, rarest, entry)
 			}
 		} else {
-			pushInto(index.byKind, targetType.type, entry)
+			pushInto(index.byKind, targetType.kind, entry)
 		}
 	}
 
@@ -282,14 +282,14 @@ function collectKindCandidates(
 	baseType: common.Type,
 	buckets: Array<Array<IndexedNamespace>>,
 ): void {
-	if (baseType.type === "Refinement") {
+	if (baseType.kind === "Refinement") {
 		pushBucket(buckets, index.byKind.get("Refinement"))
 		collectKindCandidates(index, baseType.base, buckets)
 
 		return
 	}
 
-	if (baseType.type === "Record") {
+	if (baseType.kind === "Record") {
 		pushBucket(buckets, index.recordsWithoutMembers)
 
 		for (let memberName in baseType.members) {
@@ -299,7 +299,7 @@ function collectKindCandidates(
 		return
 	}
 
-	if (baseType.type === "List" || baseType.type === "GenericList") {
+	if (baseType.kind === "List" || baseType.kind === "GenericList") {
 		// The two List spellings share one bucket.
 		pushBucket(buckets, index.byKind.get("List"))
 
@@ -307,8 +307,8 @@ function collectKindCandidates(
 	}
 
 	if (
-		baseType.type === "Dictionary" ||
-		baseType.type === "GenericDictionary"
+		baseType.kind === "Dictionary" ||
+		baseType.kind === "GenericDictionary"
 	) {
 		// And the two Dictionary spellings, for the same reason.
 		pushBucket(buckets, index.byKind.get("Dictionary"))
@@ -316,7 +316,7 @@ function collectKindCandidates(
 		return
 	}
 
-	pushBucket(buckets, index.byKind.get(baseType.type))
+	pushBucket(buckets, index.byKind.get(baseType.kind))
 }
 
 function pushBucket(
@@ -420,9 +420,9 @@ export function namespacesTargeting(
 		namespacesTargetingMemos.set(namespaces, memo)
 	}
 
-	let byTag = tagOnlyTypes.has(baseType.type)
+	let byTag = tagOnlyTypes.has(baseType.kind)
 	let remembered = byTag
-		? memo.byTag.get(baseType.type)
+		? memo.byTag.get(baseType.kind)
 		: memo.byType.get(baseType)
 
 	if (remembered !== undefined) {
@@ -432,7 +432,7 @@ export function namespacesTargeting(
 	let matchingNamespaces = computeNamespacesTargeting(namespaces, baseType)
 
 	if (byTag) {
-		memo.byTag.set(baseType.type, matchingNamespaces)
+		memo.byTag.set(baseType.kind, matchingNamespaces)
 	} else {
 		memo.byType.set(baseType, matchingNamespaces)
 	}
@@ -454,7 +454,7 @@ function computeNamespacesTargeting(
 		baseType,
 	)) {
 		if (namespace.targetType) {
-			if (namespace.targetType.type === "Union") {
+			if (namespace.targetType.kind === "Union") {
 				// A Union receiver matches a Union target as a whole.
 				if (bindNamespaceTarget(namespace, baseType) !== null) {
 					matchingNamespaces.set(name, namespace)

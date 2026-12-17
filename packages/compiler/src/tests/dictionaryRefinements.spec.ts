@@ -663,6 +663,6 @@ implementation {
 		)
 
 		expect(combinations).toHaveLength(1)
-		expect((combinations[0]!.type as common.Type).type).toBe("Dictionary")
+		expect((combinations[0]!.type as common.Type).kind).toBe("Dictionary")
 	})
 })

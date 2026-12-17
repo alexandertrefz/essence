@@ -99,7 +99,7 @@ export function capabilityOf(
 		? null
 		: {
 				type,
-				namespace: namespace?.type === "Namespace" ? namespace : null,
+				namespace: namespace?.kind === "Namespace" ? namespace : null,
 			}
 }
 
@@ -142,7 +142,7 @@ export function hostNamespacesOf(
 	scope: enricher.Scope,
 ): Array<common.NamespaceType> {
 	return Object.entries(scope.members).flatMap(([key, value]) =>
-		key.startsWith(hostNamespacePrefix) && value.type === "Namespace"
+		key.startsWith(hostNamespacePrefix) && value.kind === "Namespace"
 			? [value]
 			: [],
 	)

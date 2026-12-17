@@ -519,7 +519,7 @@ export function indexProgram(
 	for (let [name, member] of builtinValues()) {
 		topLevelScope.values.set(name, {
 			builtin: true,
-			kind: member.type === "Namespace" ? "namespace" : "function",
+			kind: member.kind === "Namespace" ? "namespace" : "function",
 			definition: null,
 			visibleFrom: null,
 			occurrences: [],
@@ -2255,7 +2255,7 @@ function registerPathKeySite(
 	if (
 		rhs.nodeType !== "RecordValue" ||
 		rhs.memberPositions === undefined ||
-		node.lhs.type.type !== "Record"
+		node.lhs.type.kind !== "Record"
 	) {
 		return
 	}
@@ -2627,7 +2627,7 @@ function widenLiteral(
 ) {
 	if (
 		value?.nodeType !== "RecordValue" ||
-		(type.type !== "Record" && type.type !== "Case")
+		(type.kind !== "Record" && type.kind !== "Case")
 	) {
 		return
 	}
@@ -3162,7 +3162,7 @@ export function protocolIdentityKey(identity: string): string {
 }
 
 function boundProtocol(type: common.Type | null): string | undefined {
-	return type?.type === "GenericUse" ? type.constraint : undefined
+	return type?.kind === "GenericUse" ? type.constraint : undefined
 }
 
 // The typed pass. A kind that binds a member does so before its children
@@ -3298,7 +3298,7 @@ function bindMemberSteps(
 	let baseType = rootType
 
 	for (let step of steps) {
-		if (baseType.type === "Record" || baseType.type === "Case") {
+		if (baseType.kind === "Record" || baseType.kind === "Case") {
 			bindRecordMember(baseType, step, context)
 		}
 
@@ -3309,7 +3309,7 @@ function bindMemberSteps(
 function bindLookupMember(node: common.typed.LookupNode, context: WalkContext) {
 	let baseType = node.base.type
 
-	if (baseType.type === "Namespace") {
+	if (baseType.kind === "Namespace") {
 		bindNamespaceMember(
 			baseType.name,
 			baseType,
@@ -3320,7 +3320,7 @@ function bindLookupMember(node: common.typed.LookupNode, context: WalkContext) {
 			// conforming Namespace, but the declaration is the Protocol's.
 			node.providedBy,
 		)
-	} else if (baseType.type === "GenericUse") {
+	} else if (baseType.kind === "GenericUse") {
 		// `Value.empty()` on a bounded Type Parameter reads a static member of
 		// its bound.
 		let bound = boundProtocol(baseType)
@@ -3335,7 +3335,7 @@ function bindLookupMember(node: common.typed.LookupNode, context: WalkContext) {
 				node.providedBy ?? bound,
 			)
 		}
-	} else if (baseType.type === "Record" || baseType.type === "Case") {
+	} else if (baseType.kind === "Record" || baseType.kind === "Case") {
 		bindRecordMember(baseType, node.member, context)
 	}
 }

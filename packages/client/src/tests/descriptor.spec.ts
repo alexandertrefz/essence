@@ -169,10 +169,10 @@ describe("A Module described", () => {
 		expect(
 			describeType(
 				{
-					type: "Case",
+					kind: "Case",
 					choice: "Optional",
 					name: "Value",
-					members: { item: { type: "Integer" } },
+					members: { item: { kind: "Integer" } },
 				},
 				{ entryPath: "/somewhere/Main.es" },
 			),
@@ -194,7 +194,7 @@ describe("A Module described", () => {
 		expect(
 			describeType(
 				{
-					type: "Case",
+					kind: "Case",
 					choice: "/somewhere/Shapes.es#Optional",
 					name: "Value",
 					members: {},

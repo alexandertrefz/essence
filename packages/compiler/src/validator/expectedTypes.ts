@@ -23,7 +23,7 @@ export function fitsExpectedType(
 
 	return (
 		typeContainsError(expected) ||
-		measured.type.type === "Error" ||
+		measured.type.kind === "Error" ||
 		(fitsWritten(expected, measured) &&
 			(declared === null ||
 				undeclaredMembers(declared, measured).length === 0))

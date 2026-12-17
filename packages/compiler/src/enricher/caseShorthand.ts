@@ -31,7 +31,7 @@ export function wrapSingleMemberShorthand(
 	)
 
 	let recordShape: common.Type = {
-		type: "Record",
+		kind: "Record",
 		members: caseType.members,
 	}
 
@@ -44,7 +44,7 @@ export function wrapSingleMemberShorthand(
 	// A Function refused as a value is a hole in a Record, which is then read
 	// by what is written around it.
 	let written =
-		value.type.type === "Record"
+		value.type.kind === "Record"
 			? refusedFunctionsAsHoles(value.type)
 			: value.type
 	// A written member carries its own evidence for a refinement. It may bind
@@ -65,7 +65,7 @@ export function wrapSingleMemberShorthand(
 	if (
 		caseType.payloadDefault !== undefined &&
 		value.nodeType === "RecordValue" &&
-		value.type.type === "Record" &&
+		value.type.kind === "Record" &&
 		isPartialOf(
 			recordShape as common.RecordType,
 			refusedFunctionsAsHoles(
@@ -85,7 +85,7 @@ export function wrapSingleMemberShorthand(
 	return {
 		nodeType: "RecordValue",
 		declaredType: null,
-		type: { type: "Record", members: { [memberName]: value.type } },
+		type: { kind: "Record", members: { [memberName]: value.type } },
 		members: { [memberName]: value },
 		position: value.position,
 	}

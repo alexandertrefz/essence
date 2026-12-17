@@ -156,11 +156,11 @@ function signatureOf(
 	let method = resolved.namespaceType.methods[node.member.content]
 	let index = resolved.overloadedMethodIndex
 
-	if (method?.type === "SimpleMethod") {
+	if (method?.kind === "SimpleMethod") {
 		return method
 	}
 
-	return method?.type === "OverloadedMethod" && index !== null
+	return method?.kind === "OverloadedMethod" && index !== null
 		? method.overloads[index]
 		: undefined
 }

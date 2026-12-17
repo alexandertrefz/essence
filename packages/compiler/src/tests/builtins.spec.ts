@@ -208,8 +208,8 @@ function expectedExports(
 	method: common.MethodType,
 ): Array<{ name: string; arity: number }> {
 	if (
-		method.type === "OverloadedMethod" ||
-		method.type === "OverloadedStaticMethod"
+		method.kind === "OverloadedMethod" ||
+		method.kind === "OverloadedStaticMethod"
 	) {
 		return method.overloads.map((overload, index) => ({
 			name: overloadName(name, index),
@@ -386,7 +386,7 @@ describe("Builtins", () => {
 			for (let [name, flags] of Object.entries(stdlib.functionBindings)) {
 				let member = stdlib.members[name]
 
-				if (member?.type === "OverloadedStaticMethod") {
+				if (member?.kind === "OverloadedStaticMethod") {
 					flags.forEach((native, index) => {
 						if (native) {
 							names.push(overloadName(name, index))
@@ -416,8 +416,8 @@ describe("Builtins", () => {
 			for (let name of Object.keys(stdlib.functionBindings)) {
 				let member = stdlib.members[name]
 				let documentation =
-					member?.type === "Function" ||
-					member?.type === "OverloadedStaticMethod"
+					member?.kind === "Function" ||
+					member?.kind === "OverloadedStaticMethod"
 						? member.documentation
 						: undefined
 
@@ -451,7 +451,7 @@ describe("Builtins", () => {
 				false,
 				false,
 			])
-			expect(stdlib.members["loop"]?.type).toBe("OverloadedStaticMethod")
+			expect(stdlib.members["loop"]?.kind).toBe("OverloadedStaticMethod")
 			expect(typeof functions.loop__overload$1).toBe("function")
 			expect(typeof functions.loop__overload$4).toBe("function")
 		})

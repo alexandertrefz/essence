@@ -254,7 +254,7 @@ export function protocolPreludeNamespaces(
 						methods: protocol.methods,
 						nativeShims: [],
 						type: {
-							type: "Namespace",
+							kind: "Namespace",
 							name: protocol.name.name,
 							targetType: null,
 							generics: [],

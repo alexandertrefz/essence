@@ -158,7 +158,7 @@ export function protocolMentionsGeneric(
 // its members, and a Case by its Choice. A Type no written Argument resolves
 // to, such as a Method's, has no key.
 function protocolArgumentKey(type: common.Type): string | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 		case "String":
 		case "Integer":
@@ -168,7 +168,7 @@ function protocolArgumentKey(type: common.Type): string | null {
 		case "Randomness":
 		case "Unknown":
 		case "Error":
-			return type.type
+			return type.kind
 		case "GenericUse":
 			return `'${type.name}`
 		case "Existential":
@@ -177,7 +177,7 @@ function protocolArgumentKey(type: common.Type): string | null {
 			return wrapped("List", [type.itemType])
 		case "Future":
 		case "Started":
-			return wrapped(type.type, [type.valueType])
+			return wrapped(type.kind, [type.valueType])
 		case "Dictionary":
 			return wrapped("Dictionary", [type.keyType, type.valueType])
 		case "Recursive":

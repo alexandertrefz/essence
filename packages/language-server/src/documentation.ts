@@ -6,7 +6,7 @@ import type { common } from "@essence-lang/interfaces"
 export function documentationOf(
 	type: common.Type | undefined,
 ): common.Documentation | null {
-	switch (type?.type) {
+	switch (type?.kind) {
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod":

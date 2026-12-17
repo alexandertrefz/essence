@@ -1470,12 +1470,12 @@ implementation {
 	// refined receiver keeps every Method its base had and also finds the
 	// Namespaces written for the refinement.
 	describe("Refined receivers", () => {
-		const integer: common.Type = { type: "Integer" }
+		const integer: common.Type = { kind: "Integer" }
 
 		// The conjunct is spelled as `Integer.es` spells `NonZeroInteger`'s. A
 		// conjunct spelled any other way is a different refinement.
 		const nonZeroInteger: common.Type = {
-			type: "Refinement",
+			kind: "Refinement",
 			name: "NonZeroInteger",
 			base: integer,
 			conjuncts: [
@@ -1525,7 +1525,7 @@ implementation {
 			let namespaces = stdlibNamespaces()
 
 			namespaces.set("NonZeroInteger", {
-				type: "Namespace",
+				kind: "Namespace",
 				name: "NonZeroInteger",
 				targetType: nonZeroInteger,
 				generics: [],
@@ -1550,14 +1550,14 @@ implementation {
 		it("should offer a refined List its own Namespace and the base's", () => {
 			let namespaces = stdlibNamespaces()
 			let strings: common.Type = {
-				type: "List",
-				itemType: { type: "String" },
+				kind: "List",
+				itemType: { kind: "String" },
 			}
 			let nonEmptyStrings: common.Type = {
-				type: "Refinement",
+				kind: "Refinement",
 				name: "NonEmptyList",
 				base: strings,
-				typeArguments: [{ type: "String" }],
+				typeArguments: [{ kind: "String" }],
 				conjuncts: [
 					{
 						namespaceName: "List",

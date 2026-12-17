@@ -78,7 +78,7 @@ export function withoutSelf(
 export function signaturesOf(
 	type: common.Type,
 ): Array<common.BaseFunction> | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Function":
 		case "StaticMethod":
 			return [type]

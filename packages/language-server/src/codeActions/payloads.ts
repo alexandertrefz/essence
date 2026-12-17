@@ -41,7 +41,7 @@ export function payloadActions(
 			positionKey(node.position),
 		)
 
-		if (payload === undefined || payload.type.type !== "Case") {
+		if (payload === undefined || payload.type.kind !== "Case") {
 			return
 		}
 

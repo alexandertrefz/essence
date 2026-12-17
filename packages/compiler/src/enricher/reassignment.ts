@@ -24,7 +24,7 @@ function reportConstantReassignment(
 ): boolean {
 	let declarationPosition = declaringScope.declarations[name.content] ?? null
 	let written = declaringScope.writtenConstants?.has(name.content) === true
-	let isNamespace = declaringScope.members[name.content]?.type === "Namespace"
+	let isNamespace = declaringScope.members[name.content]?.kind === "Namespace"
 
 	reportError(`'${name.content}' can not be reassigned`, name.position, {
 		code: "constant-reassignment",
@@ -97,5 +97,5 @@ export function refuseReassignment(
 		],
 	})
 
-	return { refused: true, type: { type: "Error" } }
+	return { refused: true, type: { kind: "Error" } }
 }

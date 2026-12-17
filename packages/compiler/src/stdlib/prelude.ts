@@ -86,7 +86,7 @@ function buildStdlibArtifacts(
 							methods: node.methods,
 							nativeShims: [],
 							type: {
-								type: "Namespace",
+								kind: "Namespace",
 								name: node.name.name,
 								targetType: null,
 								generics: [],
@@ -222,7 +222,7 @@ function nativeFreeFunctionsOf(stdlib: Stdlib): ReadonlySet<string> {
 	for (let [name, flags] of Object.entries(stdlib.functionBindings)) {
 		let member = stdlib.members[name]
 
-		if (member?.type === "OverloadedStaticMethod") {
+		if (member?.kind === "OverloadedStaticMethod") {
 			flags.forEach((native, index) => {
 				if (native) {
 					names.add(overloadName(name, index))

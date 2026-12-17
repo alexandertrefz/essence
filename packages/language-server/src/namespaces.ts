@@ -74,7 +74,7 @@ export function namedTypeNamespaces(
 	filePath?: string,
 	document: DocumentAnalysis | null = null,
 ): Array<common.NamespaceType> {
-	if (baseType.type === "GenericUse") {
+	if (baseType.kind === "GenericUse") {
 		return baseType.constraint === undefined
 			? []
 			: matchingNamespaces(documentText, baseType, null, {
@@ -123,7 +123,7 @@ function targetTypeMatches(
 
 	// A Union receiver such as `Ordering` matches a Union target as a whole, as
 	// in `resolveMethodLookupNamespacesForReceiverType`, or by a member.
-	let members = target?.type === "Union" ? target.types : []
+	let members = target?.kind === "Union" ? target.types : []
 	let covering = [target, ...members].find(
 		(targetType): targetType is common.Type =>
 			targetType !== null &&
@@ -156,11 +156,11 @@ function phantomPositionsIn(
 
 		let declared = declarations.find(
 			(type) =>
-				type.type === "GenericAlias" &&
-				type.aliasedType.type === "Union" &&
+				type.kind === "GenericAlias" &&
+				type.aliasedType.kind === "Union" &&
 				type.aliasedType.types.some(
 					(member) =>
-						member.type === "Case" &&
+						member.kind === "Case" &&
 						member.choice === carrier.choice,
 				),
 		)
@@ -221,7 +221,7 @@ function boxNamespaces(
 
 	return [
 		{
-			type: "Namespace",
+			kind: "Namespace",
 			name: describeType(box),
 			targetType: box,
 			generics: [],
@@ -253,7 +253,7 @@ export function matchingNamespaces(
 
 	// A receiver whose Type is a bounded Type Parameter resolves only through its
 	// Protocol, listed under the Protocol's name.
-	if (baseType.type === "GenericUse" && baseType.constraint !== undefined) {
+	if (baseType.kind === "GenericUse" && baseType.constraint !== undefined) {
 		let protocolFor = protocolsByIdentity(analysed)
 		let protocol = protocolFor(baseType.constraint)
 
@@ -279,7 +279,7 @@ export function matchingNamespaces(
 
 		return [
 			{
-				type: "Namespace",
+				kind: "Namespace",
 				name: spellProtocol(protocol.identity),
 				targetType: baseType,
 				generics: [],
@@ -316,10 +316,10 @@ export function matchingNamespaces(
 	let phantom = phantomPositionsIn(analysed)
 	// A box's own Methods are its Protocol's, beside the Namespaces `for any P`.
 	let namespaces = [
-		...(baseType.type === "Existential"
+		...(baseType.kind === "Existential"
 			? boxNamespaces(baseType, protocolsByIdentity(analysed))
 			: []),
-		...(baseType.type === "Union"
+		...(baseType.kind === "Union"
 			? unionReceiverNamespaces(baseType, allNamespaces, phantom)
 			: allNamespaces.filter((namespace) =>
 					targetTypeMatches(namespace, baseType, phantom),
@@ -401,7 +401,7 @@ function providedNamespaceOf(
 	}
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: spellProtocol(protocol.identity),
 		targetType: baseType,
 		generics: [],
@@ -487,23 +487,23 @@ function choiceTypeFor(
 	// By the Cases' identity, as the Enricher matches them: two Modules' Choices
 	// of one name are two Choices.
 	let isChoiceOf = (type: common.Type, identity: string): boolean =>
-		type.type === "Union" &&
+		type.kind === "Union" &&
 		type.types.length > 0 &&
 		type.types.every(
-			(member) => member.type === "Case" && member.choice === identity,
+			(member) => member.kind === "Case" && member.choice === identity,
 		)
 
-	if (baseType.type === "Union") {
+	if (baseType.kind === "Union") {
 		let first = baseType.types[0]
 
-		if (first === undefined || first.type !== "Case") {
+		if (first === undefined || first.kind !== "Case") {
 			return null
 		}
 
 		return isChoiceOf(baseType, first.choice) ? baseType : null
 	}
 
-	if (baseType.type !== "Case") {
+	if (baseType.kind !== "Case") {
 		return null
 	}
 
@@ -727,7 +727,7 @@ function importedNamespaces(
 ): Array<common.NamespaceType> {
 	let imported = document?.module?.imported
 	let named = Object.values(imported?.values ?? {}).filter(
-		(type): type is common.NamespaceType => type.type === "Namespace",
+		(type): type is common.NamespaceType => type.kind === "Namespace",
 	)
 	let namedMethods = new Set(named.map((namespace) => namespace.methods))
 

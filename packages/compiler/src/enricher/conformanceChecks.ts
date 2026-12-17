@@ -149,7 +149,7 @@ function conformanceRemedy(
 	// No Namespace can target a Case, so the edit is about its Choice. Where
 	// the Choice conforms, it is an annotation. Otherwise it is the Choice's own
 	// remedy, since a Namespace `for Door` answers a `Door#Open` too.
-	if (culprit.type === "Case") {
+	if (culprit.kind === "Case") {
 		let unbound = unboundForeignChoice(culprit, scope)
 		let choice =
 			choiceTypeOf(culprit, scope) ??
@@ -324,15 +324,15 @@ function bindingKindNamed(name: string, scope: enricher.Scope): string | null {
 		// A Type Parameter of the name can take the Protocol as its bound,
 		// as the Help says, so it is no misreading.
 		if (Object.hasOwn(current.types, name)) {
-			return current.types[name]!.type === "GenericUse" ? null : "a Type"
+			return current.types[name]!.kind === "GenericUse" ? null : "a Type"
 		}
 
 		if (Object.hasOwn(current.members, name)) {
 			let member = current.members[name]!
 
-			return member.type === "Namespace"
+			return member.kind === "Namespace"
 				? "a Namespace"
-				: member.type === "Function"
+				: member.kind === "Function"
 					? "a Function"
 					: "a value"
 		}
@@ -748,7 +748,7 @@ export function resolveConformances(
 
 		// A Type Parameter bound to an unbounded Type Parameter gets a report
 		// of its own.
-		if (binding.type === "GenericUse") {
+		if (binding.kind === "GenericUse") {
 			// As in `solveConformance`, a bound answers for the Protocols it
 			// extends.
 			if (

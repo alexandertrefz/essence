@@ -23,7 +23,7 @@ export function exposedMethods(
 		let answers = providedNamespaceAnswers(namespace, name, scope)
 		let provided = answers.length === 1 ? answers[0]! : null
 
-		if (provided === null || provided.type.type !== "SimpleMethod") {
+		if (provided === null || provided.type.kind !== "SimpleMethod") {
 			continue
 		}
 

@@ -326,7 +326,7 @@ function conjoined(
 		operator: "and",
 		operand: joined,
 		other: test,
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}))
 }
 
@@ -345,7 +345,7 @@ function testOf(
 			tag: residual.tag,
 			negated: false,
 			optional: false,
-			type: { type: "Boolean" },
+			type: { kind: "Boolean" },
 		}
 	}
 
@@ -357,9 +357,9 @@ function testOf(
 			nodeType: "Intrinsic",
 			kind: "type-descriptor",
 			descriptor: memberType,
-			type: { type: "Unknown" },
+			type: { kind: "Unknown" },
 		},
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}
 }
 

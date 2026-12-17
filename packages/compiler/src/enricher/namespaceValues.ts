@@ -23,7 +23,7 @@ export function valueOf(
 				nodeType: "RefusedValue",
 				base: identifier,
 				position: identifier.position,
-				type: { type: "Error" },
+				type: { kind: "Error" },
 			}
 		: identifier
 }
@@ -38,7 +38,7 @@ function reportedNamespaceValue(
 	let type = node.type
 
 	if (
-		type.type !== "Namespace" ||
+		type.kind !== "Namespace" ||
 		context.readMember !== undefined ||
 		context.applied === true
 	) {
@@ -75,13 +75,13 @@ function memberToRead(namespace: common.NamespaceType): string | null {
 	let methods = Object.entries(namespace.methods)
 	let values = methods.filter(
 		([, method]) =>
-			(method.type === "StaticMethod" ||
-				method.type === "SimpleMethod") &&
+			(method.kind === "StaticMethod" ||
+				method.kind === "SimpleMethod") &&
 			!isBoundFunctionType(method),
 	)
 	let ranked = [
 		...Object.keys(namespace.properties),
-		...values.filter(([, method]) => method.type === "StaticMethod"),
+		...values.filter(([, method]) => method.kind === "StaticMethod"),
 		...values,
 		...methods,
 	].map((entry) => (typeof entry === "string" ? entry : entry[0]))
@@ -167,14 +167,14 @@ export function namespaceCallHelps(
 					`Convert the value with '::to${name}()'${spelled === null ? "" : `, as '${spelled}::to${name}()'`}.`,
 				]
 			: []),
-		...(target.type === "List" &&
+		...(target.kind === "List" &&
 		node.arguments.every((argument) => argument.name === null)
 			? [
 					`Write the items in a List Literal${spelled === null ? "" : `, as '[${spelled}]'`}.`,
 				]
 			: []),
 	].concat(
-		fitting.length === 0 && !converts && target.type !== "List"
+		fitting.length === 0 && !converts && target.kind !== "List"
 			? [
 					`Write a value of Type ${genericNamesMentioned(target).size === 0 ? describeType(target) : name} in its place.`,
 				]
@@ -196,9 +196,9 @@ function staticMethodsFitting(
 
 	return Object.entries(namespace.methods).flatMap(([methodName, method]) => {
 		let overloads =
-			method.type === "StaticMethod"
+			method.kind === "StaticMethod"
 				? [method]
-				: method.type === "OverloadedStaticMethod"
+				: method.kind === "OverloadedStaticMethod"
 					? method.overloads
 					: []
 		let fits = overloads.find(
@@ -217,10 +217,10 @@ function staticMethodsFitting(
 // so that the call answers it wrapped.
 function wraps(answer: common.Type, target: common.Type): boolean {
 	return (
-		answer.type === "Union" &&
+		answer.kind === "Union" &&
 		flattenUnionMembers(answer).some(
 			(member) =>
-				member.type === "Case" &&
+				member.kind === "Case" &&
 				Object.values(member.members).some((member) =>
 					matchesType(target, member),
 				),
@@ -239,9 +239,9 @@ function convertsTo(
 	for (let candidate of namespacesFor(from)) {
 		let method = candidate.methods[methodName]
 		let overloads =
-			method?.type === "SimpleMethod"
+			method?.kind === "SimpleMethod"
 				? [method]
-				: method?.type === "OverloadedMethod"
+				: method?.kind === "OverloadedMethod"
 					? method.overloads
 					: []
 

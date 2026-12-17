@@ -91,7 +91,7 @@ export function typeNamedAt(
 		depth: number,
 	) {
 		let resolved =
-			typed.type === "Function" || typed.type === "Namespace"
+			typed.kind === "Function" || typed.kind === "Namespace"
 				? typed.generics
 				: []
 
@@ -105,13 +105,13 @@ export function typeNamedAt(
 			let answer = resolved.find((entry) => entry.name === name)
 
 			if (answer === undefined) {
-				record({ type: "GenericUse", name }, depth, generic.constraint)
+				record({ kind: "GenericUse", name }, depth, generic.constraint)
 			} else {
 				record(
 					answer.constraint == null
-						? { type: "GenericUse", name }
+						? { kind: "GenericUse", name }
 						: {
-								type: "GenericUse",
+								kind: "GenericUse",
 								name,
 								constraint: answer.constraint,
 							},
@@ -317,7 +317,7 @@ export function typeNamedAt(
 
 	if (found.bound !== null) {
 		return {
-			type: "GenericUse",
+			kind: "GenericUse",
 			name,
 			constraint: boundIdentity(found.bound, found.depth),
 		}

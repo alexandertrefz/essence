@@ -29,7 +29,7 @@ function namedType(
 	if (node.nodeType === "Lookup" && node.base.nodeType === "Identifier") {
 		let base = memberOf(node.base.content, scope)
 
-		if (base?.type === "Namespace") {
+		if (base?.kind === "Namespace") {
 			return base.methods[node.member.content] ?? null
 		}
 	}
@@ -62,7 +62,7 @@ export function wrappedLabels(
 	scope: enricher.Scope,
 	expectedType: common.Type | null,
 ): Labels | null {
-	if (expectedType?.type !== "Function" || expectedType.generics.length > 0) {
+	if (expectedType?.kind !== "Function" || expectedType.generics.length > 0) {
 		return null
 	}
 
@@ -73,8 +73,8 @@ export function wrappedLabels(
 	}
 
 	if (
-		type.type === "OverloadedStaticMethod" ||
-		type.type === "OverloadedMethod"
+		type.kind === "OverloadedStaticMethod" ||
+		type.kind === "OverloadedMethod"
 	) {
 		return overloadLabels(type.overloads, expectedType)
 	}
@@ -106,13 +106,13 @@ function wrappedType(
 	}
 
 	let wrapped =
-		type.type === "OverloadedStaticMethod" ||
-		type.type === "OverloadedMethod" ||
-		((type.type === "Function" || type.type === "StaticMethod") &&
+		type.kind === "OverloadedStaticMethod" ||
+		type.kind === "OverloadedMethod" ||
+		((type.kind === "Function" || type.kind === "StaticMethod") &&
 			type.generics.length > 0) ||
-		((type.type === "SimpleMethod" ||
-			type.type === "Function" ||
-			type.type === "StaticMethod") &&
+		((type.kind === "SimpleMethod" ||
+			type.kind === "Function" ||
+			type.kind === "StaticMethod") &&
 			hasLazyParameter(type))
 
 	return wrapped ? type : null

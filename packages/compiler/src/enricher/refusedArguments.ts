@@ -86,7 +86,7 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 	return {
 		...typer,
 		getType(value, expectedType, bindings, declaredType) {
-			if (expectedType.type !== "Error" || !readsItsPlace(value)) {
+			if (expectedType.kind !== "Error" || !readsItsPlace(value)) {
 				return typer.getType(
 					value,
 					expectedType,

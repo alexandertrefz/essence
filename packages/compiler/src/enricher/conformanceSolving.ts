@@ -247,7 +247,7 @@ export function derivedConformanceSource(
 		? []
 		: constrainedGenericOrder(aliasGenerics)) {
 		let typeArgument = typeArguments[genericNames.indexOf(name)] ?? {
-			type: "Error" as const,
+			kind: "Error" as const,
 		}
 
 		let solved = solveConformance(
@@ -324,7 +324,7 @@ type RecordMemberRouting =
 function declaredRecordMembers(
 	type: common.Type,
 ): Array<[string, common.Type]> | null {
-	if (type.type !== "Record") {
+	if (type.kind !== "Record") {
 		return null
 	}
 
@@ -373,7 +373,7 @@ function recordMemberRouting(
 	}
 
 	let described =
-		protocolName === equatableProtocolName && binding.type === "Record"
+		protocolName === equatableProtocolName && binding.kind === "Record"
 			? describedRecordRouting(binding, scope, position)
 			: null
 
@@ -523,7 +523,7 @@ function isBuiltinRecordNamespace(
 	return (
 		name === "Record" &&
 		target !== null &&
-		target.type === "Record" &&
+		target.kind === "Record" &&
 		Object.keys(target.members).length === 0
 	)
 }
@@ -993,7 +993,7 @@ export function providedMethodNamespaceFor(
 ): common.NamespaceType | null {
 	let method = protocol.methods[methodName]
 
-	if (method?.type !== "SimpleMethod") {
+	if (method?.kind !== "SimpleMethod") {
 		return null
 	}
 
@@ -1004,7 +1004,7 @@ export function providedMethodNamespaceFor(
 	)
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: source.name,
 		targetType: source.targetType,
 		generics: source.generics,
@@ -1182,7 +1182,7 @@ export function solveConformance(
 	only?: string,
 ): ConformanceSolveResult {
 	// A recursive Type's back edge conforms as the Type it names.
-	if (binding.type === "Recursive") {
+	if (binding.kind === "Recursive") {
 		return solveConformance(
 			exposed(binding),
 			protocolName,
@@ -1198,7 +1198,7 @@ export function solveConformance(
 		return solveComposedConformance(binding, parts, scope, position, only)
 	}
 
-	if (binding.type === "GenericUse") {
+	if (binding.kind === "GenericUse") {
 		// A bound answers for every Protocol it extends too, since a
 		// descendant's witness holds its ancestors' requirements.
 		if (
@@ -1229,7 +1229,7 @@ export function solveConformance(
 	// witness that opens the box. Any other Protocol is asked of the
 	// Namespaces `for any P`. See "Existentials" in DEVELOPMENT.md.
 	if (
-		binding.type === "Existential" &&
+		binding.kind === "Existential" &&
 		protocolGrants(binding.constraint, protocolName, scope)
 	) {
 		return { ok: true, source: existentialSource(protocolName, scope) }
@@ -1333,7 +1333,7 @@ function boundGrants(
 	scope: enricher.Scope,
 ): boolean {
 	return (
-		binding.type === "GenericUse" &&
+		binding.kind === "GenericUse" &&
 		binding.constraint !== undefined &&
 		protocolGrants(binding.constraint, protocolName, scope)
 	)
@@ -2393,7 +2393,7 @@ function unansweredReadReport(
 		!matchesType(target, binding) || matchesType(binding, target)
 			? []
 			: [
-					binding.type === "Case"
+					binding.kind === "Case"
 						? annotateAtChoiceHelp(binding, scope, ", since")
 						: `Declare a Namespace for ${at} that conforms to '${describeProtocol(asked, scope)}'.`,
 				]
@@ -2475,8 +2475,8 @@ function writtenMismatch(
 	required: common.Type
 } | null {
 	if (
-		requirement?.type !== "SimpleMethod" ||
-		written?.type !== "SimpleMethod" ||
+		requirement?.kind !== "SimpleMethod" ||
+		written?.kind !== "SimpleMethod" ||
 		requirement.parameterTypes.length !== written.parameterTypes.length
 	) {
 		return null

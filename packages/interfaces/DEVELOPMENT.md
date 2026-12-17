@@ -194,7 +194,7 @@ under.
 
 A Record the Program builds carries neither field. A literal, an update, a merge, a narrowing and a
 destructuring each build a new Record. So a spelling that stops fitting does not survive them. A site that
-builds a Record Type from another writes `{ type: "Record", members }` out rather than spreading it. Where one
+builds a Record Type from another writes `{ kind: "Record", members }` out rather than spreading it. Where one
 does spread, it clears both fields, so `name` and `alias` never carry over.
 
 ## Case payload defaults

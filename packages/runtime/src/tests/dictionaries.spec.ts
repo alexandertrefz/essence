@@ -2642,16 +2642,16 @@ describe("a random chain of writes against a Map model", () => {
 		expect(
 			isValueOfType(
 				box as AnyType,
-				{ type: "GenericDictionary" } as never,
+				{ kind: "GenericDictionary" } as never,
 			),
 		).toBeTrue()
 		expect(
 			isValueOfType(
 				box as AnyType,
 				{
-					type: "Dictionary",
-					keyType: { type: "Unknown" },
-					valueType: { type: "Integer" },
+					kind: "Dictionary",
+					keyType: { kind: "Unknown" },
+					valueType: { kind: "Integer" },
 				} as never,
 			),
 		).toBeTrue()
@@ -2659,9 +2659,9 @@ describe("a random chain of writes against a Map model", () => {
 			isValueOfType(
 				box as AnyType,
 				{
-					type: "Dictionary",
-					keyType: { type: "Unknown" },
-					valueType: { type: "String" },
+					kind: "Dictionary",
+					keyType: { kind: "Unknown" },
+					valueType: { kind: "String" },
 				} as never,
 			),
 		).toBe(model.size === 0)
@@ -2669,9 +2669,9 @@ describe("a random chain of writes against a Map model", () => {
 			isValueOfType(
 				box as AnyType,
 				{
-					type: "Dictionary",
-					keyType: { type: "String" },
-					valueType: { type: "Integer" },
+					kind: "Dictionary",
+					keyType: { kind: "String" },
+					valueType: { kind: "Integer" },
 				} as never,
 			),
 		).toBe(

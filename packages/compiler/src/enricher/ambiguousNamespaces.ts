@@ -280,7 +280,7 @@ function boxProtocol(
 
 	if (
 		namespaceType.existential === undefined ||
-		target?.type !== "Existential"
+		target?.kind !== "Existential"
 	) {
 		return null
 	}

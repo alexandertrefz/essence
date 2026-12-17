@@ -11,7 +11,7 @@ let undecidedByRefusals = new WeakSet<common.Type>()
 // A bare blank is left out, since it may be one object every blank shares.
 export function noteRefusedCapture(type: common.Type): void {
 	if (
-		type.type === "Unknown" ||
+		type.kind === "Unknown" ||
 		!typeContainsUnknown(type) ||
 		undecidedByRefusals.has(type)
 	) {
@@ -20,7 +20,7 @@ export function noteRefusedCapture(type: common.Type): void {
 
 	undecidedByRefusals.add(type)
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "List":
 			return noteRefusedCapture(type.itemType)
 		case "Future":

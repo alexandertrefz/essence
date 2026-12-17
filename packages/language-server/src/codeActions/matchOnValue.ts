@@ -92,7 +92,7 @@ function scaffoldFor(
 	// A Match must declare its answer Type: the one the position asks for,
 	// or else the value's own, which the reader can change.
 	let answered =
-		answers === null || answers.type === "Error" ? value.type : answers
+		answers === null || answers.kind === "Error" ? value.type : answers
 	// Spelled as this file can read it at the arrow, or not offered.
 	let answerType = spellTypeAt(answered, {
 		program,
@@ -160,7 +160,7 @@ function visitNode(node: TypedNode, answers: Answers, walk: Walk) {
 		case "MethodInvocation":
 		case "FunctionInvocation":
 			if (
-				node.type.type === "Union" &&
+				node.type.kind === "Union" &&
 				containsRange(node.position, walk.range)
 			) {
 				walk.found = { value: node, answers }

@@ -10,14 +10,14 @@ import { typeWalkFinds } from "./walks"
 
 // The back edge inside a Type that unfolds to that Type itself, if any.
 export function foldedEdge(type: common.Type): common.RecursiveType | null {
-	if (type.type !== "Union" && type.type !== "Record") {
+	if (type.kind !== "Union" && type.kind !== "Record") {
 		return null
 	}
 
 	let found: common.RecursiveType | null = null
 
 	typeWalkFinds(type, (record) => {
-		if (record.type !== "Recursive") {
+		if (record.kind !== "Recursive") {
 			return false
 		}
 

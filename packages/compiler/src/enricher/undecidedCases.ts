@@ -96,7 +96,7 @@ export function reportUndecidedTypeArguments(
 		},
 	)
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // The report for an undecided bare Case. Where no name here binds its Choice,
@@ -119,7 +119,7 @@ export function reportUndecidedBareCase(
 		alias === null
 			? caseType.typeArguments?.[index]
 			: (alias.typeArguments[index] ?? {
-					type: "GenericUse" as const,
+					kind: "GenericUse" as const,
 					name: borrowedGenericName(generic.name),
 				}),
 	)

@@ -18,7 +18,7 @@ export function matchAnswerType(
 
 	if (
 		expectedType !== null &&
-		expectedType.type !== "Unknown" &&
+		expectedType.kind !== "Unknown" &&
 		decidedHere(expectedType, scope)
 	) {
 		return expectedType
@@ -37,7 +37,7 @@ export function matchAnswerType(
 		],
 	})
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // A callee's Type Parameter is decided by the call, so it says nothing yet. One
@@ -46,6 +46,6 @@ function decidedHere(type: common.Type, scope: enricher.Scope): boolean {
 	return [...genericNamesMentioned(type)].every((name) => {
 		let found = findTypeInScope(name, scope)
 
-		return found?.type === "GenericUse" && found.name === name
+		return found?.kind === "GenericUse" && found.name === name
 	})
 }

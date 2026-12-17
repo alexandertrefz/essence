@@ -87,7 +87,7 @@ export function readDroppedEntries(
 		let expected: common.Type =
 			expectedMembers !== null && Object.hasOwn(expectedMembers, name)
 				? expectedMembers[name]
-				: { type: "Error" }
+				: { kind: "Error" }
 
 		if (entry.steps.length === 1 && entry.member.group === undefined) {
 			enrichMember(entry.member, scope, expected)

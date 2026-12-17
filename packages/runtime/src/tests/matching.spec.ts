@@ -15,10 +15,10 @@ import { type AnyType, createCase, isValueOfType, typeKeySymbol } from "../type"
 const asValue = (value: unknown) => value as AnyType
 
 const functionType: common.Type = {
-	type: "Function",
+	kind: "Function",
 	parameterTypes: [],
 	generics: [],
-	returnType: { type: "String" },
+	returnType: { kind: "String" },
 }
 
 // Every name on `Object.prototype` is a function, so a Matcher for a
@@ -29,14 +29,14 @@ describe("matching against inherited members", () => {
 
 		expect(
 			isValueOfType(value, {
-				type: "Record",
+				kind: "Record",
 				members: { toString: functionType },
 			}),
 		).toBe(false)
 
 		expect(
 			isValueOfType(value, {
-				type: "Record",
+				kind: "Record",
 				members: { hasOwnProperty: functionType },
 			}),
 		).toBe(false)
@@ -49,7 +49,7 @@ describe("matching against inherited members", () => {
 
 		expect(
 			isValueOfType(value, {
-				type: "Record",
+				kind: "Record",
 				members: { toString: functionType },
 			}),
 		).toBe(true)
@@ -60,7 +60,7 @@ describe("matching against inherited members", () => {
 
 		expect(
 			isValueOfType(value, {
-				type: "Case",
+				kind: "Case",
 				choice: "Box",
 				name: "Full",
 				members: { valueOf: functionType },
@@ -75,7 +75,7 @@ describe("matching against inherited members", () => {
 
 		expect(
 			isValueOfType(asValue(Reflect.get(value, "tag")), {
-				type: "String",
+				kind: "String",
 			}),
 		).toBe(false)
 	})
@@ -112,20 +112,20 @@ describe("matching a Dictionary", () => {
 	}
 
 	let stringToInteger: common.Type = {
-		type: "Dictionary",
-		keyType: { type: "String" },
-		valueType: { type: "Integer" },
+		kind: "Dictionary",
+		keyType: { kind: "String" },
+		valueType: { kind: "Integer" },
 	}
 	let stringToString: common.Type = {
-		type: "Dictionary",
-		keyType: { type: "String" },
-		valueType: { type: "String" },
+		kind: "Dictionary",
+		keyType: { kind: "String" },
+		valueType: { kind: "String" },
 	}
 	let bare: common.Type = {
-		type: "GenericDictionary",
+		kind: "GenericDictionary",
 		generics: [
-			{ name: "KeyType", defaultType: { type: "Unknown" } },
-			{ name: "ValueType", defaultType: { type: "Unknown" } },
+			{ name: "KeyType", defaultType: { kind: "Unknown" } },
+			{ name: "ValueType", defaultType: { kind: "Unknown" } },
 		],
 	}
 
@@ -153,9 +153,9 @@ describe("matching a Dictionary", () => {
 	test("a Dictionary whose keys are another Type does not", () => {
 		expect(
 			isValueOfType(ages, {
-				type: "Dictionary",
-				keyType: { type: "Integer" },
-				valueType: { type: "Integer" },
+				kind: "Dictionary",
+				keyType: { kind: "Integer" },
+				valueType: { kind: "Integer" },
 			}),
 		).toBe(false)
 	})
@@ -163,17 +163,17 @@ describe("matching a Dictionary", () => {
 	test("an undecided slot asks nothing of that half", () => {
 		expect(
 			isValueOfType(ages, {
-				type: "Dictionary",
-				keyType: { type: "String" },
-				valueType: { type: "Unknown" },
+				kind: "Dictionary",
+				keyType: { kind: "String" },
+				valueType: { kind: "Unknown" },
 			}),
 		).toBe(true)
 
 		expect(
 			isValueOfType(ages, {
-				type: "Dictionary",
-				keyType: { type: "Integer" },
-				valueType: { type: "Unknown" },
+				kind: "Dictionary",
+				keyType: { kind: "Integer" },
+				valueType: { kind: "Unknown" },
 			}),
 		).toBe(false)
 	})
@@ -249,8 +249,8 @@ describe("matching a Dictionary", () => {
 		).toBe(false)
 		expect(
 			isValueOfType(ages, {
-				type: "List",
-				itemType: { type: "Integer" },
+				kind: "List",
+				itemType: { kind: "Integer" },
 			}),
 		).toBe(false)
 	})

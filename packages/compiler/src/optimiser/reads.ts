@@ -41,14 +41,14 @@ export function memberTypeAt(type: common.Type, name: string): common.Type {
 			(member) => listStepType(member, listStep) ?? [],
 		)
 
-		return found.length === 1 ? found[0]! : { type: "Unknown" }
+		return found.length === 1 ? found[0]! : { kind: "Unknown" }
 	}
 
 	let found = unionMembersOf(type).flatMap((member: common.Type) =>
-		member.type === "Record" || member.type === "Case"
+		member.kind === "Record" || member.kind === "Case"
 			? (declaredMemberOf(member.members, name) ?? [])
 			: [],
 	)
 
-	return found.length === 1 ? found[0]! : { type: "Unknown" }
+	return found.length === 1 ? found[0]! : { kind: "Unknown" }
 }

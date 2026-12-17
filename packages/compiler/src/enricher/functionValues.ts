@@ -27,7 +27,7 @@ export function asValue(
 }
 
 export function asFunctionValueType(type: common.Type): common.Type {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod": {

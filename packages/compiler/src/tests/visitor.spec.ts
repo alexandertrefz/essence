@@ -22,6 +22,7 @@ import { parseWithDiagnostics } from "../parser"
 import { simplify } from "../simplifier/index"
 import { loadStdlib } from "../stdlib/load"
 import { instrumentCoverage } from "../testing/instrumentCoverage"
+import { isTypeRecord } from "../types/walks"
 import { validate } from "../validator/index"
 import {
 	findParserChild,
@@ -893,7 +894,7 @@ function reflectiveNodes(
 
 		let fields = value as Record<string, unknown>
 
-		if (typeof fields.type === "string" && !("nodeType" in fields)) {
+		if (isTypeRecord(fields)) {
 			return
 		}
 
@@ -962,7 +963,7 @@ function heldCounts(roots: Array<object>): Map<object, number> {
 
 		let fields = value as Record<string, unknown>
 
-		if (typeof fields.type === "string" && !("nodeType" in fields)) {
+		if (isTypeRecord(fields)) {
 			return
 		}
 

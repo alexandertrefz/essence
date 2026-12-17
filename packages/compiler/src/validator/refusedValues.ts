@@ -26,7 +26,7 @@ export function importedRefusedValues(
 
 		if (entry.writtenValue && entry.type !== null) {
 			rememberRefusedValue(refusedValues, name, entry.type)
-		} else if (entry.type?.type === "Namespace") {
+		} else if (entry.type?.kind === "Namespace") {
 			for (let [property, type] of Object.entries(
 				entry.type.properties,
 			)) {
@@ -81,7 +81,7 @@ function readsRefusedValue(
 
 	if (
 		node.base.nodeType === "Identifier" &&
-		node.base.type.type === "Namespace"
+		node.base.type.kind === "Namespace"
 	) {
 		let property = `${node.base.content}.${node.member.content}`
 
@@ -105,12 +105,12 @@ export function validateNoBoundFunctionValue(
 	// An overloaded Function names every overload at once. A Function Type
 	// that picks one makes the enricher read it as a literal.
 	if (
-		node.type.type === "OverloadedMethod" ||
-		node.type.type === "OverloadedStaticMethod"
+		node.type.kind === "OverloadedMethod" ||
+		node.type.kind === "OverloadedStaticMethod"
 	) {
 		let count = node.type.overloads.length
 		let spelled = blankedSpelling({
-			type: "Function",
+			kind: "Function",
 			...node.type.overloads[0]!,
 		})
 
@@ -187,7 +187,7 @@ export function validateNoBoundFunctionValue(
 // "Functions as values at a Function Type" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 function instantiationHelp(type: common.Type): string {
-	if (type.type !== "Function" && type.type !== "StaticMethod") {
+	if (type.kind !== "Function" && type.kind !== "StaticMethod") {
 		return "Invoke it, or wrap the call in a Function literal written for the Types you mean."
 	}
 

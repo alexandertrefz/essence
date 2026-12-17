@@ -1856,8 +1856,8 @@ implementation {
 	// loses nothing, and the base does not flow into the refinement. The Union
 	// collapse follows from `buildUnion`'s subsumption.
 	describe("Checked refinements", () => {
-		const integer: common.Type = { type: "Integer" }
-		const string: common.Type = { type: "String" }
+		const integer: common.Type = { kind: "Integer" }
+		const string: common.Type = { kind: "String" }
 
 		function conjunct(
 			methodName: string,
@@ -1872,7 +1872,7 @@ implementation {
 			base: common.Type,
 			conjuncts: Array<common.PredicateConjunct>,
 		): common.Type {
-			return { type: "Refinement", name, base, conjuncts }
+			return { kind: "Refinement", name, base, conjuncts }
 		}
 
 		const nonZero = refinement("NonZeroInteger", integer, [
@@ -2003,8 +2003,8 @@ implementation {
 		})
 
 		it("should unwrap a refinement inside a List", () => {
-			let refinedItems: common.Type = { type: "List", itemType: nonZero }
-			let plainItems: common.Type = { type: "List", itemType: integer }
+			let refinedItems: common.Type = { kind: "List", itemType: nonZero }
+			let plainItems: common.Type = { kind: "List", itemType: integer }
 
 			expect(matchesType(plainItems, refinedItems)).toBe(true)
 			expect(matchesType(refinedItems, plainItems)).toBe(false)
@@ -2012,7 +2012,7 @@ implementation {
 
 		it("should let a Union holding the base accept the refinement", () => {
 			let numberish: common.Type = {
-				type: "Union",
+				kind: "Union",
 				types: [integer, string],
 			}
 
@@ -2024,7 +2024,7 @@ implementation {
 		// Integer.
 		it("should let a Union holding the refinement accept it", () => {
 			let refined: common.Type = {
-				type: "Union",
+				kind: "Union",
 				types: [nonZero, string],
 			}
 
@@ -2043,7 +2043,7 @@ implementation {
 		// throw as "not this round". Widening into the base needs no conjuncts.
 		it("should refuse to decide about a pending refinement by throwing", () => {
 			let pending: common.Type = {
-				type: "Refinement",
+				kind: "Refinement",
 				name: "Pending",
 				base: integer,
 				conjuncts: null,
@@ -2062,7 +2062,7 @@ implementation {
 		// An Error matches in both directions so one mistake does not cascade,
 		// and the refinement rules stand behind that guard.
 		it("should let an Error match a refinement in both directions", () => {
-			let error: common.Type = { type: "Error" }
+			let error: common.Type = { kind: "Error" }
 
 			expect(matchesType(nonZero, error)).toBe(true)
 			expect(matchesType(error, nonZero)).toBe(true)
@@ -2079,7 +2079,7 @@ implementation {
 
 			expect(
 				matchesTypeWithBindings(
-					{ type: "GenericUse", name: "T" },
+					{ kind: "GenericUse", name: "T" },
 					nonZero,
 					context,
 				),
@@ -2097,7 +2097,7 @@ implementation {
 
 		it("should keep a refinement in a Union nothing there covers", () => {
 			expect(buildUnion([string, nonZero])).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [string, nonZero],
 			})
 		})
@@ -2116,7 +2116,7 @@ implementation {
 		it("should describe and print a refinement under its alias name", () => {
 			expect(describeType(nonZero)).toBe("NonZeroInteger")
 			expect(printType(nonZero)).toBe("NonZeroInteger")
-			expect(printType({ type: "List", itemType: nonZero })).toBe(
+			expect(printType({ kind: "List", itemType: nonZero })).toBe(
 				"List<NonZeroInteger>",
 			)
 		})
@@ -2127,9 +2127,9 @@ implementation {
 		describe("applied to a generic Alias", () => {
 			function nonEmptyOf(itemType: common.Type): common.Type {
 				return {
-					type: "Refinement",
+					kind: "Refinement",
 					name: "NonEmptyList",
-					base: { type: "List", itemType },
+					base: { kind: "List", itemType },
 					conjuncts: [conjunct("hasItems", [], "List")],
 					typeArguments: [itemType],
 				}
@@ -2137,7 +2137,7 @@ implementation {
 
 			const nonEmptyStrings = nonEmptyOf(string)
 			const nonEmptyIntegers = nonEmptyOf(integer)
-			const strings: common.Type = { type: "List", itemType: string }
+			const strings: common.Type = { kind: "List", itemType: string }
 
 			it("should accept the same instantiation and refuse another", () => {
 				expect(matchesType(nonEmptyStrings, nonEmptyStrings)).toBe(true)
@@ -2154,7 +2154,7 @@ implementation {
 			// The applied spelling is only for display, as a Union's name is.
 			it("should decide by the base and the conjuncts, never by the spelling", () => {
 				let unstamped: common.Type = {
-					type: "Refinement",
+					kind: "Refinement",
 					name: "Several",
 					base: strings,
 					conjuncts: [conjunct("hasItems", [], "List")],
@@ -2173,7 +2173,7 @@ implementation {
 
 				expect(
 					matchesTypeWithBindings(
-						{ type: "GenericUse", name: "T" },
+						{ kind: "GenericUse", name: "T" },
 						nonEmptyStrings,
 						context,
 					),
@@ -2192,10 +2192,10 @@ implementation {
 				expect(
 					matchesTypeWithBindings(
 						{
-							type: "List",
-							itemType: { type: "GenericUse", name: "T" },
+							kind: "List",
+							itemType: { kind: "GenericUse", name: "T" },
 						},
-						{ type: "List", itemType: nonEmptyStrings },
+						{ kind: "List", itemType: nonEmptyStrings },
 						context,
 					),
 				).toBe(true)
@@ -2208,12 +2208,12 @@ implementation {
 				let context = createInferenceContext([
 					{ name: "T", infer: true, defaultType: null },
 				])
-				let generic: common.Type = { type: "GenericUse", name: "T" }
+				let generic: common.Type = { kind: "GenericUse", name: "T" }
 
 				expect(
 					matchesTypeWithBindings(
-						{ type: "List", itemType: generic },
-						{ type: "List", itemType: nonEmptyStrings },
+						{ kind: "List", itemType: generic },
+						{ kind: "List", itemType: nonEmptyStrings },
 						context,
 					),
 				).toBe(true)
@@ -2235,12 +2235,12 @@ implementation {
 				let context = createInferenceContext([
 					{ name: "T", infer: true, defaultType: null },
 				])
-				let generic: common.Type = { type: "GenericUse", name: "T" }
+				let generic: common.Type = { kind: "GenericUse", name: "T" }
 
 				expect(
 					matchesTypeWithBindings(
-						{ type: "List", itemType: generic },
-						{ type: "List", itemType: nonEmptyStrings },
+						{ kind: "List", itemType: generic },
+						{ kind: "List", itemType: nonEmptyStrings },
 						context,
 					),
 				).toBe(true)
@@ -2262,7 +2262,7 @@ implementation {
 				expect(
 					matchesTypeWithBindings(
 						nonEmptyStrings,
-						{ type: "GenericUse", name: "T" },
+						{ kind: "GenericUse", name: "T" },
 						context,
 					),
 				).toBe(false)
@@ -2277,7 +2277,7 @@ implementation {
 			it("should keep two instantiations a Union does not cover", () => {
 				expect(buildUnion([nonEmptyStrings, nonEmptyIntegers])).toEqual(
 					{
-						type: "Union",
+						kind: "Union",
 						types: [nonEmptyStrings, nonEmptyIntegers],
 					},
 				)
@@ -2295,7 +2295,7 @@ implementation {
 				// An instantiation over Type Parameters alone, as in a generic
 				// Namespace's target, prints tersely rather than echo its header.
 				expect(
-					printType(nonEmptyOf({ type: "GenericUse", name: "Item" })),
+					printType(nonEmptyOf({ kind: "GenericUse", name: "Item" })),
 				).toBe("NonEmptyList")
 			})
 		})

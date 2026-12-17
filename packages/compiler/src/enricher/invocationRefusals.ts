@@ -130,7 +130,7 @@ export function heldValuesOf(receiverType: common.Type): Array<HeldValue> {
 	// List does.
 	let type = eraseRefinements(receiverType)
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Future":
 			return [{ type: type.valueType, kind: "future" }]
 		case "Started":
@@ -143,7 +143,7 @@ export function heldValuesOf(receiverType: common.Type): Array<HeldValue> {
 			return payloadsOf(type)
 		case "Union":
 			return flattenUnionMembers(type).flatMap((member) =>
-				member.type === "Case" ? payloadsOf(member) : [],
+				member.kind === "Case" ? payloadsOf(member) : [],
 			)
 		default:
 			return []
@@ -257,7 +257,7 @@ function mapsOverHeldValue(
 			if (
 				signature.parameterTypes.length === receiverParameters + 1 &&
 				parameter?.name == null &&
-				parameter?.type.type === "Function" &&
+				parameter?.type.kind === "Function" &&
 				parameter.type.parameterTypes.length === 1 &&
 				matchesType(
 					held,
@@ -441,7 +441,7 @@ export function reportUnknownMethod(
 
 	// A receiver known only by its Protocol bound, such as `@` in a provided
 	// Method, is told the Protocol's surface.
-	if (baseType.type === "GenericUse" && baseType.constraint !== undefined) {
+	if (baseType.kind === "GenericUse" && baseType.constraint !== undefined) {
 		let surface = Object.keys(
 			protocolOf(baseType.constraint, scope).methods,
 		).sort()
@@ -624,7 +624,7 @@ function methodOverloadSignatures(methodType: common.Type | undefined): {
 	signatures: Array<common.BaseFunction>
 	receiverParameters: number
 } {
-	switch (methodType?.type) {
+	switch (methodType?.kind) {
 		case "SimpleMethod":
 			return { signatures: [methodType], receiverParameters: 1 }
 		case "StaticMethod":
@@ -1385,7 +1385,7 @@ export function unboundedParameterHelps(
 	methodName: string,
 	scope: enricher.Scope,
 ): Array<string> {
-	if (baseType.type !== "GenericUse" || baseType.constraint !== undefined) {
+	if (baseType.kind !== "GenericUse" || baseType.constraint !== undefined) {
 		return []
 	}
 

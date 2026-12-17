@@ -1003,7 +1003,7 @@ and one only some branches take is listed with its witness as `boxedArguments`.
 
 `any P` is a Type: a value of any Type that conforms to `P`, held in a box with its witness. `parseSimpleType` reads
 `any` followed by a name on the same line as an `ExistentialTypeDeclaration` holding a bound. `existentials.ts`
-resolves it to `{ type: "Existential", constraint }`, where `constraint` is the Protocol's identity. A fixed
+resolves it to `{ kind: "Existential", constraint }`, where `constraint` is the Protocol's identity. A fixed
 associated Type is part of that identity, so `any Container<Item = Integer>` names one Type.
 
 **Which Protocols box.** A box hides its value's Type, so `existentialRefusal` turns a Protocol away where a call

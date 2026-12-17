@@ -72,7 +72,7 @@ function enrichSnapshotValue(
 	if (!solved.ok && solved.chain.length > 0) {
 		// Neither the Type nor `Printable` may be this Module's.
 		let elsewhere =
-			expression.type.type === "Case"
+			expression.type.kind === "Case"
 				? null
 				: conformanceElsewhere(
 						expression.type,
@@ -105,7 +105,7 @@ function enrichSnapshotValue(
 						? [
 								`Snapshot a String you build yourself — no Namespace can be declared for ${unnameableTarget(expression.type)}.`,
 							]
-						: expression.type.type === "Case"
+						: expression.type.kind === "Case"
 							? [
 									`Declare a 'Printable' conformance for '${spellChoiceName(expression.type, spellingIn(scope))}' and annotate the value at it — a bare Case binds the Case, not the Choice.`,
 									"Or snapshot a String you build yourself.",
@@ -138,7 +138,7 @@ function enrichSnapshotValue(
 			{ kind: "text", value: "" },
 		],
 		position: expression.position,
-		type: { type: "String" },
+		type: { kind: "String" },
 	}
 }
 
@@ -411,7 +411,7 @@ function declinedNarrowing(
 	// Only a Union has members left over. Nothing left is Unknown.
 	let rest = resolveWildcardMatcherType(value.type, [resolved.matcher])
 
-	return value.type.type !== "Union" || rest.type === "Unknown"
+	return value.type.kind !== "Union" || rest.kind === "Unknown"
 		? []
 		: [{ name: value.content, type: rest }]
 }

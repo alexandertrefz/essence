@@ -42,7 +42,7 @@ export function recordDefaultMembers(
 		members?: Record<string, unknown>
 	} | null,
 ): Array<string> | null {
-	if (defaultValue === null || type.type !== "Record") {
+	if (defaultValue === null || type.kind !== "Record") {
 		return null
 	}
 
@@ -91,7 +91,7 @@ export function recordDefaultNesting(
 ): common.DefaultNesting | null {
 	if (
 		defaultValue === null ||
-		type.type !== "Record" ||
+		type.kind !== "Record" ||
 		defaultValue.nodeType !== "RecordValue" ||
 		defaultValue.members === undefined
 	) {
@@ -103,7 +103,7 @@ export function recordDefaultNesting(
 	let nesting: Record<string, common.DefaultNesting> = Object.create(null)
 
 	for (let [name, memberType] of Object.entries(type.members)) {
-		if (memberType.type !== "Record" || !Object.hasOwn(written, name)) {
+		if (memberType.kind !== "Record" || !Object.hasOwn(written, name)) {
 			continue
 		}
 

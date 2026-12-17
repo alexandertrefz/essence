@@ -103,8 +103,8 @@ export function inferReturnTypeFromBody(
 			// An Error among the returned Types answers the hole. A body with
 			// no `<-` answers null, and the validator reports the missing
 			// return.
-			if (types.some((type) => type.type === "Error")) {
-				return { type: "Error" as const }
+			if (types.some((type) => type.kind === "Error")) {
+				return { kind: "Error" as const }
 			}
 
 			let answer: common.Type | null = unionOfTypes(types)
@@ -114,7 +114,7 @@ export function inferReturnTypeFromBody(
 			// -> Future<String>`.
 			return answer === null || node.completing !== true
 				? answer
-				: { type: "Future" as const, valueType: answer }
+				: { kind: "Future" as const, valueType: answer }
 		})
 
 		// Errors here will be reported by the real pass, which is what
@@ -133,7 +133,7 @@ export function inferReturnTypeFromBody(
 
 		// An Error this pass raised itself, as a bare Case it could not resolve
 		// does, answers null. Any other was reported where it was written.
-		return result?.type === "Error" && containsErrors(diagnostics)
+		return result?.kind === "Error" && containsErrors(diagnostics)
 			? null
 			: result
 	} finally {

@@ -1460,8 +1460,8 @@ describe("Errors", () => {
 describe("The Types a Surface actually carries", () => {
 	// The Export Surface holds applied Aliases substituted.
 	it("meets an applied Alias already substituted", () => {
-		expect(parameterType("box").type).toBe("Record")
-		expect(parameterType("maybe").type).toBe("Union")
+		expect(parameterType("box").kind).toBe("Record")
+		expect(parameterType("maybe").kind).toBe("Union")
 		expect((parameterType("maybe") as common.UnionType).alias?.name).toBe(
 			"Optional",
 		)

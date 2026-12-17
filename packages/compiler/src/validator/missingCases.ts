@@ -45,7 +45,7 @@ export function reportMissingCases(
 	let described = [
 		...new Set(
 			unhandledTypes.map((type, index) =>
-				type.type === "Case" && applied[index] === null
+				type.kind === "Case" && applied[index] === null
 					? (spelled[index] ?? spellMatcher(type, declaredSpelling))
 					: spellType(type, spell),
 			),
@@ -93,7 +93,7 @@ export function reportMissingCombinations(
 	coverage: Coverage,
 	spell: Spelling,
 ): void {
-	let topLevel = node.value.type.type === "Union"
+	let topLevel = node.value.type.kind === "Union"
 	let spelled = coverage.missing.map((witness) =>
 		spellWitness(witness, spell, topLevel),
 	)
@@ -330,7 +330,7 @@ function spellNested(witness: Witness, spell: Spelling): string | null {
 	let siblings = siblingsOf(witness.column)
 	let shared = siblings.some(
 		(sibling) =>
-			sibling.type === "Case" &&
+			sibling.kind === "Case" &&
 			sibling.name === head.type.name &&
 			sibling.choice !== head.type.choice,
 	)
@@ -345,7 +345,7 @@ function spellNested(witness: Witness, spell: Spelling): string | null {
 function siblingsOf(column: common.Type): Array<common.Type> {
 	let erased = eraseRefinements(column)
 
-	return erased.type === "Union" ? flattenUnionMembers(erased) : [erased]
+	return erased.kind === "Union" ? flattenUnionMembers(erased) : [erased]
 }
 
 // A written value's key is its Type and its spelling.
@@ -363,14 +363,14 @@ function crossedApplication(
 	memberTypes: Array<common.Type>,
 	type: common.Type,
 ): common.CaseType | null {
-	if (type.type !== "Case" || type.typeArguments === undefined) {
+	if (type.kind !== "Case" || type.typeArguments === undefined) {
 		return null
 	}
 
 	let crossed = memberTypes.some((sibling) => {
 		if (
 			sibling === type ||
-			sibling.type !== "Case" ||
+			sibling.kind !== "Case" ||
 			sibling.choice !== type.choice ||
 			!sameApplication(sibling, type)
 		) {

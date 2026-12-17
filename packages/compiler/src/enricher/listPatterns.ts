@@ -44,7 +44,7 @@ export function resolveListPattern(
 	oneShape: boolean,
 ): { type: common.Type; tree: ListTree } {
 	let listType = listArmsOf(node, valueType)
-	let itemType = listItemType(listType) ?? { type: "Error" }
+	let itemType = listItemType(listType) ?? { kind: "Error" }
 	let rest = node.items.findIndex((item) => item.nodeType === "ListRest")
 	let front: Array<common.typed.MatcherPattern> = []
 	let back: Array<common.typed.MatcherPattern> = []
@@ -103,7 +103,7 @@ function resolveListItem(
 	switch (item.nodeType) {
 		case "ListRest":
 			return {
-				type: { type: "List", itemType },
+				type: { kind: "List", itemType },
 				tree: { kind: "any" },
 			}
 		case "Identifier":
@@ -168,7 +168,7 @@ function listArmsOf(
 		reportNotAList(node.position, valueType)
 	}
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // A List Pattern against a value that is no List, or in a Declaration or a
@@ -213,7 +213,7 @@ export function listBindingsOf(
 			member: null,
 			path: binding.path,
 			stepPositions: binding.steps.map((step) => step.name.position),
-			type: { type: "Error" },
+			type: { kind: "Error" },
 		}))
 	}
 

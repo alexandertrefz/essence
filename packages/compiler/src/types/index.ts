@@ -20,6 +20,7 @@ export {
 	genericNamesMentioned,
 	isFunctionRefusedAsValue,
 	isMergedLevel,
+	isTypeRecord,
 	typeContainsError,
 	typeContainsRefinement,
 	typeContainsUnknown,

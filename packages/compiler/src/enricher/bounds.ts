@@ -37,7 +37,7 @@ export function boundArgumentScope(
 			generics.map((generic) => [
 				generic.name.content,
 				{
-					type: "GenericUse",
+					kind: "GenericUse",
 					name: generic.name.content,
 				} satisfies common.GenericUse,
 			]),

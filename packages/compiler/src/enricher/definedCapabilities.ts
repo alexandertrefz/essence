@@ -41,7 +41,7 @@ function bindDefinedCapability(
 	let type = resolveType(written, scope)
 
 	if (!isRecordOfMembers(type)) {
-		if (type.type !== "Unknown") {
+		if (type.kind !== "Unknown") {
 			reportNotRecord(name, written, type, scope)
 		}
 
@@ -69,11 +69,11 @@ export function definedCapabilitiesOf(scope: enricher.Scope): {
 function isRecordOfMembers(type: common.Type): boolean {
 	let current = type
 
-	while (current.type === "Refinement") {
+	while (current.kind === "Refinement") {
 		current = current.base
 	}
 
-	return current.type === "Record"
+	return current.kind === "Record"
 }
 
 function reportStandardTypeWritten(

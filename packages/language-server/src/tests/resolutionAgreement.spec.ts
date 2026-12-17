@@ -196,7 +196,7 @@ function unofferedNamespaces(file: string): Array<string> {
 	for (let call of answeredCalls(document.enrichedProgram, [])) {
 		let receiver = call.base.type
 
-		if (receiver.type === "Error" || call.namespace.name === "") {
+		if (receiver.kind === "Error" || call.namespace.name === "") {
 			continue
 		}
 
@@ -205,7 +205,7 @@ function unofferedNamespaces(file: string): Array<string> {
 			document,
 		})
 		let answers = offered.some((namespace) =>
-			receiver.type === "GenericUse"
+			receiver.kind === "GenericUse"
 				? Object.hasOwn(namespace.methods, call.member.name)
 				: namespace.name === call.namespace.name,
 		)

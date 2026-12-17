@@ -94,7 +94,7 @@ function selectPreferringExact(
 			overload.parameterTypes
 				.slice(receiverParameters)
 				.some((parameter) =>
-					parameter.type.type === "GenericUse"
+					parameter.type.kind === "GenericUse"
 						? false
 						: wideningInside(parameter.type),
 				),
@@ -237,7 +237,7 @@ function selectFittingOverload(
 					...entry.selected,
 					inferred: {
 						...entry.selected.inferred,
-						returnType: { type: "Error" },
+						returnType: { kind: "Error" },
 					},
 					diagnostics: [
 						...entry.selected.diagnostics,

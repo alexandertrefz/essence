@@ -188,7 +188,7 @@ function hoistRefused(
 	sink(node, resolved.diagnostics)
 	hoistedTypes.set(node, resolved.result)
 
-	if (resolved.result.type === "Protocol") {
+	if (resolved.result.kind === "Protocol") {
 		bindProtocol(scope, node.name.content, resolved.result)
 		registerProtocol(scope, resolved.result)
 	} else {
@@ -397,7 +397,7 @@ function hoistRefusedNamespace(
 
 	if (
 		node.nodeType === "NamespaceDefinitionStatement" &&
-		resolved.result.type === "Namespace"
+		resolved.result.kind === "Namespace"
 	) {
 		derivePredicateAliases(node, resolved.result, scope)
 	}

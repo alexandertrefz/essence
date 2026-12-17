@@ -372,12 +372,12 @@ export function declaredCaseOf(
 			: unboundForeignChoice(caseType, scope)
 	let declared =
 		foreign === null ? null : foreignChoiceDeclaration(foreign, scope)
-	let body = declared?.type === "GenericAlias" ? declared.aliasedType : null
+	let body = declared?.kind === "GenericAlias" ? declared.aliasedType : null
 	let declaredCase = (
-		body?.type === "Union" ? flattenUnionMembers(body) : []
+		body?.kind === "Union" ? flattenUnionMembers(body) : []
 	).find(
 		(member): member is common.CaseType =>
-			member.type === "Case" &&
+			member.kind === "Case" &&
 			member.choice === caseType.choice &&
 			member.name === caseType.name,
 	)
@@ -548,7 +548,7 @@ export function aliasWriting(
 			let alias = current.types[name]
 
 			if (
-				alias.type !== "GenericAlias" ||
+				alias.kind !== "GenericAlias" ||
 				isDeclaration(alias) ||
 				typeBoundIn(name, scope) !== alias
 			) {
@@ -557,12 +557,12 @@ export function aliasWriting(
 
 			let bindings: GenericBindings = new Map()
 			let aliased = (
-				alias.aliasedType.type === "Union"
+				alias.aliasedType.kind === "Union"
 					? flattenUnionMembers(alias.aliasedType)
 					: [alias.aliasedType]
 			).find(
 				(arm) =>
-					arm.type === "Case" &&
+					arm.kind === "Case" &&
 					arm.choice === candidate.choice &&
 					arm.name === candidate.name,
 			)
@@ -583,7 +583,7 @@ export function aliasWriting(
 						let bound = bindings.get(generic)
 
 						return bound === undefined ||
-							(bound.type === "GenericUse" &&
+							(bound.kind === "GenericUse" &&
 								bound.name === generic)
 							? null
 							: bound

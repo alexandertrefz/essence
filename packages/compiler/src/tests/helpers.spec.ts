@@ -151,19 +151,19 @@ describe("Helpers", () => {
 		it("should print a Record under its Alias's name", () => {
 			expect(
 				describeType({
-					type: "Record",
+					kind: "Record",
 					name: "Standing",
-					members: { points: { type: "Integer" } },
+					members: { points: { kind: "Integer" } },
 				}),
 			).toBe("Standing")
 			expect(
 				describeType({
-					type: "Record",
+					kind: "Record",
 					alias: {
 						name: "Pair",
-						typeArguments: [{ type: "Integer" }],
+						typeArguments: [{ kind: "Integer" }],
 					},
-					members: { first: { type: "Integer" } },
+					members: { first: { kind: "Integer" } },
 				}),
 			).toBe("Pair<Integer>")
 		})
@@ -171,29 +171,29 @@ describe("Helpers", () => {
 		it("should spell a Record nobody named", () => {
 			expect(
 				describeType({
-					type: "Record",
-					members: { points: { type: "Integer" } },
+					kind: "Record",
+					members: { points: { kind: "Integer" } },
 				}),
 			).toBe("{ points: Integer }")
-			expect(describeType({ type: "Record", members: {} })).toBe("{}")
+			expect(describeType({ kind: "Record", members: {} })).toBe("{}")
 		})
 
 		it("should spell the members of a named one where asked", () => {
 			expect(
 				describeRecordShape({
-					type: "Record",
+					kind: "Record",
 					name: "Standing",
-					members: { points: { type: "Integer" } },
+					members: { points: { kind: "Integer" } },
 				}),
 			).toBe("{ points: Integer }")
 		})
 
 		it("should print a Function under the signature an Annotation spells", () => {
 			let doubler: FunctionType = {
-				type: "Function",
-				parameterTypes: [{ name: null, type: { type: "Integer" } }],
+				kind: "Function",
+				parameterTypes: [{ name: null, type: { kind: "Integer" } }],
 				generics: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 			expect(describeType(doubler)).toBe("(_: Integer) -> Integer")
@@ -201,10 +201,10 @@ describe("Helpers", () => {
 
 		it("should print a labelled Parameter under its label", () => {
 			let adder: FunctionType = {
-				type: "Function",
-				parameterTypes: [{ name: "with", type: { type: "Integer" } }],
+				kind: "Function",
+				parameterTypes: [{ name: "with", type: { kind: "Integer" } }],
 				generics: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 			expect(describeType(adder)).toBe("(with: Integer) -> Integer")
@@ -212,10 +212,10 @@ describe("Helpers", () => {
 
 		it("should print a Function that takes nothing with an empty list", () => {
 			let now: FunctionType = {
-				type: "Function",
+				kind: "Function",
 				parameterTypes: [],
 				generics: [],
-				returnType: { type: "String" },
+				returnType: { kind: "String" },
 			}
 
 			expect(describeType(now)).toBe("() -> String")
@@ -225,10 +225,10 @@ describe("Helpers", () => {
 		// So it does not fit a Function of one Argument fewer.
 		it("should print a Method's receiver as its first Parameter", () => {
 			let double: MethodType = {
-				type: "SimpleMethod",
-				parameterTypes: [{ name: null, type: { type: "Integer" } }],
+				kind: "SimpleMethod",
+				parameterTypes: [{ name: null, type: { kind: "Integer" } }],
 				generics: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 			expect(describeType(double)).toBe("(_: Integer) -> Integer")
@@ -236,10 +236,10 @@ describe("Helpers", () => {
 
 		it("should print a static Method's signature the same way", () => {
 			let readsBase: StaticMethodType = {
-				type: "StaticMethod",
-				parameterTypes: [{ name: null, type: { type: "String" } }],
+				kind: "StaticMethod",
+				parameterTypes: [{ name: null, type: { kind: "String" } }],
 				generics: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 			expect(describeType(readsBase)).toBe("(_: String) -> Integer")
@@ -248,21 +248,21 @@ describe("Helpers", () => {
 		// An Overload set has no single signature, so it keeps the bare word.
 		it("should leave an Overload set the bare word", () => {
 			let overloaded: OverloadedMethodType = {
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						parameterTypes: [
-							{ name: null, type: { type: "Integer" } },
+							{ name: null, type: { kind: "Integer" } },
 						],
 						generics: [],
-						returnType: { type: "Integer" },
+						returnType: { kind: "Integer" },
 					},
 					{
 						parameterTypes: [
-							{ name: null, type: { type: "String" } },
+							{ name: null, type: { kind: "String" } },
 						],
 						generics: [],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
@@ -273,16 +273,16 @@ describe("Helpers", () => {
 		it("should print a Case under the Type Arguments its Choice was applied to", () => {
 			expect(
 				describeType({
-					type: "Case",
+					kind: "Case",
 					choice: "/project/Main.es#Optional",
 					name: "Empty",
 					members: {},
-					typeArguments: [{ type: "String" }],
+					typeArguments: [{ kind: "String" }],
 				}),
 			).toBe("Optional<String>#Empty")
 			expect(
 				describeType({
-					type: "Case",
+					kind: "Case",
 					choice: "Colour",
 					name: "Red",
 					members: {},
@@ -294,7 +294,7 @@ describe("Helpers", () => {
 		// the separator alone. Neither may reach a Diagnostic.
 		it("should print an invented Type Parameter under its written name", () => {
 			for (let name of ["Value​", "Value​12"]) {
-				expect(describeType({ type: "GenericUse", name })).toBe("Value")
+				expect(describeType({ kind: "GenericUse", name })).toBe("Value")
 			}
 		})
 	})
@@ -302,102 +302,102 @@ describe("Helpers", () => {
 	describe("matchesType", () => {
 		// #region Types
 
-		const unknown: UnknownType = { type: "Unknown" }
+		const unknown: UnknownType = { kind: "Unknown" }
 
 		const booleanPrimitive: ConcreteType = {
-			type: "Boolean",
+			kind: "Boolean",
 		}
 		const integerPrimitive: ConcreteType = {
-			type: "Integer",
+			kind: "Integer",
 		}
 		const rationalPrimitive: ConcreteType = {
-			type: "Rational",
+			kind: "Rational",
 		}
 		const stringPrimitive: ConcreteType = {
-			type: "String",
+			kind: "String",
 		}
 
 		const unknownList: ListType = {
-			type: "List",
-			itemType: { type: "Unknown" },
+			kind: "List",
+			itemType: { kind: "Unknown" },
 		}
 
 		const stringList: ListType = {
-			type: "List",
-			itemType: { type: "String" },
+			kind: "List",
+			itemType: { kind: "String" },
 		}
 
 		const integerList: ListType = {
-			type: "List",
-			itemType: { type: "Integer" },
+			kind: "List",
+			itemType: { kind: "Integer" },
 		}
 
 		const listOfUnknownLists: ListType = {
-			type: "List",
+			kind: "List",
 			itemType: unknownList,
 		}
 
 		const listOfStringLists: ListType = {
-			type: "List",
+			kind: "List",
 			itemType: stringList,
 		}
 
 		const errorList: ListType = {
-			type: "List",
-			itemType: { type: "Error" },
+			kind: "List",
+			itemType: { kind: "Error" },
 		}
 
 		const listOfErrorLists: ListType = {
-			type: "List",
+			kind: "List",
 			itemType: errorList,
 		}
 
 		const errorValueDictionary: DictionaryType = {
-			type: "Dictionary",
-			keyType: { type: "String" },
-			valueType: { type: "Error" },
+			kind: "Dictionary",
+			keyType: { kind: "String" },
+			valueType: { kind: "Error" },
 		}
 
 		const undecidedDictionary: DictionaryType = {
-			type: "Dictionary",
-			keyType: { type: "Unknown" },
-			valueType: { type: "Unknown" },
+			kind: "Dictionary",
+			keyType: { kind: "Unknown" },
+			valueType: { kind: "Unknown" },
 		}
 
 		const undecidedKeyDictionary: DictionaryType = {
-			type: "Dictionary",
-			keyType: { type: "Unknown" },
-			valueType: { type: "Integer" },
+			kind: "Dictionary",
+			keyType: { kind: "Unknown" },
+			valueType: { kind: "Integer" },
 		}
 
 		const undecidedValueDictionary: DictionaryType = {
-			type: "Dictionary",
-			keyType: { type: "String" },
-			valueType: { type: "Unknown" },
+			kind: "Dictionary",
+			keyType: { kind: "String" },
+			valueType: { kind: "Unknown" },
 		}
 
 		const stringToIntegerDictionary: DictionaryType = {
-			type: "Dictionary",
-			keyType: { type: "String" },
-			valueType: { type: "Integer" },
+			kind: "Dictionary",
+			keyType: { kind: "String" },
+			valueType: { kind: "Integer" },
 		}
 
 		const smallStringRecordType: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: {
 				key: stringPrimitive,
 			},
 		}
 
 		const smallIntegerRecordType: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: {
 				key: integerPrimitive,
 			},
 		}
 
 		const bigRecordType: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: {
 				key: stringPrimitive,
 				key2: stringPrimitive,
@@ -408,17 +408,17 @@ describe("Helpers", () => {
 		// #region Unions
 
 		const unionTypeStringInteger: UnionType = {
-			type: "Union",
+			kind: "Union",
 			types: [stringPrimitive, integerPrimitive],
 		}
 
 		const unionTypeIntegerString: UnionType = {
-			type: "Union",
+			kind: "Union",
 			types: [integerPrimitive, stringPrimitive],
 		}
 
 		const unionTypeIntegerRational: UnionType = {
-			type: "Union",
+			kind: "Union",
 			types: [integerPrimitive, rationalPrimitive],
 		}
 
@@ -427,41 +427,41 @@ describe("Helpers", () => {
 		// #region Functions
 
 		const noArgumentFunctionType: FunctionType = {
-			type: "Function",
+			kind: "Function",
 			generics: [],
 			parameterTypes: [],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		const noArgumentWithDifferentReturnTypeFunctionType: FunctionType = {
-			type: "Function",
+			kind: "Function",
 			generics: [],
 			parameterTypes: [],
-			returnType: { type: "Integer" },
+			returnType: { kind: "Integer" },
 		}
 
 		const singleArgumentFunctionType: FunctionType = {
-			type: "Function",
+			kind: "Function",
 			generics: [],
 			parameterTypes: [
 				{
 					name: null,
-					type: { type: "String" },
+					type: { kind: "String" },
 				},
 			],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		const singleArgumentWithNameFunctionType: FunctionType = {
-			type: "Function",
+			kind: "Function",
 			generics: [],
 			parameterTypes: [
 				{
 					name: "test",
-					type: { type: "String" },
+					type: { kind: "String" },
 				},
 			],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		// #endregion
@@ -469,41 +469,41 @@ describe("Helpers", () => {
 		// #region Simple Methods
 
 		const noArgumentSimpleMethodType: MethodType = {
-			type: "SimpleMethod",
+			kind: "SimpleMethod",
 			generics: [],
 			parameterTypes: [],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		const noArgumentWithDifferentReturnTypeSimpleMethodType: MethodType = {
-			type: "SimpleMethod",
+			kind: "SimpleMethod",
 			generics: [],
 			parameterTypes: [],
-			returnType: { type: "Integer" },
+			returnType: { kind: "Integer" },
 		}
 
 		const singleArgumentSimpleMethodType: MethodType = {
-			type: "SimpleMethod",
+			kind: "SimpleMethod",
 			generics: [],
 			parameterTypes: [
 				{
 					name: null,
-					type: { type: "String" },
+					type: { kind: "String" },
 				},
 			],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		const singleArgumentWithNameSimpleMethodType: MethodType = {
-			type: "SimpleMethod",
+			kind: "SimpleMethod",
 			generics: [],
 			parameterTypes: [
 				{
 					name: "test",
-					type: { type: "String" },
+					type: { kind: "String" },
 				},
 			],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		// #endregion
@@ -511,42 +511,42 @@ describe("Helpers", () => {
 		// #region Static Methods
 
 		const noArgumentStaticMethodType: StaticMethodType = {
-			type: "StaticMethod",
+			kind: "StaticMethod",
 			generics: [],
 			parameterTypes: [],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		const noArgumentWithDifferentReturnTypeStaticMethodType: StaticMethodType =
 			{
-				type: "StaticMethod",
+				kind: "StaticMethod",
 				generics: [],
 				parameterTypes: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 		const singleArgumentStaticMethodType: StaticMethodType = {
-			type: "StaticMethod",
+			kind: "StaticMethod",
 			generics: [],
 			parameterTypes: [
 				{
 					name: null,
-					type: { type: "String" },
+					type: { kind: "String" },
 				},
 			],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		const singleArgumentWithNameStaticMethodType: StaticMethodType = {
-			type: "StaticMethod",
+			kind: "StaticMethod",
 			generics: [],
 			parameterTypes: [
 				{
 					name: "test",
-					type: { type: "String" },
+					type: { kind: "String" },
 				},
 			],
-			returnType: { type: "String" },
+			returnType: { kind: "String" },
 		}
 
 		// #endregion
@@ -554,47 +554,47 @@ describe("Helpers", () => {
 		// #region Overloaded Methods
 
 		const noArgumentOverloadedMethodType: OverloadedMethodType = {
-			type: "OverloadedMethod",
+			kind: "OverloadedMethod",
 			overloads: [
 				{
 					generics: [],
 					parameterTypes: [],
-					returnType: { type: "String" },
+					returnType: { kind: "String" },
 				},
 			],
 		}
 
 		const noArgumentWithDifferentReturnTypeOverloadedMethodType: OverloadedMethodType =
 			{
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						generics: [],
 						parameterTypes: [],
-						returnType: { type: "Integer" },
+						returnType: { kind: "Integer" },
 					},
 				],
 			}
 
 		const singleArgumentOverloadedMethodType: OverloadedMethodType = {
-			type: "OverloadedMethod",
+			kind: "OverloadedMethod",
 			overloads: [
 				{
 					generics: [],
 					parameterTypes: [
 						{
 							name: null,
-							type: { type: "String" },
+							type: { kind: "String" },
 						},
 					],
-					returnType: { type: "String" },
+					returnType: { kind: "String" },
 				},
 			],
 		}
 
 		const singleArgumentWithNameOverloadedMethodType: OverloadedMethodType =
 			{
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						generics: [],
@@ -602,11 +602,11 @@ describe("Helpers", () => {
 							{
 								name: "test",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 					{
 						generics: [],
@@ -614,18 +614,18 @@ describe("Helpers", () => {
 							{
 								name: "test2",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
 
 		const alternativeSingleArgumentWithNameOverloadedMethodType: OverloadedMethodType =
 			{
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						generics: [],
@@ -633,11 +633,11 @@ describe("Helpers", () => {
 							{
 								name: "test2",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 					{
 						generics: [],
@@ -645,11 +645,11 @@ describe("Helpers", () => {
 							{
 								name: "test3",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
@@ -660,31 +660,31 @@ describe("Helpers", () => {
 
 		const noArgumentOverloadedStaticMethodType: OverloadedStaticMethodType =
 			{
-				type: "OverloadedStaticMethod",
+				kind: "OverloadedStaticMethod",
 				overloads: [
 					{
 						generics: [],
 						parameterTypes: [],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
 
 		const noArgumentWithDifferentReturnTypeOverloadedStaticMethodType: OverloadedStaticMethodType =
 			{
-				type: "OverloadedStaticMethod",
+				kind: "OverloadedStaticMethod",
 				overloads: [
 					{
 						generics: [],
 						parameterTypes: [],
-						returnType: { type: "Integer" },
+						returnType: { kind: "Integer" },
 					},
 				],
 			}
 
 		const singleArgumentOverloadedStaticMethodType: OverloadedStaticMethodType =
 			{
-				type: "OverloadedStaticMethod",
+				kind: "OverloadedStaticMethod",
 				overloads: [
 					{
 						generics: [],
@@ -692,18 +692,18 @@ describe("Helpers", () => {
 							{
 								name: null,
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
 
 		const singleArgumentWithNameOverloadedStaticMethodType: OverloadedStaticMethodType =
 			{
-				type: "OverloadedStaticMethod",
+				kind: "OverloadedStaticMethod",
 				overloads: [
 					{
 						generics: [],
@@ -711,11 +711,11 @@ describe("Helpers", () => {
 							{
 								name: "test",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 					{
 						generics: [],
@@ -723,18 +723,18 @@ describe("Helpers", () => {
 							{
 								name: "test2",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
 
 		const alternativeSingleArgumentWithNameOverloadedStaticMethodType: OverloadedStaticMethodType =
 			{
-				type: "OverloadedStaticMethod",
+				kind: "OverloadedStaticMethod",
 				overloads: [
 					{
 						generics: [],
@@ -742,11 +742,11 @@ describe("Helpers", () => {
 							{
 								name: "test2",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 					{
 						generics: [],
@@ -754,11 +754,11 @@ describe("Helpers", () => {
 							{
 								name: "test3",
 								type: {
-									type: "String",
+									kind: "String",
 								},
 							},
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
@@ -787,7 +787,7 @@ describe("Helpers", () => {
 		})
 
 		it("should match anything to ErrorType, in both directions", () => {
-			const errorType: ErrorType = { type: "Error" }
+			const errorType: ErrorType = { kind: "Error" }
 
 			expect(matchesType(errorType, booleanPrimitive)).toBe(true)
 			expect(matchesType(errorType, stringPrimitive)).toBe(true)
@@ -880,7 +880,7 @@ describe("Helpers", () => {
 
 		it("should match UnionTypes that are a subset of the expected UnionType", () => {
 			const unionTypeStringIntegerRational: UnionType = {
-				type: "Union",
+				kind: "Union",
 				types: [stringPrimitive, integerPrimitive, rationalPrimitive],
 			}
 
@@ -900,7 +900,7 @@ describe("Helpers", () => {
 
 		it("should not match UnionTypes that are a superset of the expected UnionType", () => {
 			const unionTypeStringIntegerRational: UnionType = {
-				type: "Union",
+				kind: "Union",
 				types: [stringPrimitive, integerPrimitive, rationalPrimitive],
 			}
 
@@ -1345,103 +1345,103 @@ describe("Helpers", () => {
 
 		describe("Signature Variance", () => {
 			const takesIntegerFunctionType: FunctionType = {
-				type: "Function",
+				kind: "Function",
 				generics: [],
-				parameterTypes: [{ name: null, type: { type: "Integer" } }],
-				returnType: { type: "String" },
+				parameterTypes: [{ name: null, type: { kind: "Integer" } }],
+				returnType: { kind: "String" },
 			}
 
 			const takesIntegerOrRationalFunctionType: FunctionType = {
-				type: "Function",
+				kind: "Function",
 				generics: [],
 				parameterTypes: [
 					{ name: null, type: unionTypeIntegerRational },
 				],
-				returnType: { type: "String" },
+				returnType: { kind: "String" },
 			}
 
 			const returnsIntegerFunctionType: FunctionType = {
-				type: "Function",
+				kind: "Function",
 				generics: [],
 				parameterTypes: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 			const returnsIntegerOrRationalFunctionType: FunctionType = {
-				type: "Function",
+				kind: "Function",
 				generics: [],
 				parameterTypes: [],
 				returnType: unionTypeIntegerRational,
 			}
 
 			const takesIntegerSimpleMethodType: MethodType = {
-				type: "SimpleMethod",
+				kind: "SimpleMethod",
 				generics: [],
-				parameterTypes: [{ name: null, type: { type: "Integer" } }],
-				returnType: { type: "String" },
+				parameterTypes: [{ name: null, type: { kind: "Integer" } }],
+				returnType: { kind: "String" },
 			}
 
 			const takesIntegerOrRationalSimpleMethodType: MethodType = {
-				type: "SimpleMethod",
+				kind: "SimpleMethod",
 				generics: [],
 				parameterTypes: [
 					{ name: null, type: unionTypeIntegerRational },
 				],
-				returnType: { type: "String" },
+				returnType: { kind: "String" },
 			}
 
 			const returnsIntegerSimpleMethodType: MethodType = {
-				type: "SimpleMethod",
+				kind: "SimpleMethod",
 				generics: [],
 				parameterTypes: [],
-				returnType: { type: "Integer" },
+				returnType: { kind: "Integer" },
 			}
 
 			const returnsIntegerOrRationalSimpleMethodType: MethodType = {
-				type: "SimpleMethod",
+				kind: "SimpleMethod",
 				generics: [],
 				parameterTypes: [],
 				returnType: unionTypeIntegerRational,
 			}
 
 			const takesIntegerStaticMethodType: MethodType = {
-				type: "StaticMethod",
+				kind: "StaticMethod",
 				generics: [],
-				parameterTypes: [{ name: null, type: { type: "Integer" } }],
-				returnType: { type: "String" },
+				parameterTypes: [{ name: null, type: { kind: "Integer" } }],
+				returnType: { kind: "String" },
 			}
 
 			const takesIntegerOrRationalStaticMethodType: MethodType = {
-				type: "StaticMethod",
+				kind: "StaticMethod",
 				generics: [],
 				parameterTypes: [
 					{ name: null, type: unionTypeIntegerRational },
 				],
-				returnType: { type: "String" },
+				returnType: { kind: "String" },
 			}
 
 			const takesIntegerOverloadedMethodType: MethodType = {
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						generics: [],
 						parameterTypes: [
-							{ name: null, type: { type: "Integer" } },
+							{ name: null, type: { kind: "Integer" } },
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
 
 			const takesIntegerOrRationalOverloadedMethodType: MethodType = {
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						generics: [],
 						parameterTypes: [
 							{ name: null, type: unionTypeIntegerRational },
 						],
-						returnType: { type: "String" },
+						returnType: { kind: "String" },
 					},
 				],
 			}
@@ -1580,8 +1580,8 @@ describe("Helpers", () => {
 		})
 
 		describe("Opaque Generics", () => {
-			const genericT: GenericUse = { type: "GenericUse", name: "T" }
-			const genericU: GenericUse = { type: "GenericUse", name: "U" }
+			const genericT: GenericUse = { kind: "GenericUse", name: "T" }
+			const genericU: GenericUse = { kind: "GenericUse", name: "U" }
 
 			it("should match a Generic to itself", () => {
 				expect(matchesType(genericT, genericT)).toBe(true)
@@ -1600,7 +1600,7 @@ describe("Helpers", () => {
 			// member accepts it, since the member is the same symbol.
 			it("should accept a Generic member of an expected Union", () => {
 				const genericOrString: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [genericT, stringPrimitive],
 				}
 
@@ -1614,13 +1614,13 @@ describe("Helpers", () => {
 		// may leave those members out, so the actual's default must fill them in.
 		describe("Omittable Record members", () => {
 			const options: RecordType = {
-				type: "Record",
+				kind: "Record",
 				members: { host: stringPrimitive, retries: integerPrimitive },
 			}
 
 			function taking(defaultMembers?: Array<string>): FunctionType {
 				return {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [
 						{
@@ -1631,7 +1631,7 @@ describe("Helpers", () => {
 								: { defaultMembers }),
 						},
 					],
-					returnType: { type: "String" },
+					returnType: { kind: "String" },
 				}
 			}
 
@@ -1662,36 +1662,36 @@ describe("Helpers", () => {
 	// direction of `matchesType` asks it: one wants every member, and the
 	// other compares the member Types the wrong way round.
 	describe("isPartialOf", () => {
-		const integer: Type = { type: "Integer" }
-		const string: Type = { type: "String" }
+		const integer: Type = { kind: "Integer" }
+		const string: Type = { kind: "String" }
 
 		const point: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: { x: integer, y: integer },
 		}
 
 		it("accepts a subset of the members", () => {
 			expect(
-				isPartialOf(point, { type: "Record", members: { x: integer } }),
+				isPartialOf(point, { kind: "Record", members: { x: integer } }),
 			).toBe(true)
 		})
 
 		it("accepts the whole itself, and the empty Record", () => {
 			expect(isPartialOf(point, point)).toBe(true)
-			expect(isPartialOf(point, { type: "Record", members: {} })).toBe(
+			expect(isPartialOf(point, { kind: "Record", members: {} })).toBe(
 				true,
 			)
 		})
 
 		it("refuses a member the whole does not declare", () => {
 			expect(
-				isPartialOf(point, { type: "Record", members: { z: integer } }),
+				isPartialOf(point, { kind: "Record", members: { z: integer } }),
 			).toBe(false)
 		})
 
 		it("refuses a member the whole declares at another Type", () => {
 			expect(
-				isPartialOf(point, { type: "Record", members: { x: string } }),
+				isPartialOf(point, { kind: "Record", members: { x: string } }),
 			).toBe(false)
 		})
 
@@ -1699,15 +1699,15 @@ describe("Helpers", () => {
 		// is admitted.
 		it("admits one arm of a Union-typed member", () => {
 			const held: RecordType = {
-				type: "Record",
+				kind: "Record",
 				members: {
-					value: { type: "Union", types: [integer, string] },
+					value: { kind: "Union", types: [integer, string] },
 				},
 			}
 
 			expect(
 				isPartialOf(held, {
-					type: "Record",
+					kind: "Record",
 					members: { value: integer },
 				}),
 			).toBe(true)
@@ -1718,7 +1718,7 @@ describe("Helpers", () => {
 		it("refuses a member named after one of Object.prototype's", () => {
 			expect(
 				isPartialOf(point, {
-					type: "Record",
+					kind: "Record",
 					members: { toString: string },
 				}),
 			).toBe(false)
@@ -1734,10 +1734,10 @@ describe("Helpers", () => {
 			expect(
 				isPartialOf(
 					{
-						type: "Record",
-						members: { value: { type: "GenericUse", name: "T" } },
+						kind: "Record",
+						members: { value: { kind: "GenericUse", name: "T" } },
 					},
-					{ type: "Record", members: { value: integer } },
+					{ kind: "Record", members: { value: integer } },
 					context,
 				),
 			).toBe(true)
@@ -1747,21 +1747,21 @@ describe("Helpers", () => {
 	})
 
 	describe("recordDefaultNesting", () => {
-		const integer: Type = { type: "Integer" }
-		const string: Type = { type: "String" }
+		const integer: Type = { kind: "Integer" }
+		const string: Type = { kind: "String" }
 
 		const tls: RecordType = {
-			type: "Record",
-			members: { enabled: { type: "Boolean" } },
+			kind: "Record",
+			members: { enabled: { kind: "Boolean" } },
 		}
 
 		const server: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: { host: string, port: integer, tls },
 		}
 
 		const options: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: { retries: integer, server },
 		}
 
@@ -1856,7 +1856,7 @@ describe("Helpers", () => {
 		it("refuses a member named after one of Object.prototype's", () => {
 			expect(
 				recordDefaultNesting(
-					{ type: "Record", members: { toString: server } },
+					{ kind: "Record", members: { toString: server } },
 					literal({}),
 				),
 			).toEqual({})
@@ -1864,10 +1864,10 @@ describe("Helpers", () => {
 	})
 
 	describe("Generic Inference", () => {
-		const genericT: GenericUse = { type: "GenericUse", name: "T" }
-		const integer: Type = { type: "Integer" }
-		const rational: Type = { type: "Rational" }
-		const string: Type = { type: "String" }
+		const genericT: GenericUse = { kind: "GenericUse", name: "T" }
+		const integer: Type = { kind: "Integer" }
+		const rational: Type = { kind: "Rational" }
+		const string: Type = { kind: "String" }
 
 		function inferContextFor(names: Array<string>) {
 			return createInferenceContext(
@@ -1916,7 +1916,7 @@ describe("Helpers", () => {
 			it("should check later occurrences against the binding", () => {
 				let context = inferContextFor(["T"])
 				let integerOrRational: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [integer, rational],
 				}
 
@@ -1948,8 +1948,8 @@ describe("Helpers", () => {
 
 			it("should bind Generics nested in Lists", () => {
 				let context = inferContextFor(["T"])
-				let listOfT: ListType = { type: "List", itemType: genericT }
-				let listOfString: ListType = { type: "List", itemType: string }
+				let listOfT: ListType = { kind: "List", itemType: genericT }
+				let listOfString: ListType = { kind: "List", itemType: string }
 
 				expect(
 					matchesTypeWithBindings(listOfT, listOfString, context),
@@ -1959,10 +1959,10 @@ describe("Helpers", () => {
 
 			it("should not bind from empty List Literals", () => {
 				let context = inferContextFor(["T"])
-				let listOfT: ListType = { type: "List", itemType: genericT }
+				let listOfT: ListType = { kind: "List", itemType: genericT }
 				let listOfUnknown: ListType = {
-					type: "List",
-					itemType: { type: "Unknown" },
+					kind: "List",
+					itemType: { kind: "Unknown" },
 				}
 
 				expect(
@@ -1976,13 +1976,13 @@ describe("Helpers", () => {
 			// the bindable side must record the binding rather than pass by name.
 			it("should bind a Generic against a same-named opaque Generic", () => {
 				let context = inferContextFor(["T"])
-				let opaqueT: GenericUse = { type: "GenericUse", name: "T" }
+				let opaqueT: GenericUse = { kind: "GenericUse", name: "T" }
 				let listOfBindableT: ListType = {
-					type: "List",
+					kind: "List",
 					itemType: genericT,
 				}
 				let listOfOpaqueT: ListType = {
-					type: "List",
+					kind: "List",
 					itemType: opaqueT,
 				}
 
@@ -2001,7 +2001,7 @@ describe("Helpers", () => {
 			// stop there, or this spec hangs.
 			it("should accept a re-match of a Generic bound to a same-named opaque Generic", () => {
 				let context = inferContextFor(["T"])
-				let opaqueT: GenericUse = { type: "GenericUse", name: "T" }
+				let opaqueT: GenericUse = { kind: "GenericUse", name: "T" }
 
 				expect(
 					matchesTypeWithBindings(genericT, opaqueT, context),
@@ -2015,11 +2015,11 @@ describe("Helpers", () => {
 			it("should bind Generics nested in Records", () => {
 				let context = inferContextFor(["T"])
 				let recordOfT: RecordType = {
-					type: "Record",
+					kind: "Record",
 					members: { key: genericT },
 				}
 				let recordOfInteger: RecordType = {
-					type: "Record",
+					kind: "Record",
 					members: { key: integer },
 				}
 
@@ -2036,13 +2036,13 @@ describe("Helpers", () => {
 			it("should bind a Generic from a Function's return Type", () => {
 				let context = inferContextFor(["Target"])
 				let expected: FunctionType = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: integer }],
-					returnType: { type: "GenericUse", name: "Target" },
+					returnType: { kind: "GenericUse", name: "Target" },
 				}
 				let actual: FunctionType = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: integer }],
 					returnType: string,
@@ -2057,7 +2057,7 @@ describe("Helpers", () => {
 			it("should check a Function's parameters against bound Generics", () => {
 				let context = inferContextFor(["Item"])
 				let genericItem: GenericUse = {
-					type: "GenericUse",
+					kind: "GenericUse",
 					name: "Item",
 				}
 
@@ -2066,19 +2066,19 @@ describe("Helpers", () => {
 				).toBe(true)
 
 				let expected: FunctionType = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: genericItem }],
 					returnType: string,
 				}
 				let matching: FunctionType = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: integer }],
 					returnType: string,
 				}
 				let mismatching: FunctionType = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: string }],
 					returnType: string,
@@ -2097,11 +2097,11 @@ describe("Helpers", () => {
 			it("should prefer concrete Union members over binding a Generic", () => {
 				let context = inferContextFor(["Value"])
 				let genericValue: GenericUse = {
-					type: "GenericUse",
+					kind: "GenericUse",
 					name: "Value",
 				}
 				let valueOrString: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [genericValue, string],
 				}
 
@@ -2119,15 +2119,15 @@ describe("Helpers", () => {
 			it("should bind a Generic from a Union receiver", () => {
 				let context = inferContextFor(["Value"])
 				let genericValue: GenericUse = {
-					type: "GenericUse",
+					kind: "GenericUse",
 					name: "Value",
 				}
 				let valueOrString: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [genericValue, string],
 				}
 				let integerOrString: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [integer, string],
 				}
 
@@ -2147,20 +2147,20 @@ describe("Helpers", () => {
 			it("should roll a failed Union member's bindings back", () => {
 				let context = inferContextFor(["T"])
 				let leftOrRight: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [
 						{
-							type: "Record",
+							kind: "Record",
 							members: { left: genericT, right: string },
 						},
 						{
-							type: "Record",
+							kind: "Record",
 							members: { left: string, right: genericT },
 						},
 					],
 				}
 				let actual: RecordType = {
-					type: "Record",
+					kind: "Record",
 					members: { left: string, right: integer },
 				}
 
@@ -2173,20 +2173,20 @@ describe("Helpers", () => {
 			it("should leave no bindings behind when no Union member matches", () => {
 				let context = inferContextFor(["T"])
 				let leftOrRight: UnionType = {
-					type: "Union",
+					kind: "Union",
 					types: [
 						{
-							type: "Record",
+							kind: "Record",
 							members: { left: genericT, right: string },
 						},
 						{
-							type: "Record",
+							kind: "Record",
 							members: { left: string, right: genericT },
 						},
 					],
 				}
 				let actual: RecordType = {
-					type: "Record",
+					kind: "Record",
 					members: { left: integer, right: integer },
 				}
 
@@ -2200,23 +2200,23 @@ describe("Helpers", () => {
 		describe("applyGenericBindings", () => {
 			it("should substitute bindings into nested Types", () => {
 				let bindings = new Map<string, Type>([["T", string]])
-				let listOfT: Type = { type: "List", itemType: genericT }
+				let listOfT: Type = { kind: "List", itemType: genericT }
 				let functionOfT: Type = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: genericT }],
-					returnType: { type: "List", itemType: genericT },
+					returnType: { kind: "List", itemType: genericT },
 				}
 
 				expect(applyGenericBindings(listOfT, bindings)).toEqual({
-					type: "List",
+					kind: "List",
 					itemType: string,
 				})
 				expect(applyGenericBindings(functionOfT, bindings)).toEqual({
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: string }],
-					returnType: { type: "List", itemType: string },
+					returnType: { kind: "List", itemType: string },
 				})
 			})
 
@@ -2234,7 +2234,7 @@ describe("Helpers", () => {
 		// rather than per call. No answer shows that, so the spec checks the
 		// remembered pattern's identity.
 		describe("bindNamespaceTarget", () => {
-			const item: GenericUse = { type: "GenericUse", name: "Item" }
+			const item: GenericUse = { kind: "GenericUse", name: "Item" }
 
 			function pairing(): {
 				targetType: Type
@@ -2242,7 +2242,7 @@ describe("Helpers", () => {
 			} {
 				return {
 					targetType: {
-						type: "Record",
+						kind: "Record",
 						members: { left: item, right: item },
 					},
 					generics: [
@@ -2252,7 +2252,7 @@ describe("Helpers", () => {
 			}
 
 			function pairOf(left: Type, right: Type): Type {
-				return { type: "Record", members: { left, right } }
+				return { kind: "Record", members: { left, right } }
 			}
 
 			it("should rename a Namespace's Generics once, however many receivers ask", () => {
@@ -2380,7 +2380,7 @@ describe("Helpers", () => {
 			// literal does, so matched early it would pin `T` to itself.
 			describe("callbacks waiting on a Generic", () => {
 				const transform: FunctionType = {
-					type: "Function",
+					kind: "Function",
 					generics: [],
 					parameterTypes: [{ name: null, type: genericT }],
 					returnType: genericT,
@@ -2417,7 +2417,7 @@ describe("Helpers", () => {
 					// binding substituted in.
 					expect(expectedTypes).toEqual([
 						{
-							type: "Function",
+							kind: "Function",
 							generics: [],
 							parameterTypes: [{ name: null, type: integer }],
 							returnType: integer,
@@ -2453,10 +2453,10 @@ describe("Helpers", () => {
 	// write every member the default does not fill in.
 	describe("matchArguments against a partial default", () => {
 		const options: RecordType = {
-			type: "Record",
+			kind: "Record",
 			members: {
-				host: { type: "String" },
-				retries: { type: "Integer" },
+				host: { kind: "String" },
+				retries: { kind: "Integer" },
 			},
 		}
 
@@ -2465,7 +2465,7 @@ describe("Helpers", () => {
 		]
 
 		function record(members: RecordType["members"]): RecordType {
-			return { type: "Record", members }
+			return { kind: "Record", members }
 		}
 
 		function matching(argumentType: Type, spellsItsMembers = true) {
@@ -2479,7 +2479,7 @@ describe("Helpers", () => {
 		}
 
 		it("should admit an Argument writing what the default leaves out", () => {
-			expect(matching(record({ host: { type: "String" } }))).toEqual({
+			expect(matching(record({ host: { kind: "String" } }))).toEqual({
 				type: "Match",
 				omittedParameterIndices: [],
 			})
@@ -2494,12 +2494,12 @@ describe("Helpers", () => {
 
 		it("should refuse an Argument missing a member the default has not", () => {
 			expect(
-				matching(record({ retries: { type: "Integer" } })).type,
+				matching(record({ retries: { kind: "Integer" } })).type,
 			).toBe("ArgumentMismatch")
 		})
 
 		it("should refuse a member of the wrong Type", () => {
-			expect(matching(record({ host: { type: "Integer" } })).type).toBe(
+			expect(matching(record({ host: { kind: "Integer" } })).type).toBe(
 				"ArgumentMismatch",
 			)
 		})
@@ -2508,8 +2508,8 @@ describe("Helpers", () => {
 			expect(
 				matching(
 					record({
-						host: { type: "String" },
-						timeout: { type: "Integer" },
+						host: { kind: "String" },
+						timeout: { kind: "Integer" },
 					}),
 				).type,
 			).toBe("ArgumentMismatch")
@@ -2529,7 +2529,7 @@ describe("Helpers", () => {
 					[
 						{
 							name: "using",
-							getType: () => record({ host: { type: "String" } }),
+							getType: () => record({ host: { kind: "String" } }),
 							spellsItsMembers: true,
 						},
 					],
@@ -2542,7 +2542,7 @@ describe("Helpers", () => {
 		// a partial, while a whole Record may come from any Expression.
 		it("should refuse a partial that is not written as a literal", () => {
 			expect(
-				matching(record({ host: { type: "String" } }), false).type,
+				matching(record({ host: { kind: "String" } }), false).type,
 			).toBe("ArgumentMismatch")
 		})
 
@@ -2555,19 +2555,19 @@ describe("Helpers", () => {
 	})
 
 	describe("computeConformanceMethodMap", () => {
-		const self: GenericUse = { type: "GenericUse", name: "Self" }
-		const integer: Type = { type: "Integer" }
-		const string: Type = { type: "String" }
+		const self: GenericUse = { kind: "GenericUse", name: "Self" }
+		const integer: Type = { kind: "Integer" }
+		const string: Type = { kind: "String" }
 
 		const toStringRequirement: MethodType = {
-			type: "SimpleMethod",
+			kind: "SimpleMethod",
 			generics: [],
 			parameterTypes: [{ name: null, type: self }],
 			returnType: string,
 		}
 
 		const printable: ProtocolType = {
-			type: "Protocol",
+			kind: "Protocol",
 			name: "Printable",
 			identity: "Printable",
 			methods: { toString: toStringRequirement },
@@ -2577,7 +2577,7 @@ describe("Helpers", () => {
 			methods: NamespaceType["methods"],
 		): NamespaceType {
 			return {
-				type: "Namespace",
+				kind: "Namespace",
 				name: "IntegerPrintable",
 				targetType: integer,
 				generics: [],
@@ -2589,7 +2589,7 @@ describe("Helpers", () => {
 
 		it("maps a simple requirement onto a simple Method", () => {
 			let toStringMethod: MethodType = {
-				type: "SimpleMethod",
+				kind: "SimpleMethod",
 				generics: [],
 				parameterTypes: [{ name: null, type: integer }],
 				returnType: string,
@@ -2610,7 +2610,7 @@ describe("Helpers", () => {
 
 		it("maps a simple requirement onto the first matching overload", () => {
 			let toStringMethod: MethodType = {
-				type: "OverloadedMethod",
+				kind: "OverloadedMethod",
 				overloads: [
 					{
 						generics: [],
@@ -2653,10 +2653,10 @@ describe("Helpers", () => {
 
 		it("reports a mismatched return Type", () => {
 			let toStringMethod: MethodType = {
-				type: "SimpleMethod",
+				kind: "SimpleMethod",
 				generics: [],
 				parameterTypes: [{ name: null, type: integer }],
-				returnType: { type: "Boolean" },
+				returnType: { kind: "Boolean" },
 			}
 
 			let result = computeConformanceMethodMap(
@@ -2673,7 +2673,7 @@ describe("Helpers", () => {
 
 		it("rejects mismatched staticness", () => {
 			let toStringMethod: MethodType = {
-				type: "StaticMethod",
+				kind: "StaticMethod",
 				generics: [],
 				parameterTypes: [{ name: null, type: integer }],
 				returnType: string,
@@ -2693,12 +2693,12 @@ describe("Helpers", () => {
 
 		it("maps overloaded requirements by Protocol overload order", () => {
 			const combinable: ProtocolType = {
-				type: "Protocol",
+				kind: "Protocol",
 				name: "Combinable",
 				identity: "Combinable",
 				methods: {
 					combine: {
-						type: "OverloadedMethod",
+						kind: "OverloadedMethod",
 						overloads: [
 							{
 								generics: [],
@@ -2725,7 +2725,7 @@ describe("Helpers", () => {
 				combinable,
 				integerNamespace({
 					combine: {
-						type: "OverloadedMethod",
+						kind: "OverloadedMethod",
 						overloads: [
 							{
 								generics: [],
@@ -2772,11 +2772,11 @@ describe("Helpers", () => {
 				let inner = type
 
 				type = {
-					type: "Union",
+					kind: "Union",
 					types: [
-						{ type: "List", itemType: inner },
+						{ kind: "List", itemType: inner },
 						{
-							type: "Record",
+							kind: "Record",
 							members: { left: inner, right: inner },
 						},
 					],
@@ -2787,7 +2787,7 @@ describe("Helpers", () => {
 		}
 
 		it("answers about one no larger than it is held", () => {
-			let deep = shared(16, { type: "Integer" })
+			let deep = shared(16, { kind: "Integer" })
 			let asked: Array<(type: Type) => boolean> = [
 				mentionsUnsolvedTypeParameter,
 				typeContainsError,
@@ -2803,8 +2803,8 @@ describe("Helpers", () => {
 		}, 30000)
 
 		it("still finds what is buried in the shared part", () => {
-			let error: ErrorType = { type: "Error" }
-			let generic: GenericUse = { type: "GenericUse", name: "Value" }
+			let error: ErrorType = { kind: "Error" }
+			let generic: GenericUse = { kind: "GenericUse", name: "Value" }
 
 			expect(typeContainsError(shared(8, error))).toBe(true)
 			expect(typeMentionsGeneric(shared(8, generic), "Value")).toBe(true)
@@ -2817,18 +2817,18 @@ describe("Helpers", () => {
 	describe("conformanceKey", () => {
 		function tree(): UnionType {
 			let union: UnionType = {
-				type: "Union",
+				kind: "Union",
 				name: "Tree",
 				types: [],
 			}
 
 			union.types.push({
-				type: "Case",
+				kind: "Case",
 				choice: "Tree",
 				name: "Node",
 				members: {
-					weight: { type: "Integer" },
-					children: { type: "List", itemType: union },
+					weight: { kind: "Integer" },
+					children: { kind: "List", itemType: union },
 				},
 			})
 
@@ -2849,24 +2849,24 @@ describe("Helpers", () => {
 			// Both read alike to a bare marker. The marker's distance says
 			// where the back-edge returns, which tells them apart.
 			let straight: RecordType = {
-				type: "Record",
-				members: { tag: { type: "Integer" } },
+				kind: "Record",
+				members: { tag: { kind: "Integer" } },
 			}
 			let looped: RecordType = {
-				type: "Record",
-				members: { tag: { type: "String" } },
+				kind: "Record",
+				members: { tag: { kind: "String" } },
 			}
 
 			straight.members["next"] = looped
 			looped.members["next"] = looped
 
 			let alternating: RecordType = {
-				type: "Record",
-				members: { tag: { type: "Integer" } },
+				kind: "Record",
+				members: { tag: { kind: "Integer" } },
 			}
 			let back: RecordType = {
-				type: "Record",
-				members: { tag: { type: "String" } },
+				kind: "Record",
+				members: { tag: { kind: "String" } },
 			}
 
 			alternating.members["next"] = back
@@ -2880,16 +2880,16 @@ describe("Helpers", () => {
 		it("serialises a shared part fully at every reach", () => {
 			// Only an object the walk is still inside is a back-edge, so a shared
 			// part gets no marker.
-			let leaf: Type = { type: "Integer" }
+			let leaf: Type = { kind: "Integer" }
 			let sharing: RecordType = {
-				type: "Record",
+				kind: "Record",
 				members: { left: leaf, right: leaf },
 			}
 			let separate: RecordType = {
-				type: "Record",
+				kind: "Record",
 				members: {
-					left: { type: "Integer" },
-					right: { type: "Integer" },
+					left: { kind: "Integer" },
+					right: { kind: "Integer" },
 				},
 			}
 
@@ -2904,27 +2904,27 @@ describe("Helpers", () => {
 	// keeps named and applied Alias ones whole, and hands a lone survivor back
 	// unwrapped.
 	describe("buildUnion", () => {
-		const integer: Type = { type: "Integer" }
-		const rational: Type = { type: "Rational" }
-		const string: Type = { type: "String" }
-		const boolean: Type = { type: "Boolean" }
+		const integer: Type = { kind: "Integer" }
+		const rational: Type = { kind: "Rational" }
+		const string: Type = { kind: "String" }
+		const boolean: Type = { kind: "Boolean" }
 
 		const number: UnionType = {
-			type: "Union",
+			kind: "Union",
 			name: "Number",
 			types: [integer, rational],
 		}
 
 		it("should keep distinct members side by side in the order given", () => {
 			expect(buildUnion([integer, rational, string])).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [integer, rational, string],
 			})
 		})
 
 		it("should drop a member the Union already holds", () => {
 			expect(buildUnion([integer, string, integer])).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [integer, string],
 			})
 		})
@@ -2936,7 +2936,7 @@ describe("Helpers", () => {
 
 		it("should collapse a subsumed member into its named superset", () => {
 			expect(buildUnion([integer, number, string])).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [number, string],
 			})
 		})
@@ -2945,16 +2945,16 @@ describe("Helpers", () => {
 			expect(
 				buildUnion([
 					{
-						type: "Union",
+						kind: "Union",
 						types: [
-							{ type: "Union", types: [integer, rational] },
+							{ kind: "Union", types: [integer, rational] },
 							boolean,
 						],
 					},
 					string,
 				]),
 			).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [integer, rational, boolean, string],
 			})
 		})
@@ -2963,7 +2963,7 @@ describe("Helpers", () => {
 		// `Number`, and assignability is the same either way.
 		it("should keep a named nested Union whole", () => {
 			expect(buildUnion([number, string])).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [number, string],
 			})
 		})
@@ -2971,7 +2971,7 @@ describe("Helpers", () => {
 		// An applied generic Union Alias, as the Enricher builds
 		// `Labelled<Rational>`, carrying its applied spelling for display.
 		const labelledOf = (itemType: Type): UnionType => ({
-			type: "Union",
+			kind: "Union",
 			types: [itemType, string],
 			alias: { name: "Labelled", typeArguments: [itemType] },
 		})
@@ -2990,7 +2990,7 @@ describe("Helpers", () => {
 			const labelledRational = labelledOf(rational)
 
 			expect(buildUnion([labelledRational, integer])).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [labelledRational, integer],
 			})
 		})
@@ -2999,10 +2999,10 @@ describe("Helpers", () => {
 		// concrete one must survive whatever the order.
 		it("should keep the concrete member beside an empty List's placeholder", () => {
 			const listOfUnknown: ListType = {
-				type: "List",
-				itemType: { type: "Unknown" },
+				kind: "List",
+				itemType: { kind: "Unknown" },
 			}
-			const listOfInteger: ListType = { type: "List", itemType: integer }
+			const listOfInteger: ListType = { kind: "List", itemType: integer }
 
 			expect(buildUnion([listOfUnknown, listOfInteger])).toEqual(
 				listOfInteger,
@@ -3015,13 +3015,13 @@ describe("Helpers", () => {
 		// An empty List Literal still fits every List Type.
 		it("should leave an empty List Literal assignable everywhere", () => {
 			const listOfUnknown: ListType = {
-				type: "List",
-				itemType: { type: "Unknown" },
+				kind: "List",
+				itemType: { kind: "Unknown" },
 			}
 
 			expect(
 				matchesType(
-					{ type: "List", itemType: { type: "String" } },
+					{ kind: "List", itemType: { kind: "String" } },
 					listOfUnknown,
 				),
 			).toBe(true)
@@ -3035,9 +3035,9 @@ describe("Helpers", () => {
 	// the whole member it binds to, so a payload written as one member binds
 	// whole.
 	describe("matchesTypeWithBindings against a Union actual", () => {
-		const integer: Type = { type: "Integer" }
-		const rational: Type = { type: "Rational" }
-		const string: Type = { type: "String" }
+		const integer: Type = { kind: "Integer" }
+		const rational: Type = { kind: "Rational" }
+		const string: Type = { kind: "String" }
 
 		function itemTypeContext() {
 			return createInferenceContext([
@@ -3046,8 +3046,8 @@ describe("Helpers", () => {
 		}
 
 		const itemTypeOrString: UnionType = {
-			type: "Union",
-			types: [{ type: "GenericUse", name: "ItemType" }, string],
+			kind: "Union",
+			types: [{ kind: "GenericUse", name: "ItemType" }, string],
 		}
 
 		it("should bind a Generic to a nested Union member in one piece", () => {
@@ -3057,9 +3057,9 @@ describe("Helpers", () => {
 				matchesTypeWithBindings(
 					itemTypeOrString,
 					{
-						type: "Union",
+						kind: "Union",
 						types: [
-							{ type: "Union", types: [integer, rational] },
+							{ kind: "Union", types: [integer, rational] },
 							string,
 						],
 					},
@@ -3068,7 +3068,7 @@ describe("Helpers", () => {
 			).toBe(true)
 
 			expect(context.bindings.get("ItemType")).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [integer, rational],
 			})
 		})
@@ -3082,7 +3082,7 @@ describe("Helpers", () => {
 			expect(
 				matchesTypeWithBindings(
 					itemTypeOrString,
-					{ type: "Union", types: [integer, rational] },
+					{ kind: "Union", types: [integer, rational] },
 					itemTypeContext(),
 				),
 			).toBe(false)
@@ -3095,7 +3095,7 @@ describe("Helpers", () => {
 			expect(
 				matchesTypeWithBindings(
 					itemTypeOrString,
-					{ type: "Union", types: [rational, string] },
+					{ kind: "Union", types: [rational, string] },
 					context,
 				),
 			).toBe(false)
@@ -3105,7 +3105,7 @@ describe("Helpers", () => {
 			expect(
 				matchesTypeWithBindings(
 					itemTypeOrString,
-					{ type: "Union", types: [integer, string] },
+					{ kind: "Union", types: [integer, string] },
 					context,
 				),
 			).toBe(true)
@@ -3117,8 +3117,8 @@ describe("Helpers", () => {
 	// compared by, and the Type walks that see through it. `typeMatching.spec.ts`
 	// holds assignability.
 	describe("Checked refinements", () => {
-		const integer: Type = { type: "Integer" }
-		const string: Type = { type: "String" }
+		const integer: Type = { kind: "Integer" }
+		const string: Type = { kind: "String" }
 
 		function conjunct(
 			methodName: string,
@@ -3133,7 +3133,7 @@ describe("Helpers", () => {
 		const isNotZero = conjunct("is", ["0"], true)
 
 		function refinementOf(base: Type, name = "NonZeroInteger"): Type {
-			return { type: "Refinement", name, base, conjuncts: [isNotZero] }
+			return { kind: "Refinement", name, base, conjuncts: [isNotZero] }
 		}
 
 		const nonZero = refinementOf(integer)
@@ -3142,11 +3142,11 @@ describe("Helpers", () => {
 		// pending refinement.
 		function pendingFilled(): RefinementType {
 			return {
-				type: "Refinement",
+				kind: "Refinement",
 				name: "Pending",
 				base: {
-					type: "List",
-					itemType: { type: "GenericUse", name: "Item" },
+					kind: "List",
+					itemType: { kind: "GenericUse", name: "Item" },
 				},
 				conjuncts: null,
 			}
@@ -3249,8 +3249,8 @@ describe("Helpers", () => {
 			// literals. Substitution preserves identity for `matchesType`'s fast path.
 			it("should substitute Generics inside the base", () => {
 				let refined = refinementOf({
-					type: "List",
-					itemType: { type: "GenericUse", name: "ItemType" },
+					kind: "List",
+					itemType: { kind: "GenericUse", name: "ItemType" },
 				})
 
 				expect(
@@ -3258,7 +3258,7 @@ describe("Helpers", () => {
 						refined,
 						new Map([["ItemType", integer]]),
 					),
-				).toEqual(refinementOf({ type: "List", itemType: integer }))
+				).toEqual(refinementOf({ kind: "List", itemType: integer }))
 				expect(applyGenericBindings(nonZero, new Map())).toBe(nonZero)
 			})
 
@@ -3266,22 +3266,22 @@ describe("Helpers", () => {
 			// `NonEmptyList<String>`.
 			it("should substitute the applied spelling alongside the base", () => {
 				let refined: Type = {
-					type: "Refinement",
+					kind: "Refinement",
 					name: "NonEmptyList",
 					base: {
-						type: "List",
-						itemType: { type: "GenericUse", name: "Item" },
+						kind: "List",
+						itemType: { kind: "GenericUse", name: "Item" },
 					},
 					conjuncts: [isNotZero],
-					typeArguments: [{ type: "GenericUse", name: "Item" }],
+					typeArguments: [{ kind: "GenericUse", name: "Item" }],
 				}
 
 				expect(
 					applyGenericBindings(refined, new Map([["Item", string]])),
 				).toEqual({
-					type: "Refinement",
+					kind: "Refinement",
 					name: "NonEmptyList",
-					base: { type: "List", itemType: string },
+					base: { kind: "List", itemType: string },
 					conjuncts: [isNotZero],
 					typeArguments: [string],
 				})
@@ -3306,7 +3306,7 @@ describe("Helpers", () => {
 				).toBe(pending)
 
 				let pendingScalar: Type = {
-					type: "Refinement",
+					kind: "Refinement",
 					name: "Pending",
 					base: integer,
 					conjuncts: null,
@@ -3365,9 +3365,9 @@ describe("Helpers", () => {
 
 					expect(copy).not.toBe(pending)
 					expect(copy).toEqual({
-						type: "Refinement",
+						kind: "Refinement",
 						name: "Pending",
-						base: { type: "List", itemType: string },
+						base: { kind: "List", itemType: string },
 						conjuncts: null,
 					})
 					expect(pendingRefinementCopiesOf(pending)).toEqual([copy])
@@ -3388,7 +3388,7 @@ describe("Helpers", () => {
 					let copy = copyOf(
 						pending,
 						new Map([
-							["Item", { type: "GenericUse", name: "Other" }],
+							["Item", { kind: "GenericUse", name: "Other" }],
 						]),
 					)
 					let copyOfCopy = copyOf(copy, new Map([["Other", string]]))
@@ -3468,8 +3468,8 @@ describe("Helpers", () => {
 				expect(
 					typeContainsUnknown(
 						refinementOf({
-							type: "List",
-							itemType: { type: "Unknown" },
+							kind: "List",
+							itemType: { kind: "Unknown" },
 						}),
 					),
 				).toBe(true)
@@ -3481,13 +3481,13 @@ describe("Helpers", () => {
 			// evidence at every depth.
 			describe("resolveUnknownSlots", () => {
 				const unknownList: Type = {
-					type: "List",
-					itemType: { type: "Unknown" },
+					kind: "List",
+					itemType: { kind: "Unknown" },
 				}
 
 				function nonEmpty(itemType: Type): Type {
 					return refinementOf(
-						{ type: "List", itemType },
+						{ kind: "List", itemType },
 						"NonEmptyList",
 					)
 				}
@@ -3495,7 +3495,7 @@ describe("Helpers", () => {
 				it("should pin a container to the base of a refinement", () => {
 					expect(
 						resolveUnknownSlots(unknownList, nonEmpty(string)),
-					).toEqual({ type: "List", itemType: string })
+					).toEqual({ kind: "List", itemType: string })
 				})
 
 				it("should look through a refinement of a refinement", () => {
@@ -3504,7 +3504,7 @@ describe("Helpers", () => {
 							unknownList,
 							refinementOf(nonEmpty(string), "SortedList"),
 						),
-					).toEqual({ type: "List", itemType: string })
+					).toEqual({ kind: "List", itemType: string })
 				})
 
 				// A slot inside the container drops its evidence too, so a later
@@ -3512,27 +3512,27 @@ describe("Helpers", () => {
 				it("should look through a refinement standing in a slot", () => {
 					expect(
 						resolveUnknownSlots(unknownList, {
-							type: "List",
+							kind: "List",
 							itemType: nonEmpty(string),
 						}),
 					).toEqual({
-						type: "List",
-						itemType: { type: "List", itemType: string },
+						kind: "List",
+						itemType: { kind: "List", itemType: string },
 					})
 				})
 
 				it("should look through one standing over a Record member", () => {
 					expect(
 						resolveUnknownSlots(
-							{ type: "Record", members: { items: unknownList } },
+							{ kind: "Record", members: { items: unknownList } },
 							{
-								type: "Record",
+								kind: "Record",
 								members: { items: nonEmpty(string) },
 							},
 						),
 					).toEqual({
-						type: "Record",
-						members: { items: { type: "List", itemType: string } },
+						kind: "Record",
+						members: { items: { kind: "List", itemType: string } },
 					})
 				})
 
@@ -3542,7 +3542,7 @@ describe("Helpers", () => {
 					expect(
 						resolveUnknownSlots(
 							unknownList,
-							nonEmpty({ type: "Unknown" }),
+							nonEmpty({ kind: "Unknown" }),
 						),
 					).toBe(unknownList)
 				})
@@ -3552,25 +3552,25 @@ describe("Helpers", () => {
 				expect(typeContainsRefinement(nonZero)).toBe(true)
 				expect(
 					typeContainsRefinement({
-						type: "List",
+						kind: "List",
 						itemType: nonZero,
 					}),
 				).toBe(true)
 				expect(
 					typeContainsRefinement({
-						type: "Record",
+						kind: "Record",
 						members: { count: nonZero },
 					}),
 				).toBe(true)
 				expect(
 					typeContainsRefinement({
-						type: "Union",
+						kind: "Union",
 						types: [string, nonZero],
 					}),
 				).toBe(true)
 				expect(
 					typeContainsRefinement({
-						type: "List",
+						kind: "List",
 						itemType: integer,
 					}),
 				).toBe(false)
@@ -3587,26 +3587,26 @@ describe("Helpers", () => {
 
 			it("should erase one nested anywhere in a Type", () => {
 				expect(
-					eraseRefinements({ type: "List", itemType: nonZero }),
-				).toEqual({ type: "List", itemType: integer })
+					eraseRefinements({ kind: "List", itemType: nonZero }),
+				).toEqual({ kind: "List", itemType: integer })
 				expect(
 					eraseRefinements({
-						type: "Record",
+						kind: "Record",
 						members: { count: nonZero, label: string },
 					}),
 				).toEqual({
-					type: "Record",
+					kind: "Record",
 					members: { count: integer, label: string },
 				})
 				expect(
 					eraseRefinements({
-						type: "Function",
+						kind: "Function",
 						parameterTypes: [{ name: "by", type: nonZero }],
 						generics: [],
 						returnType: nonZero,
 					}),
 				).toEqual({
-					type: "Function",
+					kind: "Function",
 					parameterTypes: [{ name: "by", type: integer }],
 					generics: [],
 					returnType: integer,
@@ -3618,7 +3618,7 @@ describe("Helpers", () => {
 			it("should erase every layer of one", () => {
 				expect(
 					eraseRefinements({
-						type: "Refinement",
+						kind: "Refinement",
 						name: "PositiveNonZeroInteger",
 						base: nonZero,
 						conjuncts: [conjunct("isEven")],
@@ -3632,25 +3632,25 @@ describe("Helpers", () => {
 			// Integers.
 			it("should erase an instantiated generic refinement to its base", () => {
 				let nonEmpty = (itemType: Type): Type => ({
-					type: "Refinement",
+					kind: "Refinement",
 					name: "NonEmptyList",
-					base: { type: "List", itemType },
+					base: { kind: "List", itemType },
 					conjuncts: [conjunct("isEmpty", [], true, "List")],
 					typeArguments: [itemType],
 				})
 
 				expect(eraseRefinements(nonEmpty(string))).toEqual({
-					type: "List",
+					kind: "List",
 					itemType: string,
 				})
 				expect(eraseRefinements(nonEmpty(nonZero))).toEqual({
-					type: "List",
+					kind: "List",
 					itemType: integer,
 				})
 			})
 
 			it("should hand back a Type carrying none as itself", () => {
-				let plain: Type = { type: "List", itemType: integer }
+				let plain: Type = { kind: "List", itemType: integer }
 
 				expect(eraseRefinements(plain)).toBe(plain)
 			})
@@ -3661,12 +3661,12 @@ describe("Helpers", () => {
 			it("should drop a rebuilt Record's display spelling", () => {
 				expect(
 					eraseRefinements({
-						type: "Record",
+						kind: "Record",
 						name: "Bag",
 						members: { count: nonZero },
 					}),
 				).toEqual({
-					type: "Record",
+					kind: "Record",
 					members: { count: integer },
 				})
 			})
@@ -3675,7 +3675,7 @@ describe("Helpers", () => {
 			// spelling.
 			it("should keep the spelling of a Record it does not rebuild", () => {
 				let named: Type = {
-					type: "Record",
+					kind: "Record",
 					name: "Bag",
 					members: { count: integer },
 				}
@@ -3687,7 +3687,7 @@ describe("Helpers", () => {
 			// field. A Record's spelling is taken off by `withoutRecordNames`.
 			it("should keep a rebuilt Union's spelling, which is emitted", () => {
 				let erased = eraseRefinements({
-					type: "Union",
+					kind: "Union",
 					name: "Reading",
 					types: [nonZero, string],
 				}) as common.UnionType
@@ -3702,7 +3702,7 @@ describe("Helpers", () => {
 				let value: common.typedSimple.ExpressionNode = {
 					nodeType: "IntegerValue",
 					value: "3",
-					type: { type: "Integer" },
+					type: { kind: "Integer" },
 				}
 
 				let program: common.typedSimple.Program = {
@@ -3742,7 +3742,7 @@ describe("Helpers", () => {
 									},
 								],
 								finalHandlerIsElse: false,
-								type: { type: "List", itemType: nonZero },
+								type: { kind: "List", itemType: nonZero },
 							},
 						],
 					},
@@ -3762,7 +3762,7 @@ describe("Helpers", () => {
 				expect(declaration.name.type).toEqual(integer)
 				expect(match.handlers[0].matcher).toEqual(integer)
 				expect(match.type).toEqual({
-					type: "List",
+					kind: "List",
 					itemType: integer,
 				})
 			})
@@ -3780,7 +3780,7 @@ describe("Helpers", () => {
 							{
 								nodeType: "IntegerValue",
 								value: "1",
-								type: { type: "Integer" },
+								type: { kind: "Integer" },
 							},
 						],
 					},
@@ -3794,17 +3794,17 @@ describe("Helpers", () => {
 			// back-edge wired to the replacement.
 			it("should erase a refinement standing on a cycle", () => {
 				let union: common.UnionType = {
-					type: "Union",
+					kind: "Union",
 					name: "Tree",
 					types: [],
 				}
 				let node: common.CaseType = {
-					type: "Case",
+					kind: "Case",
 					choice: "Tree",
 					name: "Node",
 					members: {
 						weight: nonZero,
-						children: { type: "List", itemType: union },
+						children: { kind: "List", itemType: union },
 					},
 				}
 
@@ -3821,17 +3821,17 @@ describe("Helpers", () => {
 
 			it("should hand back a cyclic Type carrying none as itself", () => {
 				let union: common.UnionType = {
-					type: "Union",
+					kind: "Union",
 					name: "Tree",
 					types: [],
 				}
 				let node: common.CaseType = {
-					type: "Case",
+					kind: "Case",
 					choice: "Tree",
 					name: "Node",
 					members: {
 						weight: integer,
-						children: { type: "List", itemType: union },
+						children: { kind: "List", itemType: union },
 					},
 				}
 
@@ -3846,20 +3846,20 @@ describe("Helpers", () => {
 		// wherever a Record stands.
 		describe("withoutRecordNames", () => {
 			const named: Type = {
-				type: "Record",
+				kind: "Record",
 				name: "Standing",
 				members: { points: integer },
 			}
 			const shape: Type = {
-				type: "Record",
+				kind: "Record",
 				members: { points: integer },
 			}
 
 			it("should take a Record's spelling off, however deep it sits", () => {
 				expect(withoutRecordNames(named)).toEqual(shape)
 				expect(
-					withoutRecordNames({ type: "List", itemType: named }),
-				).toEqual({ type: "List", itemType: shape })
+					withoutRecordNames({ kind: "List", itemType: named }),
+				).toEqual({ kind: "List", itemType: shape })
 			})
 
 			// A Record can stand in any signature of an Overload set, though
@@ -3867,7 +3867,7 @@ describe("Helpers", () => {
 			it("should strip one standing in an Overload's signature", () => {
 				expect(
 					withoutRecordNames({
-						type: "OverloadedMethod",
+						kind: "OverloadedMethod",
 						overloads: [
 							{
 								parameterTypes: [{ name: "of", type: named }],
@@ -3877,7 +3877,7 @@ describe("Helpers", () => {
 						],
 					}),
 				).toEqual({
-					type: "OverloadedMethod",
+					kind: "OverloadedMethod",
 					overloads: [
 						{
 							parameterTypes: [{ name: "of", type: shape }],
@@ -3889,7 +3889,7 @@ describe("Helpers", () => {
 			})
 
 			it("should hand back a Type naming no Record as itself", () => {
-				let plain: Type = { type: "List", itemType: integer }
+				let plain: Type = { kind: "List", itemType: integer }
 
 				expect(withoutRecordNames(plain)).toBe(plain)
 			})
@@ -3902,18 +3902,18 @@ describe("Helpers", () => {
 // such an expected Type, so the rule is asked of `matchesType` directly.
 describe("Matching a signature that promises a default", () => {
 	let promising: common.FunctionType = {
-		type: "Function",
+		kind: "Function",
 		generics: [],
 		parameterTypes: [
-			{ name: null, type: { type: "Integer" }, hasDefault: true },
+			{ name: null, type: { kind: "Integer" }, hasDefault: true },
 		],
-		returnType: { type: "Integer" },
+		returnType: { kind: "Integer" },
 	}
 	let plain: common.FunctionType = {
-		type: "Function",
+		kind: "Function",
 		generics: [],
-		parameterTypes: [{ name: null, type: { type: "Integer" } }],
-		returnType: { type: "Integer" },
+		parameterTypes: [{ name: null, type: { kind: "Integer" } }],
+		returnType: { kind: "Integer" },
 	}
 
 	it("should refuse an actual signature that carries no default", () => {
@@ -3930,10 +3930,10 @@ describe("Matching a signature that promises a default", () => {
 // A Dictionary's two slots are decided, substituted and compared apart.
 describe("Dictionary Types", () => {
 	let bare: common.GenericDictionaryType = {
-		type: "GenericDictionary",
+		kind: "GenericDictionary",
 		generics: [
-			{ name: "KeyType", defaultType: { type: "Unknown" } },
-			{ name: "ValueType", defaultType: { type: "Unknown" } },
+			{ name: "KeyType", defaultType: { kind: "Unknown" } },
+			{ name: "ValueType", defaultType: { kind: "Unknown" } },
 		],
 	}
 
@@ -3941,12 +3941,12 @@ describe("Dictionary Types", () => {
 		keyType: common.Type,
 		valueType: common.Type,
 	): common.DictionaryType {
-		return { type: "Dictionary", keyType, valueType }
+		return { kind: "Dictionary", keyType, valueType }
 	}
 
-	let unknown: common.Type = { type: "Unknown" }
-	let string: common.Type = { type: "String" }
-	let integer: common.Type = { type: "Integer" }
+	let unknown: common.Type = { kind: "Unknown" }
+	let string: common.Type = { kind: "String" }
+	let integer: common.Type = { kind: "Integer" }
 
 	describe("describeType", () => {
 		it("should spell both slots of an applied Dictionary", () => {
@@ -4032,7 +4032,7 @@ describe("Dictionary Types", () => {
 		it("should not match a Dictionary against a List of anything", () => {
 			expect(
 				matchesType(dictionary(string, integer), {
-					type: "List",
+					kind: "List",
 					itemType: string,
 				}),
 			).toBe(false)
@@ -4049,8 +4049,8 @@ describe("Dictionary Types", () => {
 			expect(
 				applyGenericBindings(
 					dictionary(
-						{ type: "GenericUse", name: "Key" },
-						{ type: "GenericUse", name: "Value" },
+						{ kind: "GenericUse", name: "Key" },
+						{ kind: "GenericUse", name: "Value" },
 					),
 					bindings,
 				),
@@ -4061,8 +4061,8 @@ describe("Dictionary Types", () => {
 		// downstream rely on.
 		it("should answer the very same Type when neither slot is bound", () => {
 			let written = dictionary(
-				{ type: "GenericUse", name: "Key" },
-				{ type: "GenericUse", name: "Value" },
+				{ kind: "GenericUse", name: "Key" },
+				{ kind: "GenericUse", name: "Value" },
 			)
 
 			expect(applyGenericBindings(written, new Map())).toBe(written)
@@ -4074,12 +4074,12 @@ describe("Dictionary Types", () => {
 			expect(
 				applyGenericBindings(
 					dictionary(
-						{ type: "GenericUse", name: "Key" },
-						{ type: "GenericUse", name: "Value" },
+						{ kind: "GenericUse", name: "Key" },
+						{ kind: "GenericUse", name: "Value" },
 					),
 					bindings,
 				),
-			).toEqual(dictionary({ type: "GenericUse", name: "Key" }, integer))
+			).toEqual(dictionary({ kind: "GenericUse", name: "Key" }, integer))
 		})
 	})
 

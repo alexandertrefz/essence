@@ -111,18 +111,18 @@ function lastConstantFunctionInvocation(
 // applied spelling.
 function optionalOf(itemType: common.Type): common.Type {
 	return {
-		type: "Union",
+		kind: "Union",
 		alias: { name: "Optional", typeArguments: [itemType] },
 		types: [
 			{
-				type: "Case",
+				kind: "Case",
 				choice: "Optional",
 				name: "Value",
 				members: { item: itemType },
 				typeArguments: [itemType],
 			},
 			{
-				type: "Case",
+				kind: "Case",
 				choice: "Optional",
 				name: "Empty",
 				members: {},
@@ -151,7 +151,7 @@ function builtinNamespace(name: string): common.NamespaceType {
 function libraryNamespace(name: string): common.NamespaceType {
 	let member = libraryNames().members[name]
 
-	if (member?.type !== "Namespace") {
+	if (member?.kind !== "Namespace") {
 		throw new Error(`There is no library Namespace named '${name}'`)
 	}
 
@@ -860,20 +860,20 @@ describe("Enricher", () => {
 				}`)
 
 				expect(value.type).toEqual({
-					type: "Record",
+					kind: "Record",
 					name: "Config",
 					members: {
-						name: { type: "String" },
+						name: { kind: "String" },
 						server: {
-							type: "Record",
+							kind: "Record",
 							name: "Server",
 							members: {
-								host: { type: "String" },
-								port: { type: "Integer" },
+								host: { kind: "String" },
+								port: { kind: "Integer" },
 								tls: {
-									type: "Record",
+									kind: "Record",
 									name: "Tls",
-									members: { enabled: { type: "Boolean" } },
+									members: { enabled: { kind: "Boolean" } },
 								},
 							},
 						},
@@ -1221,11 +1221,11 @@ describe("Enricher", () => {
 				}
 
 				expect(value.arguments[0].value.type).toEqual({
-					type: "Record",
+					kind: "Record",
 					members: {
 						server: {
-							type: "Record",
-							members: { port: { type: "Integer" } },
+							kind: "Record",
+							members: { port: { kind: "Integer" } },
 						},
 					},
 				})
@@ -1500,7 +1500,7 @@ describe("Enricher", () => {
 				expect(declaration.value.nodeType).toBe(
 					"InterpolatedStringValue",
 				)
-				expect(declaration.value.type).toEqual({ type: "String" })
+				expect(declaration.value.type).toEqual({ kind: "String" })
 			}
 		})
 
@@ -2169,7 +2169,7 @@ implementation {
 
 			expect(
 				answer?.nodeType === "ReturnStatement"
-					? answer.expression.type.type
+					? answer.expression.type.kind
 					: null,
 			).toBe("Error")
 		})
@@ -2474,9 +2474,9 @@ implementation {
 
 			expect(diagnostics).toEqual([])
 			expect(fits?.type).toEqual({
-				type: "Refinement",
+				kind: "Refinement",
 				name: "Fits",
-				base: { type: "Integer" },
+				base: { kind: "Integer" },
 				conjuncts: [
 					{
 						namespaceName: "Integer",
@@ -2673,7 +2673,7 @@ implementation {
 				typeOfFirstConstant(`implementation {
 					constant first = [1, 2]::firstItem()
 				}`),
-			).toEqual({ type: "Integer" })
+			).toEqual({ kind: "Integer" })
 		})
 
 		it("should infer map's result Type from the callback's return", () => {
@@ -2699,7 +2699,7 @@ implementation {
 						(total, n) { <- total::add(n) },
 					)
 				}`),
-			).toEqual({ type: "Integer" })
+			).toEqual({ kind: "Integer" })
 		})
 
 		it("should carry the item Type into map's callback body", () => {
@@ -2719,7 +2719,7 @@ implementation {
 				typeOfFirstConstant(`implementation {
 					constant found = [1, 2]::firstItem(where (n) { <- n::isGreaterThan(1) })
 				}`),
-			).toEqual(optionalOf({ type: "Integer" }))
+			).toEqual(optionalOf({ kind: "Integer" }))
 		})
 
 		it("should substitute the receiver's item Type into List returns", () => {
@@ -2727,7 +2727,7 @@ implementation {
 				typeOfFirstConstant(`implementation {
 					constant shorter = ["a", "b"]::removeFirst()
 				}`),
-			).toEqual({ type: "List", itemType: { type: "String" } })
+			).toEqual({ kind: "List", itemType: { kind: "String" } })
 		})
 
 		it("should Namespace Generics from the receiver", () => {
@@ -2743,7 +2743,7 @@ implementation {
 
 					constant first = ["x"]::firstAgain()
 				}`),
-			).toEqual(optionalOf({ type: "String" }))
+			).toEqual(optionalOf({ kind: "String" }))
 		})
 
 		it("terminates inference for a generic reduce-step folding into an Optional", () => {
@@ -2766,7 +2766,7 @@ implementation {
 
 					constant found = [1, 2, 3]::firstMatch(where (n) { <- n::isGreaterThan(1) })
 				}`),
-			).toEqual(optionalOf({ type: "Integer" }))
+			).toEqual(optionalOf({ kind: "Integer" }))
 		})
 
 		it("freshens callee Generics so a same-named caller Generic can not collide", () => {
@@ -2806,18 +2806,18 @@ implementation {
 			expect(diagnostics).toEqual([])
 			expect(collectCaseTypes(program)).toEqual([
 				{
-					type: "Case",
+					kind: "Case",
 					choice: "Step",
 					name: "Done",
-					members: { value: { type: "GenericUse", name: "State" } },
+					members: { value: { kind: "GenericUse", name: "State" } },
 					typeArguments: [
 						{
-							type: "Record",
+							kind: "Record",
 							members: {
-								carried: { type: "GenericUse", name: "State" },
+								carried: { kind: "GenericUse", name: "State" },
 							},
 						},
-						{ type: "GenericUse", name: "State" },
+						{ kind: "GenericUse", name: "State" },
 					],
 				},
 			])
@@ -2843,7 +2843,7 @@ implementation {
 						fallback "none",
 					)
 				}`),
-			).toEqual({ type: "String" })
+			).toEqual({ kind: "String" })
 		})
 
 		it("should check Function Argument parameters against bound Generics", () => {
@@ -2878,7 +2878,7 @@ implementation {
 							where (item) { <- item::isGreaterThan(2) },
 						)
 					}`),
-				).toEqual({ type: "List", itemType: { type: "Integer" } })
+				).toEqual({ kind: "List", itemType: { kind: "Integer" } })
 			})
 
 			it("reads the same written either way", () => {
@@ -2888,7 +2888,7 @@ implementation {
 							where (_ item) { <- item::isGreaterThan(2) },
 						)
 					}`),
-				).toEqual({ type: "List", itemType: { type: "Integer" } })
+				).toEqual({ kind: "List", itemType: { kind: "Integer" } })
 			})
 
 			it("pairs a typed `_` with the expected Parameter", () => {
@@ -2898,7 +2898,7 @@ implementation {
 							where (_: Integer) { <- true },
 						)
 					}`),
-				).toEqual({ type: "List", itemType: { type: "Integer" } })
+				).toEqual({ kind: "List", itemType: { kind: "Integer" } })
 			})
 
 			it("reads a label written before `_` as documentation", () => {
@@ -2910,7 +2910,7 @@ implementation {
 
 						constant twiced = twice((on _: Integer) { <- 2 })
 					}`),
-				).toEqual({ type: "Integer" })
+				).toEqual({ kind: "Integer" })
 			})
 
 			// A label is no part of a Function's Type, so it documents the
@@ -2930,7 +2930,7 @@ implementation {
 							where (item) -> Boolean { <- item::isGreaterThan(2) },
 						)
 					}`),
-				).toEqual({ type: "List", itemType: { type: "Integer" } })
+				).toEqual({ kind: "List", itemType: { kind: "Integer" } })
 			})
 
 			it("types the body with the inferred Parameter", () => {
@@ -2997,7 +2997,7 @@ implementation {
 							fallback "none",
 						)
 					}`),
-				).toEqual({ type: "String" })
+				).toEqual({ kind: "String" })
 			})
 
 			it("unions the Types of several returns", () => {
@@ -3026,8 +3026,8 @@ implementation {
 						})
 					}`),
 				).toEqual({
-					type: "Union",
-					types: [{ type: "Integer" }, { type: "String" }],
+					kind: "Union",
+					types: [{ kind: "Integer" }, { kind: "String" }],
 				})
 			})
 
@@ -3048,7 +3048,7 @@ implementation {
 							fallback "none",
 						)
 					}`),
-				).toEqual({ type: "String" })
+				).toEqual({ kind: "String" })
 			})
 
 			// Every declaring Namespace is probed, and each types the
@@ -3087,7 +3087,7 @@ implementation {
 				}
 
 				expect(literal.value.parameters[0].internalName?.type).toEqual({
-					type: "Integer",
+					kind: "Integer",
 				})
 
 				let body = literal.value.body[0]
@@ -3141,7 +3141,7 @@ implementation {
 
 						constant applied = apply((item) { <- item::add(1) })
 					}`),
-				).toEqual({ type: "Integer" })
+				).toEqual({ kind: "Integer" })
 			})
 
 			it("takes its return Type from a non-Generic free Function", () => {
@@ -3189,7 +3189,7 @@ implementation {
 							and 3,
 						)
 					}`),
-				).toEqual({ type: "String" })
+				).toEqual({ kind: "String" })
 			})
 
 			// A literal after a mismatching Argument still gets its context, so
@@ -3250,23 +3250,23 @@ implementation {
 				// `String` from the payload.
 				expect(stepped).toEqual([
 					{
-						type: "Case",
+						kind: "Case",
 						choice: "Progress",
 						name: "Stopped",
-						members: { value: { type: "String" } },
+						members: { value: { kind: "String" } },
 						typeArguments: [
-							{ type: "Integer" },
-							{ type: "String" },
+							{ kind: "Integer" },
+							{ kind: "String" },
 						],
 					},
 					{
-						type: "Case",
+						kind: "Case",
 						choice: "Progress",
 						name: "Going",
-						members: { state: { type: "Integer" } },
+						members: { state: { kind: "Integer" } },
 						typeArguments: [
-							{ type: "Integer" },
-							{ type: "String" },
+							{ kind: "Integer" },
+							{ kind: "String" },
 						],
 					},
 				])
@@ -3285,11 +3285,11 @@ implementation {
 							})
 						}`),
 					).map((type) =>
-						type.type === "Case" ? type.typeArguments : type,
+						type.kind === "Case" ? type.typeArguments : type,
 					),
 				).toEqual([
-					[{ type: "Integer" }, { type: "String" }],
-					[{ type: "Integer" }, { type: "String" }],
+					[{ kind: "Integer" }, { kind: "String" }],
+					[{ kind: "Integer" }, { kind: "String" }],
 				])
 			})
 
@@ -3312,13 +3312,13 @@ implementation {
 							})
 						}`),
 					).map((type) =>
-						type.type === "Case" ? type.typeArguments : type,
+						type.kind === "Case" ? type.typeArguments : type,
 					),
 				).toEqual([
-					[{ type: "Integer" }, { type: "Integer" }],
-					[{ type: "Integer" }, { type: "Integer" }],
-					[{ type: "Integer" }, { type: "String" }],
-					[{ type: "Integer" }, { type: "String" }],
+					[{ kind: "Integer" }, { kind: "Integer" }],
+					[{ kind: "Integer" }, { kind: "Integer" }],
+					[{ kind: "Integer" }, { kind: "String" }],
+					[{ kind: "Integer" }, { kind: "String" }],
 				])
 			})
 
@@ -3388,7 +3388,7 @@ implementation {
 
 					constant a = identity(5)
 				}`),
-			).toEqual({ type: "Integer" })
+			).toEqual({ kind: "Integer" })
 		})
 
 		it("should report conflicting later occurrences as mismatches", () => {
@@ -3744,7 +3744,7 @@ implementation {
 
 					constant a = fallback()
 				}`),
-			).toEqual({ type: "String" })
+			).toEqual({ kind: "String" })
 		})
 
 		it("should expand applied Generic Type Aliases", () => {
@@ -3764,12 +3764,12 @@ implementation {
 				// The applied spelling stays as the Union's display alias, which
 				// assignability ignores.
 				expect(constant.declaredType).toEqual({
-					type: "Union",
+					kind: "Union",
 					alias: {
 						name: "Tagged",
-						typeArguments: [{ type: "Rational" }],
+						typeArguments: [{ kind: "Rational" }],
 					},
-					types: [{ type: "Rational" }, { type: "String" }],
+					types: [{ kind: "Rational" }, { kind: "String" }],
 				})
 			}
 		})
@@ -3834,7 +3834,7 @@ implementation {
 
 					constant first = taggedOne()::unwrapped(0)
 				}`),
-			).toEqual({ type: "Integer" })
+			).toEqual({ kind: "Integer" })
 		})
 	})
 
@@ -4843,7 +4843,7 @@ ${declared}
 		}
 
 		function genericsOf(method: common.MethodType) {
-			expect(method.type === "SimpleMethod").toBe(true)
+			expect(method.kind === "SimpleMethod").toBe(true)
 
 			return (method as common.SimpleMethodType).generics
 		}
@@ -5170,7 +5170,7 @@ ${declared}
 				"make",
 			)
 
-			expect(method.type).toBe("OverloadedStaticMethod")
+			expect(method.kind).toBe("OverloadedStaticMethod")
 			expect(
 				(method as common.OverloadedStaticMethodType).overloads.map(
 					(overload) =>
@@ -5304,7 +5304,7 @@ ${declared}
 
 			let method = methodTypeFor(source, "Bags", "nameOf")
 
-			expect(method.type).toBe("StaticMethod")
+			expect(method.kind).toBe("StaticMethod")
 			expect((method as common.StaticMethodType).generics).toEqual([
 				{
 					name: "Item",
@@ -5356,7 +5356,7 @@ ${declared}
 
 			let method = methodTypeFor(source, "Bags", "nameOf")
 
-			expect(method.type).toBe("OverloadedStaticMethod")
+			expect(method.kind).toBe("OverloadedStaticMethod")
 			expect(
 				(method as common.OverloadedStaticMethodType).overloads.map(
 					(overload) =>
@@ -7157,7 +7157,7 @@ ${declared}
 			let integerLessThan = builtinNamespace("Integer").methods
 				.isLessThan as common.OverloadedMethodType
 			let acceptedKinds = integerLessThan.overloads.map(
-				(overload) => overload.parameterTypes[1].type.type,
+				(overload) => overload.parameterTypes[1].type.kind,
 			)
 
 			expect(acceptedKinds).not.toContain("Algebraic")
@@ -7206,12 +7206,12 @@ ${declared}
 				),
 			).toEqual(["Integer", "Rational", "Algebraic", "Transcendental"])
 			expect(invocation.type).toEqual({
-				type: "Union",
+				kind: "Union",
 				types: [
-					{ type: "Integer" },
-					{ type: "Rational" },
-					{ type: "Algebraic" },
-					{ type: "Transcendental" },
+					{ kind: "Integer" },
+					{ kind: "Rational" },
+					{ kind: "Algebraic" },
+					{ kind: "Transcendental" },
 				],
 			})
 		})
@@ -7223,7 +7223,7 @@ ${declared}
 			}`)
 
 			expect(invocation.dispatch).not.toBeNull()
-			expect(invocation.type).toEqual({ type: "String" })
+			expect(invocation.type).toEqual({ kind: "String" })
 		})
 
 		// `Number` covers the whole numeric Union and writes `toString`, as each
@@ -7236,7 +7236,7 @@ ${declared}
 
 			expect(invocation.namespace.name).toBe("Number")
 			expect(invocation.dispatch).toBeNull()
-			expect(invocation.type).toEqual({ type: "String" })
+			expect(invocation.type).toEqual({ kind: "String" })
 		})
 
 		// A dispatch needs unrelated Namespaces each declaring `toString` for
@@ -7253,7 +7253,7 @@ ${declared}
 					(dispatchCase) => dispatchCase.namespaceName,
 				),
 			).toEqual(["Rational", "String"])
-			expect(invocation.type).toEqual({ type: "String" })
+			expect(invocation.type).toEqual({ kind: "String" })
 		})
 
 		it("should union distinct branch return Types through user Namespaces", () => {
@@ -7280,8 +7280,8 @@ ${declared}
 				),
 			).toEqual(["IntegerTag", "BooleanTag"])
 			expect(invocation.type).toEqual({
-				type: "Union",
-				types: [{ type: "String" }, { type: "Integer" }],
+				kind: "Union",
+				types: [{ kind: "String" }, { kind: "Integer" }],
 			})
 		})
 
@@ -7488,7 +7488,7 @@ ${declared}
 			}`)
 
 			expect(invocation.namespace.name).toBe("IntegerTag")
-			expect(invocation.type).toEqual({ type: "String" })
+			expect(invocation.type).toEqual({ kind: "String" })
 		})
 
 		it("should resolve a Union receiver through the covering Namespace", () => {
@@ -7511,7 +7511,7 @@ ${declared}
 
 			expect(invocation.namespace.name).toBe("EitherTag")
 			expect(invocation.dispatch).toBeNull()
-			expect(invocation.type).toEqual({ type: "Integer" })
+			expect(invocation.type).toEqual({ kind: "Integer" })
 		})
 
 		it("should route single-member receivers past the Number Namespace", () => {
@@ -7531,7 +7531,7 @@ ${declared}
 			}`)
 
 			expect(invocation.namespace.name).toBe("Integer")
-			expect(invocation.type).toEqual({ type: "Boolean" })
+			expect(invocation.type).toEqual({ kind: "Boolean" })
 		})
 
 		it("should resolve mixed-member comparisons through the Real Namespace", () => {
@@ -7541,7 +7541,7 @@ ${declared}
 			}`)
 
 			expect(invocation.namespace.name).toBe("Real")
-			expect(invocation.type).toEqual({ type: "Boolean" })
+			expect(invocation.type).toEqual({ kind: "Boolean" })
 		})
 
 		it("should order mixed members through the Number Namespace", () => {
@@ -7572,7 +7572,7 @@ ${declared}
 			}`)
 
 			expect(invocation.namespace.name).toBe("IntegerTally")
-			expect(invocation.type).toEqual({ type: "Integer" })
+			expect(invocation.type).toEqual({ kind: "Integer" })
 		})
 
 		// A written receiver carries its proof into dispatch, so it meets the
@@ -7679,7 +7679,7 @@ ${declared}
 			}`)
 
 			expect(invocation.namespace.name).toBe("NestedTag")
-			expect(invocation.type).toEqual({ type: "Integer" })
+			expect(invocation.type).toEqual({ kind: "Integer" })
 		})
 
 		it("should keep two identically targeted generic Namespaces ambiguous", () => {
@@ -7812,7 +7812,7 @@ ${declared}
 			}`)
 
 				expect(invocation.namespace.name).toBe("FlatTag")
-				expect(invocation.type).toEqual({ type: "String" })
+				expect(invocation.type).toEqual({ kind: "String" })
 			})
 
 			it("should leave a lone matching Namespace alone", () => {
@@ -7828,7 +7828,7 @@ ${declared}
 			}`)
 
 				expect(invocation.namespace.name).toBe("IntegerTally")
-				expect(invocation.type).toEqual({ type: "String" })
+				expect(invocation.type).toEqual({ kind: "String" })
 			})
 
 			it("should refuse an undecided member of a Union receiver", () => {
@@ -8313,9 +8313,9 @@ ${declared}
 			for (let source of [sameLine, ownLine]) {
 				let type = lastConstantValue(source).type
 
-				expect(type.type).toBe("Function")
+				expect(type.kind).toBe("Function")
 				expect(
-					type.type === "Function"
+					type.kind === "Function"
 						? type.documentation?.description
 						: null,
 				).toBe("Greets.")
@@ -8653,7 +8653,7 @@ ${declared}
 			)
 
 			expect(constants[constants.length - 1].type).toEqual({
-				type: "Integer",
+				kind: "Integer",
 			})
 		})
 
@@ -9117,7 +9117,7 @@ ${declared}
 
 			let type = statement.name.type
 
-			if (type.type !== "Function") {
+			if (type.kind !== "Function") {
 				throw new Error("Expected a Function Type")
 			}
 
@@ -9144,7 +9144,7 @@ ${declared}
 
 			let member = statement.type.methods["upTo"]
 
-			if (member?.type !== "SimpleMethod") {
+			if (member?.kind !== "SimpleMethod") {
 				throw new Error("Expected a SimpleMethod")
 			}
 
@@ -9174,7 +9174,7 @@ ${declared}
 
 			let type = statement.name.type
 
-			if (type.type !== "Function") {
+			if (type.kind !== "Function") {
 				throw new Error("Expected a Function Type")
 			}
 
@@ -9202,7 +9202,7 @@ ${declared}
 
 			let type = statement.name.type
 
-			if (type.type !== "Function") {
+			if (type.kind !== "Function") {
 				throw new Error("Expected a Function Type")
 			}
 
@@ -9236,7 +9236,7 @@ ${declared}
 
 			let type = statement.name.type
 
-			if (type.type !== "Function") {
+			if (type.kind !== "Function") {
 				throw new Error("Expected a Function Type")
 			}
 
@@ -9268,7 +9268,7 @@ ${declared}
 
 			let member = statement.type.methods["open"]
 
-			if (member?.type !== "SimpleMethod") {
+			if (member?.kind !== "SimpleMethod") {
 				throw new Error("Expected a SimpleMethod")
 			}
 
@@ -9293,7 +9293,7 @@ ${declared}
 
 			let type = statement.name.type
 
-			if (type.type !== "Function") {
+			if (type.kind !== "Function") {
 				throw new Error("Expected a Function Type")
 			}
 
@@ -9322,7 +9322,7 @@ ${declared}
 
 			let type = statement.type
 
-			if (type.type !== "Function") {
+			if (type.kind !== "Function") {
 				throw new Error("Expected a Function Type")
 			}
 
@@ -9536,9 +9536,9 @@ ${declared}
 			)
 			let type = aliases[aliases.length - 1].type
 
-			expect(type.type).toBe("Refinement")
+			expect(type.kind).toBe("Refinement")
 
-			if (type.type !== "Refinement") {
+			if (type.kind !== "Refinement") {
 				throw new Error("The last Type Alias is not a refinement.")
 			}
 
@@ -9566,11 +9566,11 @@ ${declared}
 			)
 			let type = aliases[aliases.length - 1].type
 
-			expect(type.type).toBe("GenericAlias")
+			expect(type.kind).toBe("GenericAlias")
 
 			if (
-				type.type !== "GenericAlias" ||
-				type.aliasedType.type !== "Refinement"
+				type.kind !== "GenericAlias" ||
+				type.aliasedType.kind !== "Refinement"
 			) {
 				throw new Error(
 					"The last Type Alias is not a generic refinement.",
@@ -9586,7 +9586,7 @@ ${declared}
 			)
 
 			expect(refinement.name).toBe("NonZero")
-			expect(refinement.base).toEqual({ type: "Integer" })
+			expect(refinement.base).toEqual({ kind: "Integer" })
 			// `isNot` is a provided Method, keyed under the Namespace whose
 			// conformance put it in reach, Integer's own.
 			expect(refinement.conjuncts).toEqual([
@@ -9605,13 +9605,13 @@ ${declared}
 				refinementOf(
 					"implementation { type NonEmptyText = String where @::hasCharacters() }",
 				).base,
-			).toEqual({ type: "String" })
+			).toEqual({ kind: "String" })
 
 			expect(
 				refinementOf(
 					"implementation { type NonEmptyStrings = List<String> where @::hasItems() }",
 				).base,
-			).toEqual({ type: "List", itemType: { type: "String" } })
+			).toEqual({ kind: "List", itemType: { kind: "String" } })
 		})
 
 		// A Rational bound keeps a fraction where an Integer's keeps digits,
@@ -9621,7 +9621,7 @@ ${declared}
 				"implementation { type NonZeroRatio = Rational where @::isNot(0/1) }",
 			)
 
-			expect(refinement.base).toEqual({ type: "Rational" })
+			expect(refinement.base).toEqual({ kind: "Rational" })
 			expect(refinement.conjuncts).toEqual([
 				{
 					namespaceName: "Rational",
@@ -9734,8 +9734,8 @@ ${declared}
 
 			expect(refinement.name).toBe("Filled")
 			expect(refinement.base).toEqual({
-				type: "List",
-				itemType: { type: "GenericUse", name: "Item" },
+				kind: "List",
+				itemType: { kind: "GenericUse", name: "Item" },
 			})
 			expect(refinement.conjuncts).toEqual([
 				{
@@ -9766,27 +9766,27 @@ ${declared}
 
 			if (
 				alias.nodeType !== "TypeAliasStatement" ||
-				alias.type.type !== "GenericAlias" ||
-				alias.type.aliasedType.type !== "Refinement" ||
+				alias.type.kind !== "GenericAlias" ||
+				alias.type.aliasedType.kind !== "Refinement" ||
 				declared.nodeType !== "FunctionStatement" ||
-				declared.type.type !== "Function"
+				declared.type.kind !== "Function"
 			) {
 				throw new Error("The Program is not the shape under test.")
 			}
 
 			let applied = declared.type.parameterTypes[0].type
 
-			expect(applied.type).toBe("Refinement")
+			expect(applied.kind).toBe("Refinement")
 
-			if (applied.type !== "Refinement") {
+			if (applied.kind !== "Refinement") {
 				throw new Error("The Parameter is not a refinement.")
 			}
 
 			expect(applied.base).toEqual({
-				type: "List",
-				itemType: { type: "String" },
+				kind: "List",
+				itemType: { kind: "String" },
 			})
-			expect(applied.typeArguments).toEqual([{ type: "String" }])
+			expect(applied.typeArguments).toEqual([{ kind: "String" }])
 			expect(applied.conjuncts).toBe(alias.type.aliasedType.conjuncts)
 			expect(printType(applied)).toBe("Filled<String>")
 		})
@@ -9831,7 +9831,7 @@ ${declared}
 			)
 
 			expect(alias.predicate?.nodeType).toBe("MethodInvocation")
-			expect(alias.predicate?.type).toEqual({ type: "Boolean" })
+			expect(alias.predicate?.type).toEqual({ kind: "Boolean" })
 		})
 
 		// A generic Alias reads `@` off the base inside its wrapper.
@@ -9841,7 +9841,7 @@ ${declared}
 			)
 
 			expect(alias.predicate?.nodeType).toBe("MethodInvocation")
-			expect(alias.predicate?.type).toEqual({ type: "Boolean" })
+			expect(alias.predicate?.type).toEqual({ kind: "Boolean" })
 		})
 
 		it("should leave an unrefined Alias without a predicate", () => {
@@ -9998,7 +9998,7 @@ ${declared}
 				let alias = program.implementation
 					.nodes[0] as common.typed.TypeAliasStatementNode
 
-				expect(alias.type).toEqual({ type: "Integer" })
+				expect(alias.type).toEqual({ kind: "Integer" })
 			})
 
 			// A Namespace over a refused Alias answers for its base, through a
@@ -10282,7 +10282,7 @@ ${declared}
 
 				if (
 					alias?.nodeType !== "TypeAliasStatement" ||
-					alias.type.type !== "GenericAlias" ||
+					alias.type.kind !== "GenericAlias" ||
 					namespace?.nodeType !== "NamespaceDefinitionStatement"
 				) {
 					throw new Error("The Program is not the shape under test.")
@@ -10292,8 +10292,8 @@ ${declared}
 				let generic = namespace.type.methods["sizeOf"]
 
 				if (
-					concrete?.type !== "SimpleMethod" ||
-					generic?.type !== "SimpleMethod"
+					concrete?.kind !== "SimpleMethod" ||
+					generic?.kind !== "SimpleMethod"
 				) {
 					throw new Error(
 						"The Namespace is not the shape under test.",
@@ -10329,9 +10329,9 @@ ${declared}
 				expect(diagnostics).toEqual([])
 
 				if (
-					declared.type !== "Refinement" ||
-					concrete.type !== "Refinement" ||
-					generic.type !== "Refinement"
+					declared.kind !== "Refinement" ||
+					concrete.kind !== "Refinement" ||
+					generic.kind !== "Refinement"
 				) {
 					throw new Error("The signatures did not hold refinements.")
 				}
@@ -10351,12 +10351,12 @@ ${declared}
 				expect(generic.conjuncts).toBe(declared.conjuncts)
 
 				expect(concrete.base).toEqual({
-					type: "List",
-					itemType: { type: "Integer" },
+					kind: "List",
+					itemType: { kind: "Integer" },
 				})
 				expect(generic.base).toEqual({
-					type: "List",
-					itemType: { type: "GenericUse", name: "Item" },
+					kind: "List",
+					itemType: { kind: "GenericUse", name: "Item" },
 				})
 			})
 
@@ -10374,16 +10374,16 @@ ${declared}
 				).toEqual(["unknown-method"])
 
 				expect(declared).toEqual({
-					type: "List",
-					itemType: { type: "GenericUse", name: "Item" },
+					kind: "List",
+					itemType: { kind: "GenericUse", name: "Item" },
 				})
 				expect(concrete).toEqual({
-					type: "List",
-					itemType: { type: "Integer" },
+					kind: "List",
+					itemType: { kind: "Integer" },
 				})
 				expect(generic).toEqual({
-					type: "List",
-					itemType: { type: "GenericUse", name: "Item" },
+					kind: "List",
+					itemType: { kind: "GenericUse", name: "Item" },
 				})
 			})
 		})
@@ -14264,7 +14264,7 @@ ${declared}
 
 				let method = node.type.methods[methodName]
 
-				expect(method?.type).toBe("SimpleMethod")
+				expect(method?.kind).toBe("SimpleMethod")
 
 				// Parameter 0 is the injected receiver, so the one the
 				// Declaration wrote is the second.

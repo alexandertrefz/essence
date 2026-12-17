@@ -32,7 +32,7 @@ export function noteOuterRead(
 		current = current.parent
 	}
 
-	if (current === null || type.type === "Error") {
+	if (current === null || type.kind === "Error") {
 		return
 	}
 

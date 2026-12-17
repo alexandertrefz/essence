@@ -109,9 +109,9 @@ function readOffMethods(
 
 		if (
 			written === undefined ||
-			requirement.type !== written.type ||
-			(requirement.type !== "SimpleMethod" &&
-				requirement.type !== "StaticMethod")
+			requirement.kind !== written.kind ||
+			(requirement.kind !== "SimpleMethod" &&
+				requirement.kind !== "StaticMethod")
 		) {
 			continue
 		}

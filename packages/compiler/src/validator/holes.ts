@@ -13,9 +13,9 @@ export function holesShiftTheCall(
 	functionType: common.Type,
 ): boolean {
 	if (
-		(functionType.type === "Function" ||
-			functionType.type === "SimpleMethod" ||
-			functionType.type === "StaticMethod") &&
+		(functionType.kind === "Function" ||
+			functionType.kind === "SimpleMethod" ||
+			functionType.kind === "StaticMethod") &&
 		pairArguments(
 			functionType.parameterTypes,
 			argumentNodes.map((argumentNode) => ({

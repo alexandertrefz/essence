@@ -82,7 +82,7 @@ export function refinementEvidence(
 		return opaqueValueEvidence(value.type)
 	}
 
-	if (expected === undefined || expected.type !== "Refinement") {
+	if (expected === undefined || expected.kind !== "Refinement") {
 		return { labels: [], notes: [], helps: [] }
 	}
 

@@ -68,7 +68,7 @@ export function recordMatcherTests(
 	valueType: common.Type,
 ): Array<MatcherMemberTest> | null {
 	// A distinct Record's identity is no member, so its walk stays.
-	if (matcher.type !== "Record" || matcher.distinctIdentities !== undefined) {
+	if (matcher.kind !== "Record" || matcher.distinctIdentities !== undefined) {
 		return null
 	}
 
@@ -102,7 +102,7 @@ function planRecordTests(
 			return false
 		}
 
-		if (member.type === "Record") {
+		if (member.kind === "Record") {
 			records.push(member)
 		} else {
 			carriesOtherTags = true
@@ -140,7 +140,7 @@ function planRecordTests(
 
 			if (!isCarried) {
 				let residual = matcherResidualOverMembers(required, [
-					{ type: "Unknown" },
+					{ kind: "Unknown" },
 				])
 
 				if (residual.kind !== "tag") {
@@ -175,7 +175,7 @@ function planRecordTests(
 			let nested: Array<MatcherMemberTest> = []
 
 			if (
-				required.type === "Record" &&
+				required.kind === "Record" &&
 				planRecordTests(
 					required,
 					declared,
@@ -241,19 +241,19 @@ export function matcherIsRefuted(
 // Two different nameable tags fail before anything else is read. A tag that can
 // not be named, or one two Types share, refutes nothing.
 function checkIsRefuted(matcher: common.Type, valueType: common.Type): boolean {
-	if (matcher.type === "Unknown" || matcher.type === "GenericUse") {
+	if (matcher.kind === "Unknown" || matcher.kind === "GenericUse") {
 		return false
 	}
 
 	// Every member of the value's Union has to be refuted, and every arm of the
 	// Matcher's, since the runtime asks `some` of a Union descriptor.
-	if (valueType.type === "Union") {
+	if (valueType.kind === "Union") {
 		return valueType.types.every((member) =>
 			checkIsRefuted(matcher, member),
 		)
 	}
 
-	if (matcher.type === "Union") {
+	if (matcher.kind === "Union") {
 		return matcher.types.every((member) =>
 			checkIsRefuted(member, valueType),
 		)
@@ -270,7 +270,7 @@ function checkIsRefuted(matcher: common.Type, valueType: common.Type): boolean {
 // The Type key a value of this Type carries, or null for a Type Parameter or
 // `Unknown`. A Function carries none, and its `"Function"` matches no tag.
 function runtimeTagOf(type: common.Type): string | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 		case "String":
 		case "Integer":
@@ -282,7 +282,7 @@ function runtimeTagOf(type: common.Type): string | null {
 		case "Future":
 		case "Started":
 		case "Record":
-			return type.type
+			return type.kind
 		case "List":
 		case "GenericList":
 			return "List"
@@ -301,7 +301,7 @@ function runtimeTagOf(type: common.Type): string | null {
 // The tag a Matcher may be lowered to. A Function Matcher's check is
 // `typeof`, not a key read.
 function lowerableTagOf(matcher: common.Type): string | null {
-	if (matcher.type === "Function") {
+	if (matcher.kind === "Function") {
 		return null
 	}
 
@@ -310,7 +310,7 @@ function lowerableTagOf(matcher: common.Type): string | null {
 
 // Whether the tag comparison is this Matcher's whole check for every value.
 function checkIsTagAlone(matcher: common.Type): boolean {
-	switch (matcher.type) {
+	switch (matcher.kind) {
 		case "Boolean":
 		case "String":
 		case "Integer":
@@ -324,12 +324,12 @@ function checkIsTagAlone(matcher: common.Type): boolean {
 		case "GenericDictionary":
 			return true
 		case "List":
-			return matcher.itemType.type === "Unknown"
+			return matcher.itemType.kind === "Unknown"
 		// Either slot that names a Type is a walk of the entries.
 		case "Dictionary":
 			return (
-				matcher.keyType.type === "Unknown" &&
-				matcher.valueType.type === "Unknown"
+				matcher.keyType.kind === "Unknown" &&
+				matcher.valueType.kind === "Unknown"
 			)
 		// The unit Type `{}` and a payload-less Case have nothing under the
 		// tag. A distinct Record has its identity.
@@ -385,11 +385,11 @@ export function declaredMemberOf(
 
 // A Union's members, flattened. Any other Type is its own one member.
 export function unionMembersOf(type: common.Type): Array<common.Type> {
-	if (type.type === "Recursive") {
+	if (type.kind === "Recursive") {
 		return unionMembersOf(exposed(type))
 	}
 
-	if (type.type !== "Union") {
+	if (type.kind !== "Union") {
 		return [type]
 	}
 
@@ -403,11 +403,11 @@ let impliedAssumptions = new Set<string>()
 // `isValueOfType` clause for clause.
 function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 	// The runtime passes any value for these without reading it.
-	if (matcher.type === "Unknown" || matcher.type === "GenericUse") {
+	if (matcher.kind === "Unknown" || matcher.kind === "GenericUse") {
 		return true
 	}
 
-	if (matcher.type === "Recursive" || valueType.type === "Recursive") {
+	if (matcher.kind === "Recursive" || valueType.kind === "Recursive") {
 		return matchRecursive(
 			matcher,
 			valueType,
@@ -417,17 +417,17 @@ function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 	}
 
 	// Every member of the value's Union, but one arm of the Matcher's.
-	if (valueType.type === "Union") {
+	if (valueType.kind === "Union") {
 		return valueType.types.every((member) =>
 			checkIsImplied(matcher, member),
 		)
 	}
 
-	if (matcher.type === "Union") {
+	if (matcher.kind === "Union") {
 		return matcher.types.some((member) => checkIsImplied(member, valueType))
 	}
 
-	switch (matcher.type) {
+	switch (matcher.kind) {
 		case "Boolean":
 		case "String":
 		case "Integer":
@@ -438,47 +438,47 @@ function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 		// By kind alone for the asynchronous Types, as the runtime checks them.
 		case "Future":
 		case "Started":
-			return valueType.type === matcher.type
+			return valueType.kind === matcher.kind
 		case "Function":
-			return valueType.type === "Function"
+			return valueType.kind === "Function"
 		// An unapplied List or one of `Unknown` checks only the kind.
 		case "GenericList":
-			return valueType.type === "List" || valueType.type === "GenericList"
+			return valueType.kind === "List" || valueType.kind === "GenericList"
 		case "List":
-			if (matcher.itemType.type === "Unknown") {
+			if (matcher.itemType.kind === "Unknown") {
 				return (
-					valueType.type === "List" ||
-					valueType.type === "GenericList"
+					valueType.kind === "List" ||
+					valueType.kind === "GenericList"
 				)
 			}
 
 			// Otherwise the runtime walks every item, so a `GenericList` value
 			// can not be promised to pass.
 			return (
-				valueType.type === "List" &&
+				valueType.kind === "List" &&
 				checkIsImplied(matcher.itemType, valueType.itemType)
 			)
 		// The unapplied Dictionary checks only the kind.
 		case "GenericDictionary":
 			return (
-				valueType.type === "Dictionary" ||
-				valueType.type === "GenericDictionary"
+				valueType.kind === "Dictionary" ||
+				valueType.kind === "GenericDictionary"
 			)
 		case "Dictionary": {
 			// Slot by slot. An `Unknown` slot is not walked, and a checked slot
 			// can not be promised for a value whose own slot is unknown.
 			let keysImplied =
-				matcher.keyType.type === "Unknown" ||
-				(valueType.type === "Dictionary" &&
+				matcher.keyType.kind === "Unknown" ||
+				(valueType.kind === "Dictionary" &&
 					checkIsImplied(matcher.keyType, valueType.keyType))
 			let valuesImplied =
-				matcher.valueType.type === "Unknown" ||
-				(valueType.type === "Dictionary" &&
+				matcher.valueType.kind === "Unknown" ||
+				(valueType.kind === "Dictionary" &&
 					checkIsImplied(matcher.valueType, valueType.valueType))
 
 			return (
-				(valueType.type === "Dictionary" ||
-					valueType.type === "GenericDictionary") &&
+				(valueType.kind === "Dictionary" ||
+					valueType.kind === "GenericDictionary") &&
 				keysImplied &&
 				valuesImplied
 			)
@@ -487,14 +487,14 @@ function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 		// names. A distinct Record's identity is asked first.
 		case "Record":
 			return (
-				valueType.type === "Record" &&
+				valueType.kind === "Record" &&
 				identityIsImplied(matcher, valueType) &&
 				membersAreImplied(matcher.members, valueType.members)
 			)
 		// Nominal first, then structural over the closed payload.
 		case "Case":
 			return (
-				valueType.type === "Case" &&
+				valueType.kind === "Case" &&
 				valueType.choice === matcher.choice &&
 				valueType.name === matcher.name &&
 				membersAreImplied(matcher.members, valueType.members)

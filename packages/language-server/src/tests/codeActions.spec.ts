@@ -11726,7 +11726,7 @@ describe("Code Actions inside a Protocol-provided Method body", () => {
 		expect(read).toMatchObject({
 			nodeType: "Identifier",
 			content: "mark",
-			type: { type: "Integer" },
+			type: { kind: "Integer" },
 		})
 	})
 })

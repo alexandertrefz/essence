@@ -495,7 +495,7 @@ function visitSites(node: TypedNode, walk: SiteWalk): void {
 				recordCall(node.name.position, walk)
 			} else if (
 				node.name.nodeType === "Lookup" &&
-				node.name.base.type.type === "Namespace"
+				node.name.base.type.kind === "Namespace"
 			) {
 				// `Namespace.staticMethod(…)`, a Lookup the rename index binds
 				// to the static Method.

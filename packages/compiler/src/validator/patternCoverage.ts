@@ -120,9 +120,9 @@ function constrainsValue(pattern: Pattern): boolean {
 function asksTag(type: common.Type): boolean {
 	let erased = eraseRefinements(type)
 
-	return erased.type === "Union"
+	return erased.kind === "Union"
 		? flattenUnionMembers(erased).some(asksTag)
-		: erased.type === "Record" && erased.distinctIdentities !== undefined
+		: erased.kind === "Record" && erased.distinctIdentities !== undefined
 }
 
 // Whether a tree holds a hole, which an earlier report already explained.
@@ -384,7 +384,7 @@ function columnTypes(head: Head): Array<common.Type> {
 function headsOf(type: common.Type, patterns: Array<Pattern>): Array<Head> {
 	let erased = eraseRefinements(type)
 	let members =
-		erased.type === "Union" ? flattenUnionMembers(erased) : [erased]
+		erased.kind === "Union" ? flattenUnionMembers(erased) : [erased]
 	let values = patterns.filter((pattern) => pattern.kind === "value")
 	let lists = patterns.filter((pattern) => pattern.kind === "list")
 
@@ -431,9 +431,9 @@ function headsOfMember(
 	member: common.Type,
 	values: Array<Extract<Pattern, { kind: "value" }>>,
 ): Array<Head> {
-	if (member.type === "Case" || member.type === "Record") {
+	if (member.kind === "Case" || member.kind === "Record") {
 		return [
-			member.type === "Case"
+			member.kind === "Case"
 				? {
 						kind: "case",
 						type: member,
@@ -447,7 +447,7 @@ function headsOfMember(
 		]
 	}
 
-	if (member.type === "Boolean") {
+	if (member.kind === "Boolean") {
 		return [true, false].map((value) => ({
 			kind: "value",
 			key: `Boolean:${value}`,
@@ -558,7 +558,7 @@ function byRecord(
 	head: Head,
 ): Array<Pattern> | "partial" | null {
 	if (head.kind === "opaque") {
-		return head.type.type === "GenericUse" || head.type.type === "Unknown"
+		return head.type.kind === "GenericUse" || head.type.kind === "Unknown"
 			? "partial"
 			: null
 	}
@@ -586,8 +586,8 @@ function byList(
 ): Array<Pattern> | "partial" | null {
 	if (head.kind === "opaque") {
 		return listItemType(head.type) !== null ||
-			head.type.type === "GenericUse" ||
-			head.type.type === "Unknown"
+			head.type.kind === "GenericUse" ||
+			head.type.kind === "Unknown"
 			? "partial"
 			: null
 	}

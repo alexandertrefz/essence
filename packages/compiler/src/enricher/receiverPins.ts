@@ -22,7 +22,7 @@ export function pinnedForReceiver(
 	let borrowed: GenericBindings = new Map(
 		[...pins.keys()].map((name) => [
 			name,
-			{ type: "GenericUse", name: borrowedGenericName(name) },
+			{ kind: "GenericUse", name: borrowedGenericName(name) },
 		]),
 	)
 	let renamed = applyGenericBindings(method, borrowed) as common.MethodType
@@ -48,7 +48,7 @@ export function pinnedForReceiver(
 				}
 	}
 
-	if (renamed.type === "OverloadedMethod") {
+	if (renamed.kind === "OverloadedMethod") {
 		return {
 			...renamed,
 			overloads: renamed.overloads.map((overload) => ({
@@ -58,7 +58,7 @@ export function pinnedForReceiver(
 		}
 	}
 
-	return renamed.type === "SimpleMethod"
+	return renamed.kind === "SimpleMethod"
 		? { ...renamed, generics: renamed.generics.map(pinned) }
 		: renamed
 }
@@ -70,11 +70,11 @@ function receiverPins(
 	receiver: common.Type,
 ): GenericBindings {
 	let target = namespace.targetType
-	let members = target?.type === "Union" ? target.types : []
+	let members = target?.kind === "Union" ? target.types : []
 	let carriesCases =
-		receiver.type === "Case" ||
-		(receiver.type === "Union" &&
-			receiver.types.some((member) => member.type === "Case"))
+		receiver.kind === "Case" ||
+		(receiver.kind === "Union" &&
+			receiver.types.some((member) => member.kind === "Case"))
 
 	if (namespace.generics.length === 0 || !carriesCases) {
 		return new Map()

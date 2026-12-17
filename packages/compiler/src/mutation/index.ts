@@ -355,7 +355,7 @@ function caseSwaps(
 	node: common.typedSimple.CaseValueNode,
 	context: MutationContext,
 ): Array<ExpressionCandidate> {
-	if (node.type.type !== "Case") {
+	if (node.type.kind !== "Case") {
 		return []
 	}
 
@@ -497,14 +497,14 @@ function swappableMember(
 	}
 
 	if (overload === null) {
-		return method.type === "SimpleMethod" || method.type === "StaticMethod"
+		return method.kind === "SimpleMethod" || method.kind === "StaticMethod"
 			? target
 			: null
 	}
 
 	if (
-		method.type !== "OverloadedMethod" &&
-		method.type !== "OverloadedStaticMethod"
+		method.kind !== "OverloadedMethod" &&
+		method.kind !== "OverloadedStaticMethod"
 	) {
 		return null
 	}
@@ -515,7 +515,7 @@ function swappableMember(
 	if (
 		replacement === undefined ||
 		original === undefined ||
-		original.type !== method.type
+		original.kind !== method.kind
 	) {
 		return null
 	}
@@ -662,7 +662,7 @@ function readContext(program: common.typedSimple.Program): MutationContext {
 			expression: (node) => {
 				if (
 					node.nodeType === "CaseValue" &&
-					node.type.type === "Case"
+					node.type.kind === "Case"
 				) {
 					remember(node.type)
 				}

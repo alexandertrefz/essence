@@ -31,7 +31,7 @@ export function selfProjections(
 	return Object.fromEntries(
 		Object.keys(associatedTypes ?? {}).map((member) => [
 			member,
-			{ type: "GenericUse", name: projectionName("Self", member) },
+			{ kind: "GenericUse", name: projectionName("Self", member) },
 		]),
 	)
 }
@@ -142,7 +142,7 @@ export function associatedTypeScopeEntries(
 
 			// A bound that fixes it reads it as the fixed Type.
 			types[projected] = fixed[member] ?? {
-				type: "GenericUse",
+				kind: "GenericUse",
 				name: projected,
 				...(memberBounds[member] === undefined
 					? {}
@@ -175,18 +175,18 @@ export function resolveMemberTypeDeclarationType(
 			labels: [primary(node.base.position, "no such Type")],
 		})
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	let constraint =
-		baseType.type === "GenericUse" ? baseType.constraint : undefined
+		baseType.kind === "GenericUse" ? baseType.constraint : undefined
 	let declared = Object.keys(boundAssociatedTypes(constraint, scope))
 	let bare = resolveWrittenTypeName(member, scope)
 
 	// `Self.Item` in a Protocol, whose signatures name `Item` bare.
 	if (
 		base === "Self" &&
-		bare?.type === "GenericUse" &&
+		bare?.kind === "GenericUse" &&
 		bare.name === projectionName(base, member)
 	) {
 		reportError(
@@ -232,7 +232,7 @@ export function resolveMemberTypeDeclarationType(
 		},
 	)
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // Each Protocol a Namespace conforms to has every associated Type fixed, and
@@ -401,7 +401,7 @@ function whereBindings(
 			return [
 				generic.name,
 				{
-					type: "GenericUse",
+					kind: "GenericUse",
 					name: generic.name,
 					...(protocols.length === 0
 						? {}
@@ -429,7 +429,7 @@ function reportUnmetAssociatedBound(
 	let protocol = describeProtocol(asked.identity, scope)
 	let wanted = describeProtocol(asked.bound, scope)
 	let parameter =
-		fixed.type === "GenericUse" &&
+		fixed.kind === "GenericUse" &&
 		type.generics.some((generic) => generic.name === fixed.name)
 
 	reportError(
@@ -467,7 +467,7 @@ function fixedAssociatedType(
 	scope: enricher.Scope,
 	position: common.Position,
 ): common.Type | undefined {
-	if (binding.type === "GenericUse") {
+	if (binding.kind === "GenericUse") {
 		let declaring = boundAssociatedTypes(binding.constraint, scope)[
 			associatedOf.member
 		]
@@ -485,7 +485,7 @@ function fixedAssociatedType(
 
 		return declaring === associatedOf.protocol
 			? {
-					type: "GenericUse",
+					kind: "GenericUse",
 					name: projectionName(binding.name, associatedOf.member),
 					...(bound === undefined ? {} : { constraint: bound }),
 				}
@@ -520,7 +520,7 @@ export function bindAliasProjections(
 			boundAssociatedTypes(generic.constraint, scope),
 		)) {
 			let fixed =
-				base === undefined || base.type === "Error"
+				base === undefined || base.kind === "Error"
 					? undefined
 					: fixedAssociatedType(
 							base,
@@ -531,7 +531,7 @@ export function bindAliasProjections(
 
 			bindings.set(
 				projectionName(generic.name, member),
-				fixed ?? { type: "Error" },
+				fixed ?? { kind: "Error" },
 			)
 		}
 	}
@@ -560,7 +560,7 @@ export function withAssociatedTypes(
 		let associatedOf = generic.associatedOf!
 		let base = bindings.get(associatedOf.base)
 
-		if (base === undefined || base.type === "Error") {
+		if (base === undefined || base.kind === "Error") {
 			continue
 		}
 
@@ -574,7 +574,7 @@ export function withAssociatedTypes(
 
 		if (
 			written !== undefined &&
-			written.type !== "Error" &&
+			written.kind !== "Error" &&
 			!matchesType(fixed, written)
 		) {
 			reportError(
@@ -604,7 +604,7 @@ export function withAssociatedTypes(
 	let substituted: GenericBindings = new Map(bindings)
 
 	for (let generic of unbound) {
-		substituted.set(generic.name, { type: "Error" })
+		substituted.set(generic.name, { kind: "Error" })
 	}
 
 	// An associated Type left unbound follows a base that was reported.

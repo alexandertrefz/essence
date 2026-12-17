@@ -46,7 +46,7 @@ export function narrowedMethodReport(
 	// A bare Case binds the Case, so its value is annotated at the Choice. A
 	// Namespace covering more than the Choice answers no `Self` of it either.
 	let helps = [
-		binding.type !== "Case"
+		binding.kind !== "Case"
 			? `Declare a Namespace for ${at} that conforms to '${asked}'.`
 			: annotateAtChoiceHelp(
 					binding,
@@ -58,8 +58,8 @@ export function narrowedMethodReport(
 	]
 
 	if (
-		requirement?.type !== "SimpleMethod" ||
-		written?.type !== "SimpleMethod"
+		requirement?.kind !== "SimpleMethod" ||
+		written?.kind !== "SimpleMethod"
 	) {
 		return { notes: [], helps }
 	}
@@ -131,7 +131,7 @@ export function narrowedBodyReport(
 	let asked = describeProtocol(protocol.identity, scope)
 	let at = describeType(binding)
 	let elsewhere =
-		binding.type === "Case"
+		binding.kind === "Case"
 			? annotateAtChoiceHelp(binding, scope, ", since", true)
 			: `or declare a Namespace for ${at} that conforms to '${describeProtocol(askedFor, scope)}'.`
 
@@ -170,9 +170,9 @@ function targetsChoiceOf(
 	target: common.Type,
 	caseType: common.CaseType,
 ): boolean {
-	let arms = target.type === "Union" ? flattenUnionMembers(target) : [target]
+	let arms = target.kind === "Union" ? flattenUnionMembers(target) : [target]
 
 	return arms.every(
-		(arm) => arm.type === "Case" && arm.choice === caseType.choice,
+		(arm) => arm.kind === "Case" && arm.choice === caseType.choice,
 	)
 }

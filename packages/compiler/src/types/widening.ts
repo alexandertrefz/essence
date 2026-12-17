@@ -61,11 +61,11 @@ export function wholeWidenedIntegerType(
 export function isIntegerKind(type: common.Type): boolean {
 	let base = type
 
-	while (base.type === "Refinement") {
+	while (base.kind === "Refinement") {
 		base = base.base
 	}
 
-	return base.type === "Integer"
+	return base.kind === "Integer"
 }
 
 // The Rational a value of `actual` is admitted at where `expected` is
@@ -87,31 +87,31 @@ function integerWidenedTo(
 		return null
 	}
 
-	if (expected.type === "Rational") {
+	if (expected.kind === "Rational") {
 		return expected
 	}
 
 	if (
-		expected.type !== "Union" ||
+		expected.kind !== "Union" ||
 		expected.types.some((member) => matchesType(member, actual))
 	) {
 		return null
 	}
 
-	let rational = expected.types.find((member) => member.type === "Rational")
+	let rational = expected.types.find((member) => member.kind === "Rational")
 
-	return rational?.type === "Rational" ? rational : null
+	return rational?.kind === "Rational" ? rational : null
 }
 
 // Whether a position could widen a part of what is written into it. That is
 // a Rational, a Union holding one, or a List, Dictionary or Record with one
 // inside.
 export function wideningInside(type: common.Type): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Rational":
 			return true
 		case "Union":
-			return type.types.some((member) => member.type === "Rational")
+			return type.types.some((member) => member.kind === "Rational")
 		case "List":
 			return wideningInside(type.itemType)
 		case "Dictionary":

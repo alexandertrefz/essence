@@ -71,7 +71,7 @@ function instrument(
 		point,
 		value,
 		leads,
-		type: value === null ? { type: "Record", members: {} } : value.type,
+		type: value === null ? { kind: "Record", members: {} } : value.type,
 		position,
 	})
 
@@ -330,7 +330,7 @@ function instrumentConstruction(
 		return node
 	}
 
-	if (node.type.type !== "Case") {
+	if (node.type.kind !== "Case") {
 		return node
 	}
 
@@ -354,7 +354,7 @@ function matcherLabel(handler: common.typedSimple.MatchHandler): string {
 		return `case ${literalLabel(handler.literal)}`
 	}
 
-	if (handler.matcher.type === "Case") {
+	if (handler.matcher.kind === "Case") {
 		return `case #${handler.matcher.name}`
 	}
 

@@ -23,21 +23,21 @@ export function acceptsAllAtRuntime(
 ): boolean {
 	// A refinement's predicate never reaches the runtime, so both sides are
 	// unwrapped first.
-	if (matcher.type === "Refinement" || memberType.type === "Refinement") {
+	if (matcher.kind === "Refinement" || memberType.kind === "Refinement") {
 		return acceptsAllAtRuntime(
 			eraseRefinements(matcher),
 			eraseRefinements(memberType),
 		)
 	}
 
-	if (matcher.type === "GenericUse" || matcher.type === "Unknown") {
+	if (matcher.kind === "GenericUse" || matcher.kind === "Unknown") {
 		return true
 	}
 
 	// A distinct Record's identity is asked before its members.
 	if (
-		matcher.type === "Record" &&
-		memberType.type === "Record" &&
+		matcher.kind === "Record" &&
+		memberType.kind === "Record" &&
 		!carriesIdentityOf(matcher, memberType, "every")
 	) {
 		return false
@@ -46,7 +46,7 @@ export function acceptsAllAtRuntime(
 	// Every arm of a matched Union has to pass. A Union Matcher passes a value
 	// as soon as one of its arms does. The arms go first, since `matchesType`
 	// does not ask a distinct Record's tag.
-	if (memberType.type === "Union") {
+	if (memberType.kind === "Union") {
 		return flattenUnionMembers(memberType).every((armType) =>
 			acceptsAllAtRuntime(matcher, armType),
 		)
@@ -56,24 +56,24 @@ export function acceptsAllAtRuntime(
 		return true
 	}
 
-	if (matcher.type === "Union") {
+	if (matcher.kind === "Union") {
 		return flattenUnionMembers(matcher).some((armType) =>
 			acceptsAllAtRuntime(armType, memberType),
 		)
 	}
 
-	if (matcher.type === "Function") {
-		return memberType.type === "Function"
+	if (matcher.kind === "Function") {
+		return memberType.kind === "Function"
 	}
 
 	// Structural and open: the value carries every member the Matcher names.
-	if (matcher.type === "Record" && memberType.type === "Record") {
+	if (matcher.kind === "Record" && memberType.kind === "Record") {
 		return membersAcceptAllAtRuntime(matcher.members, memberType.members)
 	}
 
 	// The Record check after the tag. The payload tells `Box<Integer>#Full`
 	// from `Box<String>#Full`.
-	if (matcher.type === "Case" && memberType.type === "Case") {
+	if (matcher.kind === "Case" && memberType.kind === "Case") {
 		return (
 			matcher.choice === memberType.choice &&
 			matcher.name === memberType.name &&
@@ -87,12 +87,12 @@ export function acceptsAllAtRuntime(
 		let matcherItemType = runtimeItemType(matcher)
 		let memberItemType = runtimeItemType(memberType)
 
-		if (matcherItemType.type === "Unknown") {
+		if (matcherItemType.kind === "Unknown") {
 			return true
 		}
 
 		return (
-			memberItemType.type !== "Unknown" &&
+			memberItemType.kind !== "Unknown" &&
 			acceptsAllAtRuntime(matcherItemType, memberItemType)
 		)
 	}
@@ -144,7 +144,7 @@ export function overlapsAtRuntime(
 	memberType: common.Type,
 ): boolean {
 	// Unwrapped as in `acceptsAllAtRuntime`.
-	if (matcher.type === "Refinement" || memberType.type === "Refinement") {
+	if (matcher.kind === "Refinement" || memberType.kind === "Refinement") {
 		return overlapsAtRuntime(
 			eraseRefinements(matcher),
 			eraseRefinements(memberType),
@@ -157,30 +157,30 @@ export function overlapsAtRuntime(
 
 	// A Type Parameter member is not counted as an overlap; sorting its values
 	// out is what the Handlers are for.
-	if (memberType.type === "Union") {
+	if (memberType.kind === "Union") {
 		return flattenUnionMembers(memberType).some((armType) =>
 			overlapsAtRuntime(matcher, armType),
 		)
 	}
 
-	if (matcher.type === "Union") {
+	if (matcher.kind === "Union") {
 		return flattenUnionMembers(matcher).some((armType) =>
 			overlapsAtRuntime(armType, memberType),
 		)
 	}
 
-	if (matcher.type === "Function") {
-		return memberType.type === "Function"
+	if (matcher.kind === "Function") {
+		return memberType.kind === "Function"
 	}
 
-	if (matcher.type === "Record" && memberType.type === "Record") {
+	if (matcher.kind === "Record" && memberType.kind === "Record") {
 		return (
 			carriesIdentityOf(matcher, memberType, "some") &&
 			membersOverlapAtRuntime(matcher.members, memberType.members)
 		)
 	}
 
-	if (matcher.type === "Case" && memberType.type === "Case") {
+	if (matcher.kind === "Case" && memberType.kind === "Case") {
 		return (
 			matcher.choice === memberType.choice &&
 			matcher.name === memberType.name &&
@@ -212,7 +212,7 @@ function emptyContainerPath(
 	kind: EmptyCrossover,
 	later: common.Type | null,
 ): Array<string> | null {
-	if (matcher.type === "Refinement" || memberType.type === "Refinement") {
+	if (matcher.kind === "Refinement" || memberType.kind === "Refinement") {
 		return emptyContainerPath(
 			eraseRefinements(matcher),
 			eraseRefinements(memberType),
@@ -227,21 +227,21 @@ function emptyContainerPath(
 		return acceptsAllAtRuntime(matcher, memberType) ? null : []
 	}
 
-	if (memberType.type === "Union") {
+	if (memberType.kind === "Union") {
 		return firstPath(flattenUnionMembers(memberType), (armType) =>
 			emptyContainerPath(matcher, armType, kind, later),
 		)
 	}
 
-	if (matcher.type === "Union") {
+	if (matcher.kind === "Union") {
 		return firstPath(flattenUnionMembers(matcher), (armType) =>
 			emptyContainerPath(armType, memberType, kind, later),
 		)
 	}
 
 	if (
-		(matcher.type === "Record" && memberType.type === "Record") ||
-		(matcher.type === "Case" && memberType.type === "Case")
+		(matcher.kind === "Record" && memberType.kind === "Record") ||
+		(matcher.kind === "Case" && memberType.kind === "Case")
 	) {
 		let laterArms = later === null ? [null] : armsShaped(later, memberType)
 
@@ -327,9 +327,9 @@ export function refinedOverlap(
 	}
 
 	let arms =
-		memberType.type === "Union"
+		memberType.kind === "Union"
 			? flattenUnionMembers(memberType).map((arm) => [matcher, arm])
-			: matcher.type === "Union"
+			: matcher.kind === "Union"
 				? flattenUnionMembers(matcher).map((arm) => [arm, memberType])
 				: []
 
@@ -343,7 +343,7 @@ export function refinedOverlap(
 		)
 	}
 
-	if (matcher.type === "Refinement") {
+	if (matcher.kind === "Refinement") {
 		let decided = refinementTurnsAway(matcher, memberType)
 
 		return decided === false
@@ -395,7 +395,7 @@ function refinementTurnsAway(
 	}
 
 	if (
-		memberType.type !== "Refinement" ||
+		memberType.kind !== "Refinement" ||
 		refinableBaseTag(memberType) !== refinableBaseTag(refinement)
 	) {
 		return true
@@ -492,7 +492,7 @@ function integerSet(type: common.Type): IntegerSet | null {
 	let set: IntegerSet = { low: null, high: null, excluded: new Set() }
 	let current = type
 
-	while (current.type === "Refinement") {
+	while (current.kind === "Refinement") {
 		for (let conjunct of current.conjuncts ?? [null]) {
 			let bound = conjunct === null ? null : wholeBound(conjunct)
 
@@ -533,7 +533,7 @@ function integerSet(type: common.Type): IntegerSet | null {
 		current = current.base
 	}
 
-	return current.type === "Integer" ? set : null
+	return current.kind === "Integer" ? set : null
 }
 
 // The one whole bound of a comparison the Integer Namespace answers, written
@@ -566,7 +566,7 @@ export function crossingApplication(
 	matcher: common.Type,
 	memberType: common.Type,
 ): ApplicationCrossing | null {
-	if (memberType.type === "Union") {
+	if (memberType.kind === "Union") {
 		for (let armType of flattenUnionMembers(memberType)) {
 			let crossing = crossingApplication(matcher, armType)
 
@@ -578,17 +578,17 @@ export function crossingApplication(
 		return null
 	}
 
-	if (memberType.type !== "Case" || memberType.typeArguments === undefined) {
+	if (memberType.kind !== "Case" || memberType.typeArguments === undefined) {
 		return null
 	}
 
 	let arms =
-		matcher.type === "Union" ? flattenUnionMembers(matcher) : [matcher]
+		matcher.kind === "Union" ? flattenUnionMembers(matcher) : [matcher]
 	let crossing: ApplicationCrossing | null = null
 
 	for (let arm of arms) {
 		if (
-			arm.type === "Case" &&
+			arm.kind === "Case" &&
 			arm.choice === memberType.choice &&
 			arm.name === memberType.name &&
 			!namesApplication(arm, memberType)
@@ -620,7 +620,7 @@ export function nestedCrossing(
 	later: common.Type,
 	memberType: common.Type,
 ): NestedCrossing | null {
-	if (memberType.type === "Union") {
+	if (memberType.kind === "Union") {
 		return firstNested(flattenUnionMembers(memberType), (armType) =>
 			nestedCrossing(earlier, later, armType),
 		)
@@ -660,7 +660,7 @@ export function nestedCrossing(
 export const ITEM_STEPS = ["[item]", "[key]", "[value]"]
 
 function slotsOf(type: common.Type): Array<[string, common.Type]> {
-	if (type.type === "Record" || type.type === "Case") {
+	if (type.kind === "Record" || type.kind === "Case") {
 		return Object.entries(type.members)
 	}
 
@@ -711,11 +711,11 @@ function crossingAt(
 	memberType: common.Type,
 ): NestedCrossing | null {
 	let arms =
-		memberType.type === "Union"
+		memberType.kind === "Union"
 			? flattenUnionMembers(memberType)
 			: [memberType]
 	let crossings = arms.flatMap((armType) =>
-		armType.type === "Case" &&
+		armType.kind === "Case" &&
 		crossingApplication(later, armType) === null &&
 		overlapsAtRuntime(later, armType)
 			? (crossingApplication(earlier, armType) ?? [])
@@ -738,7 +738,7 @@ function armsShaped(
 	memberType: common.Type,
 ): Array<common.Type> {
 	let arms =
-		matcher.type === "Union" ? flattenUnionMembers(matcher) : [matcher]
+		matcher.kind === "Union" ? flattenUnionMembers(matcher) : [matcher]
 
 	return arms.filter(
 		(arm) =>
@@ -747,12 +747,12 @@ function armsShaped(
 }
 
 function sameShape(arm: common.Type, memberType: common.Type): boolean {
-	switch (memberType.type) {
+	switch (memberType.kind) {
 		case "Record":
-			return arm.type === "Record"
+			return arm.kind === "Record"
 		case "Case":
 			return (
-				arm.type === "Case" &&
+				arm.kind === "Case" &&
 				arm.choice === memberType.choice &&
 				arm.name === memberType.name
 			)
@@ -830,25 +830,25 @@ function membersOverlapAtRuntime(
 // The Types the runtime's List check answers: `List<X>` and the bare `List`,
 // which names no item Type.
 function isRuntimeList(type: common.Type): boolean {
-	return type.type === "List" || type.type === "GenericList"
+	return type.kind === "List" || type.kind === "GenericList"
 }
 
 function runtimeItemType(type: common.Type): common.Type {
-	return type.type === "List" ? type.itemType : { type: "Unknown" }
+	return type.kind === "List" ? type.itemType : { kind: "Unknown" }
 }
 
 // The same for the Dictionary, whose bare spelling reads both slots as
 // Unknown.
 function isRuntimeDictionary(type: common.Type): boolean {
-	return type.type === "Dictionary" || type.type === "GenericDictionary"
+	return type.kind === "Dictionary" || type.kind === "GenericDictionary"
 }
 
 function runtimeKeyType(type: common.Type): common.Type {
-	return type.type === "Dictionary" ? type.keyType : { type: "Unknown" }
+	return type.kind === "Dictionary" ? type.keyType : { kind: "Unknown" }
 }
 
 function runtimeValueType(type: common.Type): common.Type {
-	return type.type === "Dictionary" ? type.valueType : { type: "Unknown" }
+	return type.kind === "Dictionary" ? type.valueType : { kind: "Unknown" }
 }
 
 // One slot of a Dictionary, asked as a List's items are. Both slots must
@@ -857,12 +857,12 @@ function slotAcceptsAllAtRuntime(
 	matcherSlot: common.Type,
 	memberSlot: common.Type,
 ): boolean {
-	if (matcherSlot.type === "Unknown") {
+	if (matcherSlot.kind === "Unknown") {
 		return true
 	}
 
 	return (
-		memberSlot.type !== "Unknown" &&
+		memberSlot.kind !== "Unknown" &&
 		acceptsAllAtRuntime(matcherSlot, memberSlot)
 	)
 }

@@ -475,7 +475,7 @@ function travellingSection(
 // the Namespace Type's own `name`. Nothing else may key off that name. A copy
 // under another name keeps the declared one beside it.
 function underLocalName(type: common.Type, localName: string): common.Type {
-	if (type.type !== "Namespace") {
+	if (type.kind !== "Namespace") {
 		return type
 	}
 
@@ -529,8 +529,8 @@ function bindAsError(
 	localName: string,
 	position: common.Position,
 ): void {
-	bindValue(scope, localName, { type: "Error" })
-	bindType(scope, localName, { type: "Error" })
+	bindValue(scope, localName, { kind: "Error" })
+	bindType(scope, localName, { kind: "Error" })
 	scope.constants.add(localName)
 	scope.declarations[localName] = position
 }
@@ -1224,7 +1224,7 @@ function exposedOf(
 					? state.scope.members[entry.name.content]
 					: undefined
 
-			if (value?.type !== "Namespace") {
+			if (value?.kind !== "Namespace") {
 				continue
 			}
 
@@ -1442,7 +1442,7 @@ function surfaceOf(
 	for (let name of state.conformanceNames) {
 		let value = state.scope.members[name]
 
-		if (value?.type === "Namespace") {
+		if (value?.kind === "Namespace") {
 			surface.conformances[name] = value
 		}
 	}
@@ -1560,7 +1560,7 @@ function seedTravelling(
 					]
 				: declaring.scope.members[entry.declaredName]
 
-		if (value?.type === "Namespace") {
+		if (value?.kind === "Namespace") {
 			entry.namespace = value
 			arrived = true
 		}
@@ -2170,7 +2170,7 @@ function usedNames(
 		caseName: string,
 		type: common.Type | undefined,
 	): void => {
-		if (type?.type === "Case") {
+		if (type?.kind === "Case") {
 			bareCases.add(`${type.choice}#${type.name}`)
 		} else if (byName || type !== undefined) {
 			bareCaseNames.add(caseName)
@@ -2195,7 +2195,7 @@ function usedNames(
 		if (
 			narrowed &&
 			(node.nodeType === "Identifier" || node.nodeType === "Self") &&
-			node.type.type === "Refinement"
+			node.type.kind === "Refinement"
 		) {
 			narrowedRefinements.add(node.type.name)
 		}
@@ -2239,11 +2239,11 @@ function usedNames(
 			for (let name of conformanceReachableNames(scope)) {
 				let value = scope.members[name]
 				let granted =
-					value?.type === "Namespace"
+					value?.kind === "Namespace"
 						? grantedMethodNames(value, scope)
 						: null
 				let plain =
-					value?.type === "Namespace" &&
+					value?.kind === "Namespace" &&
 					Object.keys(value.methods).some(
 						(method) => granted?.has(method) !== true,
 					)
@@ -2269,10 +2269,10 @@ function usedNames(
 		}
 
 		// A narrowing establishes only a refinement declared in Scope.
-		let refinement = type.type === "GenericAlias" ? type.aliasedType : type
+		let refinement = type.kind === "GenericAlias" ? type.aliasedType : type
 
 		if (
-			refinement.type === "Refinement" &&
+			refinement.kind === "Refinement" &&
 			narrowedRefinements.has(refinement.name)
 		) {
 			names.add(name)
@@ -2310,7 +2310,7 @@ function travellingImports(scope: enricher.Scope): Map<string, string> {
 
 	for (let [name, value] of Object.entries(scope.members)) {
 		let home =
-			value.type === "Namespace" && value.conformsTo !== undefined
+			value.kind === "Namespace" && value.conformsTo !== undefined
 				? travelling.get(value.conformsTo)
 				: undefined
 
@@ -2393,12 +2393,12 @@ function narrowsInside(node: TypedNode): boolean {
 // written: a Protocol, a Namespace, a Choice and a refinement.
 function conformanceReachableNames(scope: enricher.Scope): Array<string> {
 	let namespaces = Object.entries(scope.members).filter(
-		([, value]) => value.type === "Namespace",
+		([, value]) => value.kind === "Namespace",
 	)
 	let types = Object.entries(scope.types).filter(([, type]) => {
-		let body = type.type === "GenericAlias" ? type.aliasedType : type
+		let body = type.kind === "GenericAlias" ? type.aliasedType : type
 
-		return declaredCasesOf(type).length > 0 || body.type === "Refinement"
+		return declaredCasesOf(type).length > 0 || body.kind === "Refinement"
 	})
 
 	return [
@@ -2464,7 +2464,7 @@ function reportUnusedImports(
 // where it is written, which the label says already.
 function unusedImportNotes(scope: enricher.Scope, name: string): Array<string> {
 	let type = scope.types[name]
-	let body = type?.type === "GenericAlias" ? type.aliasedType : type
+	let body = type?.kind === "GenericAlias" ? type.aliasedType : type
 
 	return [
 		...(scope.protocols[name] === undefined
@@ -2472,7 +2472,7 @@ function unusedImportNotes(scope: enricher.Scope, name: string): Array<string> {
 			: [
 					"A Protocol counts as used where this file names it or calls a Method it provides.",
 				]),
-		...(scope.members[name]?.type !== "Namespace"
+		...(scope.members[name]?.kind !== "Namespace"
 			? []
 			: travellingImports(scope).has(name)
 				? [
@@ -2490,7 +2490,7 @@ function unusedImportNotes(scope: enricher.Scope, name: string): Array<string> {
 				: [
 						"An Alias of a Choice counts as used where this file names it or writes one of its Cases.",
 					]),
-		...(body?.type === "Refinement"
+		...(body?.kind === "Refinement"
 			? [
 					"A refinement counts as used where this file names it, or where a narrowing proves it of a value.",
 				]
@@ -2586,7 +2586,7 @@ function unimportedNamespacesFor(
 		seen.add(dependencyPath)
 
 		for (let [name, value] of Object.entries(surface.values)) {
-			if (value.type !== "Namespace" || isTaken(state.scope, name)) {
+			if (value.kind !== "Namespace" || isTaken(state.scope, name)) {
 				continue
 			}
 

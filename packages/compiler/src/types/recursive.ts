@@ -24,7 +24,7 @@ let objectKeys = new WeakMap<object, number>()
 let nextObjectKey = 0
 
 export function typeKey(type: common.Type | common.GenericUse): string {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Recursive":
 			return `${type.definition.identity}<${type.typeArguments.map(typeKey).join(",")}>`
 		case "GenericUse":
@@ -41,7 +41,7 @@ export function typeKey(type: common.Type | common.GenericUse): string {
 		case "Rational":
 		case "Unknown":
 		case "Error":
-			return type.type
+			return type.kind
 		default: {
 			let key = objectKeys.get(type)
 
@@ -87,7 +87,7 @@ export function unfoldRecursive(type: common.RecursiveType): common.Type {
 				definition.generics.map((generic, index) => [
 					generic.name,
 					(type.typeArguments[index] ?? {
-						type: "Unknown",
+						kind: "Unknown",
 					}) as common.Type,
 				]),
 			),
@@ -105,13 +105,13 @@ export function unfoldRecursive(type: common.RecursiveType): common.Type {
 export function exposed(type: common.Type): common.Type {
 	let current = type
 
-	for (let step = 0; current.type === "Recursive"; step++) {
+	for (let step = 0; current.kind === "Recursive"; step++) {
 		if (!isSettled(current.definition)) {
 			return current
 		}
 
 		if (step === unfoldingBound) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		current = unfoldRecursive(current)
@@ -127,14 +127,14 @@ const unfoldingBound = 64
 export function exposedNode<Node extends { type: common.Type }>(
 	node: Node,
 ): Node {
-	return node.type.type === "Recursive"
+	return node.type.kind === "Recursive"
 		? ({ ...node, type: exposed(node.type) } as Node)
 		: node
 }
 
 // A definition's body is `Unknown` until its declaration resolves.
 export function isSettled(definition: common.RecursiveDefinition): boolean {
-	return definition.body.type !== "Unknown"
+	return definition.body.kind !== "Unknown"
 }
 
 // Whether `actual` fits `expected` where either is a back edge. Two edges to
@@ -150,8 +150,8 @@ export function matchRecursive(
 	assumptions: Set<string> = assumed,
 ): boolean {
 	if (
-		expected.type === "Recursive" &&
-		actual.type === "Recursive" &&
+		expected.kind === "Recursive" &&
+		actual.kind === "Recursive" &&
 		expected.definition === actual.definition
 	) {
 		return expected.typeArguments.every((typeArgument, index) => {
@@ -166,8 +166,8 @@ export function matchRecursive(
 
 	// A declaration still resolving has no body to compare yet.
 	if (
-		(expected.type === "Recursive" && !isSettled(expected.definition)) ||
-		(actual.type === "Recursive" && !isSettled(actual.definition))
+		(expected.kind === "Recursive" && !isSettled(expected.definition)) ||
+		(actual.kind === "Recursive" && !isSettled(actual.definition))
 	) {
 		return false
 	}
@@ -206,7 +206,7 @@ export function finiteDescriptor(
 			return value
 		}
 
-		if ((value as { type?: unknown }).type !== "Recursive") {
+		if ((value as { kind?: unknown }).kind !== "Recursive") {
 			return Object.fromEntries(
 				Object.entries(value).map(([key, held]) => [key, walk(held)]),
 			)
@@ -218,7 +218,7 @@ export function finiteDescriptor(
 
 		if (name !== undefined) {
 			return {
-				type: "BackEdge",
+				kind: "BackEdge",
 				name,
 			} satisfies common.BackEdgeDescriptor
 		}
@@ -228,7 +228,7 @@ export function finiteDescriptor(
 
 		try {
 			return {
-				type: "Recursion",
+				kind: "Recursion",
 				name,
 				body: walk(prepare(unfoldRecursive(recursive))) as common.Type,
 			} satisfies common.RecursionDescriptor

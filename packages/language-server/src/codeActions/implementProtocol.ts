@@ -281,14 +281,14 @@ function stubFor(
 	// `List<Self>` becomes `List<Square>`.
 	let requirement = applyGenericBindings(
 		protocol.methods[name]!,
-		new Map([[selfGenericName, { type: "GenericUse", name: self }]]),
+		new Map([[selfGenericName, { kind: "GenericUse", name: self }]]),
 	) as common.MethodType
 
 	if (
-		requirement.type === "OverloadedMethod" ||
-		requirement.type === "OverloadedStaticMethod"
+		requirement.kind === "OverloadedMethod" ||
+		requirement.kind === "OverloadedStaticMethod"
 	) {
-		let isStatic = requirement.type === "OverloadedStaticMethod"
+		let isStatic = requirement.kind === "OverloadedStaticMethod"
 		let signatures = requirement.overloads.map((overload) =>
 			signatureOf(isStatic ? overload : withoutSelf(overload), "", at),
 		)
@@ -304,7 +304,7 @@ function stubFor(
 		return `${indentation}overload ${isStatic ? "static " : ""}${name} {\n${entries}${indentation}}\n`
 	}
 
-	let isStatic = requirement.type === "StaticMethod"
+	let isStatic = requirement.kind === "StaticMethod"
 	let signature = signatureOf(
 		isStatic ? requirement : withoutSelf(requirement),
 		name,
@@ -391,9 +391,9 @@ function derives(protocol: common.ProtocolType, conformer: Conformer): boolean {
 // Equality derives for every Choice and has no builder to ask. A Union of
 // only Cases is what `choiceTypeOf` answers for.
 function isChoice(type: common.Type): boolean {
-	let cases = type.type === "Union" ? flattenUnionMembers(type) : [type]
+	let cases = type.kind === "Union" ? flattenUnionMembers(type) : [type]
 
-	return cases.length > 0 && cases.every((member) => member.type === "Case")
+	return cases.length > 0 && cases.every((member) => member.kind === "Case")
 }
 
 // `granted` holds identities, as a Namespace's `conformsTo` does. A body

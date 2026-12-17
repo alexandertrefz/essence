@@ -120,22 +120,22 @@ function literalTest(
 	valueType: common.Type,
 	literal: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode | null {
-	if (valueType.type !== "Integer" && valueType.type !== "String") {
+	if (valueType.kind !== "Integer" && valueType.kind !== "String") {
 		return null
 	}
 
-	if (literal.type.type !== valueType.type) {
+	if (literal.type.kind !== valueType.kind) {
 		return null
 	}
 
 	return {
 		nodeType: "Intrinsic",
 		kind: "raw-equals",
-		scalar: valueType.type,
+		scalar: valueType.kind,
 		left: matchedValue(valueType),
 		right: literal,
 		negated: false,
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}
 }
 
@@ -162,7 +162,7 @@ function compileMemberTests(
 		// A member the Case does not declare may be absent, which only the
 		// runtime's check reads safely.
 		tests[path] =
-			residual.kind === "tag" && declared.type !== "Unknown"
+			residual.kind === "tag" && declared.kind !== "Unknown"
 				? tagTestOf(read, residual.tag)
 				: typeTestOf(read, required)
 	}
@@ -206,7 +206,7 @@ function tagTestOf(
 		tag,
 		negated: false,
 		optional: false,
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}
 }
 
@@ -231,9 +231,9 @@ function typeTestOf(
 			nodeType: "Intrinsic",
 			kind: "type-descriptor",
 			descriptor: matcher,
-			type: { type: "Unknown" },
+			type: { kind: "Unknown" },
 		},
-		type: { type: "Boolean" },
+		type: { kind: "Boolean" },
 	}
 }
 

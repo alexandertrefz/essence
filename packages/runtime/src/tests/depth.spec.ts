@@ -139,16 +139,16 @@ describe("printing a deep value", () => {
 describe("testing a deep value against a Type", () => {
 	// `type Deep = { inner: Deep | Integer }`, as the Compiler describes it.
 	const deep = {
-		type: "Recursion",
+		kind: "Recursion",
 		name: "Deep",
 		body: {
-			type: "Record",
+			kind: "Record",
 			members: {
 				inner: {
-					type: "Union",
+					kind: "Union",
 					types: [
-						{ type: "BackEdge", name: "Deep" },
-						{ type: "Integer" },
+						{ kind: "BackEdge", name: "Deep" },
+						{ kind: "Integer" },
 					],
 				},
 			},

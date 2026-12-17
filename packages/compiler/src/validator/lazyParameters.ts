@@ -81,7 +81,7 @@ function reportLazyDeclarations(
 			node.completing === true
 				? "this Function suspends, and its caller moves on before the body reads the Argument"
 				: parameter.defaultValue !== null &&
-					  parameter.type.type === "Record"
+					  parameter.type.kind === "Record"
 					? "a Record default is merged into the Argument before the body runs"
 					: null
 

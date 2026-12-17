@@ -180,7 +180,7 @@ function resolveTest(
 		let tests = emptyPatternTests()
 		let matcher = resolveCaseMatcherType(node, valueType, scope, held)
 
-		if (matcher.type !== "Case") {
+		if (matcher.kind !== "Case") {
 			return {
 				...plain,
 				matcher,
@@ -290,12 +290,12 @@ function resolveMatcherType(
 		let bare = resolveWrittenTypeName(node.type.content, scope)
 
 		if (
-			bare?.type === "GenericList" ||
-			bare?.type === "GenericDictionary"
+			bare?.kind === "GenericList" ||
+			bare?.kind === "GenericDictionary"
 		) {
-			let kind = bare.type === "GenericList" ? "List" : "Dictionary"
+			let kind = bare.kind === "GenericList" ? "List" : "Dictionary"
 			let held = (
-				valueType.type === "Union" ? valueType.types : [valueType]
+				valueType.kind === "Union" ? valueType.types : [valueType]
 			).filter((member) => containerKindOf(member) === kind)
 			let matcher = held.length === 0 ? bare : buildUnion(held)
 
@@ -310,9 +310,9 @@ function resolveMatcherType(
 
 // "List" or "Dictionary" for a container, a refined one included.
 function containerKindOf(type: common.Type): string | null {
-	if (type.type === "Refinement") {
+	if (type.kind === "Refinement") {
 		return containerKindOf(type.base)
 	}
 
-	return type.type === "List" || type.type === "Dictionary" ? type.type : null
+	return type.kind === "List" || type.kind === "Dictionary" ? type.kind : null
 }

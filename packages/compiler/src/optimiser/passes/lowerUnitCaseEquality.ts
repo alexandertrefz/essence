@@ -39,7 +39,7 @@ function lower(
 	}
 
 	// The replacement carries the Invocation's Type, which has to be Boolean.
-	if (node.type.type !== "Boolean") {
+	if (node.type.kind !== "Boolean") {
 		return node
 	}
 
@@ -115,7 +115,7 @@ function unitCaseTagOf(
 		return null
 	}
 
-	if (node.type.type !== "Case") {
+	if (node.type.kind !== "Case") {
 		return null
 	}
 

@@ -16,9 +16,9 @@ export function checkedListType(
 	let itemType = listItemTypeOf(values.map((value) => value.type))
 
 	return {
-		type: "List",
+		kind: "List",
 		itemType:
-			expectedType?.type === "List"
+			expectedType?.kind === "List"
 				? checkedSlotType(expectedType.itemType, itemType)
 				: itemType,
 	}
@@ -32,12 +32,12 @@ export function checkedDictionaryType(
 	let keyType = listItemTypeOf(entries.map((entry) => entry.key.type))
 	let valueType = listItemTypeOf(entries.map((entry) => entry.value.type))
 
-	if (expectedType?.type !== "Dictionary") {
-		return { type: "Dictionary", keyType, valueType }
+	if (expectedType?.kind !== "Dictionary") {
+		return { kind: "Dictionary", keyType, valueType }
 	}
 
 	return {
-		type: "Dictionary",
+		kind: "Dictionary",
 		keyType: checkedSlotType(expectedType.keyType, keyType),
 		valueType: checkedSlotType(expectedType.valueType, valueType),
 	}
@@ -50,8 +50,8 @@ function checkedSlotType(
 	expected: common.Type,
 	written: common.Type,
 ): common.Type {
-	return written.type === "Unknown" ||
-		expected.type === "Unknown" ||
+	return written.kind === "Unknown" ||
+		expected.kind === "Unknown" ||
 		genericNamesMentioned(expected).size > 0 ||
 		!matchesType(expected, written)
 		? written

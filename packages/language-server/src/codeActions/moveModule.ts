@@ -5,6 +5,7 @@ import {
 	derivedEquatableNamespaceName,
 	derivedPrintableNamespaceName,
 } from "@essence-lang/compiler/helpers"
+import { isTypeRecord } from "@essence-lang/compiler/types"
 import {
 	findParserChild,
 	type ParserNode,
@@ -688,11 +689,11 @@ function typedReceiver(type: common.Type | undefined): Receiver {
 		return "unknown"
 	}
 
-	if (builtinReceivers.has(type.type)) {
-		return `builtin:${type.type}`
+	if (builtinReceivers.has(type.kind)) {
+		return `builtin:${type.kind}`
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Refinement":
 			return typedReceiver(type.base)
 		case "Case":
@@ -702,7 +703,7 @@ function typedReceiver(type: common.Type | undefined): Receiver {
 		case "Union": {
 			let members = new Set(
 				type.types.map((member) =>
-					"type" in member ? typedReceiver(member) : "unknown",
+					"kind" in member ? typedReceiver(member) : "unknown",
 				),
 			)
 
@@ -743,7 +744,7 @@ function callsIn(
 
 		let record = node as Record<string, unknown>
 
-		if (typeof record["type"] === "string" && !("nodeType" in record)) {
+		if (isTypeRecord(record)) {
 			return
 		}
 
@@ -876,7 +877,7 @@ function implicitUses(program: common.typed.Program): Array<ImplicitUse> {
 
 		let record = node as Record<string, unknown>
 
-		if (typeof record["type"] === "string" && !("nodeType" in record)) {
+		if (isTypeRecord(record)) {
 			return
 		}
 
@@ -906,7 +907,7 @@ function usesRecordedOn(record: Record<string, unknown>): Array<RecordedUse> {
 	let uses: Array<RecordedUse> = []
 	let namespace = record["namespace"] as { name?: unknown } | undefined
 	let type = record["type"] as
-		| { type?: unknown; choice?: unknown }
+		| { kind?: unknown; choice?: unknown }
 		| undefined
 
 	if (
@@ -949,7 +950,7 @@ function usesRecordedOn(record: Record<string, unknown>): Array<RecordedUse> {
 	if (
 		record["nodeType"] === "CaseValue" &&
 		record["choice"] === null &&
-		type?.type === "Case" &&
+		type?.kind === "Case" &&
 		typeof type.choice === "string"
 	) {
 		uses.push({ local: null, identity: type.choice })
@@ -958,10 +959,10 @@ function usesRecordedOn(record: Record<string, unknown>): Array<RecordedUse> {
 	// A Match Handler, whose Case Matcher narrows `@` to the declared Choice
 	// where that Choice is in scope.
 	let matcher = record["matcher"] as
-		| { type?: unknown; choice?: unknown }
+		| { kind?: unknown; choice?: unknown }
 		| undefined
 
-	if (matcher?.type === "Case" && typeof matcher.choice === "string") {
+	if (matcher?.kind === "Case" && typeof matcher.choice === "string") {
 		uses.push({ local: null, identity: matcher.choice })
 	}
 
@@ -1785,7 +1786,7 @@ function runsOtherModule(
 
 		let record = node as Record<string, unknown>
 
-		if (typeof record["type"] === "string" && !("nodeType" in record)) {
+		if (isTypeRecord(record)) {
 			return false
 		}
 
@@ -1821,13 +1822,13 @@ function lookedUpNamespace(record: Record<string, unknown>): string | null {
 
 	return isCallable(record["type"]) &&
 		base.nodeType === "Identifier" &&
-		base.type.type === "Namespace"
+		base.type.kind === "Namespace"
 		? base.content
 		: null
 }
 
 function isCallable(type: unknown): boolean {
-	let tag = (type as { type?: unknown } | undefined)?.type
+	let tag = (type as { kind?: unknown } | undefined)?.kind
 
 	return (
 		tag === "Function" ||

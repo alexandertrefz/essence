@@ -65,7 +65,7 @@ export function constantAnnotation(
 	// A written receiver proves a refinement, which a name holding it does
 	// not. See "Written receivers" in packages/compiler/src/enricher/DEVELOPMENT.md.
 	if (parent?.node.nodeType === "MethodInvocation" && field === "base") {
-		return isWritten(expression) && typed.type.type === "Refinement"
+		return isWritten(expression) && typed.type.kind === "Refinement"
 			? spelled(typed.type, path, program, insertion)
 			: { annotation: null }
 	}
@@ -110,8 +110,8 @@ export function constantAnnotation(
 // refused as a value.
 function isFunctionValue(callee: common.typed.ExpressionNode): boolean {
 	return (
-		(callee.type.type === "Function" ||
-			callee.type.type === "StaticMethod") &&
+		(callee.type.kind === "Function" ||
+			callee.type.kind === "StaticMethod") &&
 		!isFunctionRefusedAsValue(callee.type) &&
 		callee.type.parameterTypes.every(
 			(parameter) =>
@@ -129,7 +129,7 @@ function spelled(
 ): ConstantAnnotation | null {
 	if (
 		typeContainsUnknown(type) ||
-		(type.type === "Refinement" && type.receiverConjunction === true)
+		(type.kind === "Refinement" && type.receiverConjunction === true)
 	) {
 		return null
 	}
@@ -166,9 +166,9 @@ function sameMembers(
 	typed: common.typed.ExpressionNode,
 	expected: common.Type,
 ): boolean {
-	let record = expected.type === "Refinement" ? expected.base : expected
+	let record = expected.kind === "Refinement" ? expected.base : expected
 
-	if (typed.type.type !== "Record" || record.type !== "Record") {
+	if (typed.type.kind !== "Record" || record.kind !== "Record") {
 		return false
 	}
 
@@ -327,7 +327,7 @@ function isGenericCase(node: parser.CaseValueNode, cases: TypedCases): boolean {
 
 	return (
 		typed === undefined ||
-		typed.type.type !== "Case" ||
+		typed.type.kind !== "Case" ||
 		(typed.type.typeArguments?.length ?? 0) > 0
 	)
 }
@@ -362,8 +362,8 @@ function expectationAt(path: Array<Step>, index: number): Expectation {
 				: heldBy(parent.nodeType, container, field, key)
 		}
 		case "CaseValue":
-			return parent.type.type === "Case"
-				? { type: "Record", members: parent.type.members }
+			return parent.type.kind === "Case"
+				? { kind: "Record", members: parent.type.members }
 				: "unknown"
 		// An update's key list is held to the value it updates.
 		case "Combination":
@@ -398,17 +398,17 @@ function heldBy(
 	field: string,
 	key: unknown,
 ): Expectation {
-	let base = container.type === "Refinement" ? container.base : container
+	let base = container.kind === "Refinement" ? container.base : container
 
-	if (literal === "RecordValue" && base.type === "Record") {
+	if (literal === "RecordValue" && base.kind === "Record") {
 		return base.members[key as string] ?? "unknown"
 	}
 
-	if (literal === "ListValue" && base.type === "List") {
+	if (literal === "ListValue" && base.kind === "List") {
 		return base.itemType
 	}
 
-	if (literal === "DictionaryValue" && base.type === "Dictionary") {
+	if (literal === "DictionaryValue" && base.kind === "Dictionary") {
 		return field === "key" ? base.keyType : base.valueType
 	}
 
@@ -437,7 +437,7 @@ function answerAt(path: Array<Step>, index: number): Expectation {
 				return answer
 			}
 
-			return answer.type === "Future" ? answer.valueType : "unknown"
+			return answer.kind === "Future" ? answer.valueType : "unknown"
 		}
 	}
 

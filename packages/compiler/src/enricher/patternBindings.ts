@@ -139,7 +139,7 @@ function memberTypeInIrrefutablePosition(
 				reportNotAList(step.name.position, type)
 			}
 
-			type = read ?? { type: "Error" }
+			type = read ?? { kind: "Error" }
 
 			continue
 		}
@@ -178,7 +178,7 @@ function memberTypeInIrrefutablePosition(
 // was reported before, so it reads as one.
 function listStepTypeIn(type: common.Type, step: ListStep): common.Type | null {
 	if (typeContainsError(type)) {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	return listStepType(type, step)

@@ -185,7 +185,7 @@ export function holeDecided<
 
 	return {
 		...match.selected,
-		inferred: { ...match.selected.inferred, returnType: { type: "Error" } },
+		inferred: { ...match.selected.inferred, returnType: { kind: "Error" } },
 	}
 }
 
@@ -307,7 +307,7 @@ export function resolveContextualParameterTypes(
 				if (expectedFunction === null && insideRefusedCall()) {
 					return {
 						name: null,
-						type: { type: "Error" },
+						type: { kind: "Error" },
 						documentation,
 					}
 				}
@@ -326,7 +326,7 @@ export function resolveContextualParameterTypes(
 					batch.push(...collectDiagnostics(reportHere).diagnostics)
 				}
 
-				return { name: null, type: { type: "Error" }, documentation }
+				return { name: null, type: { kind: "Error" }, documentation }
 			}
 
 			return {
@@ -696,7 +696,7 @@ function decidedReading(
 	answer: common.Type
 	declared: common.Type
 } | null {
-	if (type.type !== "Function" || expectedType.type !== "Function") {
+	if (type.kind !== "Function" || expectedType.kind !== "Function") {
 		return null
 	}
 
@@ -792,7 +792,7 @@ function reportAmbiguousAnswers(
 		(node) =>
 			new Set(
 				answers.map((each) =>
-					describeType(each.get(node)?.declared ?? { type: "Error" }),
+					describeType(each.get(node)?.declared ?? { kind: "Error" }),
 				),
 			).size > 1,
 	)

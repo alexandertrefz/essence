@@ -85,7 +85,7 @@ export function resolveCaseReference(
 		// Silent for a Choice whose Declaration the Parser dropped; see
 		// `declarationWasAbandoned`.
 		if (declarationWasAbandoned(scope, choice.content, choice.position)) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		reportError(
@@ -98,26 +98,26 @@ export function resolveCaseReference(
 			},
 		)
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
-	if (choiceType.type === "Error") {
-		return { type: "Error" }
+	if (choiceType.kind === "Error") {
+		return { kind: "Error" }
 	}
 
 	// A generic Choice is a Generic Alias over the Union of its Cases, and the
 	// declared Case comes from that Union.
 	let members =
-		choiceType.type === "Union"
+		choiceType.kind === "Union"
 			? flattenUnionMembers(choiceType)
-			: choiceType.type === "GenericAlias" &&
-				  choiceType.aliasedType.type === "Union"
+			: choiceType.kind === "GenericAlias" &&
+				  choiceType.aliasedType.kind === "Union"
 				? flattenUnionMembers(choiceType.aliasedType)
 				: [choiceType]
 
 	let caseType = members.find(
 		(member): member is common.CaseType =>
-			member.type === "Case" && member.name === caseName.content,
+			member.kind === "Case" && member.name === caseName.content,
 	)
 
 	if (caseType === undefined) {
@@ -125,11 +125,11 @@ export function resolveCaseReference(
 			caseName,
 			`'${choice.content}'`,
 			members.flatMap((member) =>
-				member.type === "Case" ? [member.name] : [],
+				member.kind === "Case" ? [member.name] : [],
 			),
 		)
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	return caseType
@@ -169,7 +169,7 @@ function expectedChoicesOf(
 
 	for (let expectation of expectedChoicesForCase.get(caseName) ?? []) {
 		for (let member of unionArmsOf(expectation)) {
-			if (member.type !== "Case") {
+			if (member.kind !== "Case") {
 				continue
 			}
 
@@ -219,7 +219,7 @@ function heldCaseSubject(
 ): { notes: Array<string>; helps: Array<string> } {
 	for (let held of heldValuesOf(valueType)) {
 		let declares = unionArmsOf(held.type).some(
-			(member) => member.type === "Case" && member.name === caseName,
+			(member) => member.kind === "Case" && member.name === caseName,
 		)
 
 		if (!declares) {
@@ -256,7 +256,7 @@ function heldCaseSubject(
 function holdsCaseNamed(valueType: common.Type, caseName: string): boolean {
 	return heldValuesOf(valueType).some((held) =>
 		unionArmsOf(held.type).some(
-			(member) => member.type === "Case" && member.name === caseName,
+			(member) => member.kind === "Case" && member.name === caseName,
 		),
 	)
 }
@@ -280,7 +280,7 @@ export function resolveBareCaseReference(
 	// A Case dropped with its `choice` block is declared, so writing it is no
 	// mistake; see `declarationWasAbandoned`.
 	if (declarationWasAbandoned(scope, caseName.content, caseName.position)) {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	if (candidates.length === 0) {
@@ -289,7 +289,7 @@ export function resolveBareCaseReference(
 		reportAmbiguousCase(caseName, candidates, "in scope", scope)
 	}
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // Where the position names the Choice, the report is about that Choice: its
@@ -380,13 +380,13 @@ function resolveCaseInExpectedType(
 	scope: enricher.Scope,
 ): common.CaseType | common.ErrorType | null {
 	let members =
-		expectedType.type === "Union"
+		expectedType.kind === "Union"
 			? flattenUnionMembers(expectedType)
 			: [expectedType]
 
 	let candidates = members.filter(
 		(member): member is common.CaseType =>
-			member.type === "Case" && member.name === caseName.content,
+			member.kind === "Case" && member.name === caseName.content,
 	)
 
 	if (candidates.length === 0) {
@@ -396,7 +396,7 @@ function resolveCaseInExpectedType(
 	if (candidates.length > 1) {
 		reportAmbiguousCase(caseName, candidates, "in the expected Type", scope)
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	return candidates[0]
@@ -413,7 +413,7 @@ function refusePrivateCase(
 	scope: enricher.Scope,
 	matched = false,
 ): common.CaseType | common.ErrorType {
-	if (resolved.type !== "Case") {
+	if (resolved.kind !== "Case") {
 		return resolved
 	}
 
@@ -430,7 +430,7 @@ function refusePrivateCase(
 	if (opaque !== null) {
 		reportOpaqueCase(caseName, opaque)
 
-		return matched ? { type: "Error" } : resolved
+		return matched ? { kind: "Error" } : resolved
 	}
 
 	if (foreign === null || choiceCasesShared(foreign, scope)) {
@@ -520,12 +520,12 @@ export function resolveCaseValueType(
 		// does. A bare form with a payload still decides through it, as in `<-
 		// #Done(item)`.
 		if (
-			bareCase.type === "Case" &&
+			bareCase.kind === "Case" &&
 			bareCase.choiceGenerics !== undefined &&
 			Object.keys(bareCase.members).length === 0
 		) {
 			if (refused) {
-				return { type: "Error" }
+				return { kind: "Error" }
 			}
 
 			return reportUndecidedBareCase(
@@ -565,7 +565,7 @@ function resolvePrefixedCaseValueType(
 		scope,
 	)
 
-	if (declaredCase.type === "Error") {
+	if (declaredCase.kind === "Error") {
 		return declaredCase
 	}
 
@@ -624,7 +624,7 @@ function resolveAppliedCase(
 	// Looked up raw, so a Generic Alias does not apply its defaults before
 	// these Arguments, as in `resolveGenericTypeDeclarationType`.
 	let baseType = resolveWrittenTypeName(choice.content, scope) ?? {
-		type: "Error" as const,
+		kind: "Error" as const,
 	}
 
 	let applied = applyTypeArguments(
@@ -634,7 +634,7 @@ function resolveAppliedCase(
 		choice.position,
 	)
 
-	return instantiatedCaseOf(declaredCase, applied) ?? { type: "Error" }
+	return instantiatedCaseOf(declaredCase, applied) ?? { kind: "Error" }
 }
 
 // The instantiation the position decides for a prefixed construction, or `null`
@@ -685,7 +685,7 @@ export function payloadFitsCase(
 	payloadValue: common.typed.ExpressionNode | null,
 ): boolean {
 	let recordShape: common.RecordType = {
-		type: "Record",
+		kind: "Record",
 		members: caseType.members,
 	}
 	// Each written member is typed as it is admitted, a partial's included.
@@ -708,7 +708,7 @@ export function payloadFitsCase(
 	// `casePayloadIsPartial`'s question.
 	if (
 		caseType.payloadDefault !== undefined &&
-		effectiveType.type === "Record" &&
+		effectiveType.kind === "Record" &&
 		isPartialOf(recordShape, effectiveType)
 	) {
 		return true
@@ -722,7 +722,7 @@ export function payloadFitsCase(
 
 	return (
 		matchesType(recordShape, {
-			type: "Record",
+			kind: "Record",
 			members: { [memberNames[0]]: payloadType },
 		}) ||
 		(payloadValue !== null &&
@@ -737,7 +737,7 @@ export function payloadFitsCase(
 // What a Type offers as its arms, nested Unions spelled out. A Type that is no
 // Union is its own only arm.
 export function unionArmsOf(type: common.Type): Array<common.Type> {
-	return type.type === "Union" ? flattenUnionMembers(type) : [type]
+	return type.kind === "Union" ? flattenUnionMembers(type) : [type]
 }
 
 // The subject's own member for a declared Case, with the applied Type Arguments
@@ -750,7 +750,7 @@ function instantiatedCaseOf(
 	return joinCaseInstantiations(
 		unionArmsOf(valueType).filter(
 			(member): member is common.CaseType =>
-				member.type === "Case" &&
+				member.kind === "Case" &&
 				member.name === declaredCase.name &&
 				member.choice === declaredCase.choice,
 		),
@@ -784,7 +784,7 @@ function joinCaseInstantiations(
 	}
 
 	return {
-		type: "Case",
+		kind: "Case",
 		choice: instantiations[0].choice,
 		name: instantiations[0].name,
 		members,
@@ -813,14 +813,14 @@ export function memberTypeOf(type: common.Type, name: string): common.Type {
 		// `Object.hasOwn`, so a member named like a prototype property is not
 		// read off the prototype.
 		if (
-			(arm.type === "Record" || arm.type === "Case") &&
+			(arm.kind === "Record" || arm.kind === "Case") &&
 			Object.hasOwn(arm.members, name)
 		) {
 			found.push(arm.members[name]!)
 		}
 	}
 
-	return found.length === 0 ? { type: "Unknown" } : buildUnion(found)
+	return found.length === 0 ? { kind: "Unknown" } : buildUnion(found)
 }
 
 // What a List step reads off each List arm, or `Unknown` where no arm is one.
@@ -829,7 +829,7 @@ function listStepTypeOf(type: common.Type, step: ListStep): common.Type {
 		(arm) => listStepType(arm, step) ?? [],
 	)
 
-	return found.length === 0 ? { type: "Unknown" } : buildUnion(found)
+	return found.length === 0 ? { kind: "Unknown" } : buildUnion(found)
 }
 
 // The Type at the end of a Pattern binding's path, such as
@@ -841,7 +841,7 @@ export function typeAtPath(
 ): common.Type {
 	let reached = path.reduce(memberTypeOf, type)
 
-	return reached.type === "Unknown" ? { type: "Error" } : reached
+	return reached.kind === "Unknown" ? { kind: "Error" } : reached
 }
 
 // What a value proves by passing a Pattern: each arm that could pass, with the
@@ -851,7 +851,7 @@ export function provenPatternType(
 	valueType: common.Type,
 	required: common.Type,
 ): common.Type {
-	if (required.type !== "Record") {
+	if (required.kind !== "Record") {
 		return required
 	}
 
@@ -859,16 +859,16 @@ export function provenPatternType(
 	// spelling the arm had: a shape with extra members is no `Standing`. A Case
 	// is nominal and keeps its name.
 	let narrowed = unionArmsOf(valueType).flatMap<common.Type>((arm) => {
-		if (arm.type === "Record") {
+		if (arm.kind === "Record") {
 			return [
 				{
-					type: "Record",
+					kind: "Record",
 					members: { ...arm.members, ...required.members },
 				},
 			]
 		}
 
-		if (arm.type === "Case") {
+		if (arm.kind === "Case") {
 			return [
 				{ ...arm, members: { ...arm.members, ...required.members } },
 			]
@@ -923,12 +923,12 @@ export function resolvePatternMatcherType(
 
 	if (refusedOpaqueArm(valueType, pattern.position, scope)) {
 		for (let name of Object.keys(pattern.members)) {
-			members[name] = { type: "Error" }
-			trees[name] = { kind: "type", type: { type: "Error" } }
+			members[name] = { kind: "Error" }
+			trees[name] = { kind: "type", type: { kind: "Error" } }
 		}
 
 		return {
-			type: { type: "Record", members },
+			type: { kind: "Record", members },
 			tree: { kind: "record", members: trees, within: null },
 		}
 	}
@@ -949,7 +949,7 @@ export function resolvePatternMatcherType(
 		if (member.kind === "Value") {
 			let checked = resolveValuePattern(
 				member.value,
-				unknown ? { type: "Error" } : carried,
+				unknown ? { kind: "Error" } : carried,
 				scope,
 				tests,
 				memberPath,
@@ -969,7 +969,7 @@ export function resolvePatternMatcherType(
 						member.type.position,
 					)
 		let memberType: common.Type = unknown
-			? { type: "Error" }
+			? { kind: "Error" }
 			: (declaredType ?? carried)
 		// A hole stands as one in the tree too, so no verdict reads it.
 		let tested: common.typed.MatcherPattern =
@@ -1023,7 +1023,7 @@ export function resolvePatternMatcherType(
 	}
 
 	return {
-		type: { type: "Record", members },
+		type: { kind: "Record", members },
 		tree: { kind: "record", members: trees, within: null },
 	}
 }
@@ -1063,8 +1063,8 @@ export function resolveValuePattern(
 	// one left here is a hole.
 	if (node.nodeType === "OrPattern") {
 		return {
-			type: { type: "Error" },
-			tree: { kind: "value", key: "", type: { type: "Error" } },
+			type: { kind: "Error" },
+			tree: { kind: "value", key: "", type: { kind: "Error" } },
 		}
 	}
 
@@ -1090,7 +1090,7 @@ function resolveNestedCase(
 		reported: false,
 	})
 
-	if (caseType.type !== "Case") {
+	if (caseType.kind !== "Case") {
 		// An earlier reading of the same text may have resolved it, as a body
 		// read twice for its return Type is.
 		payloadReadings.delete(node)
@@ -1123,7 +1123,7 @@ export function literalPattern(
 
 	return {
 		kind: "value",
-		key: `${literal.type.type}:${spelled}`,
+		key: `${literal.type.kind}:${spelled}`,
 		type: literal.type,
 	}
 }
@@ -1300,7 +1300,7 @@ export function resolveMatcherBindings(
 	}
 
 	// An unresolved Case was already reported, so what it binds is a hole.
-	if (matcher.type !== "Case") {
+	if (matcher.kind !== "Case") {
 		return unresolvedCaseBindings(node.binding)
 	}
 
@@ -1614,7 +1614,7 @@ function readPayloadPattern(
 		let declared = path.split(".").reduce(memberTypeOf, caseType)
 
 		if (
-			declared.type === "Unknown" ||
+			declared.kind === "Unknown" ||
 			!matchesType(requiredType, declared)
 		) {
 			requirements[path] = requiredType
@@ -1834,7 +1834,7 @@ export function resolveCaseMatcherType(
 			true,
 		)
 
-		if (declaredCase.type === "Error") {
+		if (declaredCase.kind === "Error") {
 			return declaredCase
 		}
 
@@ -1852,7 +1852,7 @@ export function resolveCaseMatcherType(
 		// miss comes from this Choice's Cases in the Union. A value holding an
 		// Error elsewhere may carry no report, so only the Error itself is
 		// silent.
-		if (valueType.type !== "Error") {
+		if (valueType.kind !== "Error") {
 			reportError(
 				`The matched value has no Case '${node.choice.content}#${node.caseName.content}'`,
 				node.caseName.position,
@@ -1868,7 +1868,7 @@ export function resolveCaseMatcherType(
 					...caseSuggestion(
 						node.caseName.content,
 						unionArmsOf(valueType).flatMap((member) =>
-							member.type === "Case" &&
+							member.kind === "Case" &&
 							member.choice === declaredCase.choice
 								? [member.name]
 								: [],
@@ -1878,18 +1878,18 @@ export function resolveCaseMatcherType(
 			)
 		}
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
-	if (valueType.type === "Error") {
-		return { type: "Error" }
+	if (valueType.kind === "Error") {
+		return { kind: "Error" }
 	}
 
 	let members = unionArmsOf(valueType)
 
 	let candidates = members.filter(
 		(member): member is common.CaseType =>
-			member.type === "Case" && member.name === node.caseName.content,
+			member.kind === "Case" && member.name === node.caseName.content,
 	)
 
 	// Several candidates of one Choice are instantiations of one Case, which no
@@ -1901,7 +1901,7 @@ export function resolveCaseMatcherType(
 	) {
 		return refusePrivateCase(
 			node.caseName,
-			joinCaseInstantiations(candidates) ?? { type: "Error" },
+			joinCaseInstantiations(candidates) ?? { kind: "Error" },
 			scope,
 			true,
 		)
@@ -1912,7 +1912,7 @@ export function resolveCaseMatcherType(
 		let memberCaseNames = [
 			...new Set(
 				members.flatMap((member) =>
-					member.type === "Case" ? [member.name] : [],
+					member.kind === "Case" ? [member.name] : [],
 				),
 			),
 		]
@@ -1925,7 +1925,7 @@ export function resolveCaseMatcherType(
 			: heldCaseSubject(valueType, node.caseName.content, scope)
 
 		if (held === null && holdsCaseNamed(valueType, node.caseName.content)) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		heldSubject.reported ||= (held?.notes.length ?? 0) > 0
@@ -1967,7 +1967,7 @@ export function resolveCaseMatcherType(
 		)
 	}
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // The near miss for an unknown Case, computed once for every reporting site, so

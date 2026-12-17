@@ -159,7 +159,7 @@ function describeBody(
 	open: OpenRecursions,
 	shown: string,
 ): Descriptor {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Integer":
 			return { kind: "integer", shown }
 		case "Rational":
@@ -280,7 +280,7 @@ function describeUnion(
 
 			return {
 				kind: "optional",
-				of: describeWith(item ?? { type: "Unknown" }, context, open),
+				of: describeWith(item ?? { kind: "Unknown" }, context, open),
 				shown,
 			}
 		}
@@ -410,7 +410,7 @@ function fillOf(
 			return members === null ? null : { kind: "record", members }
 		}
 		case "CaseValue": {
-			if (node.type.type !== "Case") {
+			if (node.type.kind !== "Case") {
 				return null
 			}
 
@@ -514,7 +514,7 @@ function withOmittableMembers(
 
 function isOptionalCase(type: common.Type, name: string): boolean {
 	return (
-		type.type === "Case" && type.choice === "Optional" && type.name === name
+		type.kind === "Case" && type.choice === "Optional" && type.name === name
 	)
 }
 
@@ -578,7 +578,7 @@ function describeValue(
 		}
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Function":
 			return {
 				kind: "function",
@@ -872,8 +872,8 @@ function isOverloaded(
 	type: common.Type,
 ): type is common.OverloadedMethodType | common.OverloadedStaticMethodType {
 	return (
-		type.type === "OverloadedMethod" ||
-		type.type === "OverloadedStaticMethod"
+		type.kind === "OverloadedMethod" ||
+		type.kind === "OverloadedStaticMethod"
 	)
 }
 

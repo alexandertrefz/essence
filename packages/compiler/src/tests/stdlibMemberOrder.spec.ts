@@ -107,19 +107,19 @@ function declaredNamespaces(): Map<string, common.NamespaceType> {
 
 function isStatic(method: common.MethodType): boolean {
 	return (
-		method.type === "StaticMethod" ||
-		method.type === "OverloadedStaticMethod"
+		method.kind === "StaticMethod" ||
+		method.kind === "OverloadedStaticMethod"
 	)
 }
 
 // An Overload counts as a predicate only when every entry answers a Boolean.
 function answersBoolean(method: common.MethodType): boolean {
 	let returnTypes =
-		method.type === "SimpleMethod" || method.type === "StaticMethod"
+		method.kind === "SimpleMethod" || method.kind === "StaticMethod"
 			? [method.returnType]
 			: method.overloads.map((overload) => overload.returnType)
 
-	return returnTypes.every((returnType) => returnType.type === "Boolean")
+	return returnTypes.every((returnType) => returnType.kind === "Boolean")
 }
 
 function groupOf(name: string, method: common.MethodType | null): number {

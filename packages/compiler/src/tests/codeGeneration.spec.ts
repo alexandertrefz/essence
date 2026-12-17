@@ -142,7 +142,7 @@ function typedProgramsText(): string {
 		loadStdlib().typedPrograms,
 		function (this: unknown, key: string, value: unknown) {
 			return key === "definition" &&
-				(this as { type?: string }).type === "Recursive"
+				(this as { kind?: string }).kind === "Recursive"
 				? (value as { identity: string }).identity
 				: value
 		},
@@ -3348,7 +3348,7 @@ describe("Code Generation", () => {
 				)) {
 					flags.forEach((native, index) => {
 						let emitted =
-							stdlib.members[name]?.type ===
+							stdlib.members[name]?.kind ===
 							"OverloadedStaticMethod"
 								? overloadName(name, index)
 								: name
@@ -3703,7 +3703,7 @@ describe("Code Generation", () => {
 						base: {
 							nodeType: "Identifier",
 							name: "Target",
-							type: { type: "Namespace" },
+							type: { kind: "Namespace" },
 						},
 						member: { nodeType: "Identifier", name: "static" },
 					}
@@ -3745,7 +3745,7 @@ describe("Code Generation", () => {
 						base: {
 							nodeType: "Identifier",
 							name: "Target",
-							type: { type: "Namespace" },
+							type: { kind: "Namespace" },
 						},
 						member: { nodeType: "Identifier", name: "CONSTANT" },
 					}
@@ -3785,7 +3785,7 @@ describe("Code Generation", () => {
 										base: {
 											nodeType: "Identifier",
 											name: "Target",
-											type: { type: "Namespace" },
+											type: { kind: "Namespace" },
 										},
 										member: {
 											nodeType: "Identifier",
@@ -3939,7 +3939,7 @@ describe("Code Generation", () => {
 							base: {
 								nodeType: "Identifier",
 								name: "record",
-								type: { type: "Record" },
+								type: { kind: "Record" },
 							},
 							member: {
 								nodeType: "Identifier",
@@ -3978,12 +3978,12 @@ describe("Code Generation", () => {
 					const other = {
 						nodeType: "Identifier",
 						name: "other",
-						type: { type: "Dictionary" },
+						type: { kind: "Dictionary" },
 					}
 
 					it("follows the merge a Dictionary on the right is emitted as", () => {
 						let refs = edgesOf(
-							updateOf({ type: "Dictionary" }, other),
+							updateOf({ kind: "Dictionary" }, other),
 							{ implemented: updates },
 						)
 
@@ -3998,7 +3998,7 @@ describe("Code Generation", () => {
 					it("follows the set written entries are emitted as", () => {
 						let refs = edgesOf(
 							updateOf(
-								{ type: "Dictionary" },
+								{ kind: "Dictionary" },
 								{
 									nodeType: "DictionaryValue",
 									entries: [
@@ -4028,8 +4028,8 @@ describe("Code Generation", () => {
 						let refs = edgesOf(
 							updateOf(
 								{
-									type: "Refinement",
-									base: { type: "Dictionary" },
+									kind: "Refinement",
+									base: { kind: "Dictionary" },
 								},
 								other,
 							),
@@ -4043,7 +4043,7 @@ describe("Code Generation", () => {
 
 					it("draws no edge from a Record update", () => {
 						let refs = edgesOf(
-							updateOf({ type: "Record" }, other),
+							updateOf({ kind: "Record" }, other),
 							{ implemented: updates },
 						)
 
@@ -4056,7 +4056,7 @@ describe("Code Generation", () => {
 					it("evaluates a static Method stored by the update", () => {
 						let refs = edgesOf(
 							updateOf(
-								{ type: "Dictionary" },
+								{ kind: "Dictionary" },
 								{
 									nodeType: "DictionaryValue",
 									entries: [
@@ -4070,7 +4070,7 @@ describe("Code Generation", () => {
 												base: {
 													nodeType: "Identifier",
 													name: "Target",
-													type: { type: "Namespace" },
+													type: { kind: "Namespace" },
 												},
 												member: {
 													nodeType: "Identifier",

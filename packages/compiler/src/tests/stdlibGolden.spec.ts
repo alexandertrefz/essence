@@ -139,7 +139,7 @@ function choiceWritesEquality(targetType: common.Type): boolean {
 		identity !== null &&
 		Object.values(libraryNames().members).some(
 			(member) =>
-				member.type === "Namespace" &&
+				member.kind === "Namespace" &&
 				member.targetType !== null &&
 				choiceCarried(member.targetType) === identity &&
 				Object.hasOwn(member.methods, "is"),
@@ -182,7 +182,7 @@ function declaredSignatures(): Array<string> {
 		libraryNames().members,
 	)) {
 		if (
-			member.type !== "Namespace" ||
+			member.kind !== "Namespace" ||
 			COVERED_ELSEWHERE.has(namespaceName)
 		) {
 			continue
@@ -308,7 +308,7 @@ function declaredSignatures(): Array<string> {
 	// Overloaded free Functions such as `loop`. Each entry is a label of its
 	// own, as an overloaded Method's are, with no Namespace prefix.
 	for (let [name, member] of Object.entries(loadStdlib().members)) {
-		if (member.type !== "OverloadedStaticMethod") {
+		if (member.kind !== "OverloadedStaticMethod") {
 			continue
 		}
 
@@ -389,7 +389,7 @@ function callTargetsIn(node: unknown): Set<string> {
 			if (
 				callee.nodeType === "Lookup" &&
 				callee.base.nodeType === "Identifier" &&
-				callee.base.type.type === "Namespace" &&
+				callee.base.type.kind === "Namespace" &&
 				callee.member.nodeType === "Identifier"
 			) {
 				// A derived `cases` belongs to no Namespace, so its target is the
@@ -425,7 +425,7 @@ function propertyReadsIn(node: unknown): Set<string> {
 
 			if (
 				lookup.base.nodeType === "Identifier" &&
-				lookup.base.type.type === "Namespace"
+				lookup.base.type.kind === "Namespace"
 			) {
 				reads.add(`${lookup.base.name}.${lookup.member.name}`)
 			}

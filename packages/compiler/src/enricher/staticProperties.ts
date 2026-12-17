@@ -83,7 +83,7 @@ export function typeBodiedProperties(
 
 		if (hoisting && group !== undefined && unresolved) {
 			if (memberValue.type === null) {
-				properties[memberKey] = { type: "Error" }
+				properties[memberKey] = { kind: "Error" }
 				recordUntypedProperty(properties, {
 					namespaceName: node.name.content,
 					memberName: memberKey,
@@ -166,7 +166,7 @@ function settle(
 function readsSettled(value: common.typed.ExpressionNode): boolean {
 	let reads = (node: TypedNode): true | undefined =>
 		(node.nodeType === "Lookup" &&
-			node.base.type.type === "Namespace" &&
+			node.base.type.kind === "Namespace" &&
 			settled.get(node.base.type.properties)?.has(node.member.content)) ||
 		findTypedChild(node, reads)
 
@@ -200,8 +200,8 @@ function holdsError(value: common.typed.ExpressionNode): boolean {
 		("type" in node &&
 			typeof node.type === "object" &&
 			node.type !== null &&
-			"type" in node.type &&
-			node.type.type === "Error") ||
+			"kind" in node.type &&
+			node.type.kind === "Error") ||
 		findTypedChild(node, found)
 
 	return found(value) === true
@@ -253,7 +253,7 @@ export function namespaceMemberType(
 		recordFailedRead(property, positions.member, answer)
 	}
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 // Whether the read stands in a provided Method a Program declares, which may
@@ -295,7 +295,7 @@ function typeOnRead(property: UntypedProperty): common.Type | UntypedReadCause {
 
 		if (
 			containsErrors(diagnostics) ||
-			result.type.type === "Error" ||
+			result.type.kind === "Error" ||
 			nested.size > 0
 		) {
 			return onlyUndeclared(diagnostics, nested) ? "undeclared" : "other"

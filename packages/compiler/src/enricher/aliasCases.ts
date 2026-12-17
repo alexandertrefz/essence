@@ -20,7 +20,7 @@ export function aliasTypeParameters(
 	let alias = findTypeInScope(prefix, scope)
 
 	if (
-		alias?.type !== "GenericAlias" ||
+		alias?.kind !== "GenericAlias" ||
 		caseType.choiceGenerics !== undefined
 	) {
 		return null
@@ -42,13 +42,13 @@ export function offeredCases(
 	aliasGenerics: Array<common.GenericDeclaration> | null,
 ): Array<common.CaseType> {
 	let arms =
-		expectedType.type === "Union"
+		expectedType.kind === "Union"
 			? flattenUnionMembers(expectedType)
 			: [expectedType]
 
 	return arms.filter(
 		(member): member is common.CaseType =>
-			member.type === "Case" &&
+			member.kind === "Case" &&
 			member.name === declaredCase.name &&
 			member.choice === declaredCase.choice &&
 			(aliasGenerics === null ||
@@ -87,7 +87,7 @@ export function payloadCase(
 	let bound =
 		payload !== null &&
 		(matchesTypeWithBindings(
-			{ type: "Record", members: declaredCase.members },
+			{ kind: "Record", members: declaredCase.members },
 			payload.type,
 			context,
 		) ||

@@ -44,7 +44,7 @@ describe("Argument context inside a Match Guard", () => {
 
 		expect(context).toEqual({
 			kind: "record",
-			memberTypes: { x: { type: "Integer" }, y: { type: "Integer" } },
+			memberTypes: { x: { kind: "Integer" }, y: { kind: "Integer" } },
 			presentMembers: ["x", "y"],
 			omittableMembers: [],
 			shorthand: true,
@@ -71,8 +71,8 @@ describe("Argument context inside an update", () => {
 		expect(context).toEqual({
 			kind: "record",
 			memberTypes: {
-				host: { type: "String" },
-				port: { type: "Integer" },
+				host: { kind: "String" },
+				port: { kind: "Integer" },
 			},
 			presentMembers: ["port"],
 			omittableMembers: [],
@@ -86,8 +86,8 @@ describe("Argument context inside an update", () => {
 		expect(context).toEqual({
 			kind: "record",
 			memberTypes: {
-				host: { type: "String" },
-				port: { type: "Integer" },
+				host: { kind: "String" },
+				port: { kind: "Integer" },
 			},
 			presentMembers: ["port"],
 			omittableMembers: [],
@@ -115,7 +115,7 @@ describe("Argument context inside a define arm", () => {
 
 		expect(context?.kind).toBe("record")
 		expect(context).toMatchObject({
-			memberTypes: { x: { type: "Integer" }, y: { type: "Integer" } },
+			memberTypes: { x: { kind: "Integer" }, y: { kind: "Integer" } },
 		})
 	})
 
@@ -154,7 +154,7 @@ describe("Argument context inside a Protocol-provided Method body", () => {
 	it("should offer the Record's members inside the literal", () => {
 		expect(contextAt(source, { line: 12, column: 20 })).toEqual({
 			kind: "record",
-			memberTypes: { x: { type: "Integer" }, y: { type: "Integer" } },
+			memberTypes: { x: { kind: "Integer" }, y: { kind: "Integer" } },
 			presentMembers: ["x", "y"],
 			omittableMembers: [],
 			shorthand: true,

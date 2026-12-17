@@ -76,7 +76,7 @@ function lowerProvidedEquatable(
 		return node
 	}
 
-	let kind = node.arguments[0]?.value.type.type
+	let kind = node.arguments[0]?.value.type.kind
 
 	if (kind !== "Integer" && kind !== "String") {
 		return node
@@ -155,7 +155,7 @@ function lowerBoolean(
 	node: common.typedSimple.MethodInvocationNode,
 	member: string,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "Boolean") {
+	if (node.type.kind !== "Boolean") {
 		return node
 	}
 
@@ -169,7 +169,7 @@ function lowerBoolean(
 			return node
 		}
 
-		if (receiver.name !== "@" || receiver.value.type.type !== "Boolean") {
+		if (receiver.name !== "@" || receiver.value.type.kind !== "Boolean") {
 			return node
 		}
 
@@ -254,8 +254,8 @@ function scalarOperands(
 	}
 
 	if (
-		receiver.value.type.type !== kind ||
-		other.value.type.type !== kind //
+		receiver.value.type.kind !== kind ||
+		other.value.type.kind !== kind //
 	) {
 		return null
 	}
@@ -269,7 +269,7 @@ function comparison(
 	left: common.typedSimple.ExpressionNode,
 	right: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "Boolean") {
+	if (node.type.kind !== "Boolean") {
 		return node
 	}
 
@@ -295,7 +295,7 @@ function equality(
 	right: common.typedSimple.ExpressionNode,
 	isNegated: boolean,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "Boolean") {
+	if (node.type.kind !== "Boolean") {
 		return node
 	}
 
@@ -321,7 +321,7 @@ function arithmetic(
 	left: common.typedSimple.ExpressionNode,
 	right: common.typedSimple.ExpressionNode,
 ): common.typedSimple.ExpressionNode {
-	if (node.type.type !== "Integer") {
+	if (node.type.kind !== "Integer") {
 		return node
 	}
 

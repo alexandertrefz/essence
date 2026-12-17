@@ -67,7 +67,7 @@ export function completionContextIn(
 function bodyWaits(scope: enricher.Scope): boolean {
 	let context = completionContextIn(scope)
 
-	return context === "top-level" || context?.type === "Future"
+	return context === "top-level" || context?.kind === "Future"
 }
 
 // What a `<-` is measured against, from the nearest Scope that says. `null`
@@ -94,7 +94,7 @@ export function expectedReturnTypeIn(
 // forgotten `complete` asks this. The validator's `bodyCanWait` answers alike,
 // from the declared Types it pushes.
 export function bodyCanWait(scope: enricher.Scope): boolean {
-	return bodyWaits(scope) || expectedReturnTypeIn(scope)?.type === "Future"
+	return bodyWaits(scope) || expectedReturnTypeIn(scope)?.kind === "Future"
 }
 
 // The barrier that answered, for the reports that name it. It is read off the
@@ -396,7 +396,7 @@ export function bindValue(
 ): void {
 	scope.members[name] = type
 
-	if (type.type === "Namespace" || namespaceNames.has(name)) {
+	if (type.kind === "Namespace" || namespaceNames.has(name)) {
 		invalidateScopeMemos(scope)
 	}
 }

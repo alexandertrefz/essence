@@ -187,7 +187,7 @@ function resolveFunctionTypeDeclarationType(
 	scope: enricher.Scope,
 ): common.FunctionType {
 	return {
-		type: "Function",
+		kind: "Function",
 		generics: [],
 		// A label in a Function Type documents the Parameter only, since a call
 		// through a value passes its Arguments by position.
@@ -200,7 +200,7 @@ function resolveFunctionTypeDeclarationType(
 }
 
 function describeTypesForCombination(type: common.Type): string {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Error":
 			return "Error Types"
 		case "GenericList":
@@ -267,8 +267,8 @@ export function combinationTypeOf(
 	rhsPosition: common.Position,
 	rhs?: common.typed.ExpressionNode,
 ): common.Type {
-	if (lhsType.type === "Error" || rhsType.type === "Error") {
-		return { type: "Error" }
+	if (lhsType.kind === "Error" || rhsType.kind === "Error") {
+		return { kind: "Error" }
 	}
 
 	let distinct = distinctCombination(lhsType, lhsPosition, (record) =>
@@ -279,7 +279,7 @@ export function combinationTypeOf(
 		return distinct
 	}
 
-	if (lhsType.type !== "Record") {
+	if (lhsType.kind !== "Record") {
 		reportError(
 			`${describeTypesForCombination(lhsType)} can not be combined`,
 			lhsPosition,
@@ -297,10 +297,10 @@ export function combinationTypeOf(
 			},
 		)
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
-	if (rhsType.type !== "Record") {
+	if (rhsType.kind !== "Record") {
 		reportError(
 			`${describeTypesForCombination(rhsType)} can not be combined`,
 			rhsPosition,
@@ -318,7 +318,7 @@ export function combinationTypeOf(
 			},
 		)
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	// TODO: Resolve applied Types and check whether they are Records.
@@ -328,7 +328,7 @@ export function combinationTypeOf(
 	// `{ items: List<String> }`. It is decided before the Partial check, which
 	// then reads the settled member.
 	let resolved = resolveUnknownSlots(lhsType, rhsType)
-	let combined = resolved.type === "Record" ? resolved : lhsType
+	let combined = resolved.kind === "Record" ? resolved : lhsType
 
 	// A Function refused as a value is reported by the validator, so it is a
 	// hole here. A written member carries its own evidence for a refinement.
@@ -532,7 +532,7 @@ export function resolveChoiceDeclarationStatementType(
 
 			refuseStoredCasePayload(choiceCase, members, genericScope)
 			caseTypes.push({
-				type: "Case",
+				kind: "Case",
 				choice: identity,
 				name: choiceCase.name.content,
 				members,
@@ -548,7 +548,7 @@ export function resolveChoiceDeclarationStatementType(
 			refuseStoredCasePayload(choiceCase, members, scope)
 
 			caseTypes.push({
-				type: "Case",
+				kind: "Case",
 				choice: identity,
 				name: choiceCase.name.content,
 				members,
@@ -576,12 +576,12 @@ export function resolveChoiceDeclarationStatementType(
 			payloadDefault: {
 				members:
 					recordDefaultMembers(
-						{ type: "Record", members },
+						{ kind: "Record", members },
 						choiceCase.defaultValue,
 					) ?? [],
 				nesting:
 					recordDefaultNesting(
-						{ type: "Record", members },
+						{ kind: "Record", members },
 						choiceCase.defaultValue,
 					) ?? {},
 				values: null,
@@ -605,14 +605,14 @@ export function resolveChoiceDeclarationStatementType(
 
 	if (isGeneric) {
 		return {
-			type: "GenericAlias",
+			kind: "GenericAlias",
 			name: node.name.content,
 			generics,
-			aliasedType: { type: "Union", types: caseTypes },
+			aliasedType: { kind: "Union", types: caseTypes },
 		}
 	}
 
-	return { type: "Union", name: node.name.content, types: caseTypes }
+	return { kind: "Union", name: node.name.content, types: caseTypes }
 }
 
 // The Type of a Record Literal, from its members' enriched Types. A valid
@@ -624,12 +624,12 @@ export function recordValueTypeOf(
 	annotationPosition: common.Position | null,
 ): common.RecordType {
 	if (resolvedAnnotation !== null) {
-		if (resolvedAnnotation.type === "Record") {
+		if (resolvedAnnotation.kind === "Record") {
 			return resolvedAnnotation
 		}
 
 		if (
-			resolvedAnnotation.type !== "Error" &&
+			resolvedAnnotation.kind !== "Error" &&
 			annotationPosition !== null
 		) {
 			reportError(
@@ -649,7 +649,7 @@ export function recordValueTypeOf(
 	}
 
 	return {
-		type: "Record",
+		kind: "Record",
 		members: memberTypes,
 	}
 }
@@ -658,7 +658,7 @@ export function recordValueTypeOf(
 // Union of the distinct item Types in first-seen order.
 export function listItemTypeOf(valueTypes: Array<common.Type>): common.Type {
 	if (valueTypes.length === 0) {
-		return { type: "Unknown" }
+		return { kind: "Unknown" }
 	}
 
 	let itemTypes = [valueTypes[0]]
@@ -703,18 +703,18 @@ export function lookupTypeOf(
 	access: MemberAccessContext | null = null,
 	scope: enricher.Scope | null = null,
 ): common.Type {
-	if (baseType.type === "Error") {
+	if (baseType.kind === "Error") {
 		return baseType
 	}
 
 	// A distinct Record's members are its Record's. An opaque view shows none.
 	if (refusedOpaqueReach(baseType, positions.member, "read", scope)) {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	baseType = memberView(exposed(baseType))
 
-	if (baseType.type === "Namespace") {
+	if (baseType.kind === "Namespace") {
 		let member = namespaceMemberType(baseType, memberName, positions, scope)
 
 		if (member !== null) {
@@ -726,7 +726,7 @@ export function lookupTypeOf(
 			// A member the parser dropped from a Namespace body is the syntax
 			// error again, so its reads stay silent. That holds file-wide,
 			// since a Namespace's Type carries no span.
-			return { type: "Error" }
+			return { kind: "Error" }
 		} else {
 			reportUnknownMember(
 				memberName,
@@ -738,9 +738,9 @@ export function lookupTypeOf(
 				],
 			)
 
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
-	} else if (baseType.type === "Record") {
+	} else if (baseType.kind === "Record") {
 		if (Object.hasOwn(baseType.members, memberName)) {
 			return baseType.members[memberName]
 		} else {
@@ -752,7 +752,7 @@ export function lookupTypeOf(
 					access,
 				)
 			) {
-				return { type: "Error" }
+				return { kind: "Error" }
 			}
 
 			reportUnknownMember(
@@ -763,9 +763,9 @@ export function lookupTypeOf(
 				access,
 			)
 
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
-	} else if (baseType.type === "Case") {
+	} else if (baseType.kind === "Case") {
 		// A Case's payload members are read as a Record's are.
 		if (Object.hasOwn(baseType.members, memberName)) {
 			return baseType.members[memberName]
@@ -778,7 +778,7 @@ export function lookupTypeOf(
 					access,
 				)
 			) {
-				return { type: "Error" }
+				return { kind: "Error" }
 			}
 
 			reportUnknownMember(
@@ -789,13 +789,13 @@ export function lookupTypeOf(
 				access,
 			)
 
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 	} else {
 		if (
 			reportMethodCalledWithDot(baseType, memberName, positions, access)
 		) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		reportTypeWithoutMembers(baseType, memberName, positions.base, {
@@ -804,7 +804,7 @@ export function lookupTypeOf(
 			lookup: resolveMethodLookupNamespacesForReceiverType,
 		})
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 }
 
@@ -886,8 +886,8 @@ function reportMethodCalledWithDot(
 // Method or of one of its Overloads is defaulted.
 function answersWithoutArguments(method: common.MethodType): boolean {
 	let overloads =
-		method.type === "OverloadedMethod" ||
-		method.type === "OverloadedStaticMethod"
+		method.kind === "OverloadedMethod" ||
+		method.kind === "OverloadedStaticMethod"
 			? method.overloads
 			: [method]
 
@@ -895,8 +895,8 @@ function answersWithoutArguments(method: common.MethodType): boolean {
 		overload.parameterTypes
 			// The receiver is the first Parameter of an instance signature.
 			.slice(
-				method.type === "SimpleMethod" ||
-					method.type === "OverloadedMethod"
+				method.kind === "SimpleMethod" ||
+					method.kind === "OverloadedMethod"
 					? 1
 					: 0,
 			)
@@ -1257,7 +1257,7 @@ function programNamespaceScope(
 
 	return declaringScope === null ||
 		!hasPrelude ||
-		declaringScope.members[name]?.type !== "Namespace" ||
+		declaringScope.members[name]?.kind !== "Namespace" ||
 		declaringScope.preludeNames?.has(name) === true
 		? null
 		: declaringScope
@@ -1286,15 +1286,15 @@ export function findCaseTypesInScope(
 			// A generic Choice's Cases are in the Union inside its Generic
 			// Alias.
 			let members =
-				type.type === "Union"
+				type.kind === "Union"
 					? flattenUnionMembers(type)
-					: type.type === "GenericAlias" &&
-						  type.aliasedType.type === "Union"
+					: type.kind === "GenericAlias" &&
+						  type.aliasedType.kind === "Union"
 						? flattenUnionMembers(type.aliasedType)
 						: [type]
 
 			for (let member of members) {
-				if (member.type !== "Case") {
+				if (member.kind !== "Case") {
 					continue
 				}
 
@@ -1344,7 +1344,7 @@ export function resolveIdentifierType(
 			boundOutsideTheParameterList(name, scope),
 		)
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	let result = resolved?.type ?? null
@@ -1352,7 +1352,7 @@ export function resolveIdentifierType(
 	if (result === null) {
 		// A name whose Declaration the parser dropped is not reported again.
 		if (declarationWasAbandoned(scope, name, node.position)) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		if (resolveWrittenProtocol(node, scope) !== null) {
@@ -1432,7 +1432,7 @@ export function resolveIdentifierType(
 			})
 		}
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	} else {
 		reportProvidedMethodOutOfReach(node, scope)
 
@@ -1504,7 +1504,7 @@ function namespaceReach(
 		}
 
 		if (
-			self.type.type === "Record" &&
+			self.type.kind === "Record" &&
 			Object.hasOwn(self.type.members, name)
 		) {
 			let written = memberSpelling(name, `@.${name}`, context)
@@ -1655,8 +1655,8 @@ function spelledMethodReach(
 export function isStaticMethod(method: common.Type | undefined): boolean {
 	return (
 		method !== undefined &&
-		(method.type === "StaticMethod" ||
-			method.type === "OverloadedStaticMethod")
+		(method.kind === "StaticMethod" ||
+			method.kind === "OverloadedStaticMethod")
 	)
 }
 
@@ -1729,7 +1729,7 @@ export function resolveSelfType(
 			],
 		})
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	let result = binding === null ? null : binding.type
@@ -1745,7 +1745,7 @@ export function resolveSelfType(
 			],
 		})
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	} else {
 		return result
 	}
@@ -1811,13 +1811,13 @@ export function scopeWithGenerics(
 			let constraint = implied.get(name)
 
 			types[name] = {
-				type: "GenericUse",
+				kind: "GenericUse",
 				name,
 				...(constraint === undefined ? {} : { constraint }),
 			}
 		} else {
 			types[name] = {
-				type: "GenericUse",
+				kind: "GenericUse",
 				name,
 				...(bound === "refused"
 					? { refusedBound: true as const }
@@ -1842,7 +1842,7 @@ export function declaredChoiceGenerics(
 ): Array<common.GenericDeclaration> {
 	let declared = choiceDeclarationIn(identity, scope)?.type
 
-	return declared?.type === "GenericAlias" ? declared.generics : []
+	return declared?.kind === "GenericAlias" ? declared.generics : []
 }
 
 // The bounds a Namespace's Type Parameters carry because its target demands
@@ -1883,7 +1883,7 @@ export function resolveDeclaredType(
 	scope: enricher.Scope,
 ): common.Type {
 	if (node === null) {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	return resolveType(node, scope)
@@ -1898,7 +1898,7 @@ export function resolveFunctionSignatureType(
 	let functionScope = scopeWithGenerics(node.generics, scope)
 
 	return {
-		type: "Function",
+		kind: "Function",
 		generics: resolveGenericDeclarations(node.generics, scope),
 		parameterTypes: resolveParameterTypes(node, functionScope),
 		returnType: resolveDeclaredType(node.returnType, functionScope),
@@ -1949,7 +1949,7 @@ export function resolveOverloadedFunctionStatementType(
 	refuseAmbiguousPartialDefaults(entries, overloads)
 
 	return {
-		type: "OverloadedStaticMethod",
+		kind: "OverloadedStaticMethod",
 		overloads,
 		documentation: node.documentation ?? undefined,
 	}
@@ -1974,7 +1974,7 @@ export function resolveProtocolDeclarationStatementType(
 	}
 
 	// `Self` is a GenericUse in the signatures, substituted per conformer.
-	let selfType: common.GenericUse = { type: "GenericUse", name: "Self" }
+	let selfType: common.GenericUse = { kind: "GenericUse", name: "Self" }
 
 	let methods: Record<string, common.MethodType> = {}
 	let identity = protocolIdentity(
@@ -2094,7 +2094,7 @@ export function resolveProtocolDeclarationStatementType(
 	}
 
 	let protocol: common.ProtocolType = {
-		type: "Protocol",
+		kind: "Protocol",
 		name: node.name.content,
 		identity,
 		methods,
@@ -2384,12 +2384,12 @@ function resolveProtocolMethodType(
 ): common.MethodType {
 	if (node.nodeType === "SimpleProtocolMethod") {
 		return {
-			type: "SimpleMethod",
+			kind: "SimpleMethod",
 			...resolveProtocolSignature(node.signature, scope, selfType),
 		}
 	} else if (node.nodeType === "StaticProtocolMethod") {
 		return {
-			type: "StaticMethod",
+			kind: "StaticMethod",
 			...resolveProtocolSignature(node.signature, scope, null),
 		}
 	} else if (node.nodeType === "OverloadedProtocolMethod") {
@@ -2399,7 +2399,7 @@ function resolveProtocolMethodType(
 		)
 
 		return {
-			type: "OverloadedMethod",
+			kind: "OverloadedMethod",
 			overloads: node.signatures.map((signature) =>
 				resolveProtocolSignature(signature, scope, selfType),
 			),
@@ -2412,7 +2412,7 @@ function resolveProtocolMethodType(
 		)
 
 		return {
-			type: "OverloadedStaticMethod",
+			kind: "OverloadedStaticMethod",
 			overloads: node.signatures.map((signature) =>
 				resolveProtocolSignature(signature, scope, null),
 			),
@@ -2585,22 +2585,22 @@ export function conformanceStateFor(
 // Union's where every member is a Case of one Choice. Two Modules' Choices
 // of one name have two identities.
 function choiceIdentityOf(baseType: common.Type): string | null {
-	if (baseType.type === "Case") {
+	if (baseType.kind === "Case") {
 		return baseType.choice
 	}
 
-	if (baseType.type === "Union") {
+	if (baseType.kind === "Union") {
 		let members = flattenUnionMembers(baseType)
 		let first = members[0]
 
-		if (first === undefined || first.type !== "Case") {
+		if (first === undefined || first.kind !== "Case") {
 			return null
 		}
 
 		if (
 			!members.every(
 				(member) =>
-					member.type === "Case" && member.choice === first.choice,
+					member.kind === "Case" && member.choice === first.choice,
 			)
 		) {
 			return null
@@ -2618,14 +2618,14 @@ function choiceIdentityOf(baseType: common.Type): string | null {
 export function choiceTypeArgumentsOf(
 	baseType: common.Type,
 ): Array<common.Type> {
-	if (baseType.type === "Case") {
+	if (baseType.kind === "Case") {
 		return baseType.typeArguments ?? []
 	}
 
-	if (baseType.type === "Union") {
+	if (baseType.kind === "Union") {
 		let first = flattenUnionMembers(baseType)[0]
 
-		if (first !== undefined && first.type === "Case") {
+		if (first !== undefined && first.kind === "Case") {
 			return first.typeArguments ?? []
 		}
 	}
@@ -2649,14 +2649,14 @@ function instantiateChoiceAlias(
 			generic.name,
 			typeArguments[index] ??
 				generic.defaultType ??
-				({ type: "Error" } as const),
+				({ kind: "Error" } as const),
 		)
 	}
 
 	let applied = applyGenericBindings(alias.aliasedType, bindings)
 
 	if (
-		applied.type === "Union" &&
+		applied.kind === "Union" &&
 		applied.name === undefined &&
 		applied.alias === undefined
 	) {
@@ -2666,7 +2666,7 @@ function instantiateChoiceAlias(
 				name: alias.name,
 				typeArguments: alias.generics.map(
 					(generic) =>
-						bindings.get(generic.name) ?? { type: "Error" },
+						bindings.get(generic.name) ?? { kind: "Error" },
 				),
 			},
 		}
@@ -2685,7 +2685,7 @@ export function foreignChoiceTypeOf(
 	let declared =
 		foreign === null ? null : foreignChoiceDeclaration(foreign, scope)
 
-	return declared?.type === "GenericAlias"
+	return declared?.kind === "GenericAlias"
 		? instantiateChoiceAlias(declared, choiceTypeArgumentsOf(caseType))
 		: declared
 }
@@ -2710,13 +2710,13 @@ export function declaredChoiceAliasOf(
 
 	noteConformedName(scope, binding?.name ?? displayChoiceName(identity))
 
-	if (declared === null || declared.type !== "GenericAlias") {
+	if (declared === null || declared.kind !== "GenericAlias") {
 		return null
 	}
 
 	let body = declared.aliasedType
 
-	if (body.type !== "Union") {
+	if (body.kind !== "Union") {
 		return null
 	}
 
@@ -2725,7 +2725,7 @@ export function declaredChoiceAliasOf(
 	if (
 		bodyMembers.length === 0 ||
 		!bodyMembers.every(
-			(member) => member.type === "Case" && member.choice === identity,
+			(member) => member.kind === "Case" && member.choice === identity,
 		)
 	) {
 		return null
@@ -2760,7 +2760,7 @@ export function choiceTypeOf(
 	}
 
 	// A generic Choice's Alias, applied to the receiver's Type Arguments.
-	if (declared.type === "GenericAlias") {
+	if (declared.kind === "GenericAlias") {
 		let alias = declaredChoiceAliasOf(baseType, scope)
 
 		if (alias === null) {
@@ -2770,7 +2770,7 @@ export function choiceTypeOf(
 		return instantiateChoiceAlias(alias, choiceTypeArgumentsOf(baseType))
 	}
 
-	if (declared.type !== "Union") {
+	if (declared.kind !== "Union") {
 		return null
 	}
 
@@ -2779,7 +2779,7 @@ export function choiceTypeOf(
 	if (
 		declaredMembers.length === 0 ||
 		!declaredMembers.every(
-			(member) => member.type === "Case" && member.choice === identity,
+			(member) => member.kind === "Case" && member.choice === identity,
 		)
 	) {
 		return null
@@ -2794,7 +2794,7 @@ export function typeMentionsGenerics(
 	type: common.Type,
 	generics: Set<string>,
 ): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "GenericUse":
 			return generics.has(type.name)
 		case "List":
@@ -2836,7 +2836,7 @@ export function typeMentionsGenerics(
 export function choiceAliasCases(
 	alias: common.GenericAliasType,
 ): Array<common.Type> {
-	return alias.aliasedType.type === "Union"
+	return alias.aliasedType.kind === "Union"
 		? flattenUnionMembers(alias.aliasedType)
 		: []
 }
@@ -2848,7 +2848,7 @@ function mentionedGenerics(alias: common.GenericAliasType): Set<string> {
 	let mentioned = new Set<string>()
 
 	for (let caseType of choiceAliasCases(alias)) {
-		if (caseType.type !== "Case") {
+		if (caseType.kind !== "Case") {
 			continue
 		}
 
@@ -2897,7 +2897,7 @@ export function resolveAliasedType(
 		// a copy. A named one keeps its name, so `type Sure = Number` prints
 		// `Number`.
 		if (
-			(resolvedType.type === "Union" || resolvedType.type === "Record") &&
+			(resolvedType.kind === "Union" || resolvedType.kind === "Record") &&
 			resolvedType.name === undefined &&
 			resolvedType.alias === undefined
 		) {
@@ -2912,7 +2912,7 @@ export function resolveAliasedType(
 	let genericScope = scopeWithGenerics(node.generics, scope)
 
 	return {
-		type: "GenericAlias",
+		kind: "GenericAlias",
 		name: node.name.content,
 		generics: resolveGenericDeclarations(node.generics, scope),
 		aliasedType: resolveType(node.type, genericScope),
@@ -2963,7 +2963,7 @@ function applyGenericAlias(
 		let argument =
 			i < typeArguments.length
 				? typeArguments[i]
-				: (generic.defaultType ?? { type: "Error" as const })
+				: (generic.defaultType ?? { kind: "Error" as const })
 
 		bindings.set(generic.name, argument)
 	}
@@ -2979,7 +2979,7 @@ function applyGenericAlias(
 	// `Optional<Integer>`. Its Type Arguments stay Types, so a later
 	// substitution keeps the spelling current.
 	if (
-		(appliedType.type === "Union" || appliedType.type === "Record") &&
+		(appliedType.kind === "Union" || appliedType.kind === "Record") &&
 		appliedType.name === undefined &&
 		appliedType.alias === undefined
 	) {
@@ -2989,7 +2989,7 @@ function applyGenericAlias(
 				name: aliasType.name,
 				typeArguments: generics.map(
 					(generic) =>
-						bindings.get(generic.name) ?? { type: "Error" },
+						bindings.get(generic.name) ?? { kind: "Error" },
 				),
 			},
 		}
@@ -3000,13 +3000,13 @@ function applyGenericAlias(
 	// predicate is written into. The stamp is a copy, so it goes through
 	// `refinementWithTypeArguments`, which registers a pending copy.
 	if (
-		appliedType.type === "Refinement" &&
+		appliedType.kind === "Refinement" &&
 		appliedType !== aliasType.aliasedType
 	) {
 		return refinementWithTypeArguments(
 			appliedType,
 			generics.map(
-				(generic) => bindings.get(generic.name) ?? { type: "Error" },
+				(generic) => bindings.get(generic.name) ?? { kind: "Error" },
 			),
 		)
 	}
@@ -3025,7 +3025,7 @@ function resolveIdentifierTypeDeclarationType(
 		// Silent where the parser dropped the Declaration. See
 		// `declarationWasAbandoned`.
 		if (declarationWasAbandoned(scope, name, node.position)) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		let protocol = resolveWrittenProtocol(node.type, scope)
@@ -3048,12 +3048,12 @@ function resolveIdentifierTypeDeclarationType(
 			})
 		}
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	// A bare Generic Alias applies its defaults; lacking some, it is missing
 	// Type Arguments.
-	if (result.type === "GenericAlias") {
+	if (result.kind === "GenericAlias") {
 		return applyGenericAlias(result, [], scope, node.position)
 	}
 
@@ -3064,7 +3064,7 @@ function resolveIdentifierTypeDeclarationType(
 	// container holding Errors. A Matcher still tests the bare kind
 	// (`resolveMatcherType`).
 	if (recovered !== null) {
-		let count = result.type === "GenericDictionary" ? 2 : 1
+		let count = result.kind === "GenericDictionary" ? 2 : 1
 
 		reportError(
 			`Type '${name}' was given the wrong number of Type Arguments`,
@@ -3102,7 +3102,7 @@ function resolveRecordTypeDeclarationType(
 	scope: enricher.Scope,
 ): common.RecordType {
 	return {
-		type: "Record",
+		kind: "Record",
 		members: Object.fromEntries(
 			Object.entries(node.members).map(([key, value]) => {
 				return [key, resolveType(value.type, scope)]
@@ -3139,7 +3139,7 @@ export function resolveGenericTypeDeclarationType(
 				)
 			}
 
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		baseType = result
@@ -3159,12 +3159,12 @@ export function applyTypeArguments(
 	scope: enricher.Scope,
 	position: common.Position,
 ): common.Type {
-	if (baseType.type === "Error") {
+	if (baseType.kind === "Error") {
 		return baseType
 	}
 
 	// An applied List becomes a plain List Type, as an inferred one is.
-	if (baseType.type === "GenericList") {
+	if (baseType.kind === "GenericList") {
 		if (typeArguments.length !== 1) {
 			reportError("List takes exactly 1 Type Argument", position, {
 				code: "wrong-type-argument-count",
@@ -3178,24 +3178,24 @@ export function applyTypeArguments(
 			})
 
 			return {
-				type: "List",
+				kind: "List",
 				itemType:
 					typeArguments.length > 0
 						? resolveType(typeArguments[0], scope)
-						: { type: "Error" },
+						: { kind: "Error" },
 			}
 		}
 
 		return {
-			type: "List",
+			kind: "List",
 			itemType: resolveType(typeArguments[0], scope),
 		}
 	}
 
 	// The asynchronous containers fill the Unknown slot their name resolves
 	// to.
-	if (baseType.type === "Future" || baseType.type === "Started") {
-		let name = baseType.type
+	if (baseType.kind === "Future" || baseType.kind === "Started") {
+		let name = baseType.kind
 
 		if (typeArguments.length !== 1) {
 			reportError(`${name} takes exactly 1 Type Argument`, position, {
@@ -3213,16 +3213,16 @@ export function applyTypeArguments(
 		let valueType =
 			typeArguments.length === 1
 				? resolveType(typeArguments[0], scope)
-				: { type: "Error" as const }
+				: { kind: "Error" as const }
 
 		return name === "Future"
-			? { type: "Future", valueType }
-			: { type: "Started", valueType }
+			? { kind: "Future", valueType }
+			: { kind: "Started", valueType }
 	}
 
 	// The same for a Dictionary. A wrong count is reported, and each slot
 	// recovers apart: `Dictionary<String>` keeps its key and an Error value.
-	if (baseType.type === "GenericDictionary") {
+	if (baseType.kind === "GenericDictionary") {
 		if (typeArguments.length !== 2) {
 			reportError("Dictionary takes exactly 2 Type Arguments", position, {
 				code: "wrong-type-argument-count",
@@ -3236,26 +3236,26 @@ export function applyTypeArguments(
 			})
 
 			return {
-				type: "Dictionary",
+				kind: "Dictionary",
 				keyType:
 					typeArguments.length > 0
 						? resolveType(typeArguments[0], scope)
-						: { type: "Error" },
+						: { kind: "Error" },
 				valueType:
 					typeArguments.length > 1
 						? resolveType(typeArguments[1], scope)
-						: { type: "Error" },
+						: { kind: "Error" },
 			}
 		}
 
 		return {
-			type: "Dictionary",
+			kind: "Dictionary",
 			keyType: resolveType(typeArguments[0], scope),
 			valueType: resolveType(typeArguments[1], scope),
 		}
 	}
 
-	if (baseType.type === "GenericAlias") {
+	if (baseType.kind === "GenericAlias") {
 		return applyGenericAlias(
 			baseType,
 			typeArguments.map((argument) => resolveType(argument, scope)),
@@ -3273,7 +3273,7 @@ export function applyTypeArguments(
 		],
 	})
 
-	return { type: "Error" }
+	return { kind: "Error" }
 }
 
 /***********/
@@ -3643,7 +3643,7 @@ export function conformanceNamespaceFor(
 	}
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: conformanceParameterName(baseType.name),
 		targetType: baseType,
 		generics: [],
@@ -3676,7 +3676,7 @@ export function namespaceNamedByType(
 	}
 
 	let namespace =
-		declared.type === "GenericUse"
+		declared.kind === "GenericUse"
 			? conformanceNamespaceFor(declared, scope)
 			: derivedEnumerableNamespaceForNamedChoice(declared, scope)
 
@@ -3746,14 +3746,14 @@ export function resolveMethodLookupNamespacesForReceiverType(
 	}
 
 	// An Error receiver matches no Namespace, so it raises nothing further.
-	if (baseType.type === "Error") {
+	if (baseType.kind === "Error") {
 		return matchingNamespaces
 	}
 
 	// A bounded Type Parameter resolves only through its Protocol, emitted
 	// as `Item__conformance.method(item, …)`. A Namespace a specifier names is
 	// no such Protocol.
-	if (baseType.type === "GenericUse" && baseType.constraint !== undefined) {
+	if (baseType.kind === "GenericUse" && baseType.constraint !== undefined) {
 		let conformance = conformanceNamespaceFor(baseType, scope)
 
 		if (conformance !== null && (named === null || named.size === 0)) {
@@ -3765,7 +3765,7 @@ export function resolveMethodLookupNamespacesForReceiverType(
 
 	// An unbounded Type Parameter has no Methods, even where a Namespace's
 	// target Union has a bindable member that would bind it.
-	if (baseType.type === "GenericUse") {
+	if (baseType.kind === "GenericUse") {
 		return matchingNamespaces
 	}
 
@@ -3899,7 +3899,7 @@ function resolveParameterTypes(
 		// Argument stays required and `hasDefault` stays unset.
 		let isPartial =
 			defaultMembers !== null &&
-			type.type === "Record" &&
+			type.kind === "Record" &&
 			defaultMembers.length < Object.keys(type.members).length
 
 		return {
@@ -4094,7 +4094,7 @@ function methodSignatureEntry(
 // bodied and native entries in written order, which picks each
 // `__overload$N` name.
 type NormalizedMethod = {
-	kind: common.MethodType["type"]
+	kind: common.MethodType["kind"]
 	// Exactly one entry for the two non-overloaded forms.
 	entries: Array<MethodSignatureEntry>
 	// The `overload` block's own documentation, which the entries'
@@ -4217,7 +4217,7 @@ export function resolveMethodType(
 			}
 		}
 
-		selfType = { type: "Error" }
+		selfType = { kind: "Error" }
 	}
 
 	// The receiver Parameter, null for a static Method.
@@ -4263,11 +4263,11 @@ export function resolveMethodType(
 	}
 
 	if (normalized.kind === "SimpleMethod") {
-		return { type: "SimpleMethod", ...resolveEntry(normalized.entries[0]!) }
+		return { kind: "SimpleMethod", ...resolveEntry(normalized.entries[0]!) }
 	}
 
 	if (normalized.kind === "StaticMethod") {
-		return { type: "StaticMethod", ...resolveEntry(normalized.entries[0]!) }
+		return { kind: "StaticMethod", ...resolveEntry(normalized.entries[0]!) }
 	}
 
 	reportDocumentationParameters(
@@ -4280,7 +4280,7 @@ export function resolveMethodType(
 	refuseAmbiguousPartialDefaults(normalized.entries, overloads)
 
 	return {
-		type: normalized.kind,
+		kind: normalized.kind,
 		overloads,
 		documentation: normalized.documentation ?? undefined,
 	}

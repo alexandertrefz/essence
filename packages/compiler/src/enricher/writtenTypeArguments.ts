@@ -21,7 +21,7 @@ export function withWrittenTypeArguments(
 
 	let typeArguments = written.map((argument) => resolveType(argument, scope))
 
-	switch (calleeType.type) {
+	switch (calleeType.kind) {
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod": {

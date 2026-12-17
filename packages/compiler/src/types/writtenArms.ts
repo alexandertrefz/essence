@@ -6,9 +6,9 @@ export function writtenRecords(
 	written: Array<common.Type | common.GenericUse>,
 ): Array<common.RecordType> {
 	return written.flatMap((arm) =>
-		arm.type === "Union"
+		arm.kind === "Union"
 			? writtenRecords(arm.types)
-			: arm.type === "Record"
+			: arm.kind === "Record"
 				? [arm]
 				: [],
 	)
@@ -20,8 +20,8 @@ export function carryingArms<Kept extends common.Type | common.GenericUse>(
 	keeper: Kept,
 	taken: common.Type | common.GenericUse,
 ): Kept {
-	return (keeper.type === "Record" && keeper.writtenArms !== undefined) ||
-		(taken.type === "Record" && taken.writtenArms !== undefined)
+	return (keeper.kind === "Record" && keeper.writtenArms !== undefined) ||
+		(taken.kind === "Record" && taken.writtenArms !== undefined)
 		? withArmsOf(keeper, taken)
 		: keeper
 }
@@ -31,7 +31,7 @@ export function withArmsOf<Kept extends common.Type | common.GenericUse>(
 	keeper: Kept,
 	taken: common.Type | common.GenericUse,
 ): Kept {
-	if (keeper.type !== "Record" || taken.type !== "Record") {
+	if (keeper.kind !== "Record" || taken.kind !== "Record") {
 		return keeper
 	}
 

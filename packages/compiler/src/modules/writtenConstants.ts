@@ -57,7 +57,7 @@ export function readWrittenConstantTypes(
 			continue
 		}
 
-		into.set(node.name.content, type ?? { type: "Error" })
+		into.set(node.name.content, type ?? { kind: "Error" })
 		read = true
 	}
 

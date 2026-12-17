@@ -44,7 +44,7 @@ import { structuralIn } from "./structuralSources"
 // The runtime `typeKeySymbol` tag a concrete Type's values carry, or null
 // where there is no single tag, as for a Union.
 function runtimeTagOf(type: common.Type): string | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 			return "Boolean"
 		case "String":
@@ -111,7 +111,7 @@ function describeMember(
 
 	// A back edge to the Choice itself, as in `next: Chain<Item>`.
 	if (
-		type.type === "Recursive" &&
+		type.kind === "Recursive" &&
 		type.definition.identity === description.own
 	) {
 		return { k: "self" }
@@ -128,7 +128,7 @@ function describeMember(
 		return slot === null ? { k: "eq" } : { k: "w", i: slot }
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "GenericUse":
 			return {
 				k: "w",
@@ -198,7 +198,7 @@ function reachesRecursion(
 	}
 
 	return typeWalkFinds(type, (record) => {
-		if (record.type !== "Recursive") {
+		if (record.kind !== "Recursive") {
 			return false
 		}
 
@@ -316,7 +316,7 @@ function describeUnion(
 	let witnessTypes = arms.flatMap((arm) =>
 		arm.applied === null
 			? []
-			: arm.applied.type === "Union"
+			: arm.applied.kind === "Union"
 				? flattenUnionMembers(arm.applied)
 				: [arm.applied],
 	)
@@ -462,10 +462,10 @@ function orderClaims<Claim extends { tag: string | null; shape?: common.Type }>(
 // its payload, since its instantiations share one tag, and a member still a
 // Type Parameter matches anything.
 function runtimeShapeOf(type: common.Type): common.Type {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Record":
 			return {
-				type: "Record",
+				kind: "Record",
 				members: Object.fromEntries(
 					Object.entries(type.members).map(([name, memberType]) => [
 						name,
@@ -474,16 +474,16 @@ function runtimeShapeOf(type: common.Type): common.Type {
 				),
 			}
 		case "List":
-			return { type: "List", itemType: runtimeShapeOf(type.itemType) }
+			return { kind: "List", itemType: runtimeShapeOf(type.itemType) }
 		case "Dictionary":
 			return {
-				type: "Dictionary",
+				kind: "Dictionary",
 				keyType: runtimeShapeOf(type.keyType),
 				valueType: runtimeShapeOf(type.valueType),
 			}
 		case "Case":
 			return {
-				type: "Case",
+				kind: "Case",
 				choice: type.choice,
 				name: type.name,
 				members: Object.fromEntries(
@@ -494,7 +494,7 @@ function runtimeShapeOf(type: common.Type): common.Type {
 				),
 			}
 		case "Union":
-			return { type: "Union", types: type.types.map(runtimeShapeOf) }
+			return { kind: "Union", types: type.types.map(runtimeShapeOf) }
 		// The predicate never reaches run time.
 		case "Refinement":
 			return runtimeShapeOf(type.base)
@@ -665,7 +665,7 @@ function choiceCasesOf(
 		return []
 	}
 
-	return choiceType.type === "Union"
+	return choiceType.kind === "Union"
 		? flattenUnionMembers(choiceType)
 		: [choiceType]
 }
@@ -696,7 +696,7 @@ function descriptorForCases(
 	let descriptor: common.DerivedEquatableDescriptor = {}
 
 	for (let caseType of cases) {
-		if (caseType.type !== "Case") {
+		if (caseType.kind !== "Case") {
 			continue
 		}
 
@@ -764,7 +764,7 @@ export function derivedEquatableNamespaceForChoice(
 	if (isGeneric && declaredAlias !== null) {
 		for (let name of constrainedGenericOrder(declaredAlias)) {
 			borrowed.set(name, {
-				type: "GenericUse",
+				kind: "GenericUse",
 				name: borrowedGenericName(name),
 			})
 		}
@@ -815,7 +815,7 @@ export function derivedEquatableNamespaceForChoice(
 		description: string,
 		returns: string,
 	): common.SimpleMethodType => ({
-		type: "SimpleMethod",
+		kind: "SimpleMethod",
 		generics: boundGenerics.map((generic) => ({ ...generic })),
 		parameterTypes: [
 			{ name: null, type: parameterType },
@@ -825,7 +825,7 @@ export function derivedEquatableNamespaceForChoice(
 				documentation: "the Choice to compare with",
 			},
 		],
-		returnType: { type: "Boolean" },
+		returnType: { kind: "Boolean" },
 		documentation: {
 			description,
 			parameters: [{ name: "other", text: "the Choice to compare with" }],
@@ -836,7 +836,7 @@ export function derivedEquatableNamespaceForChoice(
 	})
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: derivedEquatableNamespaceName,
 		targetType: choiceType,
 		generics: [],
@@ -860,7 +860,7 @@ export function derivedEquatableNamespaceForChoice(
 
 export function choiceCasesArePayloadFree(choiceType: common.Type): boolean {
 	let cases =
-		choiceType.type === "Union"
+		choiceType.kind === "Union"
 			? flattenUnionMembers(choiceType)
 			: [choiceType]
 
@@ -868,7 +868,7 @@ export function choiceCasesArePayloadFree(choiceType: common.Type): boolean {
 		cases.length > 0 &&
 		cases.every(
 			(caseType) =>
-				caseType.type === "Case" &&
+				caseType.kind === "Case" &&
 				Object.keys(caseType.members).length === 0,
 		)
 	)
@@ -885,10 +885,10 @@ export function derivedPrintableNamespaceForChoice(
 	}
 
 	let toString: common.SimpleMethodType = {
-		type: "SimpleMethod",
+		kind: "SimpleMethod",
 		generics: [],
 		parameterTypes: [{ name: null, type: choiceType }],
-		returnType: { type: "String" },
+		returnType: { kind: "String" },
 		documentation: {
 			description: "Answers the Case's name as a String.",
 			parameters: [],
@@ -899,7 +899,7 @@ export function derivedPrintableNamespaceForChoice(
 	}
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: derivedPrintableNamespaceName,
 		targetType: choiceType,
 		generics: [],
@@ -918,12 +918,12 @@ export function derivedCaseTags(choiceType: common.Type): Array<string> | null {
 	}
 
 	let cases =
-		choiceType.type === "Union"
+		choiceType.kind === "Union"
 			? flattenUnionMembers(choiceType)
 			: [choiceType]
 
 	return cases.map((caseType) =>
-		caseType.type === "Case" ? `${caseType.choice}#${caseType.name}` : "",
+		caseType.kind === "Case" ? `${caseType.choice}#${caseType.name}` : "",
 	)
 }
 
@@ -942,7 +942,7 @@ export function derivedEnumerableNamespaceForChoice(
 	}
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: derivedEnumerableNamespaceName,
 		targetType: choiceType,
 		generics: [],

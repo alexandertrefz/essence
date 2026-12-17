@@ -55,7 +55,7 @@ function heldCapability(
 		return null
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Refinement":
 			return first([type.base], inside)
 		case "List":
@@ -77,7 +77,7 @@ function heldCapability(
 // The capability `type` is, by name. A standard library Type's identity is its
 // bare name, which no Module's own Type can carry.
 function ownCapability(type: common.Type | common.GenericUse): string | null {
-	if (type.type === "GenericUse") {
+	if (type.kind === "GenericUse") {
 		return null
 	}
 
@@ -92,7 +92,7 @@ function ownCapability(type: common.Type | common.GenericUse): string | null {
 function capabilityIn(type: common.Type | common.GenericUse): string | null {
 	let own = ownCapability(type)
 
-	if (own !== null || type.type !== "Union") {
+	if (own !== null || type.kind !== "Union") {
 		return own
 	}
 
@@ -238,7 +238,7 @@ export function refuseStoredCasePayload(
 	if (choiceCase.type !== null) {
 		refuseStoredCapabilityType(
 			choiceCase.type,
-			{ type: "Record", members },
+			{ kind: "Record", members },
 			scope,
 			"Case",
 		)

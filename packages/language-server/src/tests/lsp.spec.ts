@@ -2328,7 +2328,7 @@ describe("LSP in a standard library source", () => {
 	// twice.
 	it("should not list the document's own Namespace twice", () => {
 		expect(
-			matchingNamespaces(source, { type: "Boolean" }, null, {
+			matchingNamespaces(source, { kind: "Boolean" }, null, {
 				filePath: stdlibPath,
 			})
 				.map((namespace) => namespace.name)

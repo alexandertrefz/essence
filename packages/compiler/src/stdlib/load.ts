@@ -338,8 +338,8 @@ function stripMethodDocumentationPositions(
 		stripPosition(method.documentation)
 
 		if (
-			method.type === "OverloadedMethod" ||
-			method.type === "OverloadedStaticMethod"
+			method.kind === "OverloadedMethod" ||
+			method.kind === "OverloadedStaticMethod"
 		) {
 			for (let overload of method.overloads) {
 				stripPosition(overload.documentation)
@@ -361,11 +361,11 @@ function stripDeclaredDocumentationPositions(
 			continue
 		}
 
-		if (member.type === "Namespace") {
+		if (member.kind === "Namespace") {
 			stripMethodDocumentationPositions(member.methods)
-		} else if (member.type === "Function") {
+		} else if (member.kind === "Function") {
 			stripPosition(member.documentation)
-		} else if (member.type === "OverloadedStaticMethod") {
+		} else if (member.kind === "OverloadedStaticMethod") {
 			// An overloaded free Function documents the set and each entry.
 			stripPosition(member.documentation)
 
@@ -599,7 +599,7 @@ export function loadStdlibFrom(
 	let orderedMembers = inBuiltinOrder(unionScope.members, builtinMemberOrder)
 
 	let namespaces = Object.values(orderedMembers).filter(
-		(member): member is common.NamespaceType => member.type === "Namespace",
+		(member): member is common.NamespaceType => member.kind === "Namespace",
 	)
 
 	// Every file's surface, which the library's own tools read: the native
@@ -653,7 +653,7 @@ export function loadStdlibFrom(
 			inBuiltinOrder(everyMember, builtinMemberOrder),
 		).filter(
 			(member): member is common.NamespaceType =>
-				member.type === "Namespace",
+				member.kind === "Namespace",
 		),
 		libraryProtocols: inBuiltinOrder(everyProtocol, builtinProtocolOrder),
 		conformances: unnamedConformances(ordered, namespaces),

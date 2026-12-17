@@ -63,11 +63,11 @@ function hiddenOwnerOf(
 		return null
 	}
 
-	let arms = type.type === "Union" ? flattenUnionMembers(type) : [type]
+	let arms = type.kind === "Union" ? flattenUnionMembers(type) : [type]
 
 	for (let arm of arms) {
 		let foreign =
-			arm.type === "Case" ? opaqueForeignChoice(arm, scope) : null
+			arm.kind === "Case" ? opaqueForeignChoice(arm, scope) : null
 
 		if (foreign !== null) {
 			return {
@@ -89,7 +89,7 @@ export function distinctCombination(
 	combine: (record: common.RecordType) => common.Type,
 ): common.Type | null {
 	if (refusedOpaqueReach(lhsType, lhsPosition, "update", null)) {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	let updated = distinctRecordOf(lhsType)
@@ -98,5 +98,5 @@ export function distinctCombination(
 		return null
 	}
 
-	return combine(updated).type === "Error" ? { type: "Error" } : lhsType
+	return combine(updated).kind === "Error" ? { kind: "Error" } : lhsType
 }

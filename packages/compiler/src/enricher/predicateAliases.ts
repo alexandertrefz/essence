@@ -105,7 +105,7 @@ function throughWitness(
 	let method = namespaceType?.methods[leaf.methodName]
 
 	if (
-		method?.type !== "SimpleMethod" ||
+		method?.kind !== "SimpleMethod" ||
 		method.predicateAlias === undefined
 	) {
 		return null
@@ -135,9 +135,9 @@ export function casesProvenBy(
 		leaf.methodName
 	]
 	let entries =
-		method?.type === "SimpleMethod"
+		method?.kind === "SimpleMethod"
 			? [method]
-			: method?.type === "OverloadedMethod"
+			: method?.kind === "OverloadedMethod"
 				? method.overloads
 				: []
 	// A Case test takes nothing but `@`. A derived `is` against a bare Case
@@ -185,7 +185,7 @@ function namespaceNamedInScope(
 	let declaring = findDeclaringScope(name, scope)
 	let member = declaring?.members[name]
 
-	return member?.type === "Namespace" ? member : null
+	return member?.kind === "Namespace" ? member : null
 }
 
 // The leaf an alias stands for at this call: the template with the caller's
@@ -290,11 +290,11 @@ function resolvedEntryOf(
 		return undefined
 	}
 
-	if (method.type === "SimpleMethod") {
+	if (method.kind === "SimpleMethod") {
 		return method
 	}
 
-	if (method.type !== "OverloadedMethod") {
+	if (method.kind !== "OverloadedMethod") {
 		return undefined
 	}
 
@@ -443,7 +443,7 @@ export function deriveProvidedPredicateAliases(
 	scope: enricher.Scope,
 ): boolean {
 	let selfType: common.GenericUse = {
-		type: "GenericUse",
+		kind: "GenericUse",
 		name: "Self",
 		constraint: protocolType.identity,
 	}
@@ -453,7 +453,7 @@ export function deriveProvidedPredicateAliases(
 		canonicalTarget: (methodName) => {
 			let target = protocolType.methods[methodName]
 
-			return target?.type === "SimpleMethod" ? target : null
+			return target?.kind === "SimpleMethod" ? target : null
 		},
 	}
 	let bodyScope: enricher.Scope | null = null
@@ -466,8 +466,8 @@ export function deriveProvidedPredicateAliases(
 
 		if (
 			body === null ||
-			entry?.type !== "SimpleMethod" ||
-			entry.returnType.type !== "Boolean" ||
+			entry?.kind !== "SimpleMethod" ||
+			entry.returnType.kind !== "Boolean" ||
 			providedMethodProtocol(protocolType, methodName) !==
 				protocolType.identity
 		) {
@@ -540,13 +540,13 @@ function booleanEntryOf(
 	let entry =
 		method === undefined
 			? undefined
-			: method.type === "SimpleMethod"
+			: method.kind === "SimpleMethod"
 				? method
-				: method.type === "OverloadedMethod"
+				: method.kind === "OverloadedMethod"
 					? method.overloads[index]
 					: undefined
 
-	return entry !== undefined && entry.returnType.type === "Boolean"
+	return entry !== undefined && entry.returnType.kind === "Boolean"
 		? entry
 		: null
 }
@@ -658,7 +658,7 @@ function aliasCandidateOf(
 	if (
 		call === null ||
 		call.nodeType !== "MethodInvocation" ||
-		call.type.type !== "Boolean"
+		call.type.kind !== "Boolean"
 	) {
 		return NO_ALIAS
 	}
@@ -718,7 +718,7 @@ function peeledNegationOf(
 
 	let negate = namespaceNamedInScope("Boolean", scope)?.methods["negate"]
 
-	return negate?.type === "SimpleMethod" && resolvedEntryOf(result) === negate
+	return negate?.kind === "SimpleMethod" && resolvedEntryOf(result) === negate
 		? result.base
 		: null
 }
@@ -738,7 +738,7 @@ function aliasBodyScope(
 	// binding the items off `@` gets the bounded Parameter.
 	for (let generic of entry.generics) {
 		let use: common.GenericUse = {
-			type: "GenericUse",
+			kind: "GenericUse",
 			name: generic.name,
 			...(generic.constraint == null
 				? {}
@@ -787,7 +787,7 @@ function aliasBodyType(
 	bindings: GenericBindings,
 ): common.Type {
 	if (type === undefined) {
-		return { type: "Unknown" }
+		return { kind: "Unknown" }
 	}
 
 	return bindings.size === 0 ? type : applyGenericBindings(type, bindings)

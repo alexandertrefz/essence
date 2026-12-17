@@ -36,7 +36,7 @@ export function interpolationAnswer(
 		return waiting
 	}
 
-	if (erased.type === "GenericUse") {
+	if (erased.kind === "GenericUse") {
 		// The bound it already carries goes with the question, since a second
 		// bound is the one-bound rule.
 		let bound = typeParameterBoundReport(
@@ -68,7 +68,7 @@ export function reportRedundantInterpolatedToString(
 		expression.nodeType !== "MethodInvocation" ||
 		expression.member.name !== "toString" ||
 		expression.arguments.length > 0 ||
-		expression.type.type !== "String"
+		expression.type.kind !== "String"
 	) {
 		return
 	}

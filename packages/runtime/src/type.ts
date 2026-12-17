@@ -568,7 +568,7 @@ function partFits(
 	recursions: Recursions,
 	pending: Array<unknown>,
 ): boolean {
-	if (holdsNoParts.has(type.type)) {
+	if (holdsNoParts.has(type.kind)) {
 		return value !== undefined && kindFits(value, type)
 	}
 
@@ -613,7 +613,7 @@ function fitsAt(
 		return false
 	}
 
-	if (type.type === "Recursion") {
+	if (type.kind === "Recursion") {
 		pending.push(
 			value,
 			type.body,
@@ -621,11 +621,11 @@ function fitsAt(
 		)
 
 		return true
-	} else if (type.type === "BackEdge") {
+	} else if (type.kind === "BackEdge") {
 		pending.push(value, bodyOf(type, recursions), recursions)
 
 		return true
-	} else if (type.type === "Record") {
+	} else if (type.kind === "Record") {
 		if (!recordHeadFits(value, type)) {
 			return false
 		}
@@ -650,14 +650,14 @@ function fitsAt(
 		}
 
 		return true
-	} else if (type.type === "List" || type.type === "GenericList") {
+	} else if (type.kind === "List" || type.kind === "GenericList") {
 		if (value[typeKeySymbol] !== "List") {
 			return false
 		}
 
 		// Every item has to fit, so the empty List fits any List Matcher. See
 		// "Runtime type tests" in DEVELOPMENT.md.
-		if (type.type === "List" && type.itemType.type !== "Unknown") {
+		if (type.kind === "List" && type.itemType.kind !== "Unknown") {
 			let list = value as ListType<AnyType>
 
 			// The one write a type test makes, and it writes back what the box
@@ -697,15 +697,15 @@ function fitsAt(
 
 		return true
 	} else if (
-		type.type === "Dictionary" ||
-		type.type === "GenericDictionary"
+		type.kind === "Dictionary" ||
+		type.kind === "GenericDictionary"
 	) {
 		if (value[typeKeySymbol] !== "Dictionary") {
 			return false
 		}
 
 		// Each slot is checked only where the Matcher names a Type for it.
-		if (type.type !== "Dictionary") {
+		if (type.kind !== "Dictionary") {
 			return true
 		}
 
@@ -713,11 +713,11 @@ function fitsAt(
 		let valueType = type.valueType
 
 		everyLiveEntry(value as AnyDictionary, (key, held) => {
-			if (keyType.type !== "Unknown") {
+			if (keyType.kind !== "Unknown") {
 				pending.push(key, keyType, recursions)
 			}
 
-			if (valueType.type !== "Unknown") {
+			if (valueType.kind !== "Unknown") {
 				pending.push(held, valueType, recursions)
 			}
 
@@ -725,7 +725,7 @@ function fitsAt(
 		})
 
 		return true
-	} else if (type.type === "Case") {
+	} else if (type.kind === "Case") {
 		// Nominal first: a plain Record with the same members is not this Case.
 		if (value[typeKeySymbol] !== `${type.choice}#${type.name}`) {
 			return false
@@ -747,7 +747,7 @@ function fitsAt(
 		}
 
 		return true
-	} else if (type.type === "Union") {
+	} else if (type.kind === "Union") {
 		return unionFits(value, type, recursions, pending)
 	}
 
@@ -790,7 +790,7 @@ function mayFit(
 	type: TypeDescriptor,
 	recursions: Recursions,
 ): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Recursion":
 			return mayFit(value, type.body, recursions)
 		case "BackEdge":
@@ -845,7 +845,7 @@ function recordHeadFits(value: AnyType, type: common.RecordType): boolean {
 
 // The Types that hold no parts, answered by the value's kind alone.
 function kindFits(value: AnyType, type: TypeDescriptor): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Randomness":
 		case "Boolean":
 		case "String":
@@ -853,12 +853,12 @@ function kindFits(value: AnyType, type: TypeDescriptor): boolean {
 		case "Rational":
 		case "Algebraic":
 		case "Transcendental":
-			return value[typeKeySymbol] === type.type
+			return value[typeKeySymbol] === type.kind
 		// The kind alone: what a Future answers does not exist until it runs.
 		// Widened to a String, since neither kind is in `AnyType`.
 		case "Future":
 		case "Started":
-			return String(value[typeKeySymbol]) === type.type
+			return String(value[typeKeySymbol]) === type.kind
 		// A Function carries no Type key and its Signature is erased, so
 		// callability is the whole test.
 		case "Function":
@@ -874,7 +874,7 @@ function kindFits(value: AnyType, type: TypeDescriptor): boolean {
 		default:
 			// A descriptor the runtime does not know is a Compiler bug.
 			throw new Error(
-				`Type '${type.type}' can not be checked at runtime. This is a bug in the Compiler.`,
+				`Type '${type.kind}' can not be checked at runtime. This is a bug in the Compiler.`,
 			)
 	}
 }

@@ -38,7 +38,7 @@ export function distinctConstructorOf(
 
 	let value = valueNamed(callee.content, scope)
 
-	if (value !== null && value.type !== "Namespace") {
+	if (value !== null && value.kind !== "Namespace") {
 		return null
 	}
 
@@ -48,8 +48,8 @@ export function distinctConstructorOf(
 		return null
 	}
 
-	let generics = named.type === "GenericAlias" ? named.generics : []
-	let built = named.type === "GenericAlias" ? named.aliasedType : named
+	let generics = named.kind === "GenericAlias" ? named.generics : []
+	let built = named.kind === "GenericAlias" ? named.aliasedType : named
 
 	if (!isDistinct(built)) {
 		return null
@@ -92,10 +92,10 @@ function constructorType(
 	refused: boolean,
 ): common.FunctionType {
 	return {
-		type: "Function",
+		kind: "Function",
 		parameterTypes: [
 			{
-				type: refused ? { type: "Unknown" } : takenBy(built),
+				type: refused ? { kind: "Unknown" } : takenBy(built),
 				name: null,
 			},
 		],
@@ -112,7 +112,7 @@ function takenBy(built: DistinctType): common.Type {
 
 	if (
 		taken === built.base ||
-		taken.type !== "Refinement" ||
+		taken.kind !== "Refinement" ||
 		taken.conjuncts === null
 	) {
 		return taken
@@ -187,7 +187,7 @@ export function refuseForeignSelfArguments(
 		let type = types[index]!
 
 		if (
-			parameter.type.type !== "GenericUse" ||
+			parameter.type.kind !== "GenericUse" ||
 			parameter.type.name !== "Self" ||
 			typeContainsError(type) ||
 			matchesType(receiver, type)
@@ -243,12 +243,12 @@ function selfRequirementOf(
 		let method = knownProtocol(identity, scope)?.methods[methodName]
 
 		if (
-			method?.type === "SimpleMethod" &&
+			method?.kind === "SimpleMethod" &&
 			method.parameterTypes
 				.slice(1)
 				.some(
 					(parameter) =>
-						parameter.type.type === "GenericUse" &&
+						parameter.type.kind === "GenericUse" &&
 						parameter.type.name === "Self",
 				)
 		) {

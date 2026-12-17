@@ -75,7 +75,7 @@ export function applyGenericBindings(
 	type: common.Type,
 	bindings: GenericBindings,
 ): common.Type {
-	switch (type.type) {
+	switch (type.kind) {
 		case "GenericUse":
 			return bindings.get(type.name) ?? type
 		// A back edge keeps its definition, and its Type Arguments substitute.
@@ -96,7 +96,7 @@ export function applyGenericBindings(
 
 			return itemType === type.itemType
 				? type
-				: { type: "List", itemType }
+				: { kind: "List", itemType }
 		}
 		// A Future's slot, so a `namespace Future<Value>` resolves its Methods as
 		// any container does.
@@ -105,14 +105,14 @@ export function applyGenericBindings(
 
 			return valueType === type.valueType
 				? type
-				: { type: "Future", valueType }
+				: { kind: "Future", valueType }
 		}
 		case "Started": {
 			let valueType = applyGenericBindings(type.valueType, bindings)
 
 			return valueType === type.valueType
 				? type
-				: { type: "Started", valueType }
+				: { kind: "Started", valueType }
 		}
 		// Both slots, and an unchanged Dictionary comes back as itself.
 		case "Dictionary": {
@@ -121,7 +121,7 @@ export function applyGenericBindings(
 
 			return keyType === type.keyType && valueType === type.valueType
 				? type
-				: { type: "Dictionary", keyType, valueType }
+				: { kind: "Dictionary", keyType, valueType }
 		}
 		// Only the base can hold a Generic. The conjuncts travel by reference, and the
 		// applied spelling is substituted with the base.
@@ -175,7 +175,7 @@ export function applyGenericBindings(
 			// A `name` may spell the Type Parameters being replaced, so it is dropped. An
 			// unchanged named Union returns as itself. An `alias` substitutes along, so
 			// `Optional<ItemType>` becomes `Optional<Integer>`.
-			let substituted: common.UnionType = { type: "Union", types }
+			let substituted: common.UnionType = { kind: "Union", types }
 
 			if (type.alias !== undefined && aliasArguments !== undefined) {
 				substituted.alias = {
@@ -211,7 +211,7 @@ export function applyGenericBindings(
 			// The display fields follow the Union rule: `name` is dropped, `alias`
 			// substitutes, and an unchanged named Record returns as itself.
 			let substituted: common.RecordType = {
-				type: "Record",
+				kind: "Record",
 				members: Object.fromEntries(entries),
 			}
 
@@ -274,14 +274,14 @@ export function applyGenericBindings(
 				// The applied spelling, in declaration order. An unbound Generic stays a
 				// `GenericUse`, so a later substitution can still bind it.
 				return {
-					type: "Case",
+					kind: "Case",
 					choice: type.choice,
 					name: type.name,
 					members,
 					typeArguments: type.choiceGenerics!.map(
 						(generic) =>
 							bindings.get(generic.name) ?? {
-								type: "GenericUse",
+								kind: "GenericUse",
 								name: generic.name,
 							},
 					),
@@ -351,8 +351,8 @@ function matchGenericUse(
 			// A Generic bound to this same-named opaque Generic is consistent. Checking
 			// the binding instead would match it against itself without end.
 			if (
-				binding.type === "GenericUse" &&
-				otherType.type === "GenericUse" &&
+				binding.kind === "GenericUse" &&
+				otherType.kind === "GenericUse" &&
 				binding.name === otherType.name
 			) {
 				return true
@@ -420,7 +420,7 @@ function orderUnionMembersForMatching(
 
 	for (let type of types) {
 		if (
-			type.type === "GenericUse" &&
+			type.kind === "GenericUse" &&
 			context.bindableNames.has(type.name) &&
 			!context.bindings.has(type.name)
 		) {
@@ -567,7 +567,7 @@ export function mergedRecordType(
 	context: GenericInferenceContext | null = null,
 ): common.RecordType | null {
 	if (
-		into.type !== "Record" ||
+		into.kind !== "Record" ||
 		value == null ||
 		value.nodeType !== "RecordValue" ||
 		!Object.values(value.members).some(isMergedLevel)
@@ -603,7 +603,7 @@ function mergedLevelType(
 
 		let declaredType = into.members[name]!
 
-		if (declaredType.type !== "Record") {
+		if (declaredType.kind !== "Record") {
 			return null
 		}
 
@@ -623,7 +623,7 @@ function mergedLevelType(
 		members[name] = declaredType
 	}
 
-	return { type: "Record", members }
+	return { kind: "Record", members }
 }
 
 // Whether `member` says nothing `existing` does not cover, the order a Union
@@ -645,7 +645,7 @@ export function buildUnion(members: Array<common.Type>): common.Type {
 
 	let collect = (member: common.Type) => {
 		if (
-			member.type === "Union" &&
+			member.kind === "Union" &&
 			member.name === undefined &&
 			member.alias === undefined
 		) {
@@ -688,7 +688,7 @@ export function buildUnion(members: Array<common.Type>): common.Type {
 		return distinct[0]
 	}
 
-	return { type: "Union", types: distinct }
+	return { kind: "Union", types: distinct }
 }
 
 // A generic Case with each Type Parameter its prefix leaves open a blank, where
@@ -702,7 +702,7 @@ export function caseWithBlanks(
 	let blanks: GenericBindings = new Map(
 		[...choiceGenerics, ...open].map((generic) => [
 			generic.name,
-			{ type: "Unknown" },
+			{ kind: "Unknown" },
 		]),
 	)
 
@@ -712,7 +712,7 @@ export function caseWithBlanks(
 // A Type without the holes `buildWrittenUnion` left in a Union, which is what
 // the Union is measured and called by.
 export function withoutHoles(type: common.Type): common.Type {
-	return type.type === "Union" && type.types.some(isError)
+	return type.kind === "Union" && type.types.some(isError)
 		? buildUnion(type.types.filter((member) => !isError(member)))
 		: type
 }
@@ -721,28 +721,28 @@ function measuredWithoutHoles(
 	expected: common.Type,
 	actual: common.Type,
 ): common.Type {
-	return expected.type === "GenericUse" ? actual : withoutHoles(actual)
+	return expected.kind === "GenericUse" ? actual : withoutHoles(actual)
 }
 
 // A written Union. A member that did not resolve stays beside the known ones
 // as a hole, since `buildUnion` would keep or drop it by the written order.
 export function buildWrittenUnion(members: Array<common.Type>): common.Type {
-	let known = members.filter((member) => member.type !== "Error")
+	let known = members.filter((member) => member.kind !== "Error")
 
 	if (known.length === members.length || known.length === 0) {
 		return known.length === 0
-			? { type: "Error" }
+			? { kind: "Error" }
 			: withWrittenArms(buildUnion(known), known)
 	}
 
 	let union = withWrittenArms(buildUnion(known), known)
 
 	return {
-		type: "Union",
+		kind: "Union",
 		types: [
-			...(union.type === "Union" ? union.types : [union]),
+			...(union.kind === "Union" ? union.types : [union]),
 			{
-				type: "Error",
+				kind: "Error",
 			},
 		],
 	}
@@ -757,7 +757,7 @@ function withWrittenArms(
 ): common.Type {
 	let records = writtenRecords(written)
 	let stamp = (survivor: common.Type | common.GenericUse) => {
-		if (survivor.type !== "Record") {
+		if (survivor.kind !== "Record") {
 			return survivor
 		}
 
@@ -766,7 +766,7 @@ function withWrittenArms(
 			.reduce(withArmsOf, survivor)
 	}
 
-	return union.type === "Union"
+	return union.kind === "Union"
 		? { ...union, types: union.types.map(stamp) }
 		: (stamp(union) as common.Type)
 }
@@ -780,7 +780,7 @@ export function mergeUnionMembers(
 
 	for (let type of types) {
 		let members =
-			type.type === "Union" &&
+			type.kind === "Union" &&
 			type.name === undefined &&
 			type.alias === undefined
 				? unionMembersKeepingNames(type)
@@ -893,11 +893,11 @@ function refinementBoundTo(
 	type: common.Type,
 	context: GenericInferenceContext | null,
 ): boolean {
-	if (type.type !== "GenericUse" || !isOpenBindable(type.name, context)) {
+	if (type.kind !== "GenericUse" || !isOpenBindable(type.name, context)) {
 		return false
 	}
 
-	return context?.bindings.get(type.name)?.type === "Refinement"
+	return context?.bindings.get(type.name)?.kind === "Refinement"
 }
 
 // Whether a refinement accepts what it is handed as one of its own: always,
@@ -940,21 +940,21 @@ function opaqueMatch(
 ): boolean | null {
 	if (
 		isOpaque(actual) &&
-		expected.type !== "Union" &&
-		expected.type !== "Unknown" &&
+		expected.kind !== "Union" &&
+		expected.kind !== "Unknown" &&
 		!(
-			expected.type === "GenericUse" &&
+			expected.kind === "GenericUse" &&
 			isOpenBindable(expected.name, context)
 		)
 	) {
 		return (
-			expected.type === "Refinement" &&
+			expected.kind === "Refinement" &&
 			expected.distinct?.identity === actual.distinct.identity &&
 			carriesIdentityOf(expected, actual, context)
 		)
 	}
 
-	if (isOpaque(expected) && actual.type === "Refinement") {
+	if (isOpaque(expected) && actual.kind === "Refinement") {
 		return carriesIdentityOf(expected, actual, context)
 	}
 
@@ -981,7 +981,7 @@ function noteGenericsMetByError(
 	}
 
 	for (let name of mentionedGenericNames(
-		expected.type === "Error" ? actual : expected,
+		expected.kind === "Error" ? actual : expected,
 	)) {
 		if (context.bindableNames.has(name) && !context.bindings.has(name)) {
 			context.metError ??= new Set()
@@ -995,7 +995,7 @@ function noteGenericsMetByError(
 export function settleErrorBindings(context: GenericInferenceContext): void {
 	for (let name of context.metError ?? []) {
 		if (!context.bindings.has(name)) {
-			context.bindings.set(name, { type: "Error" })
+			context.bindings.set(name, { kind: "Error" })
 		}
 	}
 }
@@ -1009,7 +1009,7 @@ export function bindingsWithErrorFallback(
 
 	for (let name of context.metError ?? []) {
 		if (!fallback.has(name)) {
-			fallback.set(name, { type: "Error" })
+			fallback.set(name, { kind: "Error" })
 		}
 	}
 
@@ -1017,7 +1017,7 @@ export function bindingsWithErrorFallback(
 }
 
 // The Types without parts, which match exactly their own kind.
-const SCALAR_KINDS: ReadonlySet<common.Type["type"]> = new Set([
+const SCALAR_KINDS: ReadonlySet<common.Type["kind"]> = new Set([
 	"String",
 	"Boolean",
 	"Integer",
@@ -1034,14 +1034,14 @@ export function matchTypes(
 	depth: MatchDepth,
 ): boolean {
 	// An Error matches anything both ways, so one mistake does not cascade.
-	if (expected.type === "Error" || actual.type === "Error") {
+	if (expected.kind === "Error" || actual.kind === "Error") {
 		noteGenericsMetByError(expected, actual, context)
 
 		return true
 	}
 
 	// A back edge of a recursive Type. See "Recursive Types" in DEVELOPMENT.md.
-	if (expected.type === "Recursive" || actual.type === "Recursive") {
+	if (expected.kind === "Recursive" || actual.kind === "Recursive") {
 		return matchRecursive(expected, actual, (inner, outer) =>
 			matchTypes(inner, outer, context, depth),
 		)
@@ -1062,12 +1062,12 @@ export function matchTypes(
 	// a Union, and for a Parameter bound to a refinement. See "Refinements" in
 	// DEVELOPMENT.md.
 	if (
-		actual.type === "Refinement" &&
-		expected.type !== "Refinement" &&
-		expected.type !== "Union" &&
+		actual.kind === "Refinement" &&
+		expected.kind !== "Refinement" &&
+		expected.kind !== "Union" &&
 		!(
 			(depth === NESTED || isDistinct(actual)) &&
-			expected.type === "GenericUse" &&
+			expected.kind === "GenericUse" &&
 			isOpenBindable(expected.name, context)
 		) &&
 		!refinementBoundTo(expected, context)
@@ -1078,14 +1078,14 @@ export function matchTypes(
 	// An expected refinement needs a refinement whose proven keys contain its own.
 	// A bound Generic on the actual side is compared through its binding.
 	if (
-		expected.type === "Refinement" &&
+		expected.kind === "Refinement" &&
 		!(
-			actual.type === "GenericUse" &&
+			actual.kind === "GenericUse" &&
 			context?.bindings.has(actual.name) === true &&
 			isOpenBindable(actual.name, context)
 		)
 	) {
-		if (actual.type !== "Refinement") {
+		if (actual.kind !== "Refinement") {
 			return false
 		}
 
@@ -1103,8 +1103,8 @@ export function matchTypes(
 	// Two same-named Generics match where neither is open. An open one must reach
 	// `matchGenericUse` to record its binding.
 	if (
-		expected.type === "GenericUse" &&
-		actual.type === "GenericUse" &&
+		expected.kind === "GenericUse" &&
+		actual.kind === "GenericUse" &&
 		expected.name === actual.name &&
 		!isOpenBindable(expected.name, context) &&
 		!isOpenBindable(actual.name, context)
@@ -1114,7 +1114,7 @@ export function matchTypes(
 
 	// An open Generic binds on either side, since compared signatures flip sides.
 	if (
-		expected.type === "GenericUse" &&
+		expected.kind === "GenericUse" &&
 		isOpenBindable(expected.name, context)
 	) {
 		return matchGenericUse(expected, actual, context, (binding) =>
@@ -1122,7 +1122,7 @@ export function matchTypes(
 		)
 	}
 
-	if (actual.type === "GenericUse" && isOpenBindable(actual.name, context)) {
+	if (actual.kind === "GenericUse" && isOpenBindable(actual.name, context)) {
 		return matchGenericUse(actual, expected, context, (binding) =>
 			matchTypes(expected, binding, context, depth),
 		)
@@ -1130,34 +1130,34 @@ export function matchTypes(
 
 	// An expected opaque Generic accepts only itself. As the actual Type it falls
 	// through, so an expected Union can accept it as a member.
-	if (expected.type === "GenericUse") {
+	if (expected.kind === "GenericUse") {
 		return false
 	}
 
 	// An `Unknown` expected Type is the Compiler's recovery, which no author can
 	// write, so it accepts everything. A container's `Unknown` slot has its own rules.
-	if (expected.type === "Unknown") {
+	if (expected.kind === "Unknown") {
 		return true
 	}
 
 	// An `any P` holds a box of its own Protocol, or of one that extends it.
 	// Any other value is boxed where it is admitted, not matched here. See
 	// "Existentials" in packages/compiler/src/enricher/DEVELOPMENT.md.
-	if (expected.type === "Existential") {
+	if (expected.kind === "Existential") {
 		return (
-			actual.type === "Existential" &&
+			actual.kind === "Existential" &&
 			(actual.constraint === expected.constraint ||
 				conformsNow(actual, expected.constraint))
 		)
 	}
 
-	if (actual.type === "Existential" && expected.type !== "Union") {
+	if (actual.kind === "Existential" && expected.kind !== "Union") {
 		return false
 	}
 
 	// A Union fits a Type that is no Union where every member fits it, so
 	// `Small | Even` fits Integer. See "Unions" in DEVELOPMENT.md.
-	if (actual.type === "Union" && expected.type !== "Union") {
+	if (actual.kind === "Union" && expected.kind !== "Union") {
 		return actual.types.every((member) =>
 			matchTypes(expected, member, context, depth),
 		)
@@ -1165,24 +1165,24 @@ export function matchTypes(
 
 	// A bare `List` Matcher accepts every List. Only a Matcher writes one.
 	if (
-		expected.type === "GenericList" &&
-		(actual.type === "GenericList" || actual.type === "List")
+		expected.kind === "GenericList" &&
+		(actual.kind === "GenericList" || actual.kind === "List")
 	) {
 		return true
 	}
 
-	if (expected.type === "List" && actual.type === "List") {
+	if (expected.kind === "List" && actual.kind === "List") {
 		// An undecided item Type may be read as bottom, but a write must decide it
 		// first. See "Containers and slots" in DEVELOPMENT.md.
 		if (
-			expected.itemType.type === "Unknown" &&
+			expected.itemType.kind === "Unknown" &&
 			decidesAnUndecidedSlot(actual.itemType)
 		) {
 			return false
 		}
 
 		// An empty List Literal fits any List.
-		if (actual.itemType.type === "Unknown") {
+		if (actual.itemType.kind === "Unknown") {
 			return true
 		}
 
@@ -1191,18 +1191,18 @@ export function matchTypes(
 
 	// A bare `Dictionary` Matcher accepts every Dictionary.
 	if (
-		expected.type === "GenericDictionary" &&
-		(actual.type === "GenericDictionary" || actual.type === "Dictionary")
+		expected.kind === "GenericDictionary" &&
+		(actual.kind === "GenericDictionary" || actual.kind === "Dictionary")
 	) {
 		return true
 	}
 
-	if (expected.type === "Dictionary" && actual.type === "Dictionary") {
+	if (expected.kind === "Dictionary" && actual.kind === "Dictionary") {
 		// The write rule per slot: an undecided slot refuses a value that decides it.
 		if (
-			(expected.keyType.type === "Unknown" &&
+			(expected.keyType.kind === "Unknown" &&
 				decidesAnUndecidedSlot(actual.keyType)) ||
-			(expected.valueType.type === "Unknown" &&
+			(expected.valueType.kind === "Unknown" &&
 				decidesAnUndecidedSlot(actual.valueType))
 		) {
 			return false
@@ -1211,12 +1211,12 @@ export function matchTypes(
 		// The empty-List rule per slot, so `Dictionary<Unknown, Integer>` fits
 		// `Dictionary<String, Integer>` and not `Dictionary<String, String>`.
 		let keysMatch =
-			actual.keyType.type === "Unknown" ||
+			actual.keyType.kind === "Unknown" ||
 			matchTypes(expected.keyType, actual.keyType, context, NESTED)
 
 		return (
 			keysMatch &&
-			(actual.valueType.type === "Unknown" ||
+			(actual.valueType.kind === "Unknown" ||
 				matchTypes(
 					expected.valueType,
 					actual.valueType,
@@ -1227,22 +1227,22 @@ export function matchTypes(
 	}
 
 	// Covariant, since nothing writes into a Future.
-	if (expected.type === "Future" && actual.type === "Future") {
+	if (expected.kind === "Future" && actual.kind === "Future") {
 		return matchTypes(expected.valueType, actual.valueType, context, NESTED)
 	}
 
-	if (expected.type === "Started" && actual.type === "Started") {
+	if (expected.kind === "Started" && actual.kind === "Started") {
 		return matchTypes(expected.valueType, actual.valueType, context, NESTED)
 	}
 
-	if (expected.type === actual.type && SCALAR_KINDS.has(expected.type)) {
+	if (expected.kind === actual.kind && SCALAR_KINDS.has(expected.kind)) {
 		return true
 	}
 
-	if (expected.type === "Union") {
+	if (expected.kind === "Union") {
 		let lhsMembers = orderUnionMembersForMatching(expected.types, context)
 
-		if (actual.type === "Union") {
+		if (actual.kind === "Union") {
 			// Every actual member must be accepted by some expected member, trying whole
 			// members before decomposing a nested one. See "Unions" in DEVELOPMENT.md.
 			let matchedWholeMembers = true
@@ -1261,7 +1261,7 @@ export function matchTypes(
 					restoreBindings(context, attempt)
 				}
 
-				if (!foundMatch && rhsType.type === "Union") {
+				if (!foundMatch && rhsType.kind === "Union") {
 					foundMatch = matchTypes(expected, rhsType, context, depth)
 				}
 
@@ -1292,7 +1292,7 @@ export function matchTypes(
 	// A Case matches only a Case of the same Choice identity and name, then by its
 	// payload members. `typeArguments` are display only. See "Cases, Records and
 	// Functions" in DEVELOPMENT.md.
-	if (expected.type === "Case" && actual.type === "Case") {
+	if (expected.kind === "Case" && actual.kind === "Case") {
 		if (
 			expected.choice !== actual.choice ||
 			expected.name !== actual.name
@@ -1356,7 +1356,7 @@ export function matchTypes(
 		}
 	}
 
-	if (expected.type === "Record" && actual.type === "Record") {
+	if (expected.kind === "Record" && actual.kind === "Record") {
 		for (let memberName in expected.members) {
 			// `Object.hasOwn`, since a member may share a name with `Object.prototype`.
 			if (!Object.hasOwn(actual.members, memberName)) {
@@ -1382,21 +1382,21 @@ export function matchTypes(
 	// matched by signature in both directions. A named Method holds its receiver as
 	// the first Parameter.
 	if (
-		(expected.type === "Function" ||
-			expected.type === "SimpleMethod" ||
-			expected.type === "StaticMethod") &&
-		(actual.type === "Function" ||
-			actual.type === "SimpleMethod" ||
-			actual.type === "StaticMethod")
+		(expected.kind === "Function" ||
+			expected.kind === "SimpleMethod" ||
+			expected.kind === "StaticMethod") &&
+		(actual.kind === "Function" ||
+			actual.kind === "SimpleMethod" ||
+			actual.kind === "StaticMethod")
 	) {
 		return signatureMatches(expected, actual, context)
 	}
 
 	if (
-		(expected.type === "OverloadedMethod" &&
-			actual.type === "OverloadedMethod") ||
-		(expected.type === "OverloadedStaticMethod" &&
-			actual.type === "OverloadedStaticMethod")
+		(expected.kind === "OverloadedMethod" &&
+			actual.kind === "OverloadedMethod") ||
+		(expected.kind === "OverloadedStaticMethod" &&
+			actual.kind === "OverloadedStaticMethod")
 	) {
 		if (expected.overloads.length !== actual.overloads.length) {
 			return false

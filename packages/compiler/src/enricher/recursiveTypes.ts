@@ -113,7 +113,7 @@ export function recursiveGroup(
 				defaultType: null,
 			})),
 			// Written once the member resolves, by `settleMember`.
-			body: { type: "Unknown" },
+			body: { kind: "Unknown" },
 		})
 	}
 
@@ -144,10 +144,10 @@ function backEdgeScope(
 
 function backEdgeOf(definition: common.RecursiveDefinition): common.Type {
 	let reference: common.RecursiveType = {
-		type: "Recursive",
+		kind: "Recursive",
 		name: definition.name,
 		typeArguments: definition.generics.map((generic) => ({
-			type: "GenericUse",
+			kind: "GenericUse",
 			name: generic.name,
 		})),
 		definition,
@@ -156,7 +156,7 @@ function backEdgeOf(definition: common.RecursiveDefinition): common.Type {
 	return definition.generics.length === 0
 		? reference
 		: {
-				type: "GenericAlias",
+				kind: "GenericAlias",
 				name: definition.name,
 				generics: definition.generics,
 				aliasedType: reference,
@@ -180,7 +180,7 @@ function settleMember(
 		return
 	}
 
-	if (resolved.type === "GenericAlias") {
+	if (resolved.kind === "GenericAlias") {
 		definition.generics = resolved.generics
 		definition.body = resolved.aliasedType
 	} else {
@@ -206,7 +206,7 @@ function bindGroup(group: RecursiveGroup, sink: HoistDiagnosticSink): void {
 		bindType(
 			group.scope,
 			name,
-			refused.has(name) ? { type: "Error" } : type,
+			refused.has(name) ? { kind: "Error" } : type,
 		)
 	}
 }
@@ -231,8 +231,8 @@ function releaseHeldMembers(group: RecursiveGroup): boolean {
 // Errors, and a group released unchecked is checked now.
 function finishGroup(group: RecursiveGroup, sink: HoistDiagnosticSink): void {
 	for (let definition of group.definitions.values()) {
-		if (definition.body.type === "Unknown") {
-			definition.body = { type: "Error" }
+		if (definition.body.kind === "Unknown") {
+			definition.body = { kind: "Error" }
 		}
 	}
 
@@ -243,7 +243,7 @@ function finishGroup(group: RecursiveGroup, sink: HoistDiagnosticSink): void {
 	group.checked = true
 
 	for (let name of refuseIllFormedRecursion(group, sink)) {
-		bindType(group.scope, name, { type: "Error" })
+		bindType(group.scope, name, { kind: "Error" })
 	}
 }
 
@@ -266,7 +266,7 @@ function refuseIllFormedRecursion(
 	for (let node of group.members) {
 		let definition = group.definitions.get(node.name.content)
 
-		if (definition === undefined || definition.body.type === "Error") {
+		if (definition === undefined || definition.body.kind === "Error") {
 			continue
 		}
 
@@ -295,7 +295,7 @@ function refuseIllFormedRecursion(
 		})
 
 		sink(node, diagnostics)
-		definition.body = { type: "Error" }
+		definition.body = { kind: "Error" }
 	}
 
 	return new Set(refused.map(({ node }) => node.name.content))
@@ -392,12 +392,12 @@ function unguardedTargets(
 	let targets: Array<common.RecursiveDefinition> = []
 
 	let collect = (type: common.Type): void => {
-		if (type.type === "Union") {
+		if (type.kind === "Union") {
 			type.types.forEach(collect)
-		} else if (type.type === "Refinement") {
+		} else if (type.kind === "Refinement") {
 			collect(type.base)
 		} else if (
-			type.type === "Recursive" &&
+			type.kind === "Recursive" &&
 			group.definitions.get(type.name) === type.definition
 		) {
 			targets.push(type.definition)
@@ -421,7 +421,7 @@ function nonuniformRefusal(
 	let growing: common.RecursiveType | null = null
 
 	typeWalkFinds(definition.body, (record) => {
-		if (record.type !== "Recursive") {
+		if (record.kind !== "Recursive") {
 			return false
 		}
 
@@ -434,12 +434,12 @@ function nonuniformRefusal(
 		let grows = edge.typeArguments.some(
 			(typeArgument) =>
 				!(
-					typeArgument.type === "GenericUse" &&
+					typeArgument.kind === "GenericUse" &&
 					own.has(typeArgument.name)
 				) &&
 				typeWalkFinds(
 					typeArgument as common.Type,
-					(inner) => inner.type === "GenericUse",
+					(inner) => inner.kind === "GenericUse",
 				),
 		)
 
@@ -491,7 +491,7 @@ function inhabitedDefinitions(
 	let definitions = [...group.definitions.values()]
 
 	let builds = (type: common.Type): boolean => {
-		switch (type.type) {
+		switch (type.kind) {
 			case "Record":
 			case "Case":
 				return Object.values(type.members).every(builds)

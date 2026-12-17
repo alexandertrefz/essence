@@ -230,7 +230,7 @@ function parameterOverlap(
 	left: common.Parameter,
 	right: common.Parameter,
 ): { leftNeedsDefault: boolean } | null {
-	if (left.type.type !== "Record" || right.type.type !== "Record") {
+	if (left.type.kind !== "Record" || right.type.kind !== "Record") {
 		// Any other pair overlaps where some value fits both.
 		return matchesType(left.type, right.type) ||
 			matchesType(right.type, left.type)
@@ -367,7 +367,7 @@ function typesOverlap(
 	return left.every((parameter, place) => {
 		let other = right[place]!
 
-		return parameter.type.type === "Record" && other.type.type === "Record"
+		return parameter.type.kind === "Record" && other.type.kind === "Record"
 			? parameterOverlap(parameter, other) !== null
 			: mayOverlap(parameter.type, other.type)
 	})
@@ -383,11 +383,11 @@ function mayOverlap(left: common.Type, right: common.Type): boolean {
 		return true
 	}
 
-	if (left.type === "Union") {
+	if (left.kind === "Union") {
 		return left.types.some((arm) => mayOverlap(arm, right))
 	}
 
-	if (right.type === "Union") {
+	if (right.kind === "Union") {
 		return right.types.some((arm) => mayOverlap(left, arm))
 	}
 

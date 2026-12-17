@@ -80,7 +80,7 @@ function typeOfConstant(body: string, name: string): common.Type | undefined {
 function baseOf(type: common.Type | undefined): common.Type | undefined {
 	let base = type
 
-	while (base?.type === "Refinement") {
+	while (base?.kind === "Refinement") {
 		base = base.base
 	}
 
@@ -263,13 +263,13 @@ describe("An Integer where a Rational is declared", () => {
 						"product",
 					),
 				),
-			).toEqual({ type: "Integer" })
+			).toEqual({ kind: "Integer" })
 		})
 
 		it("keeps a Namespace that takes the Argument as written over a more specific one", async () => {
 			expect(await run("Terminal.inspect(1/2::add(1))")).toEqual(["3/2"])
 			expect(typeOfConstant("constant sum = 1/2::add(1)", "sum")).toEqual(
-				{ type: "Rational" },
+				{ kind: "Rational" },
 			)
 		})
 

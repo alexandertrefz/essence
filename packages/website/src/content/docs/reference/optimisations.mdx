@@ -121,11 +121,11 @@ Every value carries a tag, a hidden key that names its kind: `"Integer"`, `"List
 
 ```js
 if ($type.isValueOfType(_self, {
-		type: "Case",
+		kind: "Case",
 		choice: "Optional",
 		name: "Value",
-		members: { item: { type: "Integer" } },
-		typeArguments: [{ type: "Integer" }]
+		members: { item: { kind: "Integer" } },
+		typeArguments: [{ kind: "Integer" }]
 	})) {
 ```
 
@@ -222,12 +222,12 @@ A method called on an `Integer | Boolean` is one of two methods, and the value d
 ```js
 return $type.dispatchMethod(value, [], [
 	[
-		{ type: "Integer" },
+		{ kind: "Integer" },
 		Integer.toString__overload$1,
 		[]
 	],
 	[
-		{ type: "Boolean" },
+		{ kind: "Boolean" },
 		$es_Boolean_toString,
 		[]
 	]
@@ -662,7 +662,7 @@ Some arms can decline for reasons exhaustiveness does not cover, and such an arm
 
 Replaces a record matcher's descriptor walk with a tree of member tests.
 
-`compile-type-tests` reduces a record matcher to a tag only where one member of the union is a record. Where two are, their members tell them apart. With this pass off, each test calls the general check against a pooled descriptor, such as `{ type: "Record", members: { radius: { type: "Integer" } } }`:
+`compile-type-tests` reduces a record matcher to a tag only where one member of the union is a record. Where two are, their members tell them apart. With this pass off, each test calls the general check against a pooled descriptor, such as `{ kind: "Record", members: { radius: { kind: "Integer" } } }`:
 
 ```js
 if ($type.isValueOfType(_self, $pool_1)) {

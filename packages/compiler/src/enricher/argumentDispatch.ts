@@ -79,7 +79,7 @@ export function splitArgumentsOf(
 
 		let type = typer.enrichedArgumentValue(value).type
 
-		if (type.type === "Union" && !typeContainsError(type)) {
+		if (type.kind === "Union" && !typeContainsError(type)) {
 			split.push({
 				index,
 				unionType: type,
@@ -382,7 +382,7 @@ function eachArgumentFits(
 	typer: ArgumentTyper,
 	split: Array<SplitArgument>,
 ): boolean {
-	let anything: common.Type = { type: "Error" }
+	let anything: common.Type = { kind: "Error" }
 
 	// The Errors stand in for other Arguments only here, so the call keeps no
 	// Error Argument from them.

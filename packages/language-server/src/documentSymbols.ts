@@ -573,7 +573,7 @@ function record(
 
 // A Type that failed to infer gets no detail; its Diagnostic explains it.
 function typeDetail(type: common.Type): string | null {
-	return type.type === "Error" ? null : printType(type)
+	return type.kind === "Error" ? null : printType(type)
 }
 
 // Without the name, which stands beside it. Overloads past the first are

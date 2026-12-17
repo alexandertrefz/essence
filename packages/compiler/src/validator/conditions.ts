@@ -50,11 +50,11 @@ function conditionHelps(
 ): Array<string> {
 	let type = condition.type
 
-	if (type.type === "Future" || type.type === "Started") {
+	if (type.kind === "Future" || type.kind === "Started") {
 		return waitingHelps(type, type.valueType, waiting)
 	}
 
-	if (type.type === "Function" || type.type === "StaticMethod") {
+	if (type.kind === "Function" || type.kind === "StaticMethod") {
 		return callHelps(condition, type, waiting.spell)
 	}
 
@@ -83,12 +83,12 @@ function callHelps(
 	let call = `${calleeSpelling(condition)}(${type.parameterTypes.length === 0 ? "" : "…"})`
 	let answer = type.returnType
 
-	if (answer.type === "Boolean") {
+	if (answer.kind === "Boolean") {
 		return [`Call it — '${call}' answers a Boolean.`]
 	}
 
 	let question =
-		answer.type === "GenericUse" ? null : questionFor(answer, spell)
+		answer.kind === "GenericUse" ? null : questionFor(answer, spell)
 
 	return question === null
 		? []
@@ -128,7 +128,7 @@ function waitingHelps(
 	let declare =
 		"Declare the enclosing Function '-> Future<…>', which is what lets its body wait, then"
 
-	if (answer.type === "Boolean") {
+	if (answer.kind === "Boolean") {
 		return waiting.canWait
 			? asynchronyHelps(answer, type)
 			: [`${declare} add 'complete'.`]
@@ -159,7 +159,7 @@ function matchHelps(
 	let arms = members.map((member) => {
 		let matcher = writableMatcher(member, members, spell)
 		let answer =
-			member.type === "Boolean"
+			member.kind === "Boolean"
 				? "@"
 				: questionFor(member, spell) === null
 					? null
@@ -187,14 +187,14 @@ function unionMembers(
 	type: common.Type,
 	spell: Spelling,
 ): Array<common.Type> | null {
-	if (type.type !== "Union" || questionFor(type, spell) !== null) {
+	if (type.kind !== "Union" || questionFor(type, spell) !== null) {
 		return null
 	}
 
 	let members: Array<common.Type> = []
 	let collect = (member: common.Type) => {
 		if (
-			member.type === "Union" &&
+			member.kind === "Union" &&
 			member.name === undefined &&
 			member.alias === undefined
 		) {
@@ -215,7 +215,7 @@ function unionMembers(
 function indistinct(members: Array<common.Type>): boolean {
 	return members.some((member, index) =>
 		members.slice(index + 1).some((other) => {
-			if (member.type === "Record" && other.type === "Record") {
+			if (member.kind === "Record" && other.kind === "Record") {
 				let names = Object.keys(member.members)
 				let others = Object.keys(other.members)
 
@@ -225,14 +225,14 @@ function indistinct(members: Array<common.Type>): boolean {
 				)
 			}
 
-			return kindOf(member) === kindOf(other) && member.type !== "Case"
+			return kindOf(member) === kindOf(other) && member.kind !== "Case"
 		}),
 	)
 }
 
 // What a runtime test sees of a Type, which a refinement does not change.
 function kindOf(type: common.Type): string {
-	return type.type === "Refinement" ? kindOf(type.base) : type.type
+	return type.kind === "Refinement" ? kindOf(type.base) : type.kind
 }
 
 // A member's Matcher as the reader can write it, or null. A Record is written
@@ -243,7 +243,7 @@ function writableMatcher(
 	members: Array<common.Type>,
 	spell: Spelling,
 ): string | null {
-	if (member.type === "Union") {
+	if (member.kind === "Union") {
 		let name = member.name ?? member.alias?.name
 		let choice = choiceIn(member)
 
@@ -256,13 +256,13 @@ function writableMatcher(
 			: spellType(member, spell)
 	}
 
-	if (member.type === "Case") {
+	if (member.kind === "Case") {
 		return spell(displayChoiceName(member.choice), member) === null
 			? null
 			: spellMatcher(member, spell, members)
 	}
 
-	let named = member.type === "Record" ? member.name : undefined
+	let named = member.kind === "Record" ? member.name : undefined
 
 	return (
 		(named === undefined ? null : spell(named, member)) ??
@@ -273,7 +273,7 @@ function writableMatcher(
 function choiceIn(union: common.UnionType): string | null {
 	let first = union.types[0]
 
-	return first?.type === "Case" ? first.choice : null
+	return first?.kind === "Case" ? first.choice : null
 }
 
 // The question a value of this Type answers with a Boolean, written after
@@ -281,7 +281,7 @@ function choiceIn(union: common.UnionType): string | null {
 // Function, a Future and a Type Parameter not bounded by `Equatable` have
 // none. Neither has anything holding a value `::is` can not compare.
 function questionFor(type: common.Type, spell: Spelling): string | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Refinement":
 			return questionFor(type.base, spell)
 		case "Integer":
@@ -308,7 +308,7 @@ function questionFor(type: common.Type, spell: Spelling): string | null {
 
 // Whether `::is` compares two values of this Type in the reading file.
 function isEquatable(type: common.Type, spell: Spelling): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Integer":
 		case "Rational":
 		case "String":

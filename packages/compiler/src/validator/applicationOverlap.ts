@@ -245,11 +245,11 @@ function bindingHelp(
 		"",
 	)
 	let owner =
-		memberType.type === "Case"
+		memberType.kind === "Case"
 			? spellMatcher(memberType, spell, memberTypes)
 			: null
 	let pattern =
-		memberType.type === "Case"
+		memberType.kind === "Case"
 			? owner === null
 				? null
 				: `${owner}({ ${inner} })`
@@ -277,7 +277,7 @@ function typesAlong(
 ): Array<common.Type> | null {
 	let [step, ...rest] = path
 	let held =
-		(memberType.type === "Record" || memberType.type === "Case") &&
+		(memberType.kind === "Record" || memberType.kind === "Case") &&
 		step !== undefined &&
 		Object.hasOwn(memberType.members, step)
 			? memberType.members[step]
@@ -287,13 +287,13 @@ function typesAlong(
 		return null
 	}
 
-	let arms = held.type === "Union" ? flattenUnionMembers(held) : [held]
+	let arms = held.kind === "Union" ? flattenUnionMembers(held) : [held]
 
 	if (rest.length === 0) {
 		return arms
 	}
 
-	let records = arms.filter((arm) => arm.type === "Record")
+	let records = arms.filter((arm) => arm.kind === "Record")
 
 	if (records.length !== arms.length) {
 		return null

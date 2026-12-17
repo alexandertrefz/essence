@@ -31,7 +31,7 @@ function oneRowParameterHelp(rows: Array<common.typed.ExpressionNode>): string {
 
 	let spelled = describeType(rowType)
 
-	if (rowType.type !== "Record") {
+	if (rowType.kind !== "Record") {
 		return `Write one Parameter: '(row: ${spelled})'.`
 	}
 
@@ -122,7 +122,7 @@ export function enrichTestTable(
 	// Declaration, so the body's calls do not report again.
 	let type =
 		node.parameters.length !== 1
-			? ({ type: "Error" } as const)
+			? ({ kind: "Error" } as const)
 			: (declaredType ?? listItemTypeOf(rows.map((row) => row.type)))
 	let pattern =
 		parameter?.internalName?.nodeType === "Pattern"

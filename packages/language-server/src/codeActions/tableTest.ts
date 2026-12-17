@@ -320,7 +320,7 @@ function columnType(
 		// Spelled where the table will stand, so the Type resolves there.
 		let at = { program: enrichedProgram, cursor: cell.position.start }
 		let spelling =
-			node.type.type === "Case"
+			node.type.kind === "Case"
 				? caseSpelling(node.type, at)
 				: spellTypeAt(node.type, at)
 
@@ -377,7 +377,7 @@ function namesChoiceAt(
 
 	// A generic Choice's name resolves to its declaration, which no Case
 	// fits. Its Type Arguments are checked when they are spelled.
-	return found.type === "GenericAlias" || matchesType(found, type)
+	return found.kind === "GenericAlias" || matchesType(found, type)
 }
 
 // The callee's internal Parameter names, one per Argument, or null where

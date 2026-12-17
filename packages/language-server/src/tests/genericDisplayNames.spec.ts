@@ -44,17 +44,17 @@ describe("Display names of freshened Generics", () => {
 	})
 
 	it("should print a freshened Generic under its original name", () => {
-		expect(printType({ type: "GenericUse", name: "T\u200B117" })).toBe("T")
+		expect(printType({ kind: "GenericUse", name: "T\u200B117" })).toBe("T")
 		expect(
 			printType({
-				type: "Function",
+				kind: "Function",
 				parameterTypes: [
 					{
 						name: null,
-						type: { type: "GenericUse", name: "T\u200B4" },
+						type: { kind: "GenericUse", name: "T\u200B4" },
 					},
 				],
-				returnType: { type: "GenericUse", name: "T\u200B4" },
+				returnType: { kind: "GenericUse", name: "T\u200B4" },
 				generics: [],
 			}),
 		).toBe("(_: T) -> T")
@@ -65,7 +65,7 @@ describe("Display names of freshened Generics", () => {
 	// still read as the source's.
 	it("should describe a freshened Generic under its original name", () => {
 		expect(
-			describeType({ type: "GenericUse", name: "ItemType\u200B9" }),
+			describeType({ kind: "GenericUse", name: "ItemType\u200B9" }),
 		).toBe("ItemType")
 	})
 
@@ -74,6 +74,6 @@ describe("Display names of freshened Generics", () => {
 		expect(displayGenericName("T")).toBe("T")
 		expect(displayGenericName("T2")).toBe("T2")
 		expect(displayGenericName("ItemType")).toBe("ItemType")
-		expect(printType({ type: "GenericUse", name: "T2" })).toBe("T2")
+		expect(printType({ kind: "GenericUse", name: "T2" })).toBe("T2")
 	})
 })

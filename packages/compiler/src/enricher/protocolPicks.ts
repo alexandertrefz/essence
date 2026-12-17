@@ -144,7 +144,7 @@ function conformanceAnswer(
 	)
 	let method = answer?.methods[methodName]
 
-	if (method?.type === "SimpleMethod" && conformer !== null) {
+	if (method?.kind === "SimpleMethod" && conformer !== null) {
 		method.generics = method.generics.map((generic) =>
 			generic.name === "Self"
 				? { ...generic, witnessFrom: conformer.name }
@@ -172,8 +172,8 @@ export function reportPickedRequirement(
 	// A value of the name is what the specifier reads first.
 	if (
 		specifier === null ||
-		baseType.type === "GenericUse" ||
-		baseType.type === "Error" ||
+		baseType.kind === "GenericUse" ||
+		baseType.kind === "Error" ||
 		nearestEntry(scope, (current) => current.members, specifier.content) !==
 			null
 	) {
@@ -207,7 +207,7 @@ export function reportPickedRequirement(
 	)
 	// A Union with no covering Namespace dispatches the call to its members.
 	let dispatched =
-		baseType.type === "Union" &&
+		baseType.kind === "Union" &&
 		flattenUnionMembers(baseType).every(
 			(member) =>
 				answeringNamespaces(methodName, member, scope, node.position)

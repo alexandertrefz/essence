@@ -34,5 +34,5 @@ export function insideRefusedCall(): boolean {
 // The position a refused call's Argument stands in, which no Case construction
 // is decided by.
 export function refusedPosition(): common.ErrorType | null {
-	return callRefused ? { type: "Error" } : null
+	return callRefused ? { kind: "Error" } : null
 }

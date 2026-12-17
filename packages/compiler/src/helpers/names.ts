@@ -40,7 +40,7 @@ export function shownConformanceName(
 ): string | null {
 	let target = namespace.targetType
 
-	return target?.type === "GenericUse" &&
+	return target?.kind === "GenericUse" &&
 		namespace.name === conformanceParameterName(target.name)
 		? target.name
 		: null

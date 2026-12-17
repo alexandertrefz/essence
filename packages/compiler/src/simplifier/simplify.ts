@@ -212,7 +212,7 @@ function exposedMethod(
 				],
 				returnType: exposed.type.returnType,
 			},
-			type: { ...exposed.type, type: "Function" },
+			type: { ...exposed.type, kind: "Function" },
 		},
 		isStatic: false,
 	}
@@ -382,7 +382,7 @@ function simplifyCaseValue(
 	return {
 		nodeType: "CaseValue",
 		tag:
-			node.type.type === "Case"
+			node.type.kind === "Case"
 				? `${node.type.choice}#${node.type.name}`
 				: "",
 		value:
@@ -408,13 +408,13 @@ function fillCasePayloadDefault(
 	caseType: common.Type,
 	position: common.Position,
 ): common.typedSimple.ExpressionNode {
-	if (caseType.type !== "Case" || value.nodeType !== "RecordValue") {
+	if (caseType.kind !== "Case" || value.nodeType !== "RecordValue") {
 		return value
 	}
 
 	let values = caseType.payloadDefault?.values
 	let payloadType: common.RecordType = {
-		type: "Record",
+		kind: "Record",
 		members: caseType.members,
 	}
 
@@ -452,7 +452,7 @@ function filledPayloadLevel(
 				inner === undefined ||
 				inner.nodeType !== "RecordValue" ||
 				innerType === undefined ||
-				innerType.type !== "Record" ||
+				innerType.kind !== "Record" ||
 				simplified === undefined ||
 				simplified.nodeType !== "RecordValue"
 			) {
@@ -818,7 +818,7 @@ function conformanceExpression(
 		return {
 			nodeType: "Identifier",
 			name: conformance.source.name,
-			type: { type: "Unknown" },
+			type: { kind: "Unknown" },
 		}
 	}
 
@@ -826,7 +826,7 @@ function conformanceExpression(
 		return {
 			nodeType: "ComposedConformance",
 			parts: conformance.source.parts.map(conformanceExpression),
-			type: { type: "Unknown" },
+			type: { kind: "Unknown" },
 		}
 	}
 
@@ -835,7 +835,7 @@ function conformanceExpression(
 			nodeType: "OpenedConformance",
 			methods: conformance.source.methods,
 			rewraps: conformance.source.rewraps,
-			type: { type: "Unknown" },
+			type: { kind: "Unknown" },
 		}
 	}
 
@@ -867,7 +867,7 @@ function conformanceExpression(
 							...associatedWitnessesOf(witness),
 							conditions: [],
 							derivedDescriptor: witness.derivedDescriptor,
-							type: { type: "Unknown" },
+							type: { kind: "Unknown" },
 						}),
 					),
 				}),
@@ -894,7 +894,7 @@ function conformanceExpression(
 		...(conformance.source.derivedCases === undefined
 			? {}
 			: { derivedCases: conformance.source.derivedCases }),
-		type: { type: "Unknown" },
+		type: { kind: "Unknown" },
 	}
 }
 
@@ -933,7 +933,7 @@ function simplifyRecordValue(
 function writtenValueType<Kind extends common.Type>(
 	type: Kind | common.RefinementType,
 ): Kind {
-	return type.type === "Refinement" ? (type.base as Kind) : type
+	return type.kind === "Refinement" ? (type.base as Kind) : type
 }
 
 function simplifyStringValue(
@@ -1334,7 +1334,7 @@ function simplifyNamespaceDefinitionStatement(
 		nativeShims: node.nativeShims.map((shim) =>
 			simplifyNativeShim(
 				shim,
-				node.type.targetType ?? { type: "Unknown" },
+				node.type.targetType ?? { kind: "Unknown" },
 			),
 		),
 		type: node.type,
@@ -1384,7 +1384,7 @@ function simplifyNativeShim(
 			internalName: {
 				nodeType: "Identifier",
 				name: conformanceParameterName(name),
-				type: { type: "Unknown" },
+				type: { kind: "Unknown" },
 			},
 			defaultValue: null,
 		})
@@ -1432,7 +1432,7 @@ function simplifyProtocolDeclarationStatement(
 		identity: node.protocolType.identity,
 		// `_self` is the bounded `Self`: whichever conformer called.
 		methods: simplifyMethods(node.methods, {
-			type: "GenericUse",
+			kind: "GenericUse",
 			name: "Self",
 			constraint: node.protocolType.identity,
 		}),
@@ -1639,7 +1639,7 @@ function simplifyParameter(
 			: {
 					nodeType: "Identifier",
 					name: `_${index}`,
-					type: { type: "Unknown" },
+					type: { kind: "Unknown" },
 				},
 		// A JavaScript default parameter, whose semantics are the language's
 		// own. A Record default fills in members of a written Argument, which
@@ -1657,7 +1657,7 @@ function simplifyParameter(
 // entry. Asked of the Type, so a complete Record default merges too. See
 // "Record defaults" in DEVELOPMENT.md.
 function hasRecordDefault(node: common.typed.ParameterNode): boolean {
-	return node.defaultValue !== null && node.type.type === "Record"
+	return node.defaultValue !== null && node.type.kind === "Record"
 }
 
 // The Statements a body opens with, one per Parameter with a Record default:
@@ -1873,7 +1873,7 @@ function expandOmittedArguments(
 			value: {
 				nodeType: "Intrinsic" as const,
 				kind: "omitted-argument" as const,
-				type: { type: "Unknown" as const },
+				type: { kind: "Unknown" as const },
 			},
 		}),
 	)
@@ -1897,7 +1897,7 @@ function simplifyBody(
 			nodeType: "ReturnStatement",
 			expression: {
 				nodeType: "RecordValue",
-				type: { type: "Record", members: {} },
+				type: { kind: "Record", members: {} },
 				members: {},
 			},
 		},
@@ -1918,7 +1918,7 @@ function simplifyFunctionDefinition(
 				internalName: {
 					nodeType: "Identifier",
 					name: conformanceParameterName(generic.name),
-					type: { type: "Unknown" },
+					type: { kind: "Unknown" },
 				},
 				defaultValue: null,
 			}))
@@ -2019,7 +2019,7 @@ let thunkOfRead = new WeakMap<
 // What a lazy Parameter holds: a Function of no Parameters answering its Type.
 function thunkType(type: common.Type): common.FunctionType {
 	return {
-		type: "Function",
+		kind: "Function",
 		parameterTypes: [],
 		generics: [],
 		returnType: type,
@@ -2657,7 +2657,7 @@ function comparedOperands(
 	if (
 		node.nodeType !== "MethodInvocation" ||
 		(node.member.name !== "is" && node.member.name !== "isNot") ||
-		node.type.type !== "Boolean" ||
+		node.type.kind !== "Boolean" ||
 		node.arguments.length !== 1
 	) {
 		return null
@@ -2764,7 +2764,7 @@ function isStaticMethodName(node: common.typedSimple.ExpressionNode): boolean {
 	return (
 		node.nodeType === "Lookup" &&
 		node.base.nodeType === "Identifier" &&
-		node.base.type.type === "Namespace"
+		node.base.type.kind === "Namespace"
 	)
 }
 

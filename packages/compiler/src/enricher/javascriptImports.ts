@@ -39,13 +39,13 @@ export function bindJavaScriptImports(
 		entries: group.entries.flatMap((entry) => {
 			let declared = scope.members[entry.name.content]
 
-			if (!kept.has(entry) || declared?.type !== "Function") {
+			if (!kept.has(entry) || declared?.kind !== "Function") {
 				return []
 			}
 
 			let binding = javascriptBindingOf(entry.name.content)
 			let type: common.FunctionType = {
-				type: "Function",
+				kind: "Function",
 				generics: [],
 				parameterTypes: declared.parameterTypes.map((parameter) => ({
 					type: parameter.type,

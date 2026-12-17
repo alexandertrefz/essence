@@ -15,7 +15,7 @@ export function askAssertionQuestions(
 	value: common.typed.ExpressionNode,
 	scope: enricher.Scope,
 ): Array<string> | undefined {
-	if (value.type.type === "Boolean" || value.type.type === "Error") {
+	if (value.type.kind === "Boolean" || value.type.kind === "Error") {
 		return undefined
 	}
 

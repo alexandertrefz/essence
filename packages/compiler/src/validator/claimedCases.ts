@@ -44,7 +44,7 @@ export function claimedCaseReport(
 	// A Record Matcher whose member names a Type Parameter, as `{ a: Item }`.
 	let record = claims.find(
 		(claim) =>
-			claim.handler.matcher.type === "Record" &&
+			claim.handler.matcher.kind === "Record" &&
 			genericNamesMentioned(claim.handler.matcher).size > 0 &&
 			!matchesType(claim.matcher, claim.member),
 	)
@@ -118,7 +118,7 @@ export function claimedCaseReport(
 // Type Parameter, as "'a' whatever Type it holds".
 function openMembers(matcher: common.Type): string {
 	let names =
-		matcher.type === "Record"
+		matcher.kind === "Record"
 			? Object.keys(matcher.members).filter(
 					(name) =>
 						genericNamesMentioned(matcher.members[name]!).size > 0,
@@ -133,10 +133,10 @@ function openMembers(matcher: common.Type): string {
 
 function namesTypeParameter(matcher: common.Type): boolean {
 	return (
-		matcher.type === "GenericUse" ||
-		(matcher.type === "Union" &&
+		matcher.kind === "GenericUse" ||
+		(matcher.kind === "Union" &&
 			flattenUnionMembers(matcher).some(
-				(member) => member.type === "GenericUse",
+				(member) => member.kind === "GenericUse",
 			))
 	)
 }

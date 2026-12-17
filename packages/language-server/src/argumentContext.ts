@@ -157,13 +157,13 @@ function visitNode(
 			visitExpecting(
 				node,
 				"values",
-				expected?.type === "List" ? expected.itemType : null,
+				expected?.kind === "List" ? expected.itemType : null,
 				state,
 			)
 
 			return
 		case "DictionaryValue": {
-			let dictionary = expected?.type === "Dictionary" ? expected : null
+			let dictionary = expected?.kind === "Dictionary" ? expected : null
 
 			forEachTypedChild(
 				node,
@@ -185,8 +185,8 @@ function visitNode(
 			visitExpecting(
 				node,
 				"value",
-				node.type.type === "Case"
-					? { type: "Record", members: node.type.members }
+				node.type.kind === "Case"
+					? { kind: "Record", members: node.type.members }
 					: null,
 				state,
 			)
@@ -202,7 +202,7 @@ function visitNode(
 						child,
 						field === "defaultValue"
 							? {
-									type: "Record",
+									kind: "Record",
 									members:
 										node.cases[key as number]!.type.members,
 								}
@@ -296,7 +296,7 @@ function visitFunctionInvocation(
 ) {
 	let calleeType = node.name.type
 	let parameterTypes =
-		calleeType.type === "Function" ? calleeType.parameterTypes : null
+		calleeType.kind === "Function" ? calleeType.parameterTypes : null
 
 	if (parameterTypes !== null) {
 		consider(
@@ -345,7 +345,7 @@ function visitArgument(
 ) {
 	let parameterType = parameter?.type ?? null
 	let expected =
-		parameterType !== null && parameterType.type !== "GenericUse"
+		parameterType !== null && parameterType.kind !== "GenericUse"
 			? parameterType
 			: null
 
@@ -449,7 +449,7 @@ function signatureOf(
 	type: common.Type | common.MethodType | undefined,
 	overload: number | null,
 ): common.BaseFunction | null {
-	switch (type?.type) {
+	switch (type?.kind) {
 		case "Function":
 		case "StaticMethod":
 		case "SimpleMethod":
@@ -463,5 +463,5 @@ function signatureOf(
 }
 
 function asRecordType(type: common.Type | null): common.RecordType | null {
-	return type !== null && type.type === "Record" ? type : null
+	return type !== null && type.kind === "Record" ? type : null
 }

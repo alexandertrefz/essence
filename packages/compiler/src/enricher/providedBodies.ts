@@ -42,7 +42,7 @@ export function conformanceProvidersIn(
 		let body = protocolOf(provider, scope).methods[methodName]
 
 		return (
-			(requirement?.type === "SimpleMethod" && requirement === body) ||
+			(requirement?.kind === "SimpleMethod" && requirement === body) ||
 			providedBodyFulfils(methodName, requirement, body, target)
 		)
 	}
@@ -91,8 +91,8 @@ export function providedNamespaceAnswers(
 			? null
 			: providedMethodNamespaceFor(protocol, memberName, {
 					name: namespace.name,
-					selfType: namespace.targetType ?? { type: "Unknown" },
-					targetType: namespace.targetType ?? { type: "Unknown" },
+					selfType: namespace.targetType ?? { kind: "Unknown" },
+					targetType: namespace.targetType ?? { kind: "Unknown" },
 					generics: namespace.generics,
 					// Asked only for a name the Namespace does not declare.
 					writes: new Set(),
@@ -143,7 +143,7 @@ export function providedNamespaceMember(
 	if (fitting.length > 1 && !fits.includes("error")) {
 		reportTiedProviders(namespace, node, fitting, scope)
 
-		return { type: { type: "Error" } }
+		return { type: { kind: "Error" } }
 	}
 
 	return fitting[0] ?? answers[0] ?? null
@@ -157,7 +157,7 @@ function argumentFit(
 	{ node, typer }: InvokingCall,
 	scope: enricher.Scope,
 ): "clean" | "error" | null {
-	if (type.type !== "SimpleMethod") {
+	if (type.kind !== "SimpleMethod") {
 		return null
 	}
 

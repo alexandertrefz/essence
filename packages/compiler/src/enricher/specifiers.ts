@@ -105,7 +105,7 @@ function namespaceLookupWording(
 
 	// A Type Parameter's Methods come through its Protocol alone, whatever the
 	// Namespace targets.
-	if (named?.type === "Namespace" && baseType.type !== "GenericUse") {
+	if (named?.kind === "Namespace" && baseType.kind !== "GenericUse") {
 		note =
 			named.targetType === null
 				? `'${specifier.content}' targets no Type, so no value reaches its Methods.`
@@ -261,7 +261,7 @@ export function namespaceNamesIn(scope: enricher.Scope): Array<string> {
 		current = current.parent
 	) {
 		for (let [name, value] of Object.entries(current.members)) {
-			if (!seen.has(name) && value.type === "Namespace") {
+			if (!seen.has(name) && value.kind === "Namespace") {
 				names.push(name)
 			}
 

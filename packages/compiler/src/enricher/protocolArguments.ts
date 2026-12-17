@@ -88,7 +88,7 @@ export function parameterUses(
 	generics: Array<string> | undefined,
 ): Record<string, common.GenericUse> {
 	return Object.fromEntries(
-		(generics ?? []).map((name) => [name, { type: "GenericUse", name }]),
+		(generics ?? []).map((name) => [name, { kind: "GenericUse", name }]),
 	)
 }
 

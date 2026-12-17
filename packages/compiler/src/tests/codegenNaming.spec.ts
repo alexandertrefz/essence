@@ -512,10 +512,10 @@ describe("Code Generation — Naming and Escaping", () => {
 			let listNamespace = {
 				nodeType: "Identifier",
 				name: "List",
-				type: { type: "Namespace", name: "List" },
+				type: { kind: "Namespace", name: "List" },
 			}
 
-			let integerList = { type: "List", itemType: { type: "Integer" } }
+			let integerList = { kind: "List", itemType: { kind: "Integer" } }
 
 			let zero = {
 				isStatic: true,
@@ -530,7 +530,7 @@ describe("Code Generation — Naming and Escaping", () => {
 								expression: {
 									nodeType: "IntegerValue",
 									value: "0",
-									type: { type: "Integer" },
+									type: { kind: "Integer" },
 								},
 							},
 						],
@@ -814,7 +814,7 @@ describe("Code Generation — Naming and Escaping", () => {
 						{
 							nodeType: "IntegerValue",
 							value,
-							type: { type: "Integer" },
+							type: { kind: "Integer" },
 						},
 					],
 				},

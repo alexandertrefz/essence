@@ -543,67 +543,67 @@ export type DiagnosticCode =
 	| "internal-error"
 
 export type UnknownType = {
-	type: "Unknown"
+	kind: "Unknown"
 }
 
 export type ErrorType = {
-	type: "Error"
+	kind: "Error"
 }
 
 export type BooleanType = {
-	type: "Boolean"
+	kind: "Boolean"
 }
 
 export type StringType = {
-	type: "String"
+	kind: "String"
 }
 
 export type IntegerType = {
-	type: "Integer"
+	kind: "Integer"
 }
 
 export type RationalType = {
-	type: "Rational"
+	kind: "Rational"
 }
 
 // An algebraic irrational. The runtime holds the quadratic ones, `a + b·√d`,
 // exactly, so they compare exactly.
 export type AlgebraicType = {
-	type: "Algebraic"
+	kind: "Algebraic"
 }
 
 // A number that is not algebraic: a rational combination of named
 // transcendental constants such as π and e. It is not Comparable, since the
 // order of two such numbers can not always be decided.
 export type TranscendentalType = {
-	type: "Transcendental"
+	kind: "Transcendental"
 }
 
 // A source of random values, which a property test's runner hands to
 // `Generatable::generate`. No Essence code can build one or read what it holds.
 export type RandomnessType = {
-	type: "Randomness"
+	kind: "Randomness"
 }
 
 // A description of work that will answer with a `valueType`. Building one runs
 // nothing, and no Essence code can read what it describes. Unlike `List`, it
 // has no generic container Type, since no Expression builds an empty Future.
 export type FutureType = {
-	type: "Future"
+	kind: "Future"
 	valueType: Type
 }
 
 // One run of a Future, already in flight. Each `complete` of it reads the
 // same value.
 export type StartedType = {
-	type: "Started"
+	kind: "Started"
 	valueType: Type
 }
 
 // `name` and `alias` are display names stamped by the Type Alias the Record
 // is reached through. See "Display names" in DEVELOPMENT.md.
 export type RecordType = {
-	type: "Record"
+	kind: "Record"
 	members: Record<string, Type>
 	name?: string
 	alias?: {
@@ -635,7 +635,7 @@ export type CasePayloadDefault = {
 // Record's, but assignability goes by its Choice and name. A Choice is the
 // Union of its Cases.
 export type CaseType = {
-	type: "Case"
+	kind: "Case"
 	choice: string
 	name: string
 	members: Record<string, Type>
@@ -655,27 +655,27 @@ export type CaseType = {
 }
 
 export type GenericListType = {
-	type: "GenericList"
-	generics: [{ name: "ItemType"; defaultType: { type: "Unknown" } }]
+	kind: "GenericList"
+	generics: [{ name: "ItemType"; defaultType: { kind: "Unknown" } }]
 }
 
 export type ListType = {
-	type: "List"
+	kind: "List"
 	itemType: Type
 }
 
 // The Dictionary's two slots are read, decided and substituted independently:
 // `Dictionary<Unknown, Integer>` has decided its values and not its keys.
 export type GenericDictionaryType = {
-	type: "GenericDictionary"
+	kind: "GenericDictionary"
 	generics: [
-		{ name: "KeyType"; defaultType: { type: "Unknown" } },
-		{ name: "ValueType"; defaultType: { type: "Unknown" } },
+		{ name: "KeyType"; defaultType: { kind: "Unknown" } },
+		{ name: "ValueType"; defaultType: { kind: "Unknown" } },
 	]
 }
 
 export type DictionaryType = {
-	type: "Dictionary"
+	kind: "Dictionary"
 	keyType: Type
 	valueType: Type
 }
@@ -728,27 +728,27 @@ export type BaseFunction = {
 }
 
 export type FunctionType = BaseFunction & {
-	type: "Function"
+	kind: "Function"
 }
 
 export type SimpleMethodType = BaseFunction & {
-	type: "SimpleMethod"
+	kind: "SimpleMethod"
 }
 
 export type StaticMethodType = BaseFunction & {
-	type: "StaticMethod"
+	kind: "StaticMethod"
 }
 
 // A `///` block on `overload` documents the whole set. Each Overload may
 // document itself and falls back to the set's text.
 export type OverloadedStaticMethodType = {
-	type: "OverloadedStaticMethod"
+	kind: "OverloadedStaticMethod"
 	overloads: Array<BaseFunction>
 	documentation?: Documentation
 }
 
 export type OverloadedMethodType = {
-	type: "OverloadedMethod"
+	kind: "OverloadedMethod"
 	overloads: Array<BaseFunction>
 	documentation?: Documentation
 }
@@ -779,7 +779,7 @@ export type ConcreteType =
 	| NamespaceType
 
 export type NamespaceType = {
-	type: "Namespace"
+	kind: "Namespace"
 	targetType: Type | null
 	name: string
 	// The name the declaring file wrote, on the copy an import binds under
@@ -825,7 +825,7 @@ export type NamespaceType = {
 // Not part of `Type`, since a Protocol is only named as a bound or in an `is`
 // clause. Its signatures spell `Self` as a GenericUse of that name.
 export type ProtocolType = {
-	type: "Protocol"
+	kind: "Protocol"
 	// The declared name, which is what a reader is shown.
 	name: string
 	// What tells two Protocols of one name apart: the declaring Module, the
@@ -865,7 +865,7 @@ export type ProtocolType = {
 // `name` and `alias` are display names. See "Display names" in
 // DEVELOPMENT.md.
 export type UnionType = {
-	type: "Union"
+	kind: "Union"
 	types: Array<Type | GenericUse>
 	name?: string
 	alias?: {
@@ -895,7 +895,7 @@ export type GenericDeclaration = {
 }
 
 export type GenericUse = {
-	type: "GenericUse"
+	kind: "GenericUse"
 	name: GenericName
 	// The identity of the bound of a bounded Type Parameter. Method
 	// calls on values of this Type resolve through the Protocol.
@@ -908,7 +908,7 @@ export type GenericUse = {
 // A generic Type Alias before a use site applies Type Arguments, as in
 // `Maybe<Rational>`, which substitutes them into `aliasedType`.
 export type GenericAliasType = {
-	type: "GenericAlias"
+	kind: "GenericAlias"
 	name: string
 	generics: Array<GenericDeclaration>
 	aliasedType: Type
@@ -955,7 +955,7 @@ export type PredicateAliasArgument =
 // `type NonZeroInteger = Integer where @::isNot(0)`. `conjuncts` is null until
 // the predicate resolves. See "Refinements" in DEVELOPMENT.md.
 export type RefinementType = {
-	type: "Refinement"
+	kind: "Refinement"
 	name: string
 	base: Type
 	conjuncts: Array<PredicateConjunct> | null
@@ -1194,13 +1194,13 @@ export type Type =
 // box with its witness. See "Existentials" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export type ExistentialType = {
-	type: "Existential"
+	kind: "Existential"
 	// The identity of the Protocol, as a bound's.
 	constraint: string
 }
 
 export type RecursiveType = {
-	type: "Recursive"
+	kind: "Recursive"
 	name: string
 	typeArguments: Array<Type | GenericUse>
 	definition: RecursiveDefinition
@@ -1217,10 +1217,10 @@ export type RecursiveDefinition = {
 // back edge on a path carries the body under a name, and a back edge inside
 // that body names it again.
 export type RecursionDescriptor = {
-	type: "Recursion"
+	kind: "Recursion"
 	name: string
 	body: Type
 }
-export type BackEdgeDescriptor = { type: "BackEdge"; name: string }
+export type BackEdgeDescriptor = { kind: "BackEdge"; name: string }
 
 export { typed, typedSimple }

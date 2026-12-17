@@ -820,7 +820,7 @@ export interface TypeTestNode {
 	position?: Position
 }
 
-// A Type as data for `isValueOfType`, such as `{ type: "Record", … }`. It is
+// A Type as data for `isValueOfType`, such as `{ kind: "Record", … }`. It is
 // no Essence value, so only a `type-test` and the pool may hold one.
 export interface TypeDescriptorNode {
 	nodeType: "Intrinsic"

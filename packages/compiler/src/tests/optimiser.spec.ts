@@ -1942,10 +1942,10 @@ describe("Optimiser", () => {
 			).toBe(program)
 		})
 
-		const integer: common.Type = { type: "Integer" }
+		const integer: common.Type = { kind: "Integer" }
 
 		const nonZeroInteger: common.Type = {
-			type: "Refinement",
+			kind: "Refinement",
 			name: "NonZeroInteger",
 			base: integer,
 			conjuncts: [
@@ -1978,7 +1978,7 @@ describe("Optimiser", () => {
 				return {
 					...node,
 					handlers: node.handlers.map((handler) =>
-						handler.matcher.type === "Integer"
+						handler.matcher.kind === "Integer"
 							? { ...handler, matcher: nonZeroInteger }
 							: handler,
 					),
@@ -1987,7 +1987,7 @@ describe("Optimiser", () => {
 
 			expect(matchMatchers(refined)[0]).toEqual([
 				nonZeroInteger,
-				{ type: "String" },
+				{ kind: "String" },
 			])
 
 			return refined
@@ -2278,7 +2278,7 @@ describe("Optimiser", () => {
 		it("keeps the full check where two Types share a tag", () => {
 			// `List<Integer>` and `List<String>` share a tag, so the items decide.
 			expect(generate(typeTests)).toContain(
-				'itemType: { type: "String" }',
+				'itemType: { kind: "String" }',
 			)
 		})
 
@@ -2288,7 +2288,7 @@ describe("Optimiser", () => {
 			let generated = generate(typeTests)
 
 			expect(generated).toContain('=== "Record"')
-			expect(generated).not.toContain('x: { type: "Integer" }')
+			expect(generated).not.toContain('x: { kind: "Integer" }')
 		})
 
 		it("keeps the full check where two Records can arrive", () => {
@@ -2310,7 +2310,7 @@ describe("Optimiser", () => {
 			)
 
 			expect(generated).toMatch(/isValueOfType\(_self, \$pool_\d+\)/)
-			expect(generated).toContain('x: { type: "Integer" }')
+			expect(generated).toContain('x: { kind: "Integer" }')
 		})
 
 		it("keeps the full check where a Type Parameter could carry the tag", () => {
@@ -2330,7 +2330,7 @@ describe("Optimiser", () => {
 			}`)
 
 			expect(generated).toMatch(/isValueOfType\(_self, \$pool_\d+\)/)
-			expect(generated).toContain('itemType: { type: "Integer" }')
+			expect(generated).toContain('itemType: { kind: "Integer" }')
 		})
 
 		// The standard library's Matches go through the pass too, inside the
@@ -2352,7 +2352,7 @@ describe("Optimiser", () => {
 				readFileSync(fixturePath("Match.es"), "utf8"),
 			)
 
-			expect(generated).not.toContain('type: "Case"')
+			expect(generated).not.toContain('kind: "Case"')
 			expect(generated).toContain(
 				'_self[$type.typeKeySymbol] === "Optional#Value"',
 			)
@@ -2422,10 +2422,10 @@ describe("Optimiser", () => {
 				disabledPasses: new Set(["compile-type-tests"]),
 			})
 
-			expect(generated).toContain('type: "Case"')
+			expect(generated).toContain('kind: "Case"')
 			expect(generated).toContain('choice: "Shape"')
 			expect(generated).toContain(
-				'$type.isValueOfType(_self, { type: "Integer" })',
+				'$type.isValueOfType(_self, { kind: "Integer" })',
 			)
 		})
 
@@ -2976,7 +2976,7 @@ describe("Optimiser", () => {
 			let generated = generate(unionDispatch)
 
 			expect(generated).toMatch(/isValueOfType\(items, \$pool_\d+\)/)
-			expect(generated).toMatch(/const \$pool_\d+ = \{\n\ttype: "List"/)
+			expect(generated).toMatch(/const \$pool_\d+ = \{\n\tkind: "List"/)
 		})
 
 		it("writes one call where every case answers with the same Method", () => {
@@ -3139,7 +3139,7 @@ describe("Optimiser", () => {
 					enabled: true,
 					disabledPasses: new Set(["pool-constants"]),
 				}),
-			).toContain('$type.isValueOfType(items, {\n\ttype: "List"')
+			).toContain('$type.isValueOfType(items, {\n\tkind: "List"')
 		})
 
 		it("prints the same thing with the pass off", async () => {
@@ -4850,8 +4850,8 @@ describe("Optimiser", () => {
 			// Handler is refuted.
 			let generated = generate(deadMatchArms)
 
-			expect(generated).toContain('itemType: { type: "String" }')
-			expect(generated).toContain('itemType: { type: "Integer" }')
+			expect(generated).toContain('itemType: { kind: "String" }')
+			expect(generated).toContain('itemType: { kind: "Integer" }')
 		})
 
 		it("keeps a Record Handler beside a Record scrutinee", () => {
@@ -4868,7 +4868,7 @@ describe("Optimiser", () => {
 			)
 
 			expect(survivors[3]).toHaveLength(2)
-			expect(survivors[3]!.map((matcher) => matcher.type)).toEqual([
+			expect(survivors[3]!.map((matcher) => matcher.kind)).toEqual([
 				"String",
 				"Record",
 			])
@@ -4946,7 +4946,7 @@ describe("Optimiser", () => {
 			})
 
 			expect(generated).not.toContain('"never"')
-			expect(generated).not.toContain('{ type: "Boolean" }')
+			expect(generated).not.toContain('{ kind: "Boolean" }')
 		})
 	})
 
@@ -5096,10 +5096,10 @@ describe("Optimiser", () => {
 			})
 
 			expect(generated).toContain(
-				'$type.isValueOfType(_self, { type: "Integer" })',
+				'$type.isValueOfType(_self, { kind: "Integer" })',
 			)
 			expect(generated).not.toContain(
-				'$type.isValueOfType(_self, { type: "String" })',
+				'$type.isValueOfType(_self, { kind: "String" })',
 			)
 		})
 	})
@@ -5271,7 +5271,7 @@ describe("Optimiser", () => {
 			}`)
 
 			expect(generated).toMatch(/isValueOfType\(_self, \$pool_\d+\)/)
-			expect(generated).toContain('x: { type: "Integer" }')
+			expect(generated).toContain('x: { kind: "Integer" }')
 		})
 
 		it("declines a tree larger than it is worth writing out", () => {
@@ -5297,18 +5297,18 @@ describe("Optimiser", () => {
 		it("refuses a plan where all that is left is whether a member is there", () => {
 			// A Type Parameter requirement leaves only whether the member is there, which
 			// no tree test asks. So the plan is refused and the walk stays.
-			let held: common.Type = { type: "GenericUse", name: "Item" }
+			let held: common.Type = { kind: "GenericUse", name: "Item" }
 
 			expect(
 				recordMatcherTests(
-					{ type: "Record", members: { held } },
+					{ kind: "Record", members: { held } },
 					{
-						type: "Union",
+						kind: "Union",
 						types: [
-							{ type: "Record", members: { held } },
+							{ kind: "Record", members: { held } },
 							{
-								type: "Record",
-								members: { other: { type: "Integer" } },
+								kind: "Record",
+								members: { other: { kind: "Integer" } },
 							},
 						],
 					},
@@ -5318,14 +5318,14 @@ describe("Optimiser", () => {
 			// With a requirement one comparison answers, the plan is taken.
 			expect(
 				recordMatcherTests(
-					{ type: "Record", members: { held: { type: "Integer" } } },
+					{ kind: "Record", members: { held: { kind: "Integer" } } },
 					{
-						type: "Union",
+						kind: "Union",
 						types: [
-							{ type: "Record", members: { held } },
+							{ kind: "Record", members: { held } },
 							{
-								type: "Record",
-								members: { other: { type: "Integer" } },
+								kind: "Record",
+								members: { other: { kind: "Integer" } },
 							},
 						],
 					},
@@ -5342,23 +5342,23 @@ describe("Optimiser", () => {
 		// directly.
 		it("stops descending where a Matcher leads back into itself", () => {
 			let outer: common.RecordType = {
-				type: "Record",
-				members: { x: { type: "Integer" } },
+				kind: "Record",
+				members: { x: { kind: "Integer" } },
 			}
 			let inner: common.RecordType = {
-				type: "Record",
+				kind: "Record",
 				members: { back: outer },
 			}
 
 			outer.members["m"] = inner
 
 			let arrivingInner: common.RecordType = {
-				type: "Record",
-				members: { back: { type: "String" } },
+				kind: "Record",
+				members: { back: { kind: "String" } },
 			}
 			let arriving: common.RecordType = {
-				type: "Record",
-				members: { m: arrivingInner, x: { type: "String" } },
+				kind: "Record",
+				members: { m: arrivingInner, x: { kind: "String" } },
 			}
 
 			let tests = recordMatcherTests(outer, arriving)
@@ -5378,7 +5378,7 @@ describe("Optimiser", () => {
 			})
 
 			expect(generated).toMatch(/isValueOfType\(_self, \$pool_\d+\)/)
-			expect(generated).toContain('type: "Record"')
+			expect(generated).toContain('kind: "Record"')
 		})
 
 		it("prints the same thing with the pass off", async () => {
@@ -6590,7 +6590,7 @@ implementation {
 			let generated = generate(constants)
 
 			expect(generated).toMatch(/isValueOfType\(_self, \$pool_\d+\)/)
-			expect(generated).toMatch(/const \$pool_\d+ = \{\n\ttype: "Record"/)
+			expect(generated).toMatch(/const \$pool_\d+ = \{\n\tkind: "Record"/)
 		})
 
 		// A self-referencing descriptor, built by hand since no source can. The
@@ -6598,18 +6598,18 @@ implementation {
 		it("keys a descriptor whose graph leads back into itself", () => {
 			function descriptorProgram(): common.typedSimple.Program {
 				let union: common.UnionType = {
-					type: "Union",
+					kind: "Union",
 					name: "Tree",
 					types: [],
 				}
 
 				union.types.push({
-					type: "Case",
+					kind: "Case",
 					choice: "Tree",
 					name: "Node",
 					members: {
-						weight: { type: "Integer" },
-						children: { type: "List", itemType: union },
+						weight: { kind: "Integer" },
+						children: { kind: "List", itemType: union },
 					},
 				})
 
@@ -6626,7 +6626,7 @@ implementation {
 								nodeType: "Intrinsic",
 								kind: "type-descriptor",
 								descriptor: union,
-								type: { type: "Unknown" },
+								type: { kind: "Unknown" },
 							},
 						],
 					},

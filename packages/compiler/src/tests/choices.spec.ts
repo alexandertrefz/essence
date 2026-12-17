@@ -622,7 +622,7 @@ describe("Choices", () => {
 				"Progress",
 			)
 
-			expect(type.type).toBe("GenericAlias")
+			expect(type.kind).toBe("GenericAlias")
 
 			let alias = type as common.GenericAliasType
 
@@ -631,7 +631,7 @@ describe("Choices", () => {
 				"State",
 				"Result",
 			])
-			expect(alias.aliasedType.type).toBe("Union")
+			expect(alias.aliasedType.kind).toBe("Union")
 
 			let body = alias.aliasedType as common.UnionType
 
@@ -642,7 +642,7 @@ describe("Choices", () => {
 
 			let done = body.types.find(
 				(member): member is common.CaseType =>
-					member.type === "Case" && member.name === "Stopped",
+					member.kind === "Case" && member.name === "Stopped",
 			)!
 
 			// A declared Case records the Choice's Generics and keeps its members
@@ -652,7 +652,7 @@ describe("Choices", () => {
 			)
 			expect(done.typeArguments).toBeUndefined()
 			expect(done.members.value).toEqual({
-				type: "GenericUse",
+				kind: "GenericUse",
 				name: "Result",
 			})
 		})
@@ -665,32 +665,32 @@ describe("Choices", () => {
 				"Applied",
 			)
 
-			expect(type.type).toBe("Union")
+			expect(type.kind).toBe("Union")
 
 			let union = type as common.UnionType
 
 			expect(union.alias).toEqual({
 				name: "Progress",
-				typeArguments: [{ type: "Integer" }, { type: "String" }],
+				typeArguments: [{ kind: "Integer" }, { kind: "String" }],
 			})
 
 			let done = union.types.find(
 				(member): member is common.CaseType =>
-					member.type === "Case" && member.name === "Stopped",
+					member.kind === "Case" && member.name === "Stopped",
 			)!
 
-			expect(done.members.value).toEqual({ type: "String" })
+			expect(done.members.value).toEqual({ kind: "String" })
 			expect(done.typeArguments).toEqual([
-				{ type: "Integer" },
-				{ type: "String" },
+				{ kind: "Integer" },
+				{ kind: "String" },
 			])
 
 			let cont = union.types.find(
 				(member): member is common.CaseType =>
-					member.type === "Case" && member.name === "Going",
+					member.kind === "Case" && member.name === "Going",
 			)!
 
-			expect(cont.members.state).toEqual({ type: "Integer" })
+			expect(cont.members.state).toEqual({ kind: "Integer" })
 		})
 
 		it("prints an applied generic Choice as written", () => {
@@ -1306,11 +1306,11 @@ describe("Choices", () => {
 						"done",
 					),
 				).toEqual({
-					type: "Case",
+					kind: "Case",
 					choice: "Progress",
 					name: "Stopped",
-					members: { value: { type: "String" } },
-					typeArguments: [{ type: "Integer" }, { type: "String" }],
+					members: { value: { kind: "String" } },
+					typeArguments: [{ kind: "Integer" }, { kind: "String" }],
 				})
 			})
 
@@ -1327,11 +1327,11 @@ describe("Choices", () => {
 						"full",
 					),
 				).toEqual({
-					type: "Case",
+					kind: "Case",
 					choice: "Box",
 					name: "Full",
-					members: { value: { type: "Integer" } },
-					typeArguments: [{ type: "Integer" }],
+					members: { value: { kind: "Integer" } },
+					typeArguments: [{ kind: "Integer" }],
 				})
 			})
 		})
@@ -2310,15 +2310,15 @@ describe("Choices", () => {
 						"chosen",
 					),
 				).toMatchObject({
-					type: "Case",
+					kind: "Case",
 					choice: "Box",
 					name: "Full",
 					typeArguments: [
 						{
-							type: "Union",
+							kind: "Union",
 							alias: {
 								name: "Box",
-								typeArguments: [{ type: "Integer" }],
+								typeArguments: [{ kind: "Integer" }],
 							},
 						},
 					],
@@ -2850,14 +2850,14 @@ describe("Choices", () => {
 						"both",
 					),
 				).toEqual({
-					type: "Case",
+					kind: "Case",
 					choice: "Pair",
 					name: "Both",
 					members: {
-						left: { type: "Integer" },
-						right: { type: "String" },
+						left: { kind: "Integer" },
+						right: { kind: "String" },
 					},
-					typeArguments: [{ type: "Integer" }, { type: "String" }],
+					typeArguments: [{ kind: "Integer" }, { kind: "String" }],
 				})
 			})
 
@@ -4641,7 +4641,7 @@ implementation {
 			// Without the pass, the runtime walks a descriptor.
 			let unoptimised = generate(source, withoutCompiledTypeTests)
 
-			expect(unoptimised).toContain('type: "Case"')
+			expect(unoptimised).toContain('kind: "Case"')
 			expect(unoptimised).toContain('choice: "CalculatorOperation"')
 			expect(unoptimised).toContain('name: "Add"')
 		})
@@ -4666,12 +4666,12 @@ implementation {
 				"done",
 			) as common.CaseType
 
-			expect(type.type).toBe("Case")
+			expect(type.kind).toBe("Case")
 			expect(type.name).toBe("Stopped")
-			expect(type.members.value).toEqual({ type: "String" })
+			expect(type.members.value).toEqual({ kind: "String" })
 			expect(type.typeArguments).toEqual([
-				{ type: "Integer" },
-				{ type: "String" },
+				{ kind: "Integer" },
+				{ kind: "String" },
 			])
 			// An instantiated Case drops the declared-only `choiceGenerics`.
 			expect(type.choiceGenerics).toBeUndefined()
@@ -4689,7 +4689,7 @@ implementation {
 			) as common.CaseType
 
 			expect(type.name).toBe("Empty")
-			expect(type.typeArguments).toEqual([{ type: "Integer" }])
+			expect(type.typeArguments).toEqual([{ kind: "Integer" }])
 			expect(type.choiceGenerics).toBeUndefined()
 		})
 
@@ -4876,7 +4876,7 @@ implementation {
 					}`,
 					"total",
 				),
-			).toEqual({ type: "String" })
+			).toEqual({ kind: "String" })
 		})
 
 		it("reports an unbound Result for a callback that never returns #Stopped", () => {

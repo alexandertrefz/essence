@@ -30,7 +30,7 @@ export function convertAdmittedValues(
 	scope: enricher.Scope,
 ): void {
 	let member = findDeclaringScope("Integer", scope)?.members.Integer
-	let integers = member?.type === "Namespace" ? member : null
+	let integers = member?.kind === "Namespace" ? member : null
 	let convert: Converter = {
 		integers,
 		box: (value, existential) => boxedValue(value, existential, scope),
@@ -48,7 +48,7 @@ export function convertAdmittedValues(
 	): common.typed.ExpressionNode =>
 		expected === null ||
 		expected === undefined ||
-		expected.type === "GenericUse"
+		expected.kind === "GenericUse"
 			? value
 			: widenedValue(value, expected, convert)
 
@@ -75,7 +75,7 @@ export function convertAdmittedValues(
 				widenArguments(node, widen, convert)
 				break
 			case "CaseValue":
-				if (node.value !== null && node.type.type === "Case") {
+				if (node.value !== null && node.type.kind === "Case") {
 					node.value = widenPayload(node.value, node.type, widen)
 				}
 				break
@@ -102,7 +102,7 @@ export function convertAdmittedValues(
 
 					if (declared.defaultValue !== null) {
 						declared.defaultValue = widen(declared.defaultValue, {
-							type: "Record",
+							kind: "Record",
 							members,
 						})
 					}
@@ -140,11 +140,11 @@ export function convertAdmittedValues(
 function updatedShape(base: common.Type): common.Type | null {
 	let shape = base
 
-	while (shape.type === "Refinement") {
+	while (shape.kind === "Refinement") {
 		shape = shape.base
 	}
 
-	return shape.type === "Record" || shape.type === "Dictionary" ? shape : null
+	return shape.kind === "Record" || shape.kind === "Dictionary" ? shape : null
 }
 
 // The Type a `<-` is admitted at: the written return Type, or the one an
@@ -180,7 +180,7 @@ function widenPayload(
 		return widen(payload, members[0])
 	}
 
-	return widen(payload, { type: "Record", members: caseType.members })
+	return widen(payload, { kind: "Record", members: caseType.members })
 }
 
 // Each written Argument against the Parameter it fills, in the committed
@@ -232,7 +232,7 @@ function widenArguments(
 		if (parameter !== undefined) {
 			argument.value = widen(
 				argument.value,
-				parameter.type === "GenericUse" && !bindings.has(parameter.name)
+				parameter.kind === "GenericUse" && !bindings.has(parameter.name)
 					? parameter
 					: applyGenericBindings(parameter, bindings),
 			)
@@ -308,11 +308,11 @@ function widenDispatchedArguments(
 			([left], [right]) => left - right,
 		)
 		let widened = entries.flatMap(([index, conversion]) =>
-			conversion.type === "Rational" ? [index] : [],
+			conversion.kind === "Rational" ? [index] : [],
 		)
 		let boxed = entries.flatMap(([index, conversion]) => {
 			let conformance =
-				conversion.type === "Existential"
+				conversion.kind === "Existential"
 					? convert.witness(
 							caseArgumentType(node, dispatchCase, index),
 							conversion,
@@ -342,9 +342,9 @@ function widenDispatchedArguments(
 }
 
 function sameConversion(left: CaseConversion, right: CaseConversion): boolean {
-	return left.type === "Existential" && right.type === "Existential"
+	return left.kind === "Existential" && right.kind === "Existential"
 		? left.constraint === right.constraint
-		: left.type === right.type
+		: left.kind === right.kind
 }
 
 // A split Argument is measured as the member the branch tests.
@@ -399,7 +399,7 @@ function convertedByCase(
 		if (
 			parameter === undefined ||
 			contextual.has(index) ||
-			(parameter.type === "GenericUse" && !bindings.has(parameter.name))
+			(parameter.kind === "GenericUse" && !bindings.has(parameter.name))
 		) {
 			continue
 		}
@@ -507,18 +507,18 @@ function widenedValue(
 		return convert.boxEach(value, items, expected)
 	}
 
-	let shape = expected.type === "Refinement" ? expected.base : expected
+	let shape = expected.kind === "Refinement" ? expected.base : expected
 	let inner = (
 		part: common.typed.ExpressionNode,
 		type: common.Type | common.GenericUse | undefined,
 	) =>
-		type === undefined || type.type === "GenericUse"
+		type === undefined || type.kind === "GenericUse"
 			? part
 			: widenedValue(part, type, convert)
 
 	switch (value.nodeType) {
 		case "ListValue": {
-			if (shape.type !== "List") {
+			if (shape.kind !== "List") {
 				return value
 			}
 
@@ -530,7 +530,7 @@ function widenedValue(
 						...value,
 						values,
 						type: {
-							type: "List",
+							kind: "List",
 							itemType: buildUnion(
 								values.map((item) => item.type),
 							),
@@ -538,7 +538,7 @@ function widenedValue(
 					}
 		}
 		case "DictionaryValue": {
-			if (shape.type !== "Dictionary") {
+			if (shape.kind !== "Dictionary") {
 				return value
 			}
 
@@ -558,7 +558,7 @@ function widenedValue(
 						...value,
 						entries,
 						type: {
-							type: "Dictionary",
+							kind: "Dictionary",
 							keyType: buildUnion(
 								entries.map((entry) => entry.key.type),
 							),
@@ -569,7 +569,7 @@ function widenedValue(
 					}
 		}
 		case "RecordValue": {
-			if (shape.type !== "Record") {
+			if (shape.kind !== "Record") {
 				return value
 			}
 
@@ -626,17 +626,17 @@ function refinedRational(
 	expected: common.Type,
 	value: common.typed.ExpressionNode,
 ): common.RefinementType | null {
-	if (expected.type !== "Refinement" || !isIntegerKind(value.type)) {
+	if (expected.kind !== "Refinement" || !isIntegerKind(value.type)) {
 		return null
 	}
 
 	let base = expected.base
 
-	while (base.type === "Refinement") {
+	while (base.kind === "Refinement") {
 		base = base.base
 	}
 
-	return base.type === "Rational" && fitsWritten(expected, value)
+	return base.kind === "Rational" && fitsWritten(expected, value)
 		? expected
 		: null
 }

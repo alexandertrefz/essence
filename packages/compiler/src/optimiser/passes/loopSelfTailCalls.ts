@@ -803,7 +803,7 @@ function selfCallOf(
 						value: {
 							nodeType: "Identifier",
 							name: base,
-							type: { type: "Unknown" },
+							type: { kind: "Unknown" },
 						},
 					},
 				],

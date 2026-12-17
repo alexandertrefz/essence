@@ -66,7 +66,7 @@ export function resolveTypeAliasStatementType(
 	}
 
 	if (conjuncts === null) {
-		return type.type === "GenericAlias"
+		return type.kind === "GenericAlias"
 			? { ...type, aliasedType: refinement.base }
 			: refinement.base
 	}
@@ -83,11 +83,11 @@ export function pendingRefinementIn(
 	type: common.Type,
 ): common.RefinementType | null {
 	let refinement =
-		type.type === "GenericAlias" && type.aliasedType.type === "Refinement"
+		type.kind === "GenericAlias" && type.aliasedType.kind === "Refinement"
 			? type.aliasedType
 			: type
 
-	return refinement.type === "Refinement" && refinement.conjuncts === null
+	return refinement.kind === "Refinement" && refinement.conjuncts === null
 		? refinement
 		: null
 }
@@ -118,7 +118,7 @@ export function resolveTypeAliasStatementSkeleton(
 	}
 
 	let base =
-		aliasedType.type === "GenericAlias"
+		aliasedType.kind === "GenericAlias"
 			? aliasedType.aliasedType
 			: aliasedType
 
@@ -130,7 +130,7 @@ export function resolveTypeAliasStatementSkeleton(
 	}
 
 	let refinement: common.RefinementType = {
-		type: "Refinement",
+		kind: "Refinement",
 		name: node.name.content,
 		base: node.distinct === true ? withoutAliasName(base, node) : base,
 		conjuncts: refined ? null : [],
@@ -139,7 +139,7 @@ export function resolveTypeAliasStatementSkeleton(
 			: {}),
 	}
 
-	return aliasedType.type === "GenericAlias"
+	return aliasedType.kind === "GenericAlias"
 		? { ...aliasedType, aliasedType: refinement }
 		: refinement
 }
@@ -156,7 +156,7 @@ function distinctFields(
 		identity: choiceIdentity(modulePathOf(scope), node.name.content),
 	}
 
-	if (aliasedType.type !== "GenericAlias") {
+	if (aliasedType.kind !== "GenericAlias") {
 		return { distinct }
 	}
 
@@ -164,7 +164,7 @@ function distinctFields(
 		distinct,
 		typeArguments: aliasedType.generics.map(
 			(generic): common.GenericUse => ({
-				type: "GenericUse",
+				kind: "GenericUse",
 				name: generic.name,
 				...(generic.constraint == null
 					? {}
@@ -181,7 +181,7 @@ function withoutAliasName(
 	node: parser.TypeAliasStatementNode,
 ): common.Type {
 	if (
-		(base.type === "Record" || base.type === "Union") &&
+		(base.kind === "Record" || base.kind === "Union") &&
 		base.name === node.name.content
 	) {
 		let unnamed = { ...base }
@@ -260,8 +260,8 @@ export function resolveRefinementConjuncts(
 	)
 
 	// As `validateCondition` asks of an `if`. An Error was already reported.
-	if (predicate.type.type !== "Boolean") {
-		if (predicate.type.type !== "Error") {
+	if (predicate.type.kind !== "Boolean") {
+		if (predicate.type.kind !== "Error") {
 			reportError(
 				"This predicate is not a Boolean",
 				predicateNode.position,
@@ -301,18 +301,18 @@ export function resolveRefinementConjuncts(
 // DEVELOPMENT.md.
 function isRefinableBase(type: common.Type): boolean {
 	return (
-		type.type === "Integer" ||
-		type.type === "Rational" ||
-		type.type === "String" ||
-		type.type === "List" ||
-		type.type === "Dictionary"
+		type.kind === "Integer" ||
+		type.kind === "Rational" ||
+		type.kind === "String" ||
+		type.kind === "List" ||
+		type.kind === "Dictionary"
 	)
 }
 
 // An anonymous Union takes the Alias' own name, so the borrowed name is dropped
 // and the members are spelled out.
 function describeRefinementBase(type: common.Type): string {
-	return type.type === "Union" && type.name !== undefined
+	return type.kind === "Union" && type.name !== undefined
 		? describeType({ ...type, name: undefined })
 		: describeType(type)
 }
@@ -501,7 +501,7 @@ export function resolveNamespaceDefinitionStatementType(
 	let methods: Record<string, common.MethodType> = {}
 
 	let resultType: common.NamespaceType = {
-		type: "Namespace",
+		kind: "Namespace",
 		targetType:
 			node.targetType === null
 				? null
@@ -529,7 +529,7 @@ export function resolveNamespaceDefinitionStatementType(
 			// A bodied Property is seeded as Error until its value is enriched.
 			// The validator, which knows the initialiser order, refuses a read
 			// that comes too early.
-			properties[memberKey] = { type: "Error" }
+			properties[memberKey] = { kind: "Error" }
 
 			continue
 		}

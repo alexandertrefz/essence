@@ -7,10 +7,60 @@ import type { common } from "@essence-lang/interfaces"
 import { hasLazyParameter } from "../helpers/lazyParameters"
 import { exposed } from "./recursive"
 
+// Every `kind` of a Type or a Protocol. A walk over a node's untyped fields
+// needs it to tell a Type from a node's part. Patterns and test generators
+// carry a `kind` too.
+const typeKinds: Record<
+	common.Type["kind"] | common.ProtocolType["kind"],
+	true
+> = {
+	Algebraic: true,
+	Boolean: true,
+	Case: true,
+	Dictionary: true,
+	Error: true,
+	Existential: true,
+	Function: true,
+	Future: true,
+	GenericAlias: true,
+	GenericDictionary: true,
+	GenericList: true,
+	GenericUse: true,
+	Integer: true,
+	List: true,
+	Namespace: true,
+	OverloadedMethod: true,
+	OverloadedStaticMethod: true,
+	Protocol: true,
+	Randomness: true,
+	Rational: true,
+	Record: true,
+	Recursive: true,
+	Refinement: true,
+	SimpleMethod: true,
+	Started: true,
+	StaticMethod: true,
+	String: true,
+	Transcendental: true,
+	Union: true,
+	Unknown: true,
+}
+
+// Whether an untyped value is a Type rather than a node or a node's part.
+export function isTypeRecord(value: Record<string, unknown>): boolean {
+	let kind = value["kind"]
+
+	return (
+		typeof kind === "string" &&
+		Object.hasOwn(typeKinds, kind) &&
+		!("nodeType" in value)
+	)
+}
+
 // The unit Type, the empty Record `{}`: nothing can be read off it. The
 // Validator lets a body that promises it fall off its end.
 export function isUnitType(type: common.Type): boolean {
-	return type.type === "Record" && Object.keys(type.members).length === 0
+	return type.kind === "Record" && Object.keys(type.members).length === 0
 }
 
 // What a `<-` in a body answers with: the declared Type, or the inner Type of a
@@ -20,7 +70,7 @@ export function returnedTypeOf(
 	declared: common.Type,
 	completing: boolean,
 ): common.Type {
-	return completing && declared.type === "Future"
+	return completing && declared.kind === "Future"
 		? declared.valueType
 		: declared
 }
@@ -59,14 +109,14 @@ export function typeWalkFinds(
 
 		// A back edge is walked through its Type Arguments. Its definition is
 		// the body the walk is already inside.
-		if (record.type === "Recursive") {
+		if (record.kind === "Recursive") {
 			return walk(record.typeArguments)
 		}
 
 		// Only a Type with an `alias` takes the slower walk over its entries.
 		if (
 			record[displaySpelling] === undefined ||
-			(record.type !== "Record" && record.type !== "Union")
+			(record.kind !== "Record" && record.kind !== "Union")
 		) {
 			return Object.values(record).some(walk)
 		}
@@ -110,7 +160,7 @@ export function genericNamesMentioned(
 
 	// A search that never succeeds, so the whole Type is walked.
 	typeWalkFinds(type, (record) => {
-		if (record.type === "GenericUse" && typeof record.name === "string") {
+		if (record.kind === "GenericUse" && typeof record.name === "string") {
 			names.add(record.name)
 		}
 
@@ -131,8 +181,8 @@ export function choiceArgumentBounds(
 ): Map<common.GenericName, string> {
 	let bounds = new Map<common.GenericName, string>()
 
-	for (let candidate of target.type === "Union" ? target.types : [target]) {
-		if (candidate.type !== "Case") {
+	for (let candidate of target.kind === "Union" ? target.types : [target]) {
+		if (candidate.kind !== "Case") {
 			continue
 		}
 
@@ -144,7 +194,7 @@ export function choiceArgumentBounds(
 			let constraint = parameters[index]?.constraint
 
 			if (
-				argument.type === "GenericUse" &&
+				argument.kind === "GenericUse" &&
 				names.has(argument.name) &&
 				constraint != null
 			) {
@@ -164,7 +214,7 @@ function typeMentionsAnyGeneric(
 	return typeWalkFinds(
 		type,
 		(record) =>
-			record.type === "GenericUse" &&
+			record.kind === "GenericUse" &&
 			typeof record.name === "string" &&
 			genericNames.has(record.name),
 	)
@@ -174,16 +224,16 @@ function typeMentionsAnyGeneric(
 // Parameters that only a direct call passes, so it can not be a value.
 export function isBoundFunctionType(type: common.Type): boolean {
 	if (
-		type.type === "Function" ||
-		type.type === "SimpleMethod" ||
-		type.type === "StaticMethod"
+		type.kind === "Function" ||
+		type.kind === "SimpleMethod" ||
+		type.kind === "StaticMethod"
 	) {
 		return type.generics.some((generic) => generic.constraint != null)
 	}
 
 	if (
-		type.type === "OverloadedMethod" ||
-		type.type === "OverloadedStaticMethod"
+		type.kind === "OverloadedMethod" ||
+		type.kind === "OverloadedStaticMethod"
 	) {
 		return type.overloads.some((overload) =>
 			overload.generics.some((generic) => generic.constraint != null),
@@ -199,8 +249,8 @@ export function isBoundFunctionType(type: common.Type): boolean {
 // call passes, and a lazy one holds back an Argument.
 export function isFunctionRefusedAsValue(type: common.Type): boolean {
 	return (
-		type.type === "OverloadedMethod" ||
-		type.type === "OverloadedStaticMethod" ||
+		type.kind === "OverloadedMethod" ||
+		type.kind === "OverloadedStaticMethod" ||
 		isBoundFunctionType(type) ||
 		hasLazyParameter(type)
 	)
@@ -222,7 +272,7 @@ export function holdsFunctionRefusedAsValue(
 	let holds = (inner: common.Type) =>
 		holdsFunctionRefusedAsValue(inner, visited)
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "List":
 			return holds(type.itemType)
 		case "Dictionary":
@@ -251,7 +301,7 @@ export function refusedFunctionsAsHoles(
 
 	let hole = (inner: common.Type) => refusedFunctionsAsHoles(inner, visited)
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "List":
 			return { ...type, itemType: hole(type.itemType) }
 		case "Dictionary":
@@ -274,7 +324,7 @@ export function refusedFunctionsAsHoles(
 		case "Union":
 			return { ...type, types: type.types.map(hole) }
 		default:
-			return { type: "Error" }
+			return { kind: "Error" }
 	}
 }
 
@@ -296,25 +346,25 @@ export function measuredValue(
 // Error Type, or it is or holds a Function refused as a value. A check on such
 // a value stands down.
 export function isReportedValue(type: common.Type): boolean {
-	return type.type === "Error" || holdsFunctionRefusedAsValue(type)
+	return type.kind === "Error" || holdsFunctionRefusedAsValue(type)
 }
 
 // Whether an Error Type sits anywhere in this one. It was reported where it
 // came from, so a Type holding one must not be reported again.
 export function typeContainsError(type: common.Type): boolean {
-	return typeWalkFinds(type, (record) => record.type === "Error")
+	return typeWalkFinds(type, (record) => record.kind === "Error")
 }
 
 // Whether a checked refinement sits anywhere in this Type. The Rewriter treats
 // one it is about to serialise as an internal error, since refinements erase.
 export function typeContainsRefinement(type: common.Type): boolean {
-	return typeWalkFinds(type, (record) => record.type === "Refinement")
+	return typeWalkFinds(type, (record) => record.kind === "Refinement")
 }
 
 // Whether an undecided slot sits anywhere in this Type. See "Filling undecided
 // slots" in DEVELOPMENT.md.
 export function typeContainsUnknown(type: common.Type): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Unknown":
 			return true
 		case "List":
@@ -344,13 +394,13 @@ export function typeContainsUnknown(type: common.Type): boolean {
 // Whether a written Type decides an undecided slot: anything but a blank,
 // unless it holds an Error. See "Filling undecided slots" in DEVELOPMENT.md.
 export function decidesAnUndecidedSlot(written: common.Type): boolean {
-	return written.type !== "Unknown" && !typeContainsError(written)
+	return written.kind !== "Unknown" && !typeContainsError(written)
 }
 
 // The Type with every proof taken off it, or itself where it holds none. See
 // "Display spellings" in DEVELOPMENT.md.
 export function withoutRefinements(type: common.Type): common.Type {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Refinement":
 			return withoutRefinements(type.base)
 		case "List": {
@@ -358,21 +408,21 @@ export function withoutRefinements(type: common.Type): common.Type {
 
 			return itemType === type.itemType
 				? type
-				: { type: "List", itemType }
+				: { kind: "List", itemType }
 		}
 		case "Future": {
 			let valueType = withoutRefinements(type.valueType)
 
 			return valueType === type.valueType
 				? type
-				: { type: "Future", valueType }
+				: { kind: "Future", valueType }
 		}
 		case "Started": {
 			let valueType = withoutRefinements(type.valueType)
 
 			return valueType === type.valueType
 				? type
-				: { type: "Started", valueType }
+				: { kind: "Started", valueType }
 		}
 		case "Dictionary": {
 			let keyType = withoutRefinements(type.keyType)
@@ -380,7 +430,7 @@ export function withoutRefinements(type: common.Type): common.Type {
 
 			return keyType === type.keyType && valueType === type.valueType
 				? type
-				: { type: "Dictionary", keyType, valueType }
+				: { kind: "Dictionary", keyType, valueType }
 		}
 		// A rebuilt Record drops its display spelling: it is no longer the Alias.
 		case "Record": {
@@ -392,14 +442,14 @@ export function withoutRefinements(type: common.Type): common.Type {
 				stripped ||= members[name] !== memberType
 			}
 
-			return stripped ? { type: "Record", members } : type
+			return stripped ? { kind: "Record", members } : type
 		}
 		// The name and the alias go with the arm they described.
 		case "Union": {
 			let types = type.types.map(withoutRefinements)
 
 			return types.some((arm, index) => arm !== type.types[index])
-				? { type: "Union", types }
+				? { kind: "Union", types }
 				: type
 		}
 		default:
@@ -421,7 +471,7 @@ export function withoutRecordNames(type: common.Type): common.Type {
 		visiting.add(type)
 
 		try {
-			switch (type.type) {
+			switch (type.kind) {
 				case "Record":
 				case "Case": {
 					let members: Record<string, common.Type> = {}
@@ -434,7 +484,7 @@ export function withoutRecordNames(type: common.Type): common.Type {
 						changed ||= members[name] !== memberType
 					}
 
-					if (type.type === "Case") {
+					if (type.kind === "Case") {
 						let typeArguments = strippedArguments(
 							type.typeArguments,
 							strip,
@@ -456,7 +506,7 @@ export function withoutRecordNames(type: common.Type): common.Type {
 						type.name !== undefined ||
 						type.alias !== undefined
 						? {
-								type: "Record",
+								kind: "Record",
 								members,
 								...(type.distinctIdentities === undefined
 									? {}
@@ -472,21 +522,21 @@ export function withoutRecordNames(type: common.Type): common.Type {
 
 					return itemType === type.itemType
 						? type
-						: { type: "List", itemType }
+						: { kind: "List", itemType }
 				}
 				case "Future": {
 					let valueType = strip(type.valueType)
 
 					return valueType === type.valueType
 						? type
-						: { type: "Future", valueType }
+						: { kind: "Future", valueType }
 				}
 				case "Started": {
 					let valueType = strip(type.valueType)
 
 					return valueType === type.valueType
 						? type
-						: { type: "Started", valueType }
+						: { kind: "Started", valueType }
 				}
 				case "Dictionary": {
 					let keyType = strip(type.keyType)
@@ -495,13 +545,13 @@ export function withoutRecordNames(type: common.Type): common.Type {
 					return keyType === type.keyType &&
 						valueType === type.valueType
 						? type
-						: { type: "Dictionary", keyType, valueType }
+						: { kind: "Dictionary", keyType, valueType }
 				}
 				// An applied spelling's Type Arguments are stripped too, since they are
 				// printed.
 				case "Union": {
 					let types = type.types.map((arm) =>
-						arm.type === "GenericUse" ? arm : strip(arm),
+						arm.kind === "GenericUse" ? arm : strip(arm),
 					)
 					let alias = strippedArguments(
 						type.alias?.typeArguments,
@@ -634,7 +684,7 @@ export function flattenUnionMembers(
 		// A back edge among the members stands for the members of its body.
 		let member = exposed(union)
 
-		if (member.type === "Union") {
+		if (member.kind === "Union") {
 			members.push(...flattenUnionMembers(member))
 		} else {
 			members.push(member)
@@ -647,10 +697,10 @@ export function flattenUnionMembers(
 // The Cases a Type declares: a Choice's, a generic Choice's through its
 // Generic Alias, or a lone Case.
 export function declaredCasesOf(type: common.Type): Array<common.CaseType> {
-	let body = type.type === "GenericAlias" ? type.aliasedType : type
-	let members = body.type === "Union" ? flattenUnionMembers(body) : [body]
+	let body = type.kind === "GenericAlias" ? type.aliasedType : type
+	let members = body.kind === "Union" ? flattenUnionMembers(body) : [body]
 
-	return members.filter((member) => member.type === "Case")
+	return members.filter((member) => member.kind === "Case")
 }
 
 // Like `flattenUnionMembers`, but a named nested Union, such as a Choice or an
@@ -662,7 +712,7 @@ export function unionMembersKeepingNames(
 
 	for (let member of type.types) {
 		if (
-			member.type === "Union" &&
+			member.kind === "Union" &&
 			member.name === undefined &&
 			member.alias === undefined
 		) {
@@ -687,23 +737,23 @@ export function isMergedLevel(
 // Whether `left` says strictly less about the same shape than `right`: an
 // Unknown where `right` names a Type. No other difference counts.
 export function isLessSpecific(left: common.Type, right: common.Type): boolean {
-	if (left.type === "Unknown") {
-		return right.type !== "Unknown"
+	if (left.kind === "Unknown") {
+		return right.kind !== "Unknown"
 	}
 
-	if (left.type === "List" && right.type === "List") {
+	if (left.kind === "List" && right.kind === "List") {
 		return isLessSpecific(left.itemType, right.itemType)
 	}
 
 	if (
-		(left.type === "Future" && right.type === "Future") ||
-		(left.type === "Started" && right.type === "Started")
+		(left.kind === "Future" && right.kind === "Future") ||
+		(left.kind === "Started" && right.kind === "Started")
 	) {
 		return isLessSpecific(left.valueType, right.valueType)
 	}
 
 	// One slot saying less is enough.
-	if (left.type === "Dictionary" && right.type === "Dictionary") {
+	if (left.kind === "Dictionary" && right.kind === "Dictionary") {
 		return (
 			isLessSpecific(left.keyType, right.keyType) ||
 			isLessSpecific(left.valueType, right.valueType)
@@ -721,21 +771,21 @@ export function withoutUndeclaredMembers(
 	matcher: common.Type,
 	candidates: Array<common.Type>,
 ): common.Type {
-	if (matcher.type !== "Record" && matcher.type !== "Case") {
+	if (matcher.kind !== "Record" && matcher.kind !== "Case") {
 		return matcher
 	}
 
 	let shaped = candidates
 		.flatMap((candidate) =>
-			candidate.type === "Union"
+			candidate.kind === "Union"
 				? flattenUnionMembers(candidate)
 				: [candidate],
 		)
 		.filter(
 			(candidate): candidate is common.RecordType | common.CaseType =>
-				matcher.type === "Record"
-					? candidate.type === "Record"
-					: candidate.type === "Case" &&
+				matcher.kind === "Record"
+					? candidate.kind === "Record"
+					: candidate.kind === "Case" &&
 						candidate.choice === matcher.choice &&
 						candidate.name === matcher.name,
 		)
@@ -762,7 +812,7 @@ export function withoutUndeclaredMembers(
 }
 
 export function isError(type: common.Type): boolean {
-	return type.type === "Error"
+	return type.kind === "Error"
 }
 
 // The members a Record Argument had to write and did not, by name for the

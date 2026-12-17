@@ -30,7 +30,7 @@ export function resolveExistentialTypeDeclarationType(
 	let constraint = resolveWrittenBounds(node.protocols, scope, "report")
 
 	if (constraint === null || constraint === "refused") {
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	let refused = false
@@ -45,7 +45,7 @@ export function resolveExistentialTypeDeclarationType(
 		}
 	}
 
-	return refused ? { type: "Error" } : { type: "Existential", constraint }
+	return refused ? { kind: "Error" } : { kind: "Existential", constraint }
 }
 
 // A box hides its value's Type. So no Method may take a `Self`, none may be
@@ -67,14 +67,14 @@ export function existentialRefusal(
 function methodRefusal(protocol: common.ProtocolType): Refusal | null {
 	for (let [method, type] of Object.entries(protocol.methods)) {
 		if (
-			type.type === "StaticMethod" ||
-			type.type === "OverloadedStaticMethod"
+			type.kind === "StaticMethod" ||
+			type.kind === "OverloadedStaticMethod"
 		) {
 			return { kind: "static", method }
 		}
 
 		let signatures =
-			type.type === "OverloadedMethod" ? type.overloads : [type]
+			type.kind === "OverloadedMethod" ? type.overloads : [type]
 
 		// The first Parameter is the receiver, which the box opens.
 		for (let signature of signatures) {
@@ -113,7 +113,7 @@ function mentionsSelf(type: common.Type): boolean {
 }
 
 function isSelf(type: common.Type): boolean {
-	return type.type === "GenericUse" && type.name === "Self"
+	return type.kind === "GenericUse" && type.name === "Self"
 }
 
 function reportUnboxable(
@@ -214,7 +214,7 @@ export function existentialNamespaceFor(
 	}
 
 	return {
-		type: "Namespace",
+		kind: "Namespace",
 		name: describeType(type),
 		targetType: type,
 		generics: [],
@@ -233,7 +233,7 @@ export function withBoxNamespace(
 	covering: Map<string, common.NamespaceType>,
 	scope: enricher.Scope,
 ): Map<string, common.NamespaceType> {
-	if (receiver.type !== "Existential" || (named !== null && named.size > 0)) {
+	if (receiver.kind !== "Existential" || (named !== null && named.size > 0)) {
 		return covering
 	}
 
@@ -337,12 +337,12 @@ function witnessEntries(
 ): Array<{ key: string; rewraps: boolean }> {
 	return Object.entries(protocol.methods)
 		.flatMap(([name, method]) =>
-			method.type === "OverloadedMethod"
+			method.kind === "OverloadedMethod"
 				? method.overloads.map((signature, index) => ({
 						key: overloadName(name, index),
 						rewraps: isSelf(signature.returnType),
 					}))
-				: method.type === "SimpleMethod"
+				: method.kind === "SimpleMethod"
 					? [{ key: name, rewraps: isSelf(method.returnType) }]
 					: [],
 		)

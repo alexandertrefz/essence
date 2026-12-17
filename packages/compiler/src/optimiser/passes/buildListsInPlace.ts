@@ -123,7 +123,7 @@ function accumulates(
 	callback: common.typedSimple.InlineLoopCallback,
 	parameter: number,
 ): boolean {
-	return callback.parameters[parameter]?.type.type === "List"
+	return callback.parameters[parameter]?.type.kind === "List"
 }
 
 // Every answer that writes the State, rewritten into a build. Any mention of

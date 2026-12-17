@@ -51,7 +51,7 @@ export function undispatchableHelps(
 ): Array<string> {
 	let parameters = memberTypes.filter(
 		(memberType): memberType is common.GenericUse =>
-			memberType.type === "GenericUse",
+			memberType.kind === "GenericUse",
 	)
 
 	if (parameters.length !== memberTypes.length) {
@@ -152,7 +152,7 @@ export function composeProtocolTypes(
 	}
 
 	return {
-		type: "Protocol",
+		kind: "Protocol",
 		name: displayProtocolName(identity),
 		identity,
 		methods,
@@ -311,11 +311,11 @@ export function declaredCases(
 	type: common.Type,
 	name: string,
 ): Array<common.CaseType> | null {
-	if (type.type === "GenericAlias") {
+	if (type.kind === "GenericAlias") {
 		return declaredCases(type.aliasedType, name)
 	}
 
-	if (type.type !== "Union" || type.types.length === 0) {
+	if (type.kind !== "Union" || type.types.length === 0) {
 		return null
 	}
 
@@ -323,7 +323,7 @@ export function declaredCases(
 
 	for (let member of type.types) {
 		if (
-			member.type !== "Case" ||
+			member.kind !== "Case" ||
 			displayChoiceName(member.choice) !== name
 		) {
 			return null
@@ -383,7 +383,7 @@ export function bindsDeclaration(
 // `type Flipped<A, B> = Pair<B, A>` orders its Type Parameters its own way. An
 // import alias keeps the Choice's own name on the Alias.
 export function isDeclaration(type: common.Type): boolean {
-	switch (type.type) {
+	switch (type.kind) {
 		case "GenericAlias":
 			return declaredNameOf(type) === type.name
 		case "Union":
@@ -423,7 +423,7 @@ export function declaredNameOf(type: common.Type): string | null {
 		return displayChoiceName(identity)
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "GenericAlias":
 		case "Refinement":
 			return type.name
@@ -438,25 +438,25 @@ export function declaredNameOf(type: common.Type): string | null {
 // The identity of the Choice a Type is, or one of its Cases or applications
 // is, or null.
 export function choiceCarried(type: common.Type): string | null {
-	if (type.type === "GenericAlias") {
+	if (type.kind === "GenericAlias") {
 		return choiceCarried(type.aliasedType)
 	}
 
-	if (type.type === "Case") {
+	if (type.kind === "Case") {
 		return type.choice
 	}
 
-	if (type.type !== "Union") {
+	if (type.kind !== "Union") {
 		return null
 	}
 
 	let members = flattenUnionMembers(type)
 	let first = members[0]
 
-	return first?.type === "Case" &&
+	return first?.kind === "Case" &&
 		members.every(
 			(member) =>
-				member.type === "Case" && member.choice === first.choice,
+				member.kind === "Case" && member.choice === first.choice,
 		)
 		? first.choice
 		: null
@@ -537,7 +537,7 @@ export function spellType(
 	let described = (inner: common.Type) => spellType(inner, spell, form)
 	let editor = form === "editor"
 
-	switch (type.type) {
+	switch (type.kind) {
 		// A Choice prints as its name, and an applied Generic Alias as
 		// applied, such as `Optional<Integer>`.
 		case "Union":
@@ -641,7 +641,7 @@ export function spellType(
 		case "Error":
 			return editor ? "Error" : "…"
 		default:
-			return type.type
+			return type.kind
 	}
 }
 
@@ -658,7 +658,7 @@ function shownTypeArguments(
 
 	return form === "editor" &&
 		typeArguments.every(
-			(typeArgument) => typeArgument.type === "GenericUse",
+			(typeArgument) => typeArgument.kind === "GenericUse",
 		)
 		? null
 		: typeArguments
@@ -835,8 +835,8 @@ function printParameter(
 // Namespace is a value. A Case has no spelling either, but its Choice has one,
 // and callers offer that edit first. A Function Type can be spelled.
 export function unnameableTarget(type: common.Type): string | null {
-	return type.type === "OverloadedMethod" ||
-		type.type === "OverloadedStaticMethod"
+	return type.kind === "OverloadedMethod" ||
+		type.kind === "OverloadedStaticMethod"
 		? "an overloaded Function"
 		: null
 }
@@ -904,14 +904,14 @@ export function spellMatcher(
 	spell: Spelling,
 	members: ReadonlyArray<common.Type> = [],
 ): string | null {
-	if (type.type !== "Case") {
+	if (type.kind !== "Case") {
 		return spellType(eraseRefinements(type), spell)
 	}
 
 	let name = spell(displayChoiceName(type.choice), type)
 	let shared = members.some(
 		(member) =>
-			member.type === "Case" &&
+			member.kind === "Case" &&
 			member.name === type.name &&
 			member.choice !== type.choice,
 	)
@@ -927,12 +927,12 @@ export function spellMatcher(
 // reader can write in any Module. Null where it holds a part that can not be
 // spelled so.
 export function spellShape(type: common.Type): string | null {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Integer":
 		case "Rational":
 		case "String":
 		case "Boolean":
-			return type.type
+			return type.kind
 		case "Refinement":
 			return spellShape(type.base)
 		case "List": {
@@ -1070,8 +1070,8 @@ export function erasedDispatchEvidence(
 	spell: Spelling = declaredSpelling,
 ): { note: string; help: string } {
 	if (
-		earlier.type === "Case" &&
-		later.type === "Case" &&
+		earlier.kind === "Case" &&
+		later.kind === "Case" &&
 		earlier.choice === later.choice
 	) {
 		return {
@@ -1259,15 +1259,15 @@ function refusedSlotIn(
 	written: common.Type | null,
 ): "List" | "Dictionary" | null {
 	// A refinement decides nothing its base has not.
-	while (expected.type === "Refinement") {
+	while (expected.kind === "Refinement") {
 		expected = expected.base
 	}
 
-	while (written !== null && written.type === "Refinement") {
+	while (written !== null && written.kind === "Refinement") {
 		written = written.base
 	}
 
-	if (written !== null && written.type !== expected.type) {
+	if (written !== null && written.kind !== expected.kind) {
 		return decidesAnUndecidedSlot(written)
 			? refusedSlotIn(expected, null)
 			: null
@@ -1275,7 +1275,7 @@ function refusedSlotIn(
 
 	// Walked through: a blank inside a Future comes from an empty Literal it
 	// was built around.
-	if (expected.type === "Future" || expected.type === "Started") {
+	if (expected.kind === "Future" || expected.kind === "Started") {
 		return refusedSlotIn(
 			expected.valueType,
 			written === null
@@ -1284,24 +1284,24 @@ function refusedSlotIn(
 		)
 	}
 
-	if (expected.type === "List") {
+	if (expected.kind === "List") {
 		let writtenItemType =
 			written === null ? null : (written as common.ListType).itemType
 
-		return expected.itemType.type === "Unknown" &&
+		return expected.itemType.kind === "Unknown" &&
 			(writtenItemType === null ||
 				decidesAnUndecidedSlot(writtenItemType))
 			? "List"
 			: refusedSlotIn(expected.itemType, writtenItemType)
 	}
 
-	if (expected.type === "Dictionary") {
+	if (expected.kind === "Dictionary") {
 		let other = written as common.DictionaryType | null
 
 		if (
-			(expected.keyType.type === "Unknown" &&
+			(expected.keyType.kind === "Unknown" &&
 				(other === null || decidesAnUndecidedSlot(other.keyType))) ||
-			(expected.valueType.type === "Unknown" &&
+			(expected.valueType.kind === "Unknown" &&
 				(other === null || decidesAnUndecidedSlot(other.valueType)))
 		) {
 			return "Dictionary"
@@ -1319,7 +1319,7 @@ function refusedSlotIn(
 		)
 	}
 
-	if (expected.type === "Record") {
+	if (expected.kind === "Record") {
 		let other = written as common.RecordType | null
 
 		for (let [name, memberType] of Object.entries(expected.members)) {
@@ -1341,7 +1341,7 @@ function refusedSlotIn(
 	}
 
 	// Arm by arm and one-sidedly, since the whole Union refused the value.
-	if (expected.type === "Union") {
+	if (expected.kind === "Union") {
 		for (let arm of expected.types) {
 			let found = refusedSlotIn(arm, null)
 
@@ -1364,22 +1364,22 @@ function spelledWithDecidedSlots(
 	written: common.Type | null = null,
 	invented: { any: boolean } = { any: false },
 ): common.Type {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Unknown":
 			// Anything but another blank, since one blank decides no other.
-			if (written !== null && written.type !== "Unknown") {
+			if (written !== null && written.kind !== "Unknown") {
 				return written
 			}
 
 			invented.any = true
 
-			return { type: "Integer" }
+			return { kind: "Integer" }
 		case "List":
 			return {
-				type: "List",
+				kind: "List",
 				itemType: spelledWithDecidedSlots(
 					type.itemType,
-					written?.type === "List" ? written.itemType : null,
+					written?.kind === "List" ? written.itemType : null,
 					invented,
 				),
 			}
@@ -1387,30 +1387,30 @@ function spelledWithDecidedSlots(
 		// `Future<List<Integer>>`.
 		case "Future":
 			return {
-				type: "Future",
+				kind: "Future",
 				valueType: spelledWithDecidedSlots(
 					type.valueType,
-					written?.type === "Future" ? written.valueType : null,
+					written?.kind === "Future" ? written.valueType : null,
 					invented,
 				),
 			}
 		case "Started":
 			return {
-				type: "Started",
+				kind: "Started",
 				valueType: spelledWithDecidedSlots(
 					type.valueType,
-					written?.type === "Started" ? written.valueType : null,
+					written?.kind === "Started" ? written.valueType : null,
 					invented,
 				),
 			}
 		case "Dictionary": {
-			let other = written?.type === "Dictionary" ? written : null
+			let other = written?.kind === "Dictionary" ? written : null
 
 			return {
-				type: "Dictionary",
+				kind: "Dictionary",
 				// A key nothing decides is spelled as a String.
 				keyType:
-					type.keyType.type === "Unknown"
+					type.keyType.kind === "Unknown"
 						? keyExample(other, invented)
 						: spelledWithDecidedSlots(
 								type.keyType,
@@ -1425,10 +1425,10 @@ function spelledWithDecidedSlots(
 			}
 		}
 		case "Record": {
-			let other = written?.type === "Record" ? written : null
+			let other = written?.kind === "Record" ? written : null
 
 			return {
-				type: "Record",
+				kind: "Record",
 				members: Object.fromEntries(
 					Object.entries(type.members).map(([name, memberType]) => [
 						name,
@@ -1456,7 +1456,7 @@ function spelledWithDecidedSlots(
 				...type,
 				base: spelledWithDecidedSlots(
 					type.base,
-					written?.type === "Refinement" ? written.base : written,
+					written?.kind === "Refinement" ? written.base : written,
 					invented,
 				),
 				typeArguments: type.typeArguments?.map((typeArgument) =>
@@ -1473,13 +1473,13 @@ function keyExample(
 	written: common.DictionaryType | null,
 	invented: { any: boolean },
 ): common.Type {
-	if (written !== null && written.keyType.type !== "Unknown") {
+	if (written !== null && written.keyType.kind !== "Unknown") {
 		return written.keyType
 	}
 
 	invented.any = true
 
-	return { type: "String" }
+	return { kind: "String" }
 }
 
 // The note and Help for a mismatch whose expected Type holds a blank that
@@ -1560,11 +1560,11 @@ export function receiverAnnotationHelp(type: common.Type): string {
 // with each undecided Type as '…'. Only a Type with an empty Literal has one.
 export function writtenValueHelps(answer: common.Type): Array<string> {
 	let literal =
-		answer.type === "List"
+		answer.kind === "List"
 			? "[]"
-			: answer.type === "Dictionary"
+			: answer.kind === "Dictionary"
 				? "[=]"
-				: answer.type === "Union" &&
+				: answer.kind === "Union" &&
 					  (answer.name === "Optional" ||
 							answer.alias?.name === "Optional")
 					? "#Empty"
@@ -1795,11 +1795,11 @@ function missingClause(missing: Array<string>): string {
 // The Record inside a Type, or null. A refinement is looked through: its
 // predicate is refused apart, by `refinementEvidence`.
 function recordShapeOf(type: common.Type): common.RecordType | null {
-	while (type.type === "Refinement") {
+	while (type.kind === "Refinement") {
 		type = type.base
 	}
 
-	return type.type === "Record" ? type : null
+	return type.kind === "Record" ? type : null
 }
 
 // The arm of a Union of Records the value is closest to, and how many Record
@@ -1816,11 +1816,11 @@ function closestRecordShape(
 
 	let type = expected
 
-	while (type.type === "Refinement") {
+	while (type.kind === "Refinement") {
 		type = type.base
 	}
 
-	if (type.type !== "Union") {
+	if (type.kind !== "Union") {
 		return null
 	}
 
@@ -1828,7 +1828,7 @@ function closestRecordShape(
 	let among = 0
 
 	for (let arm of flattenUnionMembers(type)) {
-		let shape = arm.type === "GenericUse" ? null : recordShapeOf(arm)
+		let shape = arm.kind === "GenericUse" ? null : recordShapeOf(arm)
 
 		if (shape === null) {
 			continue
@@ -2065,20 +2065,20 @@ function lastStep(path: string): string {
 // Condition or a `where` clause that answers a value. `::is(…)` is the fallback,
 // but an Optional, a String, a List and a number each have a better one.
 export function booleanQuestionFor(type: common.Type): string {
-	if (type.type === "Refinement") {
+	if (type.kind === "Refinement") {
 		return booleanQuestionFor(type.base)
 	}
 
 	// An Optional arrives as its Union, named `Optional` directly or as the Alias of
 	// an applied `Optional<Integer>`.
 	if (
-		type.type === "Union" &&
+		type.kind === "Union" &&
 		(type.name === "Optional" || type.alias?.name === "Optional")
 	) {
 		return "hasValue()"
 	}
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "String":
 			return "hasCharacters()"
 		case "List":
@@ -2259,12 +2259,12 @@ export function unwaitedWorkReport(
 	helps: Array<string>
 	data?: common.DiagnosticData
 } | null {
-	if (type.type !== "Future" && type.type !== "Started") {
+	if (type.kind !== "Future" && type.kind !== "Started") {
 		return null
 	}
 
 	let state = asynchronyState(
-		type.type === "Future" ? "unstarted" : "in-flight",
+		type.kind === "Future" ? "unstarted" : "in-flight",
 	)
 	let barred = barredCompletion(barrier)
 

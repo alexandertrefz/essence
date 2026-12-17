@@ -470,9 +470,9 @@ function validateExpression(
 // enricher reads it.
 function holdsWork(type: common.Type, kind: "Future" | "Started"): boolean {
 	return (
-		type.type === kind ||
-		(type.type === "Union" &&
-			type.types.some((member) => member.type === kind))
+		type.kind === kind ||
+		(type.kind === "Union" &&
+			type.types.some((member) => member.kind === kind))
 	)
 }
 
@@ -487,7 +487,7 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 			code: "unused-future",
 			data: {
 				kind: "dropped-future",
-				answers: type.type !== "Future" || !saysNothing(type.valueType),
+				answers: type.kind !== "Future" || !saysNothing(type.valueType),
 			},
 			labels: [
 				primary(
@@ -553,16 +553,16 @@ function invokedSignatureGenerics(
 	overloadedMethodIndex: number | null,
 ): Array<common.GenericDeclaration> | null {
 	if (
-		calleeType.type === "Function" ||
-		calleeType.type === "SimpleMethod" ||
-		calleeType.type === "StaticMethod"
+		calleeType.kind === "Function" ||
+		calleeType.kind === "SimpleMethod" ||
+		calleeType.kind === "StaticMethod"
 	) {
 		return calleeType.generics
 	}
 
 	if (
-		calleeType.type === "OverloadedMethod" ||
-		calleeType.type === "OverloadedStaticMethod"
+		calleeType.kind === "OverloadedMethod" ||
+		calleeType.kind === "OverloadedStaticMethod"
 	) {
 		return overloadedMethodIndex === null
 			? null
@@ -872,7 +872,7 @@ function validateFunctionInvocation(
 	if (
 		node.name.nodeType === "Lookup" &&
 		node.name.base.nodeType === "Identifier" &&
-		node.name.base.type.type === "Namespace"
+		node.name.base.type.kind === "Namespace"
 	) {
 		checkNamespaceIsDeclared(
 			node.name.base.content,
@@ -902,11 +902,11 @@ function validateFunctionInvocation(
 	)
 
 	if (
-		functionType.type !== "Function" &&
-		functionType.type !== "SimpleMethod" &&
-		functionType.type !== "StaticMethod" &&
-		functionType.type !== "OverloadedMethod" &&
-		functionType.type !== "OverloadedStaticMethod"
+		functionType.kind !== "Function" &&
+		functionType.kind !== "SimpleMethod" &&
+		functionType.kind !== "StaticMethod" &&
+		functionType.kind !== "OverloadedMethod" &&
+		functionType.kind !== "OverloadedStaticMethod"
 	) {
 		// The enricher reports a call of anything but a Function, and types
 		// the call an Error.
@@ -926,16 +926,16 @@ function validateFunctionInvocation(
 	}
 
 	if (
-		functionType.type === "Function" ||
-		functionType.type === "StaticMethod"
+		functionType.kind === "Function" ||
+		functionType.kind === "StaticMethod"
 	) {
 		validateSimpleFunctionInvocation(functionType, node)
 	} else {
 		// A Method called through `.`, as `Namespace.method(…)`, or an
 		// Overload set.
 		if (
-			functionType.type === "OverloadedMethod" ||
-			functionType.type === "OverloadedStaticMethod"
+			functionType.kind === "OverloadedMethod" ||
+			functionType.kind === "OverloadedStaticMethod"
 		) {
 			checkCommittedOverload(node, functionType, describeCallee)
 		} else {
@@ -999,7 +999,7 @@ function validateFunctionDefinition(
 	// The declared Type rather than the parser's `completing` mark, so a
 	// `-> Future<…>` body that has not written a `complete` yet may.
 	run.waitingBodies.push(
-		node.returnType.type === "Future" ? true : "plain-body",
+		node.returnType.kind === "Future" ? true : "plain-body",
 	)
 
 	try {
@@ -1079,7 +1079,7 @@ function checkPropertyIsBound(node: common.typed.LookupNode): void {
 	if (
 		run.initialisingProperty === null ||
 		node.base.nodeType !== "Identifier" ||
-		node.base.type.type !== "Namespace" ||
+		node.base.type.kind !== "Namespace" ||
 		node.base.content !== run.initialisingProperty.namespaceName
 	) {
 		return
@@ -1113,7 +1113,7 @@ function checkPropertyIsBound(node: common.typed.LookupNode): void {
 function validateIdentifier(
 	node: common.typed.IdentifierNode,
 ): common.typed.IdentifierNode {
-	if (node.type.type === "Namespace") {
+	if (node.type.kind === "Namespace") {
 		checkNamespaceIsDeclared(node.content, node.position, "this names it")
 	}
 
@@ -1133,9 +1133,9 @@ function matchIsJudgeable(node: common.typed.MatchNode): boolean {
 	return (
 		!typeContainsError(node.value.type) &&
 		(holes.length === 0 ||
-			(node.value.type.type !== "Union" &&
+			(node.value.type.kind !== "Union" &&
 				!isLiteralMatch(node) &&
-				holes.some((hole) => hole.type !== "Error"))) &&
+				holes.some((hole) => hole.kind !== "Error"))) &&
 		!partiallyRead(node.position)
 	)
 }
@@ -1152,7 +1152,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 
 	if (node.handlers.some((handler) => checksBelowTop(handler.pattern))) {
 		validatePatternTreeMatch(node)
-	} else if (node.value.type.type === "Union") {
+	} else if (node.value.type.kind === "Union") {
 		// Flattened, so a nested Union is discharged by Handlers for its
 		// members. See "Match" in DEVELOPMENT.md.
 		let memberTypes = flattenUnionMembers(node.value.type)
@@ -1178,7 +1178,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 		judgeUnionClaims(node, node.value.type)
 	} else if (isLiteralMatch(node)) {
 		validateLiteralMatchShape(node)
-	} else if (node.value.type.type !== "Error") {
+	} else if (node.value.type.kind !== "Error") {
 		reportError(
 			"Match Expressions require a Union Type",
 			node.value.position,
@@ -1216,7 +1216,7 @@ function validatePatternTreeMatch(node: common.typed.MatchNode): void {
 	}
 
 	let reported =
-		node.value.type.type === "Union"
+		node.value.type.kind === "Union"
 			? judgeUnionClaims(node, node.value.type)
 			: new Set<number>()
 	let coverage = judgeCoverage(
@@ -1395,7 +1395,7 @@ function reportClaimedCase(
 		// Two Generic Cases accept the same values in either order, so the Help
 		// addresses the signature, as `undispatchable-method` does.
 		(claimer) =>
-			handler.matcher.type === "GenericUse"
+			handler.matcher.kind === "GenericUse"
 				? undispatchableHelps(
 						[claimer.matcher, handler.matcher],
 						node.value.nodeType === "Identifier"
@@ -1660,7 +1660,7 @@ function isLiteralMatch(node: common.typed.MatchNode): boolean {
 	let scrutinee = eraseRefinements(node.value.type)
 
 	return (
-		(scrutinee.type === "Integer" || scrutinee.type === "String") &&
+		(scrutinee.kind === "Integer" || scrutinee.kind === "String") &&
 		node.handlers.some((handler) =>
 			testsOf(handler).some((test) => test.literal !== null),
 		)
@@ -1873,7 +1873,7 @@ function graftRequirement(
 		return requiredType
 	}
 
-	if (type.type !== "Record" && type.type !== "Case") {
+	if (type.kind !== "Record" && type.kind !== "Case") {
 		return type
 	}
 
@@ -1882,7 +1882,7 @@ function graftRequirement(
 		[step]: graftRequirement(
 			Object.hasOwn(type.members, step)
 				? type.members[step]!
-				: { type: "Unknown" },
+				: { kind: "Unknown" },
 			path.slice(1),
 			requiredType,
 		),
@@ -1890,8 +1890,8 @@ function graftRequirement(
 
 	// A grafted Record drops its Alias name, since its shape is no longer the
 	// Alias's and it is printed. A Case keeps its name, which the tag asks.
-	return type.type === "Record"
-		? { type: "Record", members }
+	return type.kind === "Record"
+		? { kind: "Record", members }
 		: { ...type, members }
 }
 
@@ -1904,7 +1904,7 @@ function validateCaseValue(
 		validateValue(node.value)
 	}
 
-	if (node.type.type !== "Case") {
+	if (node.type.kind !== "Case") {
 		return node
 	}
 
@@ -1917,7 +1917,7 @@ function validateCaseValue(
 	}
 
 	let payloadType: common.RecordType = {
-		type: "Record",
+		kind: "Record",
 		members: node.type.members,
 	}
 
@@ -2045,9 +2045,9 @@ function casePayloadIsPartial(
 	return (
 		caseType.payloadDefault !== undefined &&
 		value.nodeType === "RecordValue" &&
-		value.type.type === "Record" &&
+		value.type.kind === "Record" &&
 		isPartialOf(
-			{ type: "Record", members: caseType.members },
+			{ kind: "Record", members: caseType.members },
 			casePayloadType(caseType, value) as common.RecordType,
 		)
 	)
@@ -2062,7 +2062,7 @@ function casePayloadType(
 	value: common.typed.ExpressionNode,
 ): common.Type {
 	let payload: common.RecordType = {
-		type: "Record",
+		kind: "Record",
 		members: caseType.members,
 	}
 	let written = admittedMergeValue(payload, value, false) ?? value
@@ -2092,7 +2092,7 @@ function reportIncompleteCasePayload(
 				),
 			],
 			notes: [
-				`'#${caseType.name}' carries ${withArticle(describeType({ type: "Record", members: caseType.members }))}.`,
+				`'#${caseType.name}' carries ${withArticle(describeType({ kind: "Record", members: caseType.members }))}.`,
 				filled.length === 0
 					? "Its default fills in nothing; every member must be written."
 					: `Its default fills in ${quotedNames(filled)}; every other member must be written.`,
@@ -2857,8 +2857,8 @@ function validateAssertion(
 	if (
 		node.matcher === null &&
 		node.snapshot === null &&
-		node.value.type.type !== "Boolean" &&
-		node.value.type.type !== "Error"
+		node.value.type.kind !== "Boolean" &&
+		node.value.type.kind !== "Error"
 	) {
 		reportError("An assertion has to be a Boolean", node.value.position, {
 			code: "expect-not-boolean",
@@ -2923,7 +2923,7 @@ function validateCondition(
 	condition: common.typed.ExpressionNode,
 	description: string,
 ): void {
-	if (condition.type.type !== "Boolean" && condition.type.type !== "Error") {
+	if (condition.type.kind !== "Boolean" && condition.type.kind !== "Error") {
 		reportConditionNotBoolean(condition, description, {
 			canWait: bodyCanWait(),
 			barrier: completionBarrier(),
@@ -2946,8 +2946,8 @@ function validateDefiniteReturn(
 
 	if (
 		isUnitType(returnType) ||
-		returnType.type === "Unknown" ||
-		returnType.type === "Error"
+		returnType.kind === "Unknown" ||
+		returnType.kind === "Error"
 	) {
 		return
 	}
@@ -3076,8 +3076,8 @@ function missingMembersOf(
 
 	if (
 		parameter.defaultMembers === undefined ||
-		parameter.type.type !== "Record" ||
-		argumentType.type !== "Record" ||
+		parameter.type.kind !== "Record" ||
+		argumentType.kind !== "Record" ||
 		argumentNode.value.nodeType !== "RecordValue" ||
 		!isPartialOf(parameter.type, argumentType)
 	) {
@@ -3156,7 +3156,7 @@ function reportUnmergedPathKey(
 	value: common.typed.ExpressionNode,
 	subject: string,
 ): boolean {
-	if (into.type !== "Record" || value.nodeType !== "RecordValue") {
+	if (into.kind !== "Record" || value.nodeType !== "RecordValue") {
 		return false
 	}
 
@@ -3174,7 +3174,7 @@ function reportUnmergedPathKey(
 
 		let declaredType = into.members[name]!
 
-		if (declaredType.type !== "Record") {
+		if (declaredType.kind !== "Record") {
 			reportPathKeyStep(position, name, declaredType)
 
 			return true
@@ -3386,8 +3386,8 @@ function partialSpellingEvidence(
 
 	if (
 		parameter?.defaultMembers === undefined ||
-		parameter.type.type !== "Record" ||
-		argumentType.type !== "Record" ||
+		parameter.type.kind !== "Record" ||
+		argumentType.kind !== "Record" ||
 		argumentNode.value.nodeType === "RecordValue" ||
 		!isPartialOf(parameter.type, argumentType) ||
 		missingRecordMembers(

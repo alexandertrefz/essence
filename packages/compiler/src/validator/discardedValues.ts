@@ -225,7 +225,7 @@ class EffectJudge {
 			})
 		}
 
-		if (node.type.type !== "Function") {
+		if (node.type.kind !== "Function") {
 			return false
 		}
 
@@ -383,21 +383,21 @@ export function reportDiscardedValues(program: common.typed.Program): void {
 // `{}`. The List is what `items::map` answers where it runs an effect per
 // item, which is how a Program runs one over a List.
 export function saysNothing(type: common.Type): boolean {
-	if (type.type === "Refinement") {
+	if (type.kind === "Refinement") {
 		return saysNothing(type.base)
 	}
 
 	return (
-		isUnitType(type) || (type.type === "List" && saysNothing(type.itemType))
+		isUnitType(type) || (type.kind === "List" && saysNothing(type.itemType))
 	)
 }
 
 // `unused-future` and `unobserved-started` speak for dropped work.
 function holdsWork(type: common.Type): boolean {
-	let kinds = type.type === "Union" ? type.types : [type]
+	let kinds = type.kind === "Union" ? type.types : [type]
 
 	return kinds.some(
-		(member) => member.type === "Future" || member.type === "Started",
+		(member) => member.kind === "Future" || member.kind === "Started",
 	)
 }
 
@@ -420,8 +420,8 @@ function reportDiscarded(node: Expression, judge: EffectJudge): void {
 	let type = node.type
 
 	if (
-		type.type === "Error" ||
-		type.type === "Unknown" ||
+		type.kind === "Error" ||
+		type.kind === "Unknown" ||
 		saysNothing(type) ||
 		holdsWork(type) ||
 		isInspect(node)

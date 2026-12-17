@@ -11,18 +11,18 @@ import {
 	signaturesOf,
 } from "../printType"
 
-let integer: common.Type = { type: "Integer" }
-let string: common.Type = { type: "String" }
+let integer: common.Type = { kind: "Integer" }
+let string: common.Type = { kind: "String" }
 
 function genericUse(name: string): common.GenericUse {
-	return { type: "GenericUse", name }
+	return { kind: "GenericUse", name }
 }
 
 describe("printType", () => {
 	describe("Cases of a generic Choice", () => {
 		it("should print an instantiated Case with its applied Type Arguments", () => {
 			let done: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "Step",
 				name: "Done",
 				members: { value: string },
@@ -38,7 +38,7 @@ describe("printType", () => {
 
 		it("should print a partly bound Case, keeping the open Parameter's name", () => {
 			let done: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "Step",
 				name: "Done",
 				members: { value: genericUse("Result") },
@@ -52,7 +52,7 @@ describe("printType", () => {
 		// only same-named GenericUses. Neither prints a `<…>` that echoes the header.
 		it("should print a declared Case tersely", () => {
 			let declared: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "Step",
 				name: "Done",
 				members: { value: genericUse("Result") },
@@ -67,7 +67,7 @@ describe("printType", () => {
 
 		it("should print a fully unbound instantiation tersely", () => {
 			let unbound: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "Step",
 				name: "Done",
 				members: { value: genericUse("Result") },
@@ -79,7 +79,7 @@ describe("printType", () => {
 
 		it("should leave a non-generic Case untouched", () => {
 			let red: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "Colour",
 				name: "Red",
 				members: {},
@@ -91,7 +91,7 @@ describe("printType", () => {
 
 		it("should print a payload-less instantiated Case without braces", () => {
 			let empty: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "Box",
 				name: "Empty",
 				members: {},
@@ -108,7 +108,7 @@ describe("printType", () => {
 	describe("Cases of a Module's Choice", () => {
 		it("should print the Choice's name without its Module path", () => {
 			let red: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "/modules/Colour.es#Colour",
 				name: "Red",
 				members: {},
@@ -121,7 +121,7 @@ describe("printType", () => {
 
 		it("should print an instantiated Case of one under its applied spelling", () => {
 			let full: common.CaseType = {
-				type: "Case",
+				kind: "Case",
 				choice: "/modules/Box.es#Box",
 				name: "Full",
 				members: { value: integer },
@@ -139,7 +139,7 @@ describe("printType", () => {
 	// Program cannot declare one, so the fixture is built by hand.
 	describe("Overloaded free Functions", () => {
 		let overloaded: common.OverloadedStaticMethodType = {
-			type: "OverloadedStaticMethod",
+			kind: "OverloadedStaticMethod",
 			overloads: [
 				{
 					parameterTypes: [{ name: null, type: integer }],
@@ -186,7 +186,7 @@ describe("printType", () => {
 	// as `Integer where @::isNot(0)`, which belongs to the declaration.
 	describe("Checked refinements", () => {
 		let nonZeroInteger: common.Type = {
-			type: "Refinement",
+			kind: "Refinement",
 			name: "NonZeroInteger",
 			base: integer,
 			conjuncts: [
@@ -204,12 +204,12 @@ describe("printType", () => {
 		})
 
 		it("should print inside the Types that hold one", () => {
-			expect(printType({ type: "List", itemType: nonZeroInteger })).toBe(
+			expect(printType({ kind: "List", itemType: nonZeroInteger })).toBe(
 				"List<NonZeroInteger>",
 			)
 			expect(
 				printType({
-					type: "Record",
+					kind: "Record",
 					members: { divisor: nonZeroInteger },
 				}),
 			).toBe("{ divisor: NonZeroInteger }")
@@ -234,9 +234,9 @@ describe("printType", () => {
 		describe("applied to a generic Alias", () => {
 			function nonEmptyOf(itemType: common.Type): common.Type {
 				return {
-					type: "Refinement",
+					kind: "Refinement",
 					name: "NonEmptyList",
-					base: { type: "List", itemType },
+					base: { kind: "List", itemType },
 					conjuncts: [
 						{
 							namespaceName: "List",
@@ -250,7 +250,7 @@ describe("printType", () => {
 			}
 
 			it("should print the Type Arguments it was applied to", () => {
-				expect(printType(nonEmptyOf({ type: "String" }))).toBe(
+				expect(printType(nonEmptyOf({ kind: "String" }))).toBe(
 					"NonEmptyList<String>",
 				)
 				expect(printType(nonEmptyOf(nonZeroInteger))).toBe(
@@ -260,15 +260,15 @@ describe("printType", () => {
 
 			it("should stay terse where every Argument is a Type Parameter", () => {
 				expect(
-					printType(nonEmptyOf({ type: "GenericUse", name: "Item" })),
+					printType(nonEmptyOf({ kind: "GenericUse", name: "Item" })),
 				).toBe("NonEmptyList")
 			})
 
 			it("should print inside the Types that hold one", () => {
 				expect(
 					printType({
-						type: "List",
-						itemType: nonEmptyOf({ type: "String" }),
+						kind: "List",
+						itemType: nonEmptyOf({ kind: "String" }),
 					}),
 				).toBe("List<NonEmptyList<String>>")
 			})
@@ -280,7 +280,7 @@ describe("printType", () => {
 	// as edits, and to the Lexer `from?` is a label.
 	describe("A Parameter a call may leave out", () => {
 		let defaulted: common.FunctionType = {
-			type: "Function",
+			kind: "Function",
 			generics: [],
 			parameterTypes: [
 				{ name: "from", type: integer, hasDefault: true },
@@ -310,7 +310,7 @@ describe("printType", () => {
 		it("should not be marked in an Overloaded Method's Type either", () => {
 			expect(
 				printType({
-					type: "OverloadedStaticMethod",
+					kind: "OverloadedStaticMethod",
 					overloads: [defaulted],
 				}),
 			).toBe("(from: Integer, to: Integer) -> Integer")
@@ -320,13 +320,13 @@ describe("printType", () => {
 		// no `?`. Which members may be left out is for Hover's prose.
 		it("should not be marked for a partial Record default", () => {
 			let partial: common.FunctionType = {
-				type: "Function",
+				kind: "Function",
 				generics: [],
 				parameterTypes: [
 					{
 						name: "using",
 						type: {
-							type: "Record",
+							kind: "Record",
 							members: { host: string, retries: integer },
 						},
 						defaultMembers: ["retries"],
@@ -347,7 +347,7 @@ describe("printType", () => {
 		it("should print both slots of an applied Dictionary", () => {
 			expect(
 				printType({
-					type: "Dictionary",
+					kind: "Dictionary",
 					keyType: string,
 					valueType: integer,
 				}),
@@ -357,12 +357,12 @@ describe("printType", () => {
 		it("should print a nested Dictionary through both slots", () => {
 			expect(
 				printType({
-					type: "Dictionary",
+					kind: "Dictionary",
 					keyType: string,
 					valueType: {
-						type: "Dictionary",
+						kind: "Dictionary",
 						keyType: integer,
-						valueType: { type: "List", itemType: string },
+						valueType: { kind: "List", itemType: string },
 					},
 				}),
 			).toBe("Dictionary<String, Dictionary<Integer, List<String>>>")
@@ -371,10 +371,10 @@ describe("printType", () => {
 		it("should print an unapplied Dictionary as its name", () => {
 			expect(
 				printType({
-					type: "GenericDictionary",
+					kind: "GenericDictionary",
 					generics: [
-						{ name: "KeyType", defaultType: { type: "Unknown" } },
-						{ name: "ValueType", defaultType: { type: "Unknown" } },
+						{ name: "KeyType", defaultType: { kind: "Unknown" } },
+						{ name: "ValueType", defaultType: { kind: "Unknown" } },
 					],
 				}),
 			).toBe("Dictionary")
@@ -385,7 +385,7 @@ describe("printType", () => {
 		it("should print an open slot under its Parameter's name", () => {
 			expect(
 				printType({
-					type: "Dictionary",
+					kind: "Dictionary",
 					keyType: genericUse("Key"),
 					valueType: genericUse("Value"),
 				}),
@@ -397,12 +397,12 @@ describe("printType", () => {
 	// stay reachable for a Hover on the Alias itself.
 	describe("a named Record", () => {
 		let team: common.RecordType = {
-			type: "Record",
+			kind: "Record",
 			name: "Team",
 			members: { name: string, code: string },
 		}
 		let standing: common.RecordType = {
-			type: "Record",
+			kind: "Record",
 			name: "Standing",
 			members: { team, points: integer },
 		}
@@ -414,7 +414,7 @@ describe("printType", () => {
 		it("should print an applied generic Alias as applied", () => {
 			expect(
 				printType({
-					type: "Record",
+					kind: "Record",
 					alias: { name: "Pair", typeArguments: [integer] },
 					members: { first: integer, second: integer },
 				}),
@@ -422,16 +422,16 @@ describe("printType", () => {
 		})
 
 		it("should print inside the Types that hold one", () => {
-			expect(printType({ type: "List", itemType: standing })).toBe(
+			expect(printType({ kind: "List", itemType: standing })).toBe(
 				"List<Standing>",
 			)
 		})
 
 		it("should spell a Record nobody named", () => {
-			expect(printType({ type: "Record", members: { x: integer } })).toBe(
+			expect(printType({ kind: "Record", members: { x: integer } })).toBe(
 				"{ x: Integer }",
 			)
-			expect(printType({ type: "Record", members: {} })).toBe("{}")
+			expect(printType({ kind: "Record", members: {} })).toBe("{}")
 		})
 
 		// Only one level is spelled out. A member that is an Alias stays named,

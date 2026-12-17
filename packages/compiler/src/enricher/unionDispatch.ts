@@ -843,5 +843,5 @@ function orderDispatchCasesBySpecificity(
 // `isValueOfType` is true for every value on these, so such a member is the
 // last branch, and two can not share one dispatched Union.
 function isRuntimeCatchAllType(type: common.Type): boolean {
-	return type.type === "GenericUse" || type.type === "Unknown"
+	return type.kind === "GenericUse" || type.kind === "Unknown"
 }

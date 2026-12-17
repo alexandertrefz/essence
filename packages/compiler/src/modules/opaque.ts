@@ -16,7 +16,7 @@ export function hiddenIdentityOf(type: common.Type): string | null {
 }
 
 export function distinctIdentityOf(type: common.Type): string | null {
-	let aliased = type.type === "GenericAlias" ? type.aliasedType : type
+	let aliased = type.kind === "GenericAlias" ? type.aliasedType : type
 
 	return isDistinct(aliased) ? aliased.distinct.identity : null
 }
@@ -152,7 +152,7 @@ function veiler(hidden: ReadonlySet<string>): (value: unknown) => unknown {
 
 		// A refinement whose predicate is still unread is filled in place,
 		// which a copy would miss, so it is kept. Only a cycle reaches one.
-		if (record.type === "Refinement" && record.conjuncts === null) {
+		if (record.kind === "Refinement" && record.conjuncts === null) {
 			return value
 		}
 
@@ -178,7 +178,7 @@ function veiler(hidden: ReadonlySet<string>): (value: unknown) => unknown {
 // identity over it, marked opaque, which no relation looks through.
 function opaqueView(veiled: common.RefinementType): common.RefinementType {
 	return {
-		type: "Refinement",
+		kind: "Refinement",
 		name: veiled.name,
 		base: veiled,
 		conjuncts: [],

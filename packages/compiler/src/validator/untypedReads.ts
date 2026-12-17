@@ -52,9 +52,9 @@ function failedRead(
 ): { property: UntypedProperty; read: FailedRead } | null {
 	if (
 		node.nodeType !== "Lookup" ||
-		node.type.type !== "Error" ||
+		node.type.kind !== "Error" ||
 		node.base.nodeType !== "Identifier" ||
-		node.base.type.type !== "Namespace" ||
+		node.base.type.kind !== "Namespace" ||
 		refused.has(node.base.position)
 	) {
 		return null

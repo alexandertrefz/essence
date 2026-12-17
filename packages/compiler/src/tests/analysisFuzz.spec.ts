@@ -173,11 +173,11 @@ function errorSpans(program: common.typed.Program): Array<common.Position> {
 		}
 
 		let record = value as Record<string, unknown>
-		let type = record["type"] as { type?: string } | undefined
+		let type = record["type"] as { kind?: string } | undefined
 		let position = record["position"] as common.Position | undefined
 
 		if (
-			type?.type === "Error" &&
+			type?.kind === "Error" &&
 			position?.start !== undefined &&
 			position.end !== undefined
 		) {

@@ -89,14 +89,14 @@ function caseTestHelp(
 	memberName: string,
 	namespaces: Map<string, common.NamespaceType>,
 ): Array<string> {
-	if (baseType.type !== "Union") {
+	if (baseType.kind !== "Union") {
 		return []
 	}
 
 	let declaring = flattenUnionMembers(baseType)
 		.filter(
 			(member): member is common.CaseType =>
-				member.type === "Case" &&
+				member.kind === "Case" &&
 				Object.hasOwn(member.members, memberName),
 		)
 		.map((member) => member.name)
@@ -105,9 +105,9 @@ function caseTestHelp(
 	for (let namespace of namespaces.values()) {
 		for (let [name, method] of Object.entries(namespace.methods)) {
 			let entries =
-				method.type === "SimpleMethod"
+				method.kind === "SimpleMethod"
 					? [method]
-					: method.type === "OverloadedMethod"
+					: method.kind === "OverloadedMethod"
 						? method.overloads
 						: []
 			let caseTest = entries.find(
@@ -184,9 +184,9 @@ function methodFor(
 // Method has none to offer.
 function arities(method: common.Type): Array<{ least: number; most: number }> {
 	let overloads =
-		method.type === "OverloadedMethod"
+		method.kind === "OverloadedMethod"
 			? method.overloads
-			: method.type === "SimpleMethod"
+			: method.kind === "SimpleMethod"
 				? [method]
 				: []
 
@@ -209,7 +209,7 @@ function armsDeclaring(
 	memberName: string,
 	scope: enricher.Scope | null,
 ): Array<string> {
-	if (baseType.type !== "Union") {
+	if (baseType.kind !== "Union") {
 		return []
 	}
 
@@ -219,9 +219,9 @@ function armsDeclaring(
 	// A Record is written by its name where one binds it here, else by its
 	// shape. A Case of a Choice bound nowhere here is written bare.
 	return members.flatMap((member) =>
-		(member.type === "Record" || member.type === "Case") &&
+		(member.kind === "Record" || member.kind === "Case") &&
 		Object.hasOwn(member.members, memberName)
-			? ((member.type === "Record"
+			? ((member.kind === "Record"
 					? (recordName(member, scope) ?? spellShape(member))
 					: spellMatcher(member, spell, members)) ?? [])
 			: [],

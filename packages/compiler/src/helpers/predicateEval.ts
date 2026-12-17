@@ -73,11 +73,11 @@ export function admittedTypeOf(
 	}
 
 	// A literal never builds a distinct Type: only its constructor does.
-	if (expected.type === "Refinement" && expected.distinct !== undefined) {
+	if (expected.kind === "Refinement" && expected.distinct !== undefined) {
 		return null
 	}
 
-	if (expected.type === "Refinement") {
+	if (expected.kind === "Refinement") {
 		let asked = binds ? refinementDecidedBy(expected, value.type) : expected
 
 		return asked !== null && admittedByEvaluation(asked, value)
@@ -86,18 +86,18 @@ export function admittedTypeOf(
 	}
 
 	if (
-		expected.type === "Dictionary" &&
+		expected.kind === "Dictionary" &&
 		value.nodeType === "DictionaryValue"
 	) {
 		return admittedDictionaryTypeOf(expected, value, binds)
 	}
 
-	if (expected.type === "Record" && value.nodeType === "RecordValue") {
+	if (expected.kind === "Record" && value.nodeType === "RecordValue") {
 		return admittedRecordTypeOf(expected, value, binds)
 	}
 
 	if (
-		expected.type !== "List" ||
+		expected.kind !== "List" ||
 		value.nodeType !== "ListValue" ||
 		!asksAdmission(expected.itemType)
 	) {
@@ -122,7 +122,7 @@ export function admittedTypeOf(
 	// An empty written List decides nothing, and its `Unknown` item fits anyway.
 	return itemTypes.length === 0
 		? null
-		: { type: "List", itemType: buildUnion(itemTypes) }
+		: { kind: "List", itemType: buildUnion(itemTypes) }
 }
 
 function isWrittenContainer(value: common.typed.ExpressionNode): boolean {
@@ -169,7 +169,7 @@ function admittedDictionaryTypeOf(
 	}
 
 	return {
-		type: "Dictionary",
+		kind: "Dictionary",
 		keyType: buildUnion(keyTypes),
 		valueType: buildUnion(valueTypes),
 	}
@@ -213,7 +213,7 @@ export function admittedMergeValue(
 	value: common.typed.ExpressionNode | null | undefined,
 	binds: boolean = true,
 ): common.typed.ExpressionNode | null | undefined {
-	if (into.type !== "Record" || value?.nodeType !== "RecordValue") {
+	if (into.kind !== "Record" || value?.nodeType !== "RecordValue") {
 		return value
 	}
 
@@ -270,7 +270,7 @@ function admittedMembersOf(
 			member.type
 	}
 
-	return { type: "Record", members }
+	return { kind: "Record", members }
 }
 
 // Whether a part nothing was decided about fits as it stands. Where the
@@ -320,12 +320,12 @@ export function asksAdmission(type: common.Type): boolean {
 // looked down. A Case is not: its payload is asked where it is constructed.
 export function refinementInside(type: common.Type): boolean {
 	return (
-		type.type === "Refinement" ||
-		(type.type === "List" && refinementInside(type.itemType)) ||
-		(type.type === "Dictionary" &&
+		type.kind === "Refinement" ||
+		(type.kind === "List" && refinementInside(type.itemType)) ||
+		(type.kind === "Dictionary" &&
 			(refinementInside(type.keyType) ||
 				refinementInside(type.valueType))) ||
-		(type.type === "Record" &&
+		(type.kind === "Record" &&
 			Object.values(type.members).some(refinementInside))
 	)
 }
@@ -345,11 +345,11 @@ export function unadmittedWrittenItem(
 	expected: common.Type,
 	value: common.typed.ExpressionNode,
 ): UnadmittedWrittenPart | null {
-	let container = expected.type === "Refinement" ? expected.base : expected
+	let container = expected.kind === "Refinement" ? expected.base : expected
 
 	// Entries in written order, each key before its value.
 	if (
-		container.type === "Dictionary" &&
+		container.kind === "Dictionary" &&
 		value.nodeType === "DictionaryValue"
 	) {
 		for (let entry of value.entries) {
@@ -369,7 +369,7 @@ export function unadmittedWrittenItem(
 	}
 
 	if (
-		container.type !== "List" ||
+		container.kind !== "List" ||
 		value.nodeType !== "ListValue" ||
 		!refinementInside(container.itemType)
 	) {
@@ -407,7 +407,7 @@ function unadmittedWrittenPart(
 ): UnadmittedWrittenPart | null {
 	return (
 		unadmittedWrittenItem(expected, part) ??
-		(expected.type === "Refinement"
+		(expected.kind === "Refinement"
 			? { value: part, refinement: expected, part: name }
 			: null)
 	)
@@ -482,7 +482,7 @@ export function refinementDecidedBy(
 
 	let instantiated = applyGenericBindings(refinement, bindings)
 
-	return instantiated.type === "Refinement" ? instantiated : null
+	return instantiated.kind === "Refinement" ? instantiated : null
 }
 
 // The predicate spelled back out of its conjuncts for a Diagnostic, as each was
@@ -685,7 +685,7 @@ function literalValueOf(
 		// as those entries and marked not `whole`. `[ages with others]` merges a whole
 		// Dictionary in, which says nothing countable.
 		case "Combination":
-			return value.type.type === "Dictionary" &&
+			return value.type.kind === "Dictionary" &&
 				value.rhs.nodeType === "DictionaryValue"
 				? {
 						kind: "Dictionary",

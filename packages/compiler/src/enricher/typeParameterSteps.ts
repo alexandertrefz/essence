@@ -13,7 +13,7 @@ export function isUnwrittenTypeParameter(
 	type: common.Type,
 	scope: enricher.Scope,
 ): boolean {
-	if (type.type !== "GenericUse") {
+	if (type.kind !== "GenericUse") {
 		return false
 	}
 
@@ -60,7 +60,7 @@ export function stopsAtUndecidedStep(
 	rootType: common.Type,
 	stepTypes: Array<common.Type>,
 ): boolean {
-	let stop = stepTypes.findIndex((stepType) => stepType.type === "Error")
+	let stop = stepTypes.findIndex((stepType) => stepType.kind === "Error")
 
 	if (stop === -1) {
 		return false
@@ -68,7 +68,7 @@ export function stopsAtUndecidedStep(
 
 	let base = stop === 0 ? rootType : stepTypes[stop - 1]
 
-	return base.type === "GenericUse" && mentionsUnsolvedTypeParameter(base)
+	return base.kind === "GenericUse" && mentionsUnsolvedTypeParameter(base)
 }
 
 // A step off a Type Parameter the call around the path has not decided, so no
@@ -108,7 +108,7 @@ export function stepOffValueAdvice(
 	baseType: common.Type,
 	member: string,
 ): { notes: Array<string>; helps: Array<string> } {
-	if (baseType.type === "GenericUse") {
+	if (baseType.kind === "GenericUse") {
 		let parameter = describeType(baseType)
 
 		return {

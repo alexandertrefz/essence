@@ -405,7 +405,7 @@ function walkDefinition(
 		if (parameter.defaultValue !== null) {
 			visitExpression(
 				parameter.defaultValue,
-				parameter.type.type === "Record" ? walk : defaults,
+				parameter.type.kind === "Record" ? walk : defaults,
 				"value",
 			)
 		}
@@ -661,7 +661,7 @@ function futures(walk: Walk, ids: Array<string> | null): Array<string> | null {
 function staticHome(node: common.typed.LookupNode, walk: Walk): string | null {
 	if (
 		node.base.nodeType === "Identifier" &&
-		node.base.type.type === "Namespace"
+		node.base.type.kind === "Namespace"
 	) {
 		return namespaceNamed(walk, node.base.content)
 	}
@@ -684,7 +684,7 @@ function namesOtherCode(
 	return (
 		callee.nodeType === "Lookup" &&
 		((callee.base.nodeType === "Identifier" &&
-			callee.base.type.type === "Namespace") ||
+			callee.base.type.kind === "Namespace") ||
 			callee.namespaceName !== undefined) &&
 		staticHome(callee, walk) === null
 	)
@@ -864,7 +864,7 @@ function visitExpression(
 
 			return
 		case "Identifier":
-			if (node.type.type === "Namespace") {
+			if (node.type.kind === "Namespace") {
 				depend(walk, node.content, node.position, "this names it")
 
 				return
@@ -933,7 +933,7 @@ function visitStart(
 
 	if (ids !== null) {
 		start(walk, ids, node.position)
-	} else if (node.expression.type.type !== "Started") {
+	} else if (node.expression.type.kind !== "Started") {
 		unknown(walk, node.position)
 	}
 }
@@ -1055,7 +1055,7 @@ function visitLookup(
 
 	if (
 		node.base.nodeType === "Identifier" &&
-		node.base.type.type === "Namespace"
+		node.base.type.kind === "Namespace"
 	) {
 		depend(walk, node.base.content, node.base.position, "this names it")
 
@@ -1163,7 +1163,7 @@ function holdsWork(type: common.Type, seen = new Set<object>()): boolean {
 
 	seen.add(type)
 
-	switch (type.type) {
+	switch (type.kind) {
 		case "Function":
 		case "Future":
 			return true
@@ -1181,7 +1181,7 @@ function holdsWork(type: common.Type, seen = new Set<object>()): boolean {
 		case "Union":
 			return type.types.some(
 				(member) =>
-					member.type !== "GenericUse" && holdsWork(member, seen),
+					member.kind !== "GenericUse" && holdsWork(member, seen),
 			)
 		case "Refinement":
 			return holdsWork(type.base, seen)
@@ -1198,9 +1198,9 @@ function handsOnWork(values: Array<common.typed.ExpressionNode>): boolean {
 
 function isCallable(type: common.Type): boolean {
 	return (
-		type.type === "Function" ||
-		type.type === "StaticMethod" ||
-		type.type === "OverloadedStaticMethod"
+		type.kind === "Function" ||
+		type.kind === "StaticMethod" ||
+		type.kind === "OverloadedStaticMethod"
 	)
 }
 

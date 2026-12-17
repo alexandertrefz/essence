@@ -196,7 +196,7 @@ class Inlining {
 
 		// The emission reads the raw value each bound holds, so they are
 		// checked to be Integers.
-		if (from!.type.type !== "Integer" || through!.type.type !== "Integer") {
+		if (from!.type.kind !== "Integer" || through!.type.kind !== "Integer") {
 			return null
 		}
 
@@ -362,7 +362,7 @@ function listArguments(
 ): Array<common.typedSimple.ExpressionNode> | null {
 	let args = argumentsNamed(node.arguments, ["@", ...names])
 
-	if (args === null || args[0]!.type.type !== "List") {
+	if (args === null || args[0]!.type.kind !== "List") {
 		return null
 	}
 

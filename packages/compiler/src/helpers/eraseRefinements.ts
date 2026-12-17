@@ -35,7 +35,7 @@ function refinementBearing(root: object): Set<object> {
 
 		visited.add(value)
 
-		if ((value as Record<string, unknown>).type === "Refinement") {
+		if ((value as Record<string, unknown>).kind === "Refinement") {
 			refinements.push(value)
 
 			// The rebuild replaces the whole node, so its holders are enough.
@@ -116,7 +116,7 @@ function rebuild(
 
 	// A refinement becomes its erased base, and `seen` records that base, so
 	// every holder of the refinement reads the same one.
-	if (record.type === "Refinement") {
+	if (record.kind === "Refinement") {
 		let refinement = record as unknown as common.RefinementType
 		let erased = rebuild(refinement.base, bearing, seen)
 
@@ -126,7 +126,7 @@ function rebuild(
 		if (
 			refinement.distinct !== undefined &&
 			refinement.distinct.opaque !== true &&
-			(erased as common.Type).type === "Record"
+			(erased as common.Type).kind === "Record"
 		) {
 			let record = erased as common.RecordType
 
@@ -151,7 +151,7 @@ function rebuild(
 	// A rebuilt Record drops its `name` and `alias`, since a member erased and
 	// it is no longer the Alias it was written as. A Union keeps both. See
 	// "Erasing refinements" in DEVELOPMENT.md.
-	let spelled = record.type === "Record"
+	let spelled = record.kind === "Record"
 
 	// Keys keep their written order, since a Record's members are emitted in
 	// the order they were declared.

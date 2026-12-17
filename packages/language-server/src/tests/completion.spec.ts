@@ -1692,14 +1692,14 @@ describe("Completion", () => {
 				buildCallSnippet("scaled", {
 					generics: [],
 					parameterTypes: [
-						{ name: null, type: { type: "Integer" } },
+						{ name: null, type: { kind: "Integer" } },
 						{
 							name: "by",
-							type: { type: "Integer" },
+							type: { kind: "Integer" },
 							hasDefault: true,
 						},
 					],
-					returnType: { type: "Integer" },
+					returnType: { kind: "Integer" },
 				}),
 			).toBe("scaled(${1})")
 		})
@@ -1711,12 +1711,12 @@ describe("Completion", () => {
 					parameterTypes: [
 						{
 							name: "from",
-							type: { type: "Integer" },
+							type: { kind: "Integer" },
 							hasDefault: true,
 						},
-						{ name: "to", type: { type: "Integer" } },
+						{ name: "to", type: { kind: "Integer" } },
 					],
-					returnType: { type: "Integer" },
+					returnType: { kind: "Integer" },
 				}),
 			).toBe("cut(from ${1}, to ${2})")
 		})
@@ -1726,9 +1726,9 @@ describe("Completion", () => {
 				buildCallSnippet("call", {
 					generics: [],
 					parameterTypes: [
-						{ name: "with$}", type: { type: "String" } },
+						{ name: "with$}", type: { kind: "String" } },
 					],
-					returnType: { type: "String" },
+					returnType: { kind: "String" },
 				}),
 			).toBe("call(with\\$\\} ${1})")
 		})

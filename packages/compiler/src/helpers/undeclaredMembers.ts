@@ -24,13 +24,13 @@ export function undeclaredMembers(
 		case "RecordValue":
 			return recordUndeclared(expected, value, prefix)
 		case "ListValue":
-			return container.type === "List"
+			return container.kind === "List"
 				? value.values.flatMap((item) =>
 						undeclaredMembers(container.itemType, item, prefix),
 					)
 				: []
 		case "DictionaryValue":
-			return container.type === "Dictionary"
+			return container.kind === "Dictionary"
 				? value.entries.flatMap((entry) => [
 						...undeclaredMembers(
 							container.keyType,
@@ -74,7 +74,7 @@ export function declaresMembers(
 ): boolean {
 	let container = withoutRefinement(type)
 
-	switch (container.type) {
+	switch (container.kind) {
 		case "Record":
 			return declaringShapes(container) !== null
 		case "List":
@@ -126,7 +126,7 @@ function recordUndeclared(
 			...undeclaredMembers(
 				memberTypes.length === 1
 					? memberTypes[0]!
-					: { type: "Union", types: memberTypes },
+					: { kind: "Union", types: memberTypes },
 				member,
 				shorthand ? prefix : `${prefix}${name}.`,
 			),
@@ -148,14 +148,14 @@ function caseUndeclared(
 
 	if (
 		arm === null ||
-		value.type.type !== "Case" ||
+		value.type.kind !== "Case" ||
 		(value.type.choiceGenerics ?? []).length === 0
 	) {
 		return []
 	}
 
 	return undeclaredMembers(
-		{ type: "Record", members: arm.members },
+		{ kind: "Record", members: arm.members },
 		value.value,
 		prefix,
 	)
@@ -167,11 +167,11 @@ function declaredCase(
 ): common.CaseType | null {
 	let container = withoutRefinement(type)
 
-	if (container.type === "Case") {
+	if (container.kind === "Case") {
 		return container.name === name ? container : null
 	}
 
-	if (container.type !== "Union") {
+	if (container.kind !== "Union") {
 		return null
 	}
 
@@ -200,7 +200,7 @@ export function isShorthandPayload(
 function withoutRefinement(
 	type: common.Type | common.GenericUse,
 ): common.Type | common.GenericUse {
-	while (type.type === "Refinement") {
+	while (type.kind === "Refinement") {
 		type = type.base
 	}
 
@@ -215,7 +215,7 @@ function declaringShapes(
 ): Array<common.RecordType> | null {
 	type = withoutRefinement(type)
 
-	if (type.type === "Record") {
+	if (type.kind === "Record") {
 		let shapes = type.writtenArms ?? [type]
 
 		return shapes.some((shape) => Object.keys(shape.members).length === 0)
@@ -223,7 +223,7 @@ function declaringShapes(
 			: shapes
 	}
 
-	if (type.type !== "Union") {
+	if (type.kind !== "Union") {
 		return null
 	}
 

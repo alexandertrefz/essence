@@ -1237,7 +1237,7 @@ export {
 				])
 				expect(Object.keys(surface.types)).toEqual(["Rectangle"])
 				expect(Object.keys(surface.protocols)).toEqual(["Sized"])
-				expect(surface.values["Rectangle"]?.type).toBe("Namespace")
+				expect(surface.values["Rectangle"]?.kind).toBe("Namespace")
 				expect([...surface.constants].sort()).toEqual([
 					"ORIGIN",
 					"Rectangle",
@@ -2192,7 +2192,7 @@ export {
 					linkedAt(directory, linked, "Geometry.es").surface.values[
 						"Measurable"
 					],
-				).toMatchObject({ type: "Namespace", name: "Measurable" })
+				).toMatchObject({ kind: "Namespace", name: "Measurable" })
 			},
 		)
 	})

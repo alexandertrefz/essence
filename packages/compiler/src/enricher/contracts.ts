@@ -65,7 +65,7 @@ export function contractSuite(
 		// `getAllNamespacesInScope`, which adds the standard library's.
 		let namespace = scope.members[node.name.content]
 
-		if (namespace === undefined || namespace.type !== "Namespace") {
+		if (namespace === undefined || namespace.kind !== "Namespace") {
 			continue
 		}
 
@@ -96,7 +96,7 @@ export function contractSuite(
 			nodeType: "StringValue",
 			value: CONTRACT_SUITE,
 			position,
-			type: { type: "String" },
+			type: { kind: "String" },
 		},
 		tags: [],
 		skipped: null,
@@ -124,11 +124,11 @@ function namespaceGoals(
 		}
 
 		let isStatic =
-			method.type === "StaticMethod" ||
-			method.type === "OverloadedStaticMethod"
+			method.kind === "StaticMethod" ||
+			method.kind === "OverloadedStaticMethod"
 		let entries =
-			method.type === "OverloadedMethod" ||
-			method.type === "OverloadedStaticMethod"
+			method.kind === "OverloadedMethod" ||
+			method.kind === "OverloadedStaticMethod"
 				? method.overloads
 				: [method]
 
@@ -274,13 +274,13 @@ function goalOf(
 	)
 	let answer = enrichExpression(call, bodyScope)
 
-	if (answer.type.type === "Error") {
+	if (answer.type.kind === "Error") {
 		return { skip: "call" }
 	}
 
 	// The bare call would raise `unused-future` with no position to edit,
 	// and completing it would perform its effect.
-	if (answer.type.type === "Future" || answer.type.type === "Started") {
+	if (answer.type.kind === "Future" || answer.type.kind === "Started") {
 		return { skip: "asynchronous" }
 	}
 
@@ -299,7 +299,7 @@ function goalOf(
 			nodeType: "StringValue",
 			value: name,
 			position,
-			type: { type: "String" },
+			type: { kind: "String" },
 		},
 		tags: [],
 		skipped: null,
@@ -329,7 +329,7 @@ function bodyOf(
 ): Array<common.typed.ImplementationNode> | null {
 	let refinement = answer.type
 
-	if (refinement.type !== "Refinement") {
+	if (refinement.kind !== "Refinement") {
 		return [discarded(answer, position)]
 	}
 

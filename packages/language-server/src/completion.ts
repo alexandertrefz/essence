@@ -325,7 +325,7 @@ function completionsAt(
 		// With the rest of the document behind the probe, the only reading that
 		// sees a declaration after the cursor. Asked only where the others found
 		// nothing or an Error.
-		if (base === null || base.type.type === "Error") {
+		if (base === null || base.type.kind === "Error") {
 			let tailText = [
 				currentLine.slice(cursor.column - 1),
 				...lines.slice(cursor.line),
@@ -343,7 +343,7 @@ function completionsAt(
 		// Type Parameter, resolved by name in the Type space.
 		let namedType =
 			memberMatch !== null &&
-			(base === null || base.type.type === "Error")
+			(base === null || base.type.kind === "Error")
 				? namedTypeBase(headText, cursor, base, document)
 				: null
 
@@ -710,7 +710,7 @@ function probeReceiverIn(node: TypedNode): common.Type | undefined {
 		case "FunctionInvocation": {
 			let found = findProbeKeyInArguments(
 				node.arguments,
-				node.name.type.type === "Function"
+				node.name.type.kind === "Function"
 					? node.name.type.parameterTypes
 					: null,
 			)
@@ -737,9 +737,9 @@ function probeReceiverIn(node: TypedNode): common.Type | undefined {
 		// the Case's Record, as an Argument's does into its Parameter's.
 		case "CaseValue": {
 			let found =
-				node.value !== null && node.type.type === "Case"
+				node.value !== null && node.type.kind === "Case"
 					? findProbeKeyInMerged(node.value, {
-							type: "Record",
+							kind: "Record",
 							members: node.type.members,
 						})
 					: null
@@ -762,7 +762,7 @@ function findProbeKeyInMerged(
 	value: common.typed.ExpressionNode,
 	into: common.Type,
 ): common.Type | null {
-	if (value.nodeType !== "RecordValue" || into.type !== "Record") {
+	if (value.nodeType !== "RecordValue" || into.kind !== "Record") {
 		return null
 	}
 
@@ -805,7 +805,7 @@ function findProbeKeyInArguments(
 		let parameter =
 			parameterTypes[parameterForArgument[argumentIndex] ?? argumentIndex]
 
-		if (parameter === undefined || parameter.type.type === "GenericUse") {
+		if (parameter === undefined || parameter.type.kind === "GenericUse") {
 			continue
 		}
 
@@ -833,7 +833,7 @@ function memberCompletions(
 	filePath?: string,
 	document: DocumentAnalysis | null = null,
 ): Array<CompletionEntry> {
-	if (baseType.type === "Record") {
+	if (baseType.kind === "Record") {
 		return Object.entries(baseType.members).map(([name, type]) => ({
 			label: name,
 			kind: "member" as const,
@@ -842,7 +842,7 @@ function memberCompletions(
 		}))
 	}
 
-	if (baseType.type === "Namespace") {
+	if (baseType.kind === "Namespace") {
 		let documented = namespacePropertyDocumentation(program, baseType)
 		let entries: Array<CompletionEntry> = []
 
@@ -997,8 +997,8 @@ function methodDeclarationKind(method: common.MethodType): DeclarationKind {
 // Static Methods take no receiver, so `::` never offers them.
 function isStaticMethod(method: common.MethodType): boolean {
 	return (
-		method.type === "StaticMethod" ||
-		method.type === "OverloadedStaticMethod"
+		method.kind === "StaticMethod" ||
+		method.kind === "OverloadedStaticMethod"
 	)
 }
 
@@ -1212,10 +1212,10 @@ function caseCompletions(
 	let { expected, choices } = analyseCaseProbe(enrichedProgram)
 
 	let expectedCases =
-		expected !== null && expected.type === "Union"
+		expected !== null && expected.kind === "Union"
 			? flattenUnionMembers(expected).filter(
 					(member): member is common.CaseType =>
-						member.type === "Case",
+						member.kind === "Case",
 				)
 			: []
 
@@ -1301,7 +1301,7 @@ function analyseCaseProbe(program: common.typed.Program): {
 						child,
 						field === "defaultValue"
 							? {
-									type: "Record",
+									kind: "Record",
 									members:
 										node.cases[key as number]!.type.members,
 								}
@@ -1318,8 +1318,8 @@ function analyseCaseProbe(program: common.typed.Program): {
 				visitExpecting(
 					node,
 					"value",
-					node.type.type === "Case"
-						? { type: "Record", members: node.type.members }
+					node.type.kind === "Case"
+						? { kind: "Record", members: node.type.members }
 						: null,
 				)
 				return
@@ -1366,7 +1366,7 @@ function analyseCaseProbe(program: common.typed.Program): {
 			case "FunctionInvocation": {
 				let calleeType = node.name.type
 				let parameterTypes =
-					calleeType.type === "Function"
+					calleeType.kind === "Function"
 						? calleeType.parameterTypes
 						: null
 				// A call that leaves an Argument out pairs the rest by label.
@@ -1387,7 +1387,7 @@ function analyseCaseProbe(program: common.typed.Program): {
 					visitNode(
 						child,
 						parameterType !== null &&
-							parameterType.type !== "GenericUse"
+							parameterType.kind !== "GenericUse"
 							? parameterType
 							: null,
 					)
@@ -1412,7 +1412,7 @@ function analyseCaseProbe(program: common.typed.Program): {
 				forEachTypedChild(node, (member, _state, _field, name) =>
 					visitNode(
 						member,
-						expectedType?.type === "Record"
+						expectedType?.kind === "Record"
 							? (expectedType.members[name as string] ?? null)
 							: null,
 					),
@@ -1422,7 +1422,7 @@ function analyseCaseProbe(program: common.typed.Program): {
 				visitExpecting(
 					node,
 					"values",
-					expectedType?.type === "List"
+					expectedType?.kind === "List"
 						? expectedType.itemType
 						: null,
 				)
@@ -1431,7 +1431,7 @@ function analyseCaseProbe(program: common.typed.Program): {
 			// the value Type.
 			case "DictionaryValue": {
 				let dictionary =
-					expectedType?.type === "Dictionary" ? expectedType : null
+					expectedType?.kind === "Dictionary" ? expectedType : null
 
 				forEachTypedChild(node, (child, _state, field) =>
 					visitNode(
@@ -1628,7 +1628,7 @@ function declarationDetail(
 		return null
 	}
 
-	if (type.type === "Namespace") {
+	if (type.kind === "Namespace") {
 		return type.targetType === null
 			? null
 			: `for ${printType(type.targetType)}`

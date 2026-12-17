@@ -606,7 +606,7 @@ export function essenceMethodReferences(
 			let namespaceName =
 				node.namespaceName ??
 				(node.base.nodeType === "Identifier" &&
-				node.base.type?.type === "Namespace"
+				node.base.type?.kind === "Namespace"
 					? node.base.name
 					: undefined)
 			let memberName = node.member.name

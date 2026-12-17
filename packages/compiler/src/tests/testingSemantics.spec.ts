@@ -793,7 +793,7 @@ describe("Tests Section Semantics", () => {
 								start: { line: 1, column: 1 },
 								end: { line: 1, column: 2 },
 							},
-							type: { type: "Integer" },
+							type: { kind: "Integer" },
 						},
 						undefined,
 					),
@@ -905,7 +905,7 @@ describe("Tests Section Semantics", () => {
 
 			expect(binding.synthesized).toBe("binding")
 			expect(binding.name.content).toBe("first")
-			expect(binding.type).toEqual({ type: "Integer" })
+			expect(binding.type).toEqual({ kind: "Integer" })
 		})
 
 		// A Matcher that binds nothing still asks a question about the value.
@@ -1113,7 +1113,7 @@ describe("Tests Section Semantics", () => {
 				?.table as common.typed.TestTableNode
 
 			expect(table.rows).toHaveLength(2)
-			expect(table.type.type).toBe("Record")
+			expect(table.type.kind).toBe("Record")
 		})
 
 		// The rows are read against the Parameter's annotation, so a bare Case
@@ -1124,7 +1124,7 @@ describe("Tests Section Semantics", () => {
 			let row = table.rows[0] as common.typed.RecordValueNode
 
 			expect(row.members["expected"]?.type).toEqual({
-				type: "Case",
+				kind: "Case",
 				choice: "Outcome",
 				name: "Win",
 				members: {},
@@ -1194,7 +1194,7 @@ describe("Tests Section Semantics", () => {
 
 			expect(table.binding).toBe("n")
 			expect(table.bindings).toEqual([])
-			expect(table.type).toEqual({ type: "Integer" })
+			expect(table.type).toEqual({ kind: "Integer" })
 		})
 
 		// A row is a value like any other, so a `require` takes it apart for
@@ -1231,7 +1231,7 @@ describe("Tests Section Semantics", () => {
 				).nodes,
 			)[0]?.table as common.typed.TestTableNode
 
-			expect(table.type).toEqual({ type: "Integer" })
+			expect(table.type).toEqual({ kind: "Integer" })
 		})
 
 		it("should refuse rows that are not written here", () => {
@@ -1755,7 +1755,7 @@ describe("Tests Section Semantics", () => {
 			let asserted = (body[0] as common.typed.ExpectStatementNode).value
 
 			expect(asserted.nodeType).toBe("InterpolatedStringValue")
-			expect(asserted.type).toEqual({ type: "String" })
+			expect(asserted.type).toEqual({ kind: "String" })
 		})
 
 		it("asks nothing about Booleans", () => {

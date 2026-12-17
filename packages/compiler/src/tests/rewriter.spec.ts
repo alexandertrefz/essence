@@ -334,7 +334,7 @@ describe("Rewriter", () => {
 				it("returns true when the type is the same", () => {
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "Case",
+							kind: "Case",
 							choice: "Optional",
 							name: "Empty",
 							members: {},
@@ -343,31 +343,31 @@ describe("Rewriter", () => {
 
 					expect(
 						isValueOfType(booleanTrue(), {
-							type: "Boolean",
+							kind: "Boolean",
 						}),
 					).toBeTrue()
 
 					expect(
 						isValueOfType(booleanFalse(), {
-							type: "Boolean",
+							kind: "Boolean",
 						}),
 					).toBeTrue()
 
 					expect(
 						isValueOfType(stringEmpty(), {
-							type: "String",
+							kind: "String",
 						}),
 					).toBeTrue()
 
 					expect(
 						isValueOfType(integerOne(), {
-							type: "Integer",
+							kind: "Integer",
 						}),
 					).toBeTrue()
 
 					expect(
 						isValueOfType(rationalOne(), {
-							type: "Rational",
+							kind: "Rational",
 						}),
 					).toBeTrue()
 				})
@@ -377,47 +377,47 @@ describe("Rewriter", () => {
 				it("returns false when the type is different", () => {
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "String",
+							kind: "String",
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "Boolean",
+							kind: "Boolean",
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "Integer",
+							kind: "Integer",
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "Rational",
+							kind: "Rational",
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "Case",
+							kind: "Case",
 							choice: "Optional",
 							name: "Value",
-							members: { item: { type: "Integer" } },
+							members: { item: { kind: "Integer" } },
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(optionalEmpty(), {
-							type: "Record",
+							kind: "Record",
 							members: {},
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(recordEmpty(), {
-							type: "Case",
+							kind: "Case",
 							choice: "Optional",
 							name: "Empty",
 							members: {},
@@ -430,31 +430,31 @@ describe("Rewriter", () => {
 					// is assignable to any List.
 					expect(
 						isValueOfType(listEmpty(), {
-							type: "List",
+							kind: "List",
 							itemType: {
-								type: "String",
+								kind: "String",
 							},
 						}),
 					).toBeTrue()
 
 					expect(
 						isValueOfType(list.createList([integerOne()]), {
-							type: "List",
-							itemType: { type: "Integer" },
+							kind: "List",
+							itemType: { kind: "Integer" },
 						}),
 					).toBeTrue()
 
 					expect(
 						isValueOfType(list.createList([integerOne()]), {
-							type: "List",
-							itemType: { type: "String" },
+							kind: "List",
+							itemType: { kind: "String" },
 						}),
 					).toBeFalse()
 
 					expect(
 						isValueOfType(integerOne(), {
-							type: "List",
-							itemType: { type: "Integer" },
+							kind: "List",
+							itemType: { kind: "Integer" },
 						}),
 					).toBeFalse()
 				})
@@ -463,12 +463,12 @@ describe("Rewriter", () => {
 				// whose member is a Function.
 				it("matches a Function by its callability", () => {
 					let functionType: common.FunctionType = {
-						type: "Function",
+						kind: "Function",
 						generics: [],
 						parameterTypes: [
-							{ name: null, type: { type: "Integer" } },
+							{ name: null, type: { kind: "Integer" } },
 						],
-						returnType: { type: "Integer" },
+						returnType: { kind: "Integer" },
 					}
 
 					let double = (value: integer.IntegerType) =>
@@ -488,7 +488,7 @@ describe("Rewriter", () => {
 						isValueOfType(
 							record.createRecord({ fn: double as never }),
 							{
-								type: "Record",
+								kind: "Record",
 								members: { fn: functionType },
 							},
 						),
@@ -498,7 +498,7 @@ describe("Rewriter", () => {
 						isValueOfType(
 							record.createRecord({ fn: integerOne() }),
 							{
-								type: "Record",
+								kind: "Record",
 								members: { fn: functionType },
 							},
 						),
@@ -510,7 +510,7 @@ describe("Rewriter", () => {
 				it("throws on a descriptor it can not check", () => {
 					expect(() =>
 						isValueOfType(integerOne(), {
-							type: "Protocol",
+							kind: "Protocol",
 							name: "Comparable",
 							methods: {},
 						} as never),
@@ -1642,14 +1642,14 @@ describe("Rewriter", () => {
 				// `dispatchMethod` picks.
 				let cases: Parameters<typeof dispatchMethod>[2] = [
 					[
-						{ type: "Boolean" },
+						{ kind: "Boolean" },
 						(() => string.createString("Boolean")) as (
 							...args: Array<unknown>
 						) => unknown,
 						[],
 					],
 					[
-						{ type: "Integer" },
+						{ kind: "Integer" },
 						integer.toString__overload$1 as (
 							...args: Array<unknown>
 						) => unknown,
@@ -1681,7 +1681,7 @@ describe("Rewriter", () => {
 
 				let cases: Parameters<typeof dispatchMethod>[2] = [
 					[
-						{ type: "Integer" },
+						{ kind: "Integer" },
 						record as (...args: Array<unknown>) => unknown,
 						[],
 						[],
@@ -1708,7 +1708,7 @@ describe("Rewriter", () => {
 			it("runs the earlier of two cases that both accept the receiver", () => {
 				let integerCase: Parameters<typeof dispatchMethod>[2][number] =
 					[
-						{ type: "Integer" },
+						{ kind: "Integer" },
 						(() => string.createString("Integer")) as (
 							...args: Array<unknown>
 						) => unknown,
@@ -1716,8 +1716,8 @@ describe("Rewriter", () => {
 					]
 				let unionCase: Parameters<typeof dispatchMethod>[2][number] = [
 					{
-						type: "Union",
-						types: [{ type: "Integer" }, { type: "String" }],
+						kind: "Union",
+						types: [{ kind: "Integer" }, { kind: "String" }],
 					},
 					(() => string.createString("Union")) as (
 						...args: Array<unknown>
@@ -1739,14 +1739,14 @@ describe("Rewriter", () => {
 			it("throws when no case accepts the receiver", () => {
 				let cases: Parameters<typeof dispatchMethod>[2] = [
 					[
-						{ type: "Integer" },
+						{ kind: "Integer" },
 						integer.toString__overload$1 as (
 							...args: Array<unknown>
 						) => unknown,
 						[],
 					],
 					[
-						{ type: "Boolean" },
+						{ kind: "Boolean" },
 						(() => string.createString("Boolean")) as (
 							...args: Array<unknown>
 						) => unknown,
@@ -1775,7 +1775,7 @@ describe("Rewriter", () => {
 				dispatchMethod(
 					integerTwo(),
 					["shared"],
-					[[{ type: "Integer" }, method, ["conformance"]]],
+					[[{ kind: "Integer" }, method, ["conformance"]]],
 				)
 
 				expect(receivedArguments).toEqual([
@@ -1799,9 +1799,9 @@ describe("Rewriter", () => {
 					integerTwo(),
 					["shared", "shared second"],
 					[
-						[{ type: "String" }, method, [], [[1, "String's own"]]],
+						[{ kind: "String" }, method, [], [[1, "String's own"]]],
 						[
-							{ type: "Integer" },
+							{ kind: "Integer" },
 							method,
 							["conformance"],
 							[[1, "Integer's own"]],
@@ -1828,7 +1828,7 @@ describe("Rewriter", () => {
 				}
 
 				dispatchMethod(integerTwo(), sharedArguments, [
-					[{ type: "Integer" }, method, [], [[0, "Integer's own"]]],
+					[{ kind: "Integer" }, method, [], [[0, "Integer's own"]]],
 				])
 
 				expect(receivedArguments).toEqual([
@@ -1838,7 +1838,7 @@ describe("Rewriter", () => {
 				expect(sharedArguments).toEqual(["shared"])
 
 				dispatchMethod(integerTwo(), sharedArguments, [
-					[{ type: "Integer" }, method, [], []],
+					[{ kind: "Integer" }, method, [], []],
 				])
 
 				expect(receivedArguments).toEqual([integerTwo(), "shared"])

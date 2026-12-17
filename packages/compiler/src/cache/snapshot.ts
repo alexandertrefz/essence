@@ -19,7 +19,7 @@ const AREA = "compiler"
 
 // In the key, so a changed format is never read back as the old one, even
 // where the compiler's fingerprint is coarse.
-const FORMAT = "essence-snapshot-2"
+const FORMAT = "essence-snapshot-3"
 
 // More than one, since the prelude is keyed by the optimiser options and a
 // test suite uses several at once.

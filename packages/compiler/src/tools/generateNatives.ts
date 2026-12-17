@@ -229,7 +229,7 @@ function mapType(
 	ctx: RenderContext,
 	where: string,
 ): string {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 			ctx.used.add("BooleanType")
 			return "BooleanType"
@@ -362,7 +362,7 @@ function mapType(
 		}
 		default:
 			throw new Error(
-				`${where}: can not render Type variant '${type.type}'`,
+				`${where}: can not render Type variant '${type.kind}'`,
 			)
 	}
 }
@@ -424,7 +424,7 @@ function renderArrow(
 // An Essence spelling of a Type for an entry's comment. Cosmetic, so it never
 // throws.
 function describeEssenceType(type: common.Type | common.GenericUse): string {
-	switch (type.type) {
+	switch (type.kind) {
 		case "Boolean":
 			return "Boolean"
 		case "String":
@@ -493,7 +493,7 @@ function describeEssenceType(type: common.Type | common.GenericUse): string {
 			return `(${params}) -> ${describeEssenceType(type.returnType)}`
 		}
 		default:
-			return type.type
+			return type.kind
 	}
 }
 
@@ -565,12 +565,12 @@ function renderNamespace(
 	for (let [name, method] of Object.entries(namespace.methods)) {
 		let flags = bindings?.methods[name]
 		let isStatic =
-			method.type === "StaticMethod" ||
-			method.type === "OverloadedStaticMethod"
+			method.kind === "StaticMethod" ||
+			method.kind === "OverloadedStaticMethod"
 
 		if (
-			method.type === "OverloadedMethod" ||
-			method.type === "OverloadedStaticMethod"
+			method.kind === "OverloadedMethod" ||
+			method.kind === "OverloadedStaticMethod"
 		) {
 			method.overloads.forEach((overload, index) => {
 				let key = overloadName(name, index)
@@ -639,7 +639,7 @@ function renderFunctionsNatives(
 			continue
 		}
 
-		if (member.type === "OverloadedStaticMethod") {
+		if (member.kind === "OverloadedStaticMethod") {
 			member.overloads.forEach((overload, index) => {
 				let key = overloadName(name, index)
 				let isNative = flags[index] ?? true
@@ -662,7 +662,7 @@ function renderFunctionsNatives(
 					bodiedKeys.push(key)
 				}
 			})
-		} else if (member.type === "Function") {
+		} else if (member.kind === "Function") {
 			let isNative = flags[0] ?? true
 
 			if (isNative) {
@@ -742,8 +742,8 @@ function renderConformanceType(
 
 	let members = Object.entries(protocol.methods).map(([name, method]) => {
 		if (
-			method.type === "OverloadedMethod" ||
-			method.type === "OverloadedStaticMethod"
+			method.kind === "OverloadedMethod" ||
+			method.kind === "OverloadedStaticMethod"
 		) {
 			throw new Error(
 				`Protocol '${protocol.name}' Method '${name}' is overloaded — can not render a conformance witness`,
@@ -756,7 +756,7 @@ function renderConformanceType(
 			)
 		}
 
-		let isStatic = method.type === "StaticMethod"
+		let isStatic = method.kind === "StaticMethod"
 
 		return `\t${name}: ${renderArrow(method, isStatic, ctx, `${protocol.name}.${name}`)}`
 	})

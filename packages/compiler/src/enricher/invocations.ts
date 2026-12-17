@@ -193,15 +193,15 @@ function decidedLiteralNode(
 	node: common.typed.ExpressionNode,
 	decided: common.Type,
 ): common.typed.ExpressionNode | null {
-	if (node.nodeType === "ListValue" && decided.type === "List") {
+	if (node.nodeType === "ListValue" && decided.kind === "List") {
 		return { ...node, type: decided }
 	}
 
-	if (node.nodeType === "DictionaryValue" && decided.type === "Dictionary") {
+	if (node.nodeType === "DictionaryValue" && decided.kind === "Dictionary") {
 		return { ...node, type: decided }
 	}
 
-	if (node.nodeType === "RecordValue" && decided.type === "Record") {
+	if (node.nodeType === "RecordValue" && decided.kind === "Record") {
 		return { ...node, type: decided }
 	}
 
@@ -314,8 +314,8 @@ export function makeArgumentTyper(
 	// elsewhere was not reported about this Argument.
 	function noteErrors(type: common.Type): common.Type {
 		if (
-			type.type === "Function"
-				? type.returnType.type === "Error"
+			type.kind === "Function"
+				? type.returnType.kind === "Error"
 				: typeContainsError(type)
 		) {
 			sawErrorArgument = true
@@ -449,7 +449,7 @@ export function makeArgumentTyper(
 		)
 		let payloadDecides = node.choice === null && node.value !== null
 
-		if (result.type === "Case") {
+		if (result.kind === "Case") {
 			// A Case still carrying `choiceGenerics` is the declared one, which
 			// the position did not decide.
 			if (
@@ -458,7 +458,7 @@ export function makeArgumentTyper(
 			) {
 				return payloadDecides
 					? payloadDecidedCaseType(node, payload)
-					: { type: "Error" }
+					: { kind: "Error" }
 			}
 
 			// Read under what this candidate decided, as the real enrichment
@@ -506,13 +506,13 @@ export function makeArgumentTyper(
 		let rootType = memberPathRootType(expectedType)
 
 		if (rootType === null) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		let { result: stepTypes } = collectDiagnostics(() =>
 			memberPathStepTypes(node, rootType, scope),
 		)
-		let returnType = stepTypes[stepTypes.length - 1] ?? { type: "Error" }
+		let returnType = stepTypes[stepTypes.length - 1] ?? { kind: "Error" }
 
 		// A path stopped by a Type Parameter the call has not decided keeps
 		// that reading, which the Error answered here would otherwise bind.
@@ -520,8 +520,8 @@ export function makeArgumentTyper(
 
 		contextualMemberPathTypes.record(node, { expectedType, bindings: kept })
 
-		if (stepTypes.some((stepType) => stepType.type === "Error")) {
-			return { type: "Error" }
+		if (stepTypes.some((stepType) => stepType.kind === "Error")) {
+			return { kind: "Error" }
 		}
 
 		return memberPathSignature(rootType, returnType)
@@ -537,7 +537,7 @@ export function makeArgumentTyper(
 		let { result } = collectDiagnostics(() => {
 			let declared = resolveBareCaseReference(node.caseName, scope)
 
-			if (declared.type !== "Case") {
+			if (declared.kind !== "Case") {
 				return declared
 			}
 
@@ -556,7 +556,7 @@ export function makeArgumentTyper(
 		})
 
 		return mentionsUnsolvedTypeParameter(result)
-			? { type: "Error" }
+			? { kind: "Error" }
 			: result
 	}
 
@@ -748,7 +748,7 @@ function resolveFunctionDefinitionType(
 
 	let functionScope = scopeWithGenerics(node.generics, scope)
 	let expectedFunction =
-		expectedType !== null && expectedType.type === "Function"
+		expectedType !== null && expectedType.kind === "Function"
 			? expectedType
 			: null
 
@@ -759,7 +759,7 @@ function resolveFunctionDefinitionType(
 	)
 
 	let resolved: common.FunctionType = {
-		type: "Function",
+		kind: "Function",
 		generics: resolveGenericDeclarations(node.generics, scope),
 		parameterTypes,
 		returnType: resolveContextualReturnType(
@@ -779,7 +779,7 @@ function resolveFunctionDefinitionType(
 		expectedType: expectedFunction,
 		bindings,
 		declaredReturn:
-			declaredType?.type === "Function" ? declaredType.returnType : null,
+			declaredType?.kind === "Function" ? declaredType.returnType : null,
 	})
 
 	return resolved
@@ -930,7 +930,7 @@ function decidedSeedBindings(
 		// is not one Type. A branch the declared Type can not be read against
 		// is skipped.
 		let anonymous =
-			answer.type === "Union" &&
+			answer.kind === "Union" &&
 			answer.name === undefined &&
 			answer.alias === undefined
 		let candidates = new Map<common.GenericName, Array<common.Type>>()
@@ -989,7 +989,7 @@ function decidedSeedBindings(
 		let rename: GenericBindings = new Map()
 
 		for (let [fresh, original] of freshToOriginal) {
-			rename.set(original, { type: "GenericUse", name: fresh })
+			rename.set(original, { kind: "GenericUse", name: fresh })
 		}
 
 		decideFrom(
@@ -1011,7 +1011,7 @@ function decidedSeedBindings(
 		let argument = argumentFor(index)
 
 		if (
-			parameter.type.type === "Function" ||
+			parameter.type.kind === "Function" ||
 			argument === undefined ||
 			!waitsOnAnOpenParameter(parameter.type)
 		) {
@@ -1049,7 +1049,7 @@ function decidedSeedBindings(
 			let argument = argumentFor(index)
 
 			if (
-				parameter.type.type !== "Function" ||
+				parameter.type.kind !== "Function" ||
 				argument === undefined ||
 				!waitsOnAnOpenParameter(parameter.type.returnType)
 			) {
@@ -1063,7 +1063,7 @@ function decidedSeedBindings(
 			let substituted = applyGenericBindings(parameter.type, bindings)
 			let open = applyGenericBindings(parameter.type, settled)
 
-			if (substituted.type !== "Function" || open.type !== "Function") {
+			if (substituted.kind !== "Function" || open.kind !== "Function") {
 				continue
 			}
 
@@ -1076,7 +1076,7 @@ function decidedSeedBindings(
 				),
 			)
 
-			if (answered.type === "Function") {
+			if (answered.kind === "Function") {
 				decideFrom(open.returnType, answered.returnType)
 			}
 		}
@@ -1207,7 +1207,7 @@ export function widensAnArgument(
 		// Integer it holds is widened as a whole.
 		if (
 			parameter === undefined ||
-			parameter.type === "GenericUse" ||
+			parameter.kind === "GenericUse" ||
 			readsItsPosition(argument.value)
 		) {
 			return false
@@ -1282,7 +1282,7 @@ function substituteInferredReturnType(
 		bindings = new Map(bindings)
 
 		for (let name of unboundGenerics) {
-			bindings.set(name, { type: "Error" })
+			bindings.set(name, { kind: "Error" })
 		}
 	}
 
@@ -1493,7 +1493,7 @@ export function reportUnboundGenerics(
 	// Compared by the names as shown, since inference renames a callee's Type
 	// Parameters for one call.
 	let answeredNames = new Set(
-		[...genericNamesMentioned(literalAnswers ?? { type: "Unknown" })].map(
+		[...genericNamesMentioned(literalAnswers ?? { kind: "Unknown" })].map(
 			displayGenericName,
 		),
 	)
@@ -1852,9 +1852,9 @@ export function resolveInvokedMethodInNamespace(
 	// A SimpleMethod is a set of one candidate, so both Method shapes take the
 	// same path.
 	let overloads =
-		methodType.type === "SimpleMethod"
+		methodType.kind === "SimpleMethod"
 			? [methodType]
-			: methodType.type === "OverloadedMethod"
+			: methodType.kind === "OverloadedMethod"
 				? methodType.overloads
 				: undefined
 
@@ -1893,7 +1893,7 @@ export function resolveInvokedMethodInNamespace(
 	return {
 		returnType: selected.inferred.returnType,
 		overloadedMethodIndex:
-			methodType.type === "SimpleMethod" ? null : selected.index,
+			methodType.kind === "SimpleMethod" ? null : selected.index,
 		unboundGenerics: selected.inferred.unboundGenerics,
 		conformances: selected.conformances,
 		omittedParameterIndices: selected.inferred.omittedParameterIndices,
@@ -1912,7 +1912,7 @@ export function placeholderNamespace(): {
 	return {
 		name: "",
 		type: {
-			type: "Namespace",
+			kind: "Namespace",
 			targetType: null,
 			name: "",
 			generics: [],
@@ -1946,7 +1946,7 @@ export function resolveFailedMethodInvocation(): ResolvedMethodInvocation {
 	return {
 		failed: true,
 		namespace: placeholderNamespace(),
-		type: { type: "Error" },
+		type: { kind: "Error" },
 		overloadedMethodIndex: null,
 		conformances: [],
 		omittedParameterIndices: [],
@@ -1999,7 +1999,7 @@ export function resolveMethodInvocation(
 			return resolveFailedMethodInvocation()
 		}
 
-		if (baseType.type === "Union") {
+		if (baseType.kind === "Union") {
 			// Each branch widens a whole Argument on its own. See "Integers
 			// where a Rational is declared" in DEVELOPMENT.md.
 			return withWholeWidening(() =>
@@ -2154,7 +2154,7 @@ export function resolveMethodInvocation(
 
 	// No candidate takes a Union-typed Argument whole, so the call may
 	// dispatch on its members. Each combination reads the literals again.
-	if (resolvedMethods.length === 0 && baseType.type !== "Union") {
+	if (resolvedMethods.length === 0 && baseType.kind !== "Union") {
 		let split = splitArgumentsOf(node, typer)
 		let dispatched = withWholeWidening(() =>
 			resolveArgumentDispatch(
@@ -2189,7 +2189,7 @@ export function resolveMethodInvocation(
 	if (resolvedMethods.length === 0) {
 		// The covering Namespace rejects the Arguments, but per-member dispatch
 		// may accept them with each member's own receiver Type.
-		if (baseType.type === "Union") {
+		if (baseType.kind === "Union") {
 			probes.handOff()
 
 			return resolveUnionMethodDispatch(
@@ -2436,9 +2436,9 @@ export function resolveFunctionInvocation(
 	const type = nameType
 
 	if (
-		type.type === "Function" ||
-		type.type === "SimpleMethod" ||
-		type.type === "StaticMethod"
+		type.kind === "Function" ||
+		type.kind === "SimpleMethod" ||
+		type.kind === "StaticMethod"
 	) {
 		let matchableArguments = argumentMatchables(node.arguments, typer)
 
@@ -2512,7 +2512,7 @@ export function resolveFunctionInvocation(
 
 		return {
 			type: unresolvedBound
-				? { type: "Error" }
+				? { kind: "Error" }
 				: substituteInferredReturnType(
 						type,
 						unfreshenBindings(context.bindings, freshToOriginal),
@@ -2527,8 +2527,8 @@ export function resolveFunctionInvocation(
 				: { type: "ArityMismatch" },
 		}
 	} else if (
-		type.type === "OverloadedMethod" ||
-		type.type === "OverloadedStaticMethod"
+		type.kind === "OverloadedMethod" ||
+		type.kind === "OverloadedStaticMethod"
 	) {
 		const matchableArguments = argumentMatchables(node.arguments, typer)
 
@@ -2572,7 +2572,7 @@ export function resolveFunctionInvocation(
 		}
 
 		let failed = {
-			type: { type: "Error" } as const,
+			type: { kind: "Error" } as const,
 			conformances: [],
 			overloadedMethodIndex: null,
 			omittedParameterIndices: [],
@@ -2648,7 +2648,7 @@ export function resolveFunctionInvocation(
 					// The parentheses made this a call, so they are what goes.
 					// A Method is the other reading, reached with `::`.
 					helps:
-						type.type === "Namespace"
+						type.kind === "Namespace"
 							? namespaceCallHelps(
 									node,
 									type,
@@ -2672,7 +2672,7 @@ export function resolveFunctionInvocation(
 		}
 
 		return {
-			type: { type: "Error" },
+			type: { kind: "Error" },
 			conformances: [],
 			overloadedMethodIndex: null,
 			omittedParameterIndices: [],
@@ -2749,13 +2749,13 @@ function writtenFallbackArgument(
 // Whether the bare call could still come back empty: any Case of the builtin
 // `Optional` in the answer. A Module's own `choice Optional` is another Choice.
 function answersOptional(type: common.Type): boolean {
-	if (type.type === "Case") {
+	if (type.kind === "Case") {
 		return type.choice === "Optional"
 	}
 
-	if (type.type === "Union") {
+	if (type.kind === "Union") {
 		return flattenUnionMembers(type).some(
-			(member) => member.type === "Case" && member.choice === "Optional",
+			(member) => member.kind === "Case" && member.choice === "Optional",
 		)
 	}
 
@@ -2765,7 +2765,7 @@ function answersOptional(type: common.Type): boolean {
 // A Type without its outermost refinement. A nested one promises something
 // about the items, not that the answer is there.
 function withoutRefinement(type: common.Type): common.Type {
-	return type.type === "Refinement" ? type.base : type
+	return type.kind === "Refinement" ? type.base : type
 }
 
 // Which entry a resolution selected, as one line: Namespace and Overload
@@ -2911,7 +2911,7 @@ export function reportDeadFallbackOnMethodInvocation(
 			// Type.
 			return {
 				type: resolved.type,
-				selected: resolved.type.type !== "Error",
+				selected: resolved.type.kind !== "Error",
 				entry: methodInvocationEntry(resolved),
 			}
 		},
@@ -3155,10 +3155,10 @@ function soleArgumentType(
 // What each single-member Case of a Choice holds. A payload-free Case holds
 // nothing, and a multi-member one holds a Record rather than a level.
 function payloadsByCase(type: common.Type): Array<[string, common.Type]> {
-	let members = type.type === "Union" ? flattenUnionMembers(type) : [type]
+	let members = type.kind === "Union" ? flattenUnionMembers(type) : [type]
 
 	return members.flatMap((member) => {
-		if (member.type !== "Case") {
+		if (member.kind !== "Case") {
 			return []
 		}
 
@@ -3253,7 +3253,7 @@ export function resolveAgainstExpectedFunction(
 	scope: enricher.Scope,
 	expectedType: common.Type | null,
 ): void {
-	if (expectedType?.type === "Function" && needsContext(node.value)) {
+	if (expectedType?.kind === "Function" && needsContext(node.value)) {
 		resolveFunctionValueType(node, scope, {
 			expectedType,
 			declaredType: expectedType,
@@ -3423,8 +3423,8 @@ function resolveContextualReturnType(
 	}
 
 	// A Parameter that could not be inferred was already reported.
-	if (parameterTypes.some((parameter) => parameter.type.type === "Error")) {
-		return { type: "Error" }
+	if (parameterTypes.some((parameter) => parameter.type.kind === "Error")) {
+		return { kind: "Error" }
 	}
 
 	// Without an expected signature only the body could say what this returns,
@@ -3457,7 +3457,7 @@ function resolveContextualReturnType(
 			)
 		}
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	// An expected return Type the call has not solved is read off the body, as
@@ -3479,7 +3479,7 @@ function resolveContextualReturnType(
 
 		// A body refused in its own right is answered where it was refused.
 		if (refused.body) {
-			return { type: "Error" }
+			return { kind: "Error" }
 		}
 
 		// The first Parameter, or the empty list of a literal with none.
@@ -3506,7 +3506,7 @@ function resolveContextualReturnType(
 			helps,
 		})
 
-		return { type: "Error" }
+		return { kind: "Error" }
 	}
 
 	return expectedFunction.returnType
