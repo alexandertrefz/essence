@@ -36,10 +36,6 @@ export type DispatchedBranch = {
 	typer: ArgumentTyper
 }
 
-// Set while a specifier is tried on a whole call, whose dispatch may meet an
-// ambiguity again. That report is dropped, so it tries nothing.
-let tryingSpecifiers = false
-
 // More than one candidate answers the call. Each is named as a call writes it
 // to pick that one alone.
 export function reportAmbiguousNamespace(
@@ -98,27 +94,23 @@ function compilesEverywhere(
 	branch: DispatchedBranch,
 	enrichment: Enrichment,
 ): boolean {
-	if (tryingSpecifiers) {
+	// The call tried with a specifier may meet the ambiguity again. That
+	// report is dropped, so it tries nothing; see `whatIf`.
+	if (enrichment.whatIf) {
 		return false
 	}
 
-	tryingSpecifiers = true
-
-	try {
-		return compilesWithSpecifier(
-			node,
-			{
-				nodeType: "Identifier",
-				content: name,
-				position: node.member.position,
-			},
-			branch.type,
-			enrichment,
-			branch.typer,
-		)
-	} finally {
-		tryingSpecifiers = false
-	}
+	return compilesWithSpecifier(
+		node,
+		{
+			nodeType: "Identifier",
+			content: name,
+			position: node.member.position,
+		},
+		branch.type,
+		enrichment.asWhatIf(),
+		branch.typer,
+	)
 }
 
 // What the branch is for: the receiver's member, and what each split Argument

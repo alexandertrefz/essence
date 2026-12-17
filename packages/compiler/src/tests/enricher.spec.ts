@@ -13695,6 +13695,27 @@ ${declared}
 			).toEqual(["fallback-never-used"])
 		})
 
+		// The call without its fallback reads the literal's body again, which
+		// meets the nested call. What that re-probe reads is dropped, so the
+		// nested fallback is reported once, by its own enrichment.
+		it("should warn once about a fallback inside a re-probed literal", () => {
+			let diagnostics = diagnosticsFor(
+				programWith(`namespace Pick for List<Integer> {
+					overload pick {
+						<T>(using step: (_ n: Integer) -> T, defaultingTo fallback: T) -> T { <- fallback }
+						<T>(using step: (_ n: Integer) -> T) -> T { <- step(1) }
+					}
+				}
+
+				constant chosen = plain::pick(using (n) { <- proven::firstItem(defaultingTo n) }, defaultingTo 0)`),
+			)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"fallback-never-used",
+			])
+			expect(diagnostics[0]!.position?.start.line).toBe(12)
+		})
+
 		it("should warn where a proven Argument answers bare", () => {
 			expect(
 				codesFor(

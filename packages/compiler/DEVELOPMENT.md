@@ -207,7 +207,6 @@ Helpers:
 
 Enricher, including `types/`:
 
-- A flag that the work setting it restores in `finally`: `probingDeadFallback` in `enricher/invocations.ts`.
 - `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
   outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`
   in `types/algebra.ts` is empty between top-level `matchTypes` calls.

@@ -13,6 +13,7 @@ type ReadingModes = Pick<
 	| "inferringReturnType"
 	| "captureBoundary"
 	| "refusedCall"
+	| "whatIf"
 >
 
 const plainReading: ReadingModes = {
@@ -21,6 +22,7 @@ const plainReading: ReadingModes = {
 	inferringReturnType: false,
 	captureBoundary: null,
 	refusedCall: false,
+	whatIf: false,
 }
 
 // What the enricher reads a Node in: the Scope its names resolve in, the
@@ -49,6 +51,10 @@ export class Enrichment {
 	// Types it was not given, and is silent about it. See "Refused calls" in
 	// DEVELOPMENT.md.
 	readonly refusedCall: boolean
+	// Whether this reads a what-if that a Help or a lint asks, such as the
+	// call again without its fallback. A Help or lint met inside one asks no
+	// what-if of its own, since the report it would refine is dropped.
+	readonly whatIf: boolean
 
 	constructor(
 		readonly scope: enricher.Scope,
@@ -61,6 +67,7 @@ export class Enrichment {
 		this.inferringReturnType = modes.inferringReturnType
 		this.captureBoundary = modes.captureBoundary
 		this.refusedCall = modes.refusedCall
+		this.whatIf = modes.whatIf
 	}
 
 	// Whether another Enrichment reads under the same modes, so a reading made
@@ -71,7 +78,8 @@ export class Enrichment {
 			this.proofsErased === other.proofsErased &&
 			this.inferringReturnType === other.inferringReturnType &&
 			this.captureBoundary === other.captureBoundary &&
-			this.refusedCall === other.refusedCall
+			this.refusedCall === other.refusedCall &&
+			this.whatIf === other.whatIf
 		)
 	}
 
@@ -127,6 +135,11 @@ export class Enrichment {
 		return this.refusedCall ? this.reading({ refusedCall: false }) : this
 	}
 
+	// Reads a what-if a Help or a lint asks. See `whatIf`.
+	asWhatIf(): Enrichment {
+		return this.whatIf ? this : this.reading({ whatIf: true })
+	}
+
 	private reading(changes: Partial<ReadingModes>): Enrichment {
 		return new Enrichment(this.scope, this.diagnostics, this.annotations, {
 			widening: this.widening,
@@ -134,6 +147,7 @@ export class Enrichment {
 			inferringReturnType: this.inferringReturnType,
 			captureBoundary: this.captureBoundary,
 			refusedCall: this.refusedCall,
+			whatIf: this.whatIf,
 			...changes,
 		})
 	}

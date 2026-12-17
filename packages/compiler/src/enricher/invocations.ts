@@ -2984,9 +2984,6 @@ function selectedEntry(
 		.join("|")
 }
 
-// Set while a fallback is re-probed, so a nested call's `defaultingTo` is not
-// re-probed from inside; its own enrichment reports on it.
-let probingDeadFallback = false
 // Whether a re-probe keeps the caller's proof or erases it.
 type ProofKept = "kept" | "erased"
 // What one re-probe answered, and which entry answered it.
@@ -3003,7 +3000,9 @@ function bareAnswerWithoutFallback(
 	enrichment: Enrichment,
 	probe: (proof: ProofKept, trial: Enrichment) => ProbedBareAnswer,
 ): common.Type | null {
-	if (probingDeadFallback) {
+	// A call inside the re-probe is probed by its own enrichment, whose report
+	// stands; see `whatIf`.
+	if (enrichment.whatIf) {
 		return null
 	}
 
@@ -3011,18 +3010,12 @@ function bareAnswerWithoutFallback(
 		result: ProbedBareAnswer
 		diagnostics: Diagnostics
 	} {
-		let trial = enrichment.trial()
+		let trial = enrichment.trial().asWhatIf()
 		let reading = proof === "erased" ? trial.erasingProofs() : trial
 
-		probingDeadFallback = true
-
-		try {
-			return {
-				result: probe(proof, reading),
-				diagnostics: trial.diagnostics,
-			}
-		} finally {
-			probingDeadFallback = false
+		return {
+			result: probe(proof, reading),
+			diagnostics: trial.diagnostics,
 		}
 	}
 

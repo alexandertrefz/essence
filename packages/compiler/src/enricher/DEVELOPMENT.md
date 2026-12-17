@@ -1596,8 +1596,9 @@ paths. Every combination is probed, its Diagnostics collected, before any is com
   `ambiguous-namespace`, or `undecided-receiver-type` for a receiver with an undecided slot. The message and the
   labels name the combination's members. A specifier holds for every member of the receiver and of each split
   Argument, so the Help offers one only where the whole call compiles with it, tried with the call's own typer
-  (`compilesEverywhere` in `ambiguousNamespaces.ts`). Otherwise it asks for a `match` on the values the branch
-  tests, and names the Namespace inside that arm.
+  (`compilesEverywhere` in `ambiguousNamespaces.ts`). That try reads under the `whatIf` mode, so an ambiguity it
+  meets again tries nothing. Otherwise the Help asks for a `match` on the values the branch tests, and names the
+  Namespace inside that arm.
 
 Where a Namespace covering the whole Union receiver declares the Method, as `Optional` does for
 `held::value(defaultingTo half)`, no refusal of the split is reported (`covered`). The covering Namespace's refusal
@@ -1696,8 +1697,9 @@ Two more checks keep the Warning true:
   what made the fallback dead, and dropping it could change which entry runs. The Warning stays silent.
 
 Both probes hold everything aside. Their Diagnostics are dropped and nothing they read is kept, so an Argument
-stays typed by the resolution the Program committed to. `probingDeadFallback` keeps a probe from
-re-probing a nested call with its own `defaultingTo`, which would double the work per level and report nothing.
+stays typed by the resolution the Program committed to. They read under the `whatIf` mode (`asWhatIf`), so a nested
+call with its own `defaultingTo` is not probed again from inside, which would double the work per level and report
+nothing.
 
 ## Refined Aliases and predicates
 
