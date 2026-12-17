@@ -91,9 +91,9 @@ import { derivedEquatableDescriptorFor } from "./derivedConformances"
 import { refuseForeignSelfArguments } from "./distinctTypes"
 import {
 	bindsNoTypeParameter,
-	capturesReportedUndecided,
 	enrichCaseValue,
 	enrichExpression,
+	enrichFunctionValueWith,
 	enrichRecordValue,
 	instantiateCaseFromPayload,
 	makePayloadReadings,
@@ -101,7 +101,6 @@ import {
 } from "./enrichers"
 import type { Enrichment } from "./enrichment"
 import {
-	decidedInstantiation,
 	instantiatingLiteral,
 	namesWrappedFunction,
 	wrappedLabels,
@@ -125,25 +124,13 @@ import {
 import { namespaceCallHelps } from "./namespaceValues"
 import { selectOverload } from "./overloadSelection"
 import { resolvedDocumentation } from "./parameterDocumentation"
-import {
-	CandidateProbes,
-	commitRecording,
-	contextualFunctionTypes,
-	discardingRecordings,
-	probeDepth,
-	type ProbeRecording,
-	recordDecidedArgument,
-	type RecordedContextualFunctionType,
-	silently,
-	speculatively,
-	underRecording,
-} from "./probes"
+import { CandidateProbes, probeDepth, silently, speculatively } from "./probes"
 import {
 	answeringNamespaces,
 	compilesWithoutPick,
 	reportPickedRequirement,
 } from "./protocolPicks"
-import { pairedByPlace } from "./readerPairing"
+import { pairedByPlace, placesInWrittenOrder } from "./readerPairing"
 import { pinnedForReceiver } from "./receiverPins"
 import {
 	holdsOnlyHoles,
@@ -155,6 +142,7 @@ import {
 	underRefusedCall,
 	withCallRefused,
 } from "./refusedCalls"
+import { capturesReportedUndecided } from "./refusedCaptures"
 import {
 	isStaticMethod,
 	namespacesDeclaringMethod,
@@ -241,9 +229,6 @@ export type ArgumentTyper = {
 		sawErrorArgument: boolean
 	}
 	noteErrorArgument: () => void
-	// Writes the Type a finished call decided onto a written container Literal
-	// at that Parameter; see `decideWrittenArguments`.
-	decideArgument: (value: parser.ExpressionNode, decided: common.Type) => void
 	// What the position around the Invocation asks it to be, or null. Read by
 	// `decidedSeedBindings`, for a Type Parameter the Arguments left open, such
 	// as `List<Unknown>` from `startingWith []`, and by `namespaceCallHelps`.
@@ -310,6 +295,12 @@ export function makeArgumentTyper(
 	// a literal nested a dozen levels deep would be read once per path
 	// through the levels.
 	let readingsByPosition = new WeakMap<ArgumentPosition, ProbedReading>()
+	// What a Function literal resolved to at each position a match read it
+	// at, so the final reading of the committed candidate reuses it.
+	let literalsByPosition = new WeakMap<
+		ArgumentPosition,
+		common.FunctionType
+	>()
 
 	// A value holding an Error anywhere counts, as `Colr | Integer` does. A
 	// Function literal counts where its body was refused, which types its
@@ -335,9 +326,9 @@ export function makeArgumentTyper(
 	): common.typed.ExpressionNode {
 		// An Argument that reads its position gets its Node from `finalReading`,
 		// at that position. Asked about before, it answers as a refused call's
-		// Argument. A Case construction and a written container answer
-		// silently, since a refusal report may ask before the call is known to
-		// be refused.
+		// Argument. A Case construction, a written container and an unannotated
+		// literal answer silently. A refusal report may ask before the call is
+		// known to be refused.
 		if (value.nodeType === "MemberPath") {
 			return enrichMemberPathArgument(value, enrichment, null)
 		}
@@ -348,20 +339,15 @@ export function makeArgumentTyper(
 			)
 		}
 
-		if (holdsPositionReader(value, scope)) {
+		if (
+			holdsPositionReader(value, scope) ||
+			(value.nodeType === "FunctionValue" && needsContext(value.value))
+		) {
 			return underRefusedCall(() =>
 				silently(enrichment, (trial) =>
 					enrichedContainer(value, trial, null),
 				),
 			)
-		}
-
-		// A generic Function's name the committed candidate read as a literal.
-		// Its plain reading may be cached already, from before the probes.
-		let instantiation = decidedInstantiation(value)
-
-		if (instantiation !== null) {
-			return enrichOnce(instantiation, enrichment)
 		}
 
 		let cached = cache.get(value)
@@ -457,9 +443,27 @@ export function makeArgumentTyper(
 		return keptReadingAt(value, position, enrichment)
 	}
 
+	// A Function literal read at the position its call read it at.
+	function literalAt(
+		literal: parser.FunctionValueNode,
+		enrichment: Enrichment,
+		position: ArgumentPosition,
+	): common.typed.FunctionValueNode {
+		return enrichFunctionValueWith(
+			literal,
+			enrichment,
+			literalSignatureAt(
+				literal.value,
+				enrichment,
+				position,
+				literalsByPosition.get(position),
+			),
+		)
+	}
+
 	// A construction's payload readings, shared by the probes and the
-	// enrichment that run at one depth of probe recordings. A held probe reads
-	// apart, since what it decides is committed only if its candidate wins.
+	// enrichment that run at one depth of probes. A probe reads apart, since
+	// it may read under modes of its own, such as no widening.
 	function payloadOf(
 		node: parser.CaseValueNode,
 		enrichment: Enrichment,
@@ -494,8 +498,23 @@ export function makeArgumentTyper(
 				return finalCallReading(value, enrichment, position)
 		}
 
+		// A Function literal, or a generic Function's name read as one.
+		if (position !== null) {
+			let literal = contextualLiteral(value, scope, position.expectedType)
+
+			if (literal !== null) {
+				return literalAt(literal, enrichment, position)
+			}
+		}
+
+		// An unannotated literal no position was handed reads as a refused
+		// call's Argument.
+		if (value.nodeType === "FunctionValue" && needsContext(value.value)) {
+			return enrichExpression(value, enrichment)
+		}
+
 		if (!holdsPositionReader(value, scope)) {
-			return enrichOnce(value, enrichment)
+			return decidedArgumentNode(enrichOnce(value, enrichment), position)
 		}
 
 		return position === null
@@ -510,20 +529,21 @@ export function makeArgumentTyper(
 			let { expectedType } = position
 			let reading = enrichment.within(scope)
 			// A Function literal without annotations is resolved fresh per
-			// probe. `resolveFunctionDefinitionType` records the resolution and
-			// its position for the final Node.
+			// probe, and kept by the position for the final reading.
 			let literal = contextualLiteral(value, scope, expectedType)
 
 			if (literal !== null) {
-				return noteErrors(
-					readingArgumentLiteral(literal.value, () =>
-						resolveFunctionDefinitionType(literal.value, reading, {
-							expectedType,
-							bindings: position.bindings,
-							declaredType: position.declaredType,
-						}),
+				let resolved = readingArgumentLiteral(literal.value, () =>
+					resolveFunctionDefinitionType(
+						literal.value,
+						reading,
+						expectedType,
 					),
 				)
+
+				literalsByPosition.set(position, resolved)
+
+				return noteErrors(resolved)
 			}
 
 			// A Case construction reads its position too. See "Arguments that
@@ -616,7 +636,20 @@ export function makeArgumentTyper(
 		enrichedArgumentValue(value, enrichment, position) {
 			let reading = enrichment.within(scope)
 
-			if (position === undefined || !holdsPositionReader(value, scope)) {
+			if (position === undefined) {
+				return enrichOnce(value, reading)
+			}
+
+			// Read silently, since the literal's final reading reports.
+			let literal = contextualLiteral(value, scope, position.expectedType)
+
+			if (literal !== null) {
+				return silently(reading, (trial) =>
+					literalAt(literal, trial, position),
+				)
+			}
+
+			if (!holdsPositionReader(value, scope)) {
 				return enrichOnce(value, reading)
 			}
 
@@ -624,36 +657,6 @@ export function makeArgumentTyper(
 				readingsByPosition.get(position) ??
 				probedReading(value, position, reading)
 			).node
-		},
-		decideArgument(value, decided) {
-			let enriched = cache.get(value)
-
-			// A Parameter Type mentioning the call's own unsolved Type
-			// Parameters is no decision, and must not be written onto a Node.
-			if (
-				enriched === undefined ||
-				mentionsUnsolvedTypeParameter(decided)
-			) {
-				return
-			}
-
-			let type = resolveUnknownSlots(enriched.type, decided)
-
-			if (type === enriched.type) {
-				return
-			}
-
-			let node = decidedLiteralNode(enriched, type)
-
-			if (node === null) {
-				return
-			}
-
-			// Written through the probe recordings, so a losing candidate
-			// leaves nothing on a Node the winner reads.
-			recordDecidedArgument(() => {
-				cache.set(value, node)
-			})
 		},
 		enrichArgumentNode(argument, enrichment, position) {
 			let value = finalReading(
@@ -821,34 +824,14 @@ function contextualLiteral(
 }
 
 // A Function literal's Type. A fully annotated one is a plain signature. An
-// omitted annotation is worked out from the expected Type or the body, and
-// recorded per Node for the enrichment pass to read back.
+// omitted annotation is worked out from the expected Type or the body.
 function resolveFunctionDefinitionType(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
-	{
-		expectedType = null,
-		bindings = null,
-		declaredType = null,
-	}: {
-		expectedType?: common.Type | null
-		bindings?: GenericBindings | null
-		// The Parameter's Type as declared, whose return shape a `<-` is held to.
-		declaredType?: common.Type | null
-	} = {},
+	expectedType: common.Type | null = null,
 ): common.FunctionType {
 	if (!needsContext(node)) {
 		return resolveFunctionSignatureType(node, enrichment)
-	}
-
-	// A reading where no Function was expected decides nothing, and what it
-	// reported may have been dropped with a probe, so it is read again.
-	if (expectedType === null) {
-		let recorded = contextualFunctionTypes.lookup(node)
-
-		if (recorded !== undefined && recorded.expectedType !== null) {
-			return decidedContextualFunctionType(node, enrichment, recorded)
-		}
 	}
 
 	let functionScope = scopeWithGenerics(node.generics, enrichment)
@@ -863,7 +846,7 @@ function resolveFunctionDefinitionType(
 		expectedFunction,
 	)
 
-	let resolved: common.FunctionType = {
+	return {
 		kind: "Function",
 		generics: resolveGenericDeclarations(node.generics, enrichment),
 		parameterTypes,
@@ -878,16 +861,6 @@ function resolveFunctionDefinitionType(
 			node.parameters,
 		),
 	}
-
-	contextualFunctionTypes.record(node, {
-		resolved,
-		expectedType: expectedFunction,
-		bindings,
-		declaredReturn:
-			declaredType?.kind === "Function" ? declaredType.returnType : null,
-	})
-
-	return resolved
 }
 
 // One Invocation inferred against one signature. `unboundGenerics` are the Type
@@ -1241,9 +1214,9 @@ function invocationWithDecidedSeeds(
 	// An Error Argument seen here belongs to the decision, and counts only if
 	// the second match is kept.
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
-		// Under a recording of its own, which is dropped. The match the call
-		// keeps records its own positions.
-		let decided = discardingRecordings(() =>
+		// A probe of its own. The second match reads the Arguments again, at
+		// the positions the call keeps.
+		let decided = speculatively(() =>
 			decidedSeedBindings(
 				signature,
 				parameterTypes,
@@ -1270,9 +1243,10 @@ function invocationWithDecidedSeeds(
 		}
 
 		let trial = enrichment.trial()
-		let { result, recording } = speculatively(() =>
+		let result = speculatively(() =>
 			matchArguments(second.parameterTypes, matchableArguments, trial, {
 				inference: second.context,
+				seedsDecided: true,
 			}),
 		)
 
@@ -1281,14 +1255,7 @@ function invocationWithDecidedSeeds(
 			return undefined
 		}
 
-		commitRecording(recording)
 		enrichment.diagnostics.keep(trial.diagnostics)
-
-		decideWrittenArguments(
-			second.parameterTypes,
-			second.context,
-			matchableArguments,
-		)
 
 		return {
 			...substituteInferredReturnType(
@@ -1373,23 +1340,6 @@ export function widensAnArgument(
 			fitsWritten(parameter, value, enrichment.widening)
 		)
 	})
-}
-
-// The decision written onto Argument Nodes written as container literals, so
-// the validator's Overload rail agrees. A name keeps its Declaration's Type. See
-// "Seeds an Invocation decides" in DEVELOPMENT.md.
-function decideWrittenArguments(
-	parameterTypes: common.BaseFunction["parameterTypes"],
-	context: GenericInferenceContext,
-	matchableArguments: Array<MatchableArgument<Enrichment>>,
-): void {
-	let argumentFor = argumentsByParameter(parameterTypes, matchableArguments)
-
-	for (let [index, parameter] of parameterTypes.entries()) {
-		argumentFor(index)?.decide?.(
-			applyGenericBindings(parameter.type, context.bindings),
-		)
-	}
 }
 
 // The Argument at each Parameter, or undefined where the call wrote none or its
@@ -1582,12 +1532,15 @@ export function reportUnboundGenerics(
 	{
 		receiver = null,
 		writtenArguments = [],
+		positions = [],
 		callee = null,
 	}: {
 		receiver?: parser.ExpressionNode | null
 		// The call's written Arguments. A Function literal among them decides
-		// whether to report and which edit binds the Parameter.
+		// which edit binds the Parameter.
 		writtenArguments?: Array<parser.ArgumentNode>
+		// Where the selected candidate read each written Argument.
+		positions?: ArgumentPositions
 		// A Function call's callee, where the Help can spell its Type Arguments.
 		callee?: parser.ExpressionNode | null
 	} = {},
@@ -1606,13 +1559,6 @@ export function reportUnboundGenerics(
 	}
 
 	let literal = unannotatedLiteralArgument(writtenArguments)
-
-	// A literal whose return Type could not be read was already refused, and
-	// its answer Type's Parameters are unbound because of it. A literal that
-	// only left `-> Type` off still reports here.
-	if (literal !== null && literalsAnsweringNothing.has(literal.value)) {
-		return
-	}
 
 	// `[=]::length()` binds neither of a Dictionary's Type Parameters, so the
 	// empty Dictionary gets one report naming the annotation that decides it.
@@ -1639,14 +1585,21 @@ export function reportUnboundGenerics(
 		return
 	}
 
-	// The return Type of the Parameter Type the literal was matched against,
-	// such as `Step<State, Answer>` for `loop`. Only the names it mentions does
-	// the literal's `-> Type` bind.
-	let literalAnswers =
+	// The return Type of the Parameter Type the literal was read at, such as
+	// `Step<State, Answer>` for `loop`. Only the names it mentions does the
+	// literal's `-> Type` bind.
+	let literalPosition =
 		literal === null
 			? null
-			: (contextualFunctionTypes.lookup(literal.value)?.expectedType
-					?.returnType ?? null)
+			: (positions[
+					writtenArguments.findIndex(
+						(argument) => argument.value === literal,
+					)
+				] ?? null)
+	let literalAnswers =
+		literalPosition?.expectedType.kind === "Function"
+			? literalPosition.expectedType.returnType
+			: null
 
 	// Compared by the names as shown, since inference renames a callee's Type
 	// Parameters for one call.
@@ -1765,8 +1718,6 @@ export function argumentMatchables(
 		getType: (position, enrichment) =>
 			typer.getType(argument.value, position, enrichment),
 		bindsNothing: bindsNoTypeParameter(argument),
-		decide: (decided: common.Type) =>
-			typer.decideArgument(argument.value, decided),
 		mergedValue: (position, enrichment) =>
 			admittedMergeValue(
 				position.expectedType,
@@ -1971,9 +1922,15 @@ export function writtenArgumentTypes(
 	args: Array<parser.ArgumentNode>,
 	typer: ArgumentTyper,
 	enrichment: Enrichment,
+	// Where a refused call read its literals.
+	places: ArgumentPositions = [],
 ): Array<common.Type> {
-	let typeOf = (argument: parser.ArgumentNode) =>
-		typer.enrichedArgumentValue(argument.value, enrichment).type
+	let typeOf = (argument: parser.ArgumentNode, index: number) =>
+		typer.enrichedArgumentValue(
+			argument.value,
+			enrichment,
+			places[index] ?? undefined,
+		).type
 
 	return underRefusedCall(() => args.map(typeOf))
 }
@@ -2118,7 +2075,10 @@ export type ResolvedMethodInvocation = {
 	positions?: ArgumentPositions
 }
 
-export function failedMethodInvocation(): ResolvedMethodInvocation {
+// A refused call, whose literals read at `places` where a reader pairs them.
+export function failedMethodInvocation(
+	places?: ArgumentPositions,
+): ResolvedMethodInvocation {
 	return {
 		failed: true,
 		namespace: placeholderNamespace(),
@@ -2127,7 +2087,24 @@ export function failedMethodInvocation(): ResolvedMethodInvocation {
 		conformances: [],
 		omittedParameterIndices: [],
 		dispatch: null,
+		...(places === undefined ? {} : { positions: places }),
 	}
+}
+
+// The places a refused call's literals were read at, and no other Argument's,
+// which reads as a refused call's Argument.
+export function literalPlaces(
+	args: Array<parser.ArgumentNode>,
+	places: ArgumentPositions,
+	scope: enricher.Scope,
+): ArgumentPositions {
+	return places.map((place, index) =>
+		place !== null &&
+		contextualLiteral(args[index]!.value, scope, place.expectedType) !==
+			null
+			? place
+			: null,
+	)
 }
 
 export function resolveMethodInvocation(
@@ -2240,12 +2217,12 @@ export function resolveMethodInvocation(
 
 	let resolvedMethods = []
 
-	// Every Namespace is probed, to find an ambiguity. Each probe's recordings
-	// and literal reports are held, and only the selected candidate's stand.
+	// Every Namespace is probed, to find an ambiguity. Each probe's literal
+	// reports are held, and only the selected candidate's stand.
 	let probes = new CandidateProbes(holdLiteralReports(enrichment.diagnostics))
 
 	for (let [namespaceName, namespaceType] of matchingNamespaces) {
-		let { result: resolvedMethod, recording } = probes.probe(() =>
+		let resolvedMethod = probes.probe(() =>
 			resolveInvokedMethodInNamespace(
 				node,
 				namespaceType,
@@ -2269,7 +2246,6 @@ export function resolveMethodInvocation(
 				bindings: resolvedMethod.bindings,
 				selectionDiagnostics: resolvedMethod.selectionDiagnostics,
 				positions: resolvedMethod.positions,
-				recording,
 			})
 		}
 	}
@@ -2300,7 +2276,7 @@ export function resolveMethodInvocation(
 		// asked; see `reportUndecidedReceiverType`. Completion still lists
 		// every Namespace.
 		if (typeContainsUnknown(baseType)) {
-			probes.settle(null)
+			probes.refused()
 
 			reportUndecidedReceiverType(
 				node,
@@ -2367,7 +2343,7 @@ export function resolveMethodInvocation(
 		}
 
 		if (dispatched.kind === "refused") {
-			probes.settle(null)
+			probes.refused()
 
 			return failedMethodInvocation()
 		}
@@ -2388,21 +2364,21 @@ export function resolveMethodInvocation(
 			)
 		}
 
-		probes.settle(null)
+		probes.refused()
 
-		reportNoMatchingOverload(
-			node,
-			matchingNamespaces,
-			baseType,
-			enrichment,
-			typer,
+		return failedMethodInvocation(
+			reportNoMatchingOverload(
+				node,
+				matchingNamespaces,
+				baseType,
+				enrichment,
+				typer,
+			),
 		)
-
-		return failedMethodInvocation()
 	} else if (resolvedMethods.length === 1) {
 		let resolvedMethod = resolvedMethods[0]
 
-		probes.settle(resolvedMethod.recording)
+		probes.won()
 
 		// Reported only for the selected candidate, so losing Overloads and
 		// Namespaces leak nothing.
@@ -2412,7 +2388,11 @@ export function resolveMethodInvocation(
 			node.position,
 			typer,
 			enrichment.diagnostics,
-			{ receiver: node.base, writtenArguments: node.arguments },
+			{
+				receiver: node.base,
+				writtenArguments: node.arguments,
+				positions: resolvedMethod.positions,
+			},
 		)
 
 		// What selecting the Overload reported, now that this Namespace is
@@ -2421,6 +2401,7 @@ export function resolveMethodInvocation(
 			enrichment.diagnostics.report(diagnostic)
 		}
 
+		// The call meant the winner, so its literals keep their places.
 		if (
 			refuseForeignSelfArguments(
 				node,
@@ -2430,7 +2411,13 @@ export function resolveMethodInvocation(
 				enrichment,
 			)
 		) {
-			return failedMethodInvocation()
+			return failedMethodInvocation(
+				literalPlaces(
+					node.arguments,
+					resolvedMethod.positions,
+					enrichment.scope,
+				),
+			)
 		}
 
 		// A direct `is`, `isNot` or `toString` on a Record. The builtin Record
@@ -2474,7 +2461,7 @@ export function resolveMethodInvocation(
 			dispatch: null,
 		}
 	} else {
-		probes.settle(null)
+		probes.refused()
 
 		reportAmbiguousNamespace(
 			node,
@@ -2527,12 +2514,12 @@ export function typerSplittingArguments(
 }
 
 // The Arguments a dispatch branch needs its own copy of: those that read their
-// position, enriched again under the branch's recording. See "Union receivers"
-// in DEVELOPMENT.md.
+// position, each read at the position the branch read it at. See "Union
+// receivers" in DEVELOPMENT.md.
 export function contextualArgumentsForBranch(
 	node: parser.MethodInvocationNode,
 	enrichment: Enrichment,
-	recording: ProbeRecording,
+	typer: ArgumentTyper,
 	positions: ArgumentPositions,
 ): common.DispatchCase["contextualArguments"] {
 	let contextualArguments: common.DispatchCase["contextualArguments"] = []
@@ -2550,31 +2537,13 @@ export function contextualArgumentsForBranch(
 			continue
 		}
 
-		let position = positions[index] ?? null
-		// A Function literal reads the branch's recording, and a container
-		// the branch's position.
-		let value =
-			argument.value.nodeType === "MemberPath"
-				? enrichMemberPathArgument(argument.value, enrichment, position)
-				: underRecording(recording, () =>
-						enrichExpression(
-							argument.value,
-							enrichment,
-							argument.value.nodeType === "FunctionValue" ||
-								position === null
-								? null
-								: containerContext(position),
-						),
-					)
-
 		contextualArguments.push({
 			index,
-			argument: {
-				nodeType: "Argument",
-				name: argument.name ? argument.name.content : null,
-				value,
-				type: value.type,
-			},
+			argument: typer.enrichArgumentNode(
+				argument,
+				enrichment,
+				positions[index] ?? null,
+			),
 		})
 	}
 
@@ -2663,6 +2632,7 @@ export function resolveFunctionInvocation(
 				enrichment.diagnostics,
 				{
 					writtenArguments: node.arguments,
+					positions: selected.inferred.positions,
 					callee: node.name,
 				},
 			)
@@ -2694,16 +2664,20 @@ export function resolveFunctionInvocation(
 		let { parameterTypes, context, freshToOriginal } =
 			createFreshenedInference(type)
 		let paired = pairArguments(parameterTypes, matchableArguments) !== null
-
+		let [placed, kept, written] = pairedByPlace(
+			parameterTypes,
+			matchableArguments,
+		)
 		let matched = withCallRefused(!paired, () =>
-			matchArguments(
-				...pairedByPlace(parameterTypes, matchableArguments),
-				enrichment,
-				{
-					collectAllMismatches: true,
-					inference: context,
-				},
-			),
+			matchArguments(placed, kept, enrichment, {
+				collectAllMismatches: true,
+				inference: context,
+			}),
+		)
+		let places = placesInWrittenOrder(
+			matched,
+			written,
+			node.arguments.length,
 		)
 
 		// A bounded Type Parameter needs a witness, and a call that selected
@@ -2729,10 +2703,10 @@ export function resolveFunctionInvocation(
 			refusal: paired
 				? signatureRefusal(type, node.arguments, typer, enrichment)
 				: { type: "ArityMismatch" },
-			// Arguments that pair are met in written order.
-			...(paired && matched.type !== "ArityMismatch"
-				? { positions: matched.positions }
-				: {}),
+			// A refused call's literals read where a reader pairs them.
+			positions: paired
+				? places
+				: literalPlaces(node.arguments, places, scope),
 		}
 	} else if (
 		type.kind === "OverloadedMethod" ||
@@ -2758,6 +2732,7 @@ export function resolveFunctionInvocation(
 				enrichment.diagnostics,
 				{
 					writtenArguments: node.arguments,
+					positions: selected.inferred.positions,
 					callee: node.name,
 				},
 			)
@@ -3048,7 +3023,7 @@ function bareAnswerWithoutFallback(
 
 		try {
 			return {
-				result: discardingRecordings(() => probe(proof, reading)),
+				result: speculatively(() => probe(proof, reading)),
 				diagnostics: trial.diagnostics,
 			}
 		} finally {
@@ -3419,8 +3394,7 @@ function payloadsByCase(type: common.Type): Array<[string, common.Type]> {
 
 export const nestingLevelProbes = { count: 0 }
 // The Parameter Type another entry would read this call's Argument at, where it
-// accepts the call as `selectOverload` would, or null. Probed silently, its
-// recordings never committed.
+// accepts the call as `selectOverload` would, or null. Probed silently.
 function probeAcceptedOverload(
 	overload: common.BaseFunction,
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
@@ -3431,7 +3405,7 @@ function probeAcceptedOverload(
 	nestingLevelProbes.count += 1
 
 	let trial = enrichment.trial()
-	let probed = discardingRecordings(() =>
+	let probed = speculatively(() =>
 		probeOverload(overload, matchableArguments, trial, position, typer),
 	)
 
@@ -3452,8 +3426,7 @@ function probeAcceptedOverload(
 }
 
 // What the one written Argument comes to under the Parameter Type the call
-// settled on. Held aside, so the Invocation's own recording and reports are not
-// repeated.
+// settled on. Held aside, so the Invocation's own reports are not repeated.
 function probedArgumentType(
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	expectedType: common.Type,
@@ -3480,95 +3453,118 @@ function probedArgumentType(
 export function resolveFunctionValueType(
 	node: parser.FunctionValueNode,
 	enrichment: Enrichment,
-	{
-		expectedType = null,
-		bindings = null,
-		declaredType = null,
-	}: {
-		expectedType?: common.Type | null
-		bindings?: GenericBindings | null
-		declaredType?: common.Type | null
-	} = {},
 ): common.FunctionType {
-	return resolveFunctionDefinitionType(node.value, enrichment, {
-		expectedType,
-		bindings,
-		declaredType,
-	})
+	return resolveFunctionDefinitionType(node.value, enrichment)
+}
+
+// What a Function literal's omitted annotations resolved to. `declaredReturn`
+// is the return Type its Parameter declared, its Type Parameters left open,
+// which a `<-` names members against.
+export type LiteralSignature = {
+	resolved: common.FunctionType
+	declaredReturn: common.Type | null
 }
 
 // A literal that leaves an annotation out takes it from an expected Function
-// Type: an annotation, a return Type or a Record member. An Argument's literal
-// is read with none, and reads back what its call resolved it against.
-export function resolveAgainstExpectedFunction(
-	node: parser.FunctionValueNode,
-	enrichment: Enrichment,
-	expectedType: common.Type | null,
-): void {
-	if (expectedType?.kind === "Function" && needsContext(node.value)) {
-		resolveFunctionValueType(node, enrichment, {
-			expectedType,
-			declaredType: expectedType,
-		})
-	}
-}
-
-// A Function literal's typed Nodes are built after the match, so the Types its
-// omitted annotations resolved to are read back. A literal no call matched is
-// resolved here from its own body.
-export function contextualFunctionTypeOf(
+// Type: an annotation, a return Type or a Record member. Without one it is
+// resolved from its own body, and reports what it lacks. Undefined for a
+// literal that writes every annotation.
+export function literalSignature(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
-): common.FunctionType | undefined {
-	let recorded = contextualFunctionTypes.lookup(node)
-
-	if (recorded !== undefined && recorded.expectedType !== null) {
-		return decidedContextualFunctionType(node, enrichment, recorded)
-	}
-
+	expectedType: common.Type | null,
+): LiteralSignature | undefined {
 	if (!needsContext(node)) {
 		return undefined
 	}
 
-	return resolveFunctionDefinitionType(node, enrichment)
+	return {
+		resolved: resolveFunctionDefinitionType(node, enrichment, expectedType),
+		declaredReturn:
+			expectedType?.kind === "Function" ? expectedType.returnType : null,
+	}
 }
 
-// The literal resolved again under the finished call's bindings, where they
-// close a position the match left open. Silent, since the match already
-// reported. See "Probe recordings" in DEVELOPMENT.md.
-function decidedContextualFunctionType(
+// A literal Argument's signature at the position its call read it at, as its
+// match resolved it there. Where the call's finished bindings close what the
+// match left open, it is resolved again under them, silently, since the match
+// already reported. A callback such as the `step` of `loop` is matched while
+// its `Result` is still unbound. See "Argument positions" in DEVELOPMENT.md.
+function literalSignatureAt(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
-	recorded: RecordedContextualFunctionType,
-): common.FunctionType {
-	if (
-		recorded.expectedType === null ||
-		recorded.bindings === null ||
-		!mentionsUnsolvedTypeParameter(recorded.expectedType)
-	) {
-		return recorded.resolved
+	position: ArgumentPosition,
+	// The resolution the match made at `position`, where it made one.
+	resolved: common.FunctionType | undefined,
+): LiteralSignature | undefined {
+	let { expectedType, bindings, declaredType = null } = position
+
+	// A position that expects no Function decides nothing, so the literal is
+	// read on its own and reports where it stands.
+	if (expectedType.kind !== "Function") {
+		return literalSignature(node, enrichment, null)
 	}
 
-	let expectedFunction = recorded.expectedType
-	let decided = applyGenericBindings(expectedFunction, recorded.bindings)
+	let declaredReturn =
+		declaredType?.kind === "Function" ? declaredType.returnType : null
+	let decided =
+		bindings === null || !mentionsUnsolvedTypeParameter(expectedType)
+			? expectedType
+			: applyGenericBindings(expectedType, bindings)
 
 	// Still open, so only the body can decide it, as `map`'s `Result` is
 	// decided by the literal.
-	if (mentionsUnsolvedTypeParameter(decided)) {
-		return recorded.resolved
+	if (decided === expectedType || mentionsUnsolvedTypeParameter(decided)) {
+		return {
+			resolved:
+				resolved ??
+				resolveFunctionDefinitionType(
+					node,
+					enrichment.trial(),
+					expectedType,
+				),
+			declaredReturn,
+		}
 	}
 
-	return resolveFunctionDefinitionType(node, enrichment.trial(), {
-		expectedType: decided,
-		bindings: recorded.bindings,
-		declaredType:
-			recorded.declaredReturn === null
-				? null
-				: {
-						...expectedFunction,
-						returnType: recorded.declaredReturn,
-					},
-	})
+	return {
+		resolved: resolveFunctionDefinitionType(
+			node,
+			enrichment.trial(),
+			decided,
+		),
+		declaredReturn,
+	}
+}
+
+// A written container's Node with the Type its call decided for an empty
+// seed's open slots, so the validator's Overload rail agrees. A name keeps its
+// Declaration's Type. See "Seeds an Invocation decides" in DEVELOPMENT.md.
+function decidedArgumentNode(
+	node: common.typed.ExpressionNode,
+	position: ArgumentPosition | null,
+): common.typed.ExpressionNode {
+	if (
+		position?.seedsDecided !== true ||
+		position.declaredType === undefined
+	) {
+		return node
+	}
+
+	let decided =
+		position.bindings === null
+			? position.declaredType
+			: applyGenericBindings(position.declaredType, position.bindings)
+
+	// A Parameter Type mentioning the call's own unsolved Type Parameters is
+	// no decision.
+	if (mentionsUnsolvedTypeParameter(decided)) {
+		return node
+	}
+
+	let type = resolveUnknownSlots(node.type, decided)
+
+	return type === node.type ? node : (decidedLiteralNode(node, type) ?? node)
 }
 
 // A position's Parameter Type with the call's bindings substituted. An unbound
@@ -3582,10 +3578,6 @@ function decidedContext(
 		: applyGenericBindings(position.expectedType, position.bindings)
 }
 
-// The Function literals whose return Type could not be read off their body. The
-// call around one stays silent about the consequences, such as an unbound
-// `Other` of `Result::andThen`. Kept per parser Node in a WeakSet.
-let literalsAnsweringNothing = new WeakSet<parser.FunctionDefinitionNode>()
 // Whether the body's last line is a value rather than a `<-`, the usual cause.
 // Everything that is no Statement form is an Expression.
 function endsInAnUnreturnedValue(
@@ -3728,8 +3720,6 @@ function resolveContextualReturnType(
 					"Or, where the body is meant to answer nothing, write '-> {}' after its Parameter list.",
 				]
 			: ["Give the Function an explicit '-> Type'."]
-
-		literalsAnsweringNothing.add(node)
 
 		enrichment.diagnostics.reportError(message, position, {
 			code: "uninferable-return-type",

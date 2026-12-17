@@ -3054,9 +3054,9 @@ implementation {
 			})
 
 			// Every declaring Namespace is probed, and each types the
-			// unannotated literal differently. Only the winner's reading reaches
-			// the body. See "Probe recordings" in
-			// packages/compiler/src/enricher/DEVELOPMENT.md.
+			// unannotated literal differently. The literal is read again at the
+			// winner's position, so only its reading reaches the body. See
+			// "Argument positions" in packages/compiler/src/enricher/DEVELOPMENT.md.
 			it("types the literal by the Namespace that won, not the last probed", () => {
 				let source = `implementation {
 					namespace IntApplier for Integer {
@@ -3109,9 +3109,10 @@ implementation {
 				expect(body.expression.namespace.name).toBe("Integer")
 			})
 
-			it("keeps the literal typed when resolution stays ambiguous", () => {
-				// With no winner, the last probe's Types stand in, so the
-				// literal adds no uninferable report to the real Diagnostic.
+			it("adds no report of the literal's where resolution stays ambiguous", () => {
+				// With no winner, the call has no position to read the literal
+				// at. It reads under no Namespace, and adds no uninferable report
+				// to the real Diagnostic.
 				expect(
 					diagnosticsFor(`implementation {
 						namespace FirstApplier for Integer {
@@ -5542,9 +5543,10 @@ ${declared}
 			expect(diagnostics[0].code).toBe("no-namespace-for-value")
 		})
 
-		// A refused Invocation types its literal from the last probe, so the
-		// callback's Parameter has the callee's Type Parameter, which the reader
-		// can not see. Nothing is reported against it.
+		// A refused Invocation with one signature reads its literal at its
+		// place, under what the receiver bound. The callback's Parameter is an
+		// Integer, not the callee's own Type Parameter, so nothing is reported
+		// against it.
 		it("should not report a Method on a Type Parameter of the callee", () => {
 			let diagnostics = diagnosticsFor(`implementation {
 				choice Problem {
@@ -5567,6 +5569,36 @@ ${declared}
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
 				"no-matching-overload",
 			])
+		})
+
+		// A Result is a Union of its Cases, so the call is refused for one
+		// member. It still reads its literal at its place, so a mistake inside
+		// the literal is reported.
+		it("should report a mistake inside the literal of a call refused for a Union member", () => {
+			let source = `implementation {
+				choice Problem {
+					NotANumber,
+					NotPositive,
+				}
+
+				namespace Problem for Problem is Equatable, is Printable {}
+
+				function priceOf(_ row: String) -> Result<Integer, Problem> {
+					<- Integer.parse(row)
+						::toResult(failingWith #NotANumber)
+						::keep(
+							where (price) { <- price::isPostive() },
+							failingWith #NotPositive,
+						)
+				}
+			}`
+			let diagnostics = diagnosticsFor(source)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"no-matching-overload",
+				"unknown-method",
+			])
+			expect(underlinedText(source, diagnostics[1]!)).toBe("isPostive")
 		})
 
 		it("should report a binding without a conforming Namespace", () => {

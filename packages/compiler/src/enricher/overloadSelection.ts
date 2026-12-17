@@ -18,7 +18,7 @@ import {
 	probeOverload,
 	type SelectedOverload,
 } from "./invocations"
-import { commitRecording, speculatively } from "./probes"
+import { speculatively } from "./probes"
 
 // The order candidates are probed in: entries asking for a refinement first,
 // then the rest, stably. See "Choosing an Overload" in DEVELOPMENT.md.
@@ -118,7 +118,7 @@ function selectPreferringExact(
 	}
 
 	let trial = enrichment.trial()
-	let { result: exact, recording } = speculatively(() =>
+	let exact = speculatively(() =>
 		typer.probeErrorArguments(() =>
 			selectFittingOverload(
 				overloads,
@@ -139,7 +139,6 @@ function selectPreferringExact(
 		return selectFittingOverload(...args)
 	}
 
-	commitRecording(recording)
 	enrichment.diagnostics.keep(trial.diagnostics)
 
 	return selected
@@ -161,18 +160,17 @@ function selectFittingOverload(
 		| { selected: SelectedOverload; sawErrorArgument: boolean }
 		| undefined
 
-	// The candidates that fit while a literal's answer is read, each with what
-	// committing it takes. The answers choose among them once every candidate
-	// is probed.
-	let fitting: Array<{ selected: SelectedOverload; commit: () => void }> = []
+	// The candidates that fit while a literal's answer is read. The answers
+	// choose among them once every candidate is probed.
+	let fitting: Array<SelectedOverload> = []
 
 	for (let [index, overload] of overloadProbeOrder(
 		overloads,
 		receiverParameters,
 	)) {
-		// Up to the first candidate whose Arguments match, a probe reports and
-		// records. Later probes are speculative, so their reports and
-		// recordings are held until one is committed.
+		// Up to the first candidate whose Arguments match, a probe reports.
+		// Later probes are speculative, so their reports are held until one is
+		// selected.
 		let trial = firstArgumentMatch === undefined ? null : enrichment.trial()
 		let probe = () =>
 			probingCandidate(index, () =>
@@ -185,8 +183,7 @@ function selectFittingOverload(
 					atPrintingCall,
 				),
 			)
-		let held = trial === null ? undefined : speculatively(probe)
-		let probed = held === undefined ? probe() : held.result
+		let probed = trial === null ? probe() : speculatively(probe)
 
 		if (probed === undefined) {
 			continue
@@ -207,15 +204,10 @@ function selectFittingOverload(
 			!probed.sawErrorArgument
 		) {
 			if (fitting.length === 0 && !answeredBy(index)) {
-				commitRecording(held?.recording)
-
 				return candidate
 			}
 
-			fitting.push({
-				selected: candidate,
-				commit: () => commitRecording(held?.recording),
-			})
+			fitting.push(candidate)
 			noteFitting(index)
 		}
 
@@ -226,30 +218,21 @@ function selectFittingOverload(
 	}
 
 	if (fitting.length > 0) {
-		let chosen = chooseByAnswers(
-			fitting.map((entry) => entry.selected.index),
-		)
-		let entry = fitting.find(
-			(each) => each.selected.index === chosen.candidate,
-		)!
-
-		entry.commit()
+		let chosen = chooseByAnswers(fitting.map((each) => each.index))
+		let selected = fitting.find((each) => each.index === chosen.candidate)!
 
 		// A refused call answers the hole, as `holeDecided` makes one answer.
 		// Its refusal waits with the candidate's own reports, so a Namespace
 		// the call does not commit reports nothing.
 		return chosen.refusal === null
-			? entry.selected
+			? selected
 			: {
-					...entry.selected,
+					...selected,
 					inferred: {
-						...entry.selected.inferred,
+						...selected.inferred,
 						returnType: { kind: "Error" },
 					},
-					diagnostics: [
-						...entry.selected.diagnostics,
-						...chosen.refusal,
-					],
+					diagnostics: [...selected.diagnostics, ...chosen.refusal],
 				}
 	}
 

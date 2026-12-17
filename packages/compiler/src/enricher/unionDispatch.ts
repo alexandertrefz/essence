@@ -51,12 +51,7 @@ import {
 	widensAnArgument,
 } from "./invocations"
 import { otherApplicationNotes } from "./otherApplications"
-import {
-	CandidateProbes,
-	commitRecording,
-	type ProbeRecording,
-	speculatively,
-} from "./probes"
+import { speculatively } from "./probes"
 import { compilesWithoutPick } from "./protocolPicks"
 import {
 	describeProtocol,
@@ -182,15 +177,15 @@ export function resolveUnionMethodDispatch(
 			// A covering Namespace declares the Method, so the Arguments are
 			// what went wrong, reported against the Union as written.
 			if (coveringNamespaces.size > 0) {
-				reportNoMatchingOverload(
-					node,
-					coveringNamespaces,
-					unionType,
-					enrichment,
-					typer,
+				return failedMethodInvocation(
+					reportNoMatchingOverload(
+						node,
+						coveringNamespaces,
+						unionType,
+						enrichment,
+						typer,
+					),
 				)
-
-				return failedMethodInvocation()
 			}
 
 			// The near miss and the evidence come from the Namespaces over the
@@ -273,13 +268,11 @@ export function resolveUnionMethodDispatch(
 		}
 
 		let resolvedMethods = []
-		// As in `resolveMethodInvocation`, each probe's recordings are held
-		// until this member's branch picks its Namespace. Its literals report
-		// as they read.
-		let probes = new CandidateProbes(null)
 
+		// As in `resolveMethodInvocation`, each Namespace is probed. Unlike
+		// there, the literals report as they read.
 		for (let [namespaceName, namespaceType] of matchingNamespaces) {
-			let { result: resolvedMethod, recording } = probes.probe(() =>
+			let resolvedMethod = speculatively(() =>
 				resolveInvokedMethodInNamespace(
 					node,
 					namespaceType,
@@ -294,7 +287,6 @@ export function resolveUnionMethodDispatch(
 				resolvedMethods.push({
 					namespaceName,
 					namespaceType,
-					recording,
 					...resolvedMethod,
 				})
 			}
@@ -304,8 +296,6 @@ export function resolveUnionMethodDispatch(
 			// As in `resolveMethodInvocation`, an undecided member Type does
 			// not let the order pick its Namespace.
 			if (typeContainsUnknown(memberType)) {
-				probes.settle(null)
-
 				reportUndecidedReceiverType(
 					node,
 					unionType,
@@ -354,31 +344,27 @@ export function resolveUnionMethodDispatch(
 				continue
 			}
 
-			probes.settle(null)
-
 			if (dispatched.kind === "refused") {
 				return failedMethodInvocation()
 			}
 
 			// A covering Namespace's refusal is the one reported, against the
 			// receiver as written.
-			reportNoMatchingOverload(
-				node,
-				coveringNamespaces.size > 0
-					? coveringNamespaces
-					: matchingNamespaces,
-				unionType,
-				enrichment,
-				typer,
-				coveringNamespaces.size > 0 ? null : memberType,
+			return failedMethodInvocation(
+				reportNoMatchingOverload(
+					node,
+					coveringNamespaces.size > 0
+						? coveringNamespaces
+						: matchingNamespaces,
+					unionType,
+					enrichment,
+					typer,
+					coveringNamespaces.size > 0 ? null : memberType,
+				),
 			)
-
-			return failedMethodInvocation()
 		}
 
 		if (resolvedMethods.length > 1) {
-			probes.settle(null)
-
 			reportAmbiguousNamespace(
 				node,
 				resolvedMethods.map((method) => ({
@@ -421,20 +407,17 @@ export type SettledCase = {
 	positions: ArgumentPositions
 }
 
-// A Namespace a branch's probe resolved the Method in, with the recording the
-// probe made.
+// A Namespace a branch's probe resolved the Method in.
 export type ResolvedBranch = NonNullable<
 	ReturnType<typeof resolveInvokedMethodInNamespace>
 > & {
 	namespaceName: string
 	namespaceType: common.NamespaceType
-	recording: ProbeRecording
 }
 
 // The Namespaces among `namespaces` that resolve the Method for one receiver
 // member, the most specific kept. `member` is null for a receiver that is no
-// Union. Each probe's recording is kept with its Namespace, for the caller to
-// commit.
+// Union.
 export function resolvedBranches(
 	node: parser.MethodInvocationNode,
 	receiver: { baseType: common.Type; member: common.Type | null },
@@ -445,7 +428,7 @@ export function resolvedBranches(
 	let resolvedMethods: Array<ResolvedBranch> = []
 
 	for (let [namespaceName, namespaceType] of namespaces) {
-		let { result: resolvedMethod, recording } = speculatively(() =>
+		let resolvedMethod = speculatively(() =>
 			resolveInvokedMethodInNamespace(
 				node,
 				namespaceType,
@@ -460,7 +443,6 @@ export function resolvedBranches(
 			resolvedMethods.push({
 				namespaceName,
 				namespaceType,
-				recording,
 				...resolvedMethod,
 			})
 		}
@@ -516,10 +498,9 @@ function keepingExact<
 	return exact.length > 0 ? exact : candidates
 }
 
-// Commits one resolved branch and builds its case. Each branch commits its
-// recording as it settles, so the shared Argument Nodes are typed by the last
-// branch. Each keeps its own copy of the Arguments that read their position.
-// See "Union receivers" in DEVELOPMENT.md.
+// Builds one resolved branch's case. The call's shared Argument Nodes are read
+// where the last branch read them. Each branch keeps its own copy of the
+// Arguments that read their position. See "Union receivers" in DEVELOPMENT.md.
 export function settledCase(
 	node: parser.MethodInvocationNode,
 	enrichment: Enrichment,
@@ -533,8 +514,6 @@ export function settledCase(
 		receiverType: common.Type
 	},
 ): SettledCase {
-	commitRecording(resolvedMethod.recording)
-
 	// The branch's selection Diagnostics, replayed now that its Namespace is
 	// settled. A failure every branch shares deduplicates.
 	for (let diagnostic of resolvedMethod.selectionDiagnostics) {
@@ -579,7 +558,7 @@ export function settledCase(
 			contextualArguments: contextualArgumentsForBranch(
 				node,
 				enrichment,
-				resolvedMethod.recording,
+				typer,
 				resolvedMethod.positions,
 			),
 			// A branch resolving to a generic Choice's derived `is` or `isNot`
@@ -623,7 +602,11 @@ export function dispatchedInvocation(
 			node.position,
 			settled.typer,
 			enrichment.diagnostics,
-			{ receiver: node.base, writtenArguments: node.arguments },
+			{
+				receiver: node.base,
+				writtenArguments: node.arguments,
+				positions: settled.positions,
+			},
 		)
 	}
 
@@ -651,7 +634,7 @@ export function dispatchedInvocation(
 		// Held per branch, since each resolves to a different Method.
 		omittedParameterIndices: [],
 		dispatch: orderDispatchCasesBySpecificity(dispatchCases),
-		// The last branch committed types the shared Arguments.
+		// The shared Arguments are read where the last branch read them.
 		positions: settledCases.at(-1)?.positions,
 	}
 }

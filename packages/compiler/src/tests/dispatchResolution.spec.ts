@@ -730,11 +730,11 @@ describe("Dispatch and Resolution", () => {
 				)
 			})
 
-			// Where no candidate's Arguments match, the literal stays compiled
-			// under the last entry probed, and the report reads it that way. The
-			// base entry is probed last, so the reader sees its reading. It hands
-			// the literal an Integer, which answers `isEven`, where the refined
-			// entry hands a String.
+			// Where no candidate's Arguments match, the call had no position to
+			// read its literal at, so the literal reads under no entry. Its
+			// Parameter is an Error, and nothing inside it is reported, whatever
+			// the probe order. The base entry would hand it an Integer, which
+			// answers `isEven`, and the other entry a String, which does not.
 			let appliers = (
 				refined: string,
 			) => `namespace Appliers for Integer {
@@ -759,7 +759,7 @@ describe("Dispatch and Resolution", () => {
 					}
 				}`
 
-			it("leaves the literal compiled under the entry a bare value falls through to", () => {
+			it("reads the literal under no entry where one asks for evidence", () => {
 				let source = `implementation {
 					type NonZero = Integer where @::isNot(0)
 
@@ -768,8 +768,7 @@ describe("Dispatch and Resolution", () => {
 					Terminal.inspect(1::apply((item) { <- item::isEven()::toString() }, with true))
 				}`
 
-				// One Diagnostic about the call. The base entry reads `item` as an
-				// Integer, so nothing inside the literal is reported.
+				// One Diagnostic about the call, and none from inside the literal.
 				expect(
 					diagnosticsFor(source).map((diagnostic) => diagnostic.code),
 				).toEqual(["no-matching-overload"])
@@ -782,26 +781,18 @@ describe("Dispatch and Resolution", () => {
 				])
 			})
 
-			// Probed as written, the last entry is the String one, so the body
-			// reads `item` as a String and `isEven` is reported inside the literal.
-			it("leaves it under the entry written last where none asks for evidence", () => {
+			// Probed as written, the String entry is probed last. It does not
+			// type the literal either, so `isEven` is not reported inside it.
+			it("reads it under no entry where none asks for evidence", () => {
 				let source = `implementation {
 					${appliers("String")}
 
 					Terminal.inspect(1::apply((item) { <- item::isEven()::toString() }, with true))
 				}`
 
-				let diagnostics = diagnosticsFor(source)
-
 				expect(
-					diagnostics.map((diagnostic) => diagnostic.code),
-				).toEqual(["no-matching-overload", "unknown-method"])
-				expect(diagnostics[1]!.message).toBe(
-					"No Method named 'isEven' for this value",
-				)
-				expect(underlinedText(source, diagnostics[1]!.labels[0]!)).toBe(
-					"isEven",
-				)
+					diagnosticsFor(source).map((diagnostic) => diagnostic.code),
+				).toEqual(["no-matching-overload"])
 			})
 		})
 	})

@@ -22,6 +22,7 @@ import { closestMatch, editDistance } from "../helpers/suggest"
 import { matchesType } from "../types/algebra"
 import {
 	type ArgumentMismatchDetail,
+	type ArgumentPositions,
 	createFreshenedInference,
 	type MatchableArgument,
 	matchArguments,
@@ -40,6 +41,7 @@ import {
 import { type Enrichment } from "./enrichment"
 import {
 	ArgumentTyper,
+	literalPlaces,
 	methodArgumentPositions,
 	methodMatchableArguments,
 	writtenArgumentTypes,
@@ -685,9 +687,8 @@ function describeCandidateParameter(
 			)
 }
 
-// Every candidate matched once more for the report, under silenced Diagnostics
-// and dropped recordings. See "The no-matching-overload report" in
-// DEVELOPMENT.md.
+// Every candidate matched once more for the report, silently. See "The
+// no-matching-overload report" in DEVELOPMENT.md.
 export function refusedCandidates(
 	candidates: Array<OverloadCandidate>,
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
@@ -1269,7 +1270,8 @@ function replacedFallbackNotes(
 }
 
 // `memberType` is set only for one member of a Union receiver's dispatch, the
-// receiver every candidate is measured against.
+// receiver every candidate is measured against. Answers where the call's
+// literals were read at their place, for their final readings.
 export function reportNoMatchingOverload(
 	node: parser.MethodInvocationNode,
 	namespaces: Map<string, common.NamespaceType>,
@@ -1277,7 +1279,7 @@ export function reportNoMatchingOverload(
 	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	memberType: common.Type | null = null,
-): void {
+): ArgumentPositions | undefined {
 	let { scope } = enrichment
 
 	let receiverType = memberType ?? baseType
@@ -1298,6 +1300,16 @@ export function reportNoMatchingOverload(
 		memberType,
 	)
 	let candidates = methodCandidates(node, namespaces, receiverType, scope)
+	// The receiver stands first among the matched Arguments.
+	let byPlace = readLiteralsByPlace(
+		candidates.map((candidate) => candidate.signature),
+		matchableArguments,
+		enrichment,
+	)
+	let places =
+		byPlace === null
+			? undefined
+			: literalPlaces(node.arguments, byPlace.slice(1), scope)
 
 	// Refused only for a Function the validator reports where it stands.
 	if (
@@ -1306,14 +1318,8 @@ export function reportNoMatchingOverload(
 			candidateAccepts(candidate, matchableArguments, enrichment),
 		)
 	) {
-		return
+		return places
 	}
-
-	readLiteralsByPlace(
-		candidates.map((candidate) => candidate.signature),
-		matchableArguments,
-		enrichment,
-	)
 
 	let { labels, notes, helps, data } = overloadRefusalReport(
 		refusedCandidates(candidates, matchableArguments, enrichment),
@@ -1328,6 +1334,7 @@ export function reportNoMatchingOverload(
 					node.arguments,
 					measured ?? typer,
 					enrichment,
+					places,
 				),
 			canWait: bodyCanWait(scope),
 			barrier: completionBarrierIn(scope),
@@ -1368,6 +1375,8 @@ export function reportNoMatchingOverload(
 			...(data === undefined ? {} : { data }),
 		},
 	)
+
+	return places
 }
 
 // A receiver with an undecided slot, such as `[]`'s `List<Unknown>`, matches

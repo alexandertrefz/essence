@@ -15,7 +15,6 @@ import {
 	recordMismatchEvidence,
 	spellChoiceName,
 	spellType,
-	undecidedSlotAnnotation,
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
@@ -66,7 +65,6 @@ import {
 	measuredValue,
 	returnedTypeOf,
 	typeContainsError,
-	typeContainsUnknown,
 	typeMentionsGeneric,
 	unionMembersKeepingNames,
 } from "../types/walks"
@@ -123,12 +121,12 @@ import {
 	reportRedundantInterpolatedToString,
 } from "./interpolationReports"
 import {
-	contextualFunctionTypeOf,
+	literalSignature,
+	type LiteralSignature,
 	makeArgumentTyper,
 	reportDeadFallbackOnFunctionInvocation,
 	reportDeadFallbackOnMethodInvocation,
 	resolveFunctionInvocation,
-	resolveAgainstExpectedFunction,
 	resolveFunctionValueType,
 	resolveMethodInvocation,
 } from "./invocations"
@@ -158,7 +156,7 @@ import {
 import { typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
 import { printedName, printedRead } from "./printed"
-import { contextualFunctionTypes, discardingRecordings } from "./probes"
+import { speculatively } from "./probes"
 import { parameterUses } from "./protocolArguments"
 import {
 	incompatibleRestatements,
@@ -174,7 +172,11 @@ import {
 	outsideRefusedCall,
 	withCallRefused,
 } from "./refusedCalls"
-import { carriesRefusedCapture, noteRefusedCapture } from "./refusedCaptures"
+import {
+	capturesReportedUndecided,
+	carriesRefusedCapture,
+	reportUninferableCapture,
+} from "./refusedCaptures"
 import {
 	readDroppedEntries,
 	readDroppedPathValues,
@@ -1831,17 +1833,16 @@ function enrichGenericDeclarationNode(
 function enrichFunctionDefinition(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
+	// What omitted annotations resolved to where the literal stands. Absent
+	// where every annotation is written.
+	signature: LiteralSignature | undefined,
 ): common.typed.FunctionDefinitionNode {
 	refuseDuplicateTypeParameters(node.generics, enrichment.diagnostics)
 
 	// Declared Type Parameters are opaque GenericUses in the body; each call
 	// site binds them through inference.
 	let newScope = scopeWithGenerics(node.generics, enrichment)
-
-	// A literal that omitted its annotations was resolved against the expected
-	// signature during overload matching. The expected Type is gone here, so it
-	// is read back.
-	let contextualType = contextualFunctionTypeOf(node, enrichment)
+	let contextualType = signature?.resolved
 
 	// Resolved before the body so a bare Case after `<-` resolves against the
 	// declared return Type.
@@ -1884,7 +1885,7 @@ function enrichFunctionDefinition(
 		),
 		returnType,
 		inferredReturnType: node.returnType === null ? returnType : null,
-		...declaredReturnShape(node),
+		...declaredReturnShape(node, signature),
 		parameterListPosition: node.parameterListPosition,
 		headPosition: signatureHeadPositionOf(node),
 		...(completing ? { completing: true as const } : {}),
@@ -1893,10 +1894,13 @@ function enrichFunctionDefinition(
 
 // The return Type the expected signature declared for an omitted one, its
 // Type Parameters left open, which a `<-` names members against.
-function declaredReturnShape(node: parser.FunctionDefinitionNode): {
+function declaredReturnShape(
+	node: parser.FunctionDefinitionNode,
+	signature: LiteralSignature | undefined,
+): {
 	returnShape?: common.Type
 } {
-	let shape = contextualFunctionTypes.lookup(node)?.declaredReturn ?? null
+	let shape = signature?.declaredReturn ?? null
 
 	return node.returnType === null && shape !== null
 		? { returnShape: shape }
@@ -2361,115 +2365,33 @@ function enrichFunctionValue(
 	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
 ): common.typed.FunctionValueNode {
-	resolveAgainstExpectedFunction(node, enrichment, expectedType)
+	return enrichFunctionValueWith(
+		node,
+		enrichment,
+		literalSignature(node.value, enrichment, expectedType),
+	)
+}
 
+// A Function literal's Node, its omitted annotations taken from `signature`.
+export function enrichFunctionValueWith(
+	node: parser.FunctionValueNode,
+	enrichment: Enrichment,
+	signature: LiteralSignature | undefined,
+): common.typed.FunctionValueNode {
 	let inside = enrichment.insideLiteral()
 
 	return {
 		nodeType: "FunctionValue",
-		value: enrichFunctionDefinition(node.value, inside),
+		value: enrichFunctionDefinition(node.value, inside, signature),
 		position: node.position,
 		type: asFunctionValueType(
-			resolveFunctionValueType(node, inside),
+			signature?.resolved ?? resolveFunctionValueType(node, inside),
 		) as common.FunctionType,
 		...(isInstantiatingLiteral(node.value)
 			? { instantiation: true as const }
 			: {}),
 	}
 }
-
-// Whether `declaringScope` is the innermost literal's Scope or an ancestor of
-// it. The literal's own Parameters and locals live below the boundary and are
-// no captures.
-function isCapturedFrom(
-	boundary: enricher.Scope,
-	declaringScope: enricher.Scope,
-): boolean {
-	let searchScope: enricher.Scope | null = boundary
-
-	while (searchScope !== null) {
-		if (searchScope === declaringScope) {
-			return true
-		}
-
-		searchScope = searchScope.parent
-	}
-
-	return false
-}
-
-// A capture of an undecided Type, such as a `List<Unknown>` from `[]`, is
-// refused. The body was checked against a Type that fits every List, and a
-// later assignment can not make that check true.
-function reportUninferableCapture(
-	node: parser.IdentifierNode,
-	enrichment: Enrichment,
-	type: common.Type,
-): void {
-	let boundary = enrichment.captureBoundary
-
-	if (boundary === null || !typeContainsUnknown(type)) {
-		return
-	}
-
-	let declaringScope = findDeclaringScope(node.content, enrichment.scope)
-
-	if (declaringScope === null || !isCapturedFrom(boundary, declaringScope)) {
-		return
-	}
-
-	let declarationPosition = declaringScope.declarations[node.content] ?? null
-	// A Dictionary has two slots rather than an item Type. The Help's
-	// annotation is the captured Type with its blanks filled where they stand,
-	// under the Declaration's own keyword.
-	let annotation = undecidedSlotAnnotation(
-		type,
-		declaringScope.constants.has(node.content) ? "constant" : "variable",
-		node.content,
-	)
-	let dictionary = annotation.container === "Dictionary"
-
-	enrichment.diagnostics.reportError(
-		dictionary
-			? `'${node.content}' is captured before its key and value Types are decided`
-			: `'${node.content}' is captured before its item Type is decided`,
-		node.position,
-		{
-			code: "uninferable-item-type",
-			labels: [
-				primary(
-					node.position,
-					`captured here as ${withArticle(describeType(type))}`,
-				),
-				...(declarationPosition === null
-					? []
-					: [
-							secondary(
-								declarationPosition,
-								"declared with nothing to say what it holds",
-							),
-						]),
-			],
-			notes: [
-				dictionary
-					? "An empty Dictionary Literal leaves its key and value Types unknown until an assignment decides them, and this Function was checked before that happened."
-					: "An empty List Literal leaves its item Type unknown until an assignment decides it, and this Function was checked before that happened.",
-			],
-			// The printed Type is made up, since nothing decided the blank, so
-			// the Help says it is an example.
-			helps: [
-				`Annotate the declaration — '${annotation.annotation}', for instance — so the Function is checked against the ${dictionary ? "Types" : "Type"} it will hold.`,
-			],
-		},
-	)
-
-	capturesReportedUndecided.add(node)
-	noteRefusedCapture(type)
-}
-
-// Captures already refused for an undecided Type. The call around one has an
-// undecided receiver, so its unbound Type Parameters are not reported again.
-export let capturesReportedUndecided = new WeakSet<parser.IdentifierNode>()
 
 function enrichListValue(
 	node: parser.ListValueNode,
@@ -4409,7 +4331,7 @@ export function typedProvidedReads(
 
 	try {
 		let trial = enrichment.trial()
-		let methods = discardingRecordings(() =>
+		let methods = speculatively(() =>
 			enrichProvidedMethods(node, protocolType, trial),
 		)
 
@@ -5464,7 +5386,11 @@ function enrichFunctionStatement(
 	return {
 		nodeType: "FunctionStatement",
 		name: enrichIdentifier(node.name, enrichment, type),
-		value: enrichFunctionDefinition(node.value, enrichment),
+		value: enrichFunctionDefinition(
+			node.value,
+			enrichment,
+			literalSignature(node.value, enrichment, null),
+		),
 		position: node.position,
 		headPosition: headPositionOf(node.position, [
 			node.name.position,
@@ -5513,7 +5439,11 @@ export function enrichOverloadedFunctionStatement(
 				position: entry.position,
 				type,
 			},
-			value: enrichFunctionDefinition(entry.value, enrichment),
+			value: enrichFunctionDefinition(
+				entry.value,
+				enrichment,
+				literalSignature(entry.value, enrichment, null),
+			),
 			position: entry.position,
 			headPosition: headPositionOf(entry.position, [
 				...entry.value.generics.map((generic) => generic.position),

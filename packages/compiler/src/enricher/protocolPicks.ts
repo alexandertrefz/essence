@@ -11,7 +11,7 @@ import {
 } from "./conformanceSolving"
 import type { Enrichment } from "./enrichment"
 import { type ArgumentTyper, resolveMethodInvocation } from "./invocations"
-import { discardingRecordings } from "./probes"
+import { speculatively } from "./probes"
 import { conformanceProvidersIn } from "./providedBodies"
 import { underRefusedCall } from "./refusedCalls"
 import {
@@ -394,7 +394,7 @@ export function compilesWithSpecifier(
 	)
 
 	let trial = enrichment.trial()
-	let result = discardingRecordings(() =>
+	let result = speculatively(() =>
 		resolveMethodInvocation(
 			{ ...node, namespaceSpecifier: specifier },
 			baseType,

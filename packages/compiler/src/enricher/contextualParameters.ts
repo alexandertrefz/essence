@@ -8,6 +8,7 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import { parameterInternalName } from "../helpers/names"
 import { matchesType } from "../types/algebra"
 import {
+	type ArgumentPositions,
 	createFreshenedInference,
 	type MatchableArgument,
 	matchArguments,
@@ -27,7 +28,7 @@ import {
 	parameterDocumentation,
 	reportDocumentationParameters,
 } from "./parameterDocumentation"
-import { pairedByPlace } from "./readerPairing"
+import { pairedByPlace, placesInWrittenOrder } from "./readerPairing"
 import {
 	insideRefusedCall,
 	outsideRefusedCall,
@@ -393,24 +394,30 @@ function parameterLabel(parameter: parser.ParameterNode): string {
 
 // The one signature a refused call could have meant. Its Function literals read
 // the Parameter at their place, so a mistake inside one is still reported.
+// Answers where each Argument was read, in written order, or null where the
+// call could have meant several.
 export function readLiteralsByPlace(
 	signatures: Array<common.BaseFunction>,
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	enrichment: Enrichment,
-): void {
+): ArgumentPositions | null {
 	if (signatures.length !== 1) {
-		return
+		return null
 	}
 
 	let { parameterTypes, context } = createFreshenedInference(signatures[0])
-	let [paired, kept] = pairedByPlace(parameterTypes, matchableArguments)
-
-	underRefusedCall(() =>
+	let [paired, kept, written] = pairedByPlace(
+		parameterTypes,
+		matchableArguments,
+	)
+	let matched = underRefusedCall(() =>
 		matchArguments(paired, kept, enrichment, {
 			collectAllMismatches: true,
 			inference: context,
 		}),
 	)
+
+	return placesInWrittenOrder(matched, written, matchableArguments.length)
 }
 
 // A literal's `missing-return-type` Help per Scope it stands in, since what

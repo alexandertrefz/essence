@@ -2,7 +2,6 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { hasLazyParameter } from "../helpers/lazyParameters"
 import { matchesType } from "../types/index"
-import { contextualFunctionTypes } from "./probes"
 
 // A generic, lazy or overloaded Function named where a Function Type is
 // expected is read as a Function literal that calls it. The call solves the
@@ -15,7 +14,8 @@ type NameNode = parser.IdentifierNode | parser.LookupNode
 type Labels = Array<string | null>
 
 // One literal per written name and label list, so every probe and the final
-// enrichment read the same Function Definition and its recordings.
+// enrichment read the same Function Definition. A position then keeps what it
+// resolved to.
 let literals = new WeakMap<NameNode, Map<string, parser.FunctionValueNode>>()
 
 function namedType(
@@ -231,27 +231,6 @@ export function instantiatingLiteral(
 	synthesized.add(literal.value)
 
 	return literal
-}
-
-// The literal a call's committed reading took for a name, or null where it
-// read the name as written.
-export function decidedInstantiation(
-	node: parser.ExpressionNode,
-): parser.FunctionValueNode | null {
-	if (node.nodeType !== "Identifier" && node.nodeType !== "Lookup") {
-		return null
-	}
-
-	for (let literal of literals.get(node)?.values() ?? []) {
-		if (
-			(contextualFunctionTypes.lookup(literal.value)?.expectedType ??
-				null) !== null
-		) {
-			return literal
-		}
-	}
-
-	return null
 }
 
 let synthesized = new WeakSet<parser.FunctionDefinitionNode>()

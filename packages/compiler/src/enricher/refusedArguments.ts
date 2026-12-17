@@ -1,6 +1,7 @@
 import type { parser } from "@essence-lang/interfaces"
 
 import { admittedTypeOf } from "../helpers/predicateEval"
+import { type ArgumentPosition } from "../types/inference"
 import {
 	holdsFunctionRefusedAsValue,
 	measuredValue,
@@ -10,7 +11,6 @@ import {
 import { needsContext } from "./contextualParameters"
 import { type Enrichment } from "./enrichment"
 import type { ArgumentTyper } from "./invocations"
-import { recordDecidedArgument } from "./probes"
 import { underRefusedCall } from "./refusedCalls"
 
 // The typer with each Function refused as a value read as a hole, or null where
@@ -88,27 +88,17 @@ export function holdsOnlyHoles(
 // as a refused call's Argument does. See "Arguments at a refused Parameter" in
 // DEVELOPMENT.md.
 export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
-	let refused = new Set<parser.ExpressionNode>()
-
 	return {
 		...typer,
 		getType(value, position, enrichment) {
-			if (
-				position.expectedType.kind !== "Error" ||
-				!readsItsPlace(value)
-			) {
-				return typer.getType(value, position, enrichment)
-			}
-
-			// Kept only for the candidate the call commits.
-			recordDecidedArgument(() => refused.add(value))
-
-			return underRefusedCall(() =>
-				typer.getType(value, position, enrichment),
-			)
+			return inRefusedPlace(value, position)
+				? underRefusedCall(() =>
+						typer.getType(value, position, enrichment),
+					)
+				: typer.getType(value, position, enrichment)
 		},
 		enrichArgumentNode(argument, enrichment, position) {
-			return refused.has(argument.value)
+			return inRefusedPlace(argument.value, position)
 				? underRefusedCall(() =>
 						typer.enrichArgumentNode(
 							argument,
@@ -121,12 +111,17 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 	}
 }
 
-// Whether an Argument is read again for each candidate, under the Parameter it
-// stands at. Any other Argument is typed once, whatever the candidate.
-function readsItsPlace(value: parser.ExpressionNode): boolean {
+// Whether an Argument that is read again for each candidate stands at a
+// Parameter whose Type is an Error. Any other Argument is typed once, whatever
+// the candidate.
+function inRefusedPlace(
+	value: parser.ExpressionNode,
+	position: ArgumentPosition | null,
+): boolean {
 	return (
-		value.nodeType === "CaseValue" ||
-		value.nodeType === "MemberPath" ||
-		(value.nodeType === "FunctionValue" && needsContext(value.value))
+		position?.expectedType.kind === "Error" &&
+		(value.nodeType === "CaseValue" ||
+			value.nodeType === "MemberPath" ||
+			(value.nodeType === "FunctionValue" && needsContext(value.value)))
 	)
 }

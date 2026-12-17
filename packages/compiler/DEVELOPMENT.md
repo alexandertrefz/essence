@@ -208,25 +208,22 @@ Helpers:
 Enricher, including `types/`:
 
 - Stacks and flags that the work setting them restores in `finally`. In `enricher/invocations.ts`:
-  `probingDeadFallback`. In `enricher/probes.ts`: `runningProbes`, opened by `speculatively`. In
+  `probingDeadFallback`. In `enricher/probes.ts`: `depth`, raised by `speculatively`. In
   `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`:
   `heldReports`, opened by `probingCandidates` and `enteringCall`.
 - `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
   outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`
   in `types/algebra.ts` is empty between top-level `matchTypes` calls.
-- Memos keyed by object identity, in `WeakMap`s and `WeakSet`s, which nothing resets. In `enrichers.ts`:
-  `capturesReportedUndecided`. In `enricher/flowNarrowing.ts`: `instantiatedRefinementMemos`,
-  `literalReceiverConjunctions` and `refinedReceiverAnswers`. In `enricher/caseValues.ts`:
-  `expectedChoicesForCase`. In `enricher/invocations.ts`: `literalsAnsweringNothing`. In
-  `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In `enricher/protocolDeclarations.ts`: `declaredAncestors`
-  and `restatementsOf`. In `resolvers.ts`: `conformanceStates`. In `enricher/scope.ts`: `scopeVersions`. In `enricher/namespacesInScope.ts`:
+- Memos keyed by object identity, in `WeakMap`s and `WeakSet`s, which nothing resets. In `enricher/flowNarrowing.ts`:
+  `instantiatedRefinementMemos`, `literalReceiverConjunctions` and `refinedReceiverAnswers`. In
+  `enricher/caseValues.ts`: `expectedChoicesForCase`. In `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In
+  `enricher/protocolDeclarations.ts`: `declaredAncestors` and `restatementsOf`. In `resolvers.ts`:
+  `conformanceStates`. In `enricher/scope.ts`: `scopeVersions`. In `enricher/namespacesInScope.ts`:
   `namespacesInScopeCache`, `namespaceIndexes` and `namespacesTargetingMemos`. In `enricher/specifiers.ts`:
   `refusedSpecifiers`. In `types/inference.ts`: `phantomParametersMemo`, `payloadGenericNamesMemo` and
   `renamedNamespaceTargets`. In `types/algebra.ts`: `bindingMentionsMemo`. In `types/predicates.ts`:
-  `impliedKeyMemos`. In `enricher/probes.ts`: the committed records of
-  `contextualFunctionTypes`. In
-  `enricher/refusedCaptures.ts`: `undecidedByRefusals`. In `enricher/contextualParameters.ts`: `returnTypeHelps`,
-  keyed by the literal and by the Scope it stands in.
+  `impliedKeyMemos`. In `enricher/refusedCaptures.ts`: `capturesReportedUndecided` and `undecidedByRefusals`. In
+  `enricher/contextualParameters.ts`: `returnTypeHelps`, keyed by the literal and by the Scope it stands in.
 - Values that only grow for the life of the process: `typeDeclarations` in `enricher/scope.ts`,
   `namespaceNames` in `enricher/scope.ts`, `freshGenericCounter` and the `identityPairings` cache in
   `types/inference.ts`.

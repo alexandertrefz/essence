@@ -141,7 +141,7 @@ export function resolveCaseReference(
 }
 
 // Every Type a bare Case was measured against before it failed to resolve, read
-// only by the report. Probes leave no recording on failure, so this keeps the
+// only by the report. A probe keeps nothing it read, so this keeps the
 // positions. Keyed on the name Node, and each Type is recorded once, since the
 // language server reuses one parse tree on every keystroke.
 const expectedChoicesForCase = new WeakMap<

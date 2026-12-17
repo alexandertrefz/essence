@@ -927,10 +927,10 @@ more than one label list stay refused, since a call through a value passes no la
 
 An expected Type mentioning the call's unsolved Type Parameters still counts, so `map`'s `(_: Integer) -> Result`
 leaves `Result` to the literal's body. A value position reads it in `enrichExpressionShape`. An Argument reads it in
-the typer's `getType` through `contextualLiteral`, as an unannotated literal is read per candidate. `enrichOnce`
-answers with the literal where the committed candidate recorded one (`decidedInstantiation`), even though the name was
-enriched as written ahead of the probes. One literal per written name and label list keeps every probe on the same
-Function Definition and its recordings. A written Record, List or Dictionary Argument holding such a name reads its
+the typer's `getType` through `contextualLiteral`, as an unannotated literal is read per candidate. Its final
+reading reads the literal at the winner's position too, even though the name was enriched as written ahead of the
+probes. One literal per written name and label list keeps every probe on the same Function Definition, so a position
+keeps what it resolved to. A written Record, List or Dictionary Argument holding such a name reads its
 position too: `holdsPositionReader`, given the scope, asks `namesWrappedFunction` of each part. The container is then
 read under each candidate's Parameter Type, so `settled({ rule = Integer.add })` reaches the name with its member's
 Function Type.
@@ -956,8 +956,8 @@ reads it.
   and admission decides it.
 - A Case construction and a Record literal already read the position.
 
-An Argument is enriched once with no expected Type and reads its call's recording back instead. See "Arguments
-that read their position".
+An Argument's literal is read at the position its call read it at instead. See "Arguments that read their
+position".
 
 ## Integers where a Rational is declared
 
@@ -1175,8 +1175,9 @@ call has not solved is read off the body, as `map`'s `Result` is. A Type Paramet
 Namespace is a decision, not an open slot, so it is taken as it stands. `mentionsUnsolvedTypeParameter` tells the two
 apart by the fresh names only a call still matching produces.
 
-A literal whose return Type could not be read is remembered in `literalsAnsweringNothing`. The call around it then
-stays silent about its unbound Type Parameters, since they follow from that one mistake. Passed to a call that
+A literal whose return Type could not be read answers an Error there, which makes it an Error Argument. The call
+around it then stays silent about its unbound Type Parameters (`hasErrorArgument`), since they follow from that one
+mistake. Passed to a call that
 resolved to nothing, a literal's Parameters and return Type stay Error without a report (`callRefused`). The
 flag covers the call's own Arguments only: a call inside one reads its own Arguments' positions, and a literal's body
 stands in no Argument. A literal with no Parameters is reported at its empty Parameter list.
@@ -1188,17 +1189,15 @@ stands in no Argument. A literal with no Parameters is reported at its empty Par
 `makeArgumentTyper` enriches each Argument once per Invocation and reuses the typed Node for every overload probe
 and for the final Node. Some kinds of Argument read the position they stand in, which is the Parameter Type of
 whichever candidate wins. They are re-read against each candidate, silently. The enrichment of the committed call
-then reads each one at the winner's position and reports once. Every kind but a Function literal is handed that
-position (see "Argument positions"). A Function literal still reads back a recording each probe made (see "Probe
-recordings").
+then reads each one at the winner's position and reports once (see "Argument positions").
 
 A reading takes the `Enrichment` it reports into when it is read, not when the typer is made: `getType` and the
 typer's other readings take it as an Argument, since a probe reads in a trial of its own. `matchArguments` in
 `types/inference.ts` hands it on to each reading unread, as its `Reading` Type Parameter. `getType` takes the
 position the match reads the Argument at too.
 
-- A Function literal without annotations is resolved against each candidate's Parameter Type
-  (`resolveFunctionValueType`).
+- A Function literal without annotations is resolved against each candidate's Parameter Type. The typer keeps
+  the resolution by the position it was made at (`literalsByPosition`).
 - A Case construction reads its Choice's Type Arguments off the position (`caseValueAt`).
 - A member path reads its first member off the Parameter of the Function the position expects
   (`probedMemberPathType`).
@@ -1249,51 +1248,52 @@ is recorded per Node. A Method's receiver is matched first, and its position is 
 
 A Case construction asks its position once more whether it decides the construction (`caseValueAt`), as its probe
 did, and is read there only where it does (`enrichCaseValueArgument`). An Argument asked about before its final
-reading, as a refusal report asks, answers as a refused call's Argument. A Case construction and a written
-container answer that question silently, since the report may ask before the call is known to be refused. A merge
-into a Parameter's default asks at the position its match read the Argument at instead (`mergedValue`).
+reading, as a refusal report asks, answers as a refused call's Argument. A Case construction, a written container
+and an unannotated literal answer that question silently, since the report may ask before the call is known to be
+refused. A merge into a Parameter's default asks at the position its match read the Argument at instead
+(`mergedValue`).
 
 A written container or a picker reads at its position's Parameter Type, or at no position where that Type still
 mentions the call's own unsolved Type Parameters (`containerContext`). Its final reading reuses the reading its
 match made there, with what that reading reported (`keptReadingAt`). A picker read among several Overloads keeps
 its alone reading instead, which reports the ambiguity (`finalCallReading`).
 
+A Function literal's final reading takes the resolution its match made at its position (`literalSignatureAt`). Where
+the call's finished bindings close what the match left open, the literal is resolved again under them, silently,
+since the match already reported. A callback such as the `step` of `loop` is matched while its `Result` is still
+unbound, and reading its body alone would lose what the position decided. A position that expects no Function
+decides nothing. The literal is read on its own there and reports where it stands. Its match may have reported into
+a silent probe, as a payload's literal read under a candidate's Case does. Its body is read once per Scope, for its
+Help. The signature carries the return Type the Parameter declared, its Type Parameters left open, which a `<-`
+names members against (`LiteralSignature`).
+
 A lone signature whose Arguments pair passes the positions its mismatch was read at, as its Arguments are read
 there. A call that selected nothing passes none, so its Arguments read as a refused call's. A written container is
 read at no position then, and a picker alone. The picker's ambiguity is the refusal's to report, so only the rest
-of what it reported stands. A dispatch branch keeps its own positions for its copies of the Arguments, and the
-last branch's stand for the shared Arguments, as its recordings do.
+of what it reported stands. A Function literal keeps its place where the refused call could have meant one
+signature only (`literalPlaces`), so a mistake inside it is still reported. That is a lone signature whose Arguments
+do not pair, a refusal report's lone candidate (`readLiteralsByPlace`), or a winner refused for a foreign Self
+Argument. Where the call could have meant several, the literal reads at no position, and its Parameters are Errors.
+A dispatch branch keeps its own positions for its copies of the Arguments, and the last branch's stand for the
+shared Arguments.
 
-### Probe recordings
+### Probes
 
-The Arguments that read their position are read while the call is matched, the only moment the expected Type is
-known. A Function literal is typed in a later pass without that context, so its reading is recorded per Node and
-read back. The records live in a `ProbeTable` of `probes.ts`, `contextualFunctionTypes`.
-They are keyed by the parser Node, so a re-parse starts empty and nothing needs invalidating.
+Every candidate of an Invocation is probed, and a probe only asks: whoever runs it may drop what it found. A probe
+reads in a trial `Enrichment` of its own, whose reports stand only where the caller keeps them. Nothing a probe
+reads is recorded per Node, so a losing candidate leaves nothing behind. The final pass reads each Argument at the
+winner's position instead (see "Argument positions").
 
-A record keeps the expected Type together with the call's bindings rather than substituting them at once, as a
-position does. An Argument may be matched before the Arguments after it bind anything. The bindings are the Map the
-match keeps filling.
-A record read once the call has finished therefore reads the position as the call decided it. For a Function
-literal, `decidedContextualFunctionType` resolves the literal again under the finished bindings, silently, where
-they close a position the match left open. A callback such as the `step` of `loop` is matched while its `Result` is
-still unbound. Reading its body alone would lose what the position decided. A record made where no Function was
-expected decides nothing, and what that reading reported may have been dropped with a silent probe, as a payload's
-literal read under a candidate's Case is. So such a literal's signature is read again, and reports where it stands.
-Its body is read once per Scope, for its Help.
+`probes.ts` counts the probes enclosing the work running (`probeDepth`), raised by `speculatively`. A Case
+construction's payload readings are kept per depth (`payloadOf`). So a probe, which may read under modes of its own
+such as no widening, reads them apart from the enrichment around it. `silently` runs a question whose reports are
+dropped.
 
-Every candidate of an Invocation is probed. A losing candidate must not leave a recording behind, since the
-enrichment would then type a literal's body by it. `runningProbes` is a stack of the recordings of the probes
-running, because an Argument's own Invocation is probed inside its caller's probe. A recording goes into the
-innermost probe, and a read looks innermost first, then at the committed records. A probe's recording is committed
-only for the candidate the caller keeps. A nested winner commits into its enclosing probe, so it is still discarded
-if the outer candidate loses. A decision written onto an Argument Node is held the same way, as the work to do
-(`recordDecidedArgument`).
-
-A call that probes several Namespaces does so through `CandidateProbes`, and every path through the call settles it
-once. `settle(winner)` keeps the winner's recording, or the last probe's where none won. The last probe stands in
-so a literal does not also report its Parameters as uninferable. `handOff` leaves the call to per-member dispatch,
-which probes it afresh. `silently` runs a question whose recordings and reports are both dropped.
+A `::` call that probes several Namespaces does so through `CandidateProbes`, which holds what its literals
+reported. Every path through the call settles it once. `won` drops the held reports, since the winner reads its
+literals again, and `refused` lets them stand. `handOff` leaves the call to per-member dispatch, which probes it
+afresh, and the reports stand. `dispatched` leaves it to dispatch branches, which read the literals again, and the
+reports are dropped.
 
 ### Seeds an Invocation decides
 
@@ -1321,9 +1321,9 @@ decided is never overruled.
 
 `invocationWithDecidedSeeds` then matches the call a second time with the decided bindings as seeds. The Arguments
 that read their position are re-read under the decided Parameter Types. A combiner's `kept` is then a List of
-Strings, and a body misusing it is refused. The working of the decision runs under a recording of its own, which is
-dropped. The second match runs under held recordings and Diagnostics. If it holds up, both are committed; otherwise
-it is discarded whole and the first match's answer stands. Its Diagnostics must be reported, because the first
+Strings, and a body misusing it is refused. The working of the decision runs as a probe of its own, whose reports
+are dropped. The second match reports into a trial. If it holds up, its Diagnostics are kept and its positions
+travel back with the call; otherwise it is discarded whole and the first match's answer stands. Its Diagnostics must be reported, because the first
 match stops at its first mismatch. An Argument after that one is read here for the first time. An erroring second
 match still wins, since it is the only reading of those Arguments.
 
@@ -1332,7 +1332,8 @@ The second match uses a fresh inference seeded with the decision rather than ove
 rolled back. The seeds are set before the second match takes any mark, and a Type Parameter binds only on its first
 occurrence, so nothing overwrites them.
 
-`decideWrittenArguments` writes the decision onto the Argument Nodes that were written as container literals. The
+The second match's positions say that the call decided the seeds (`seedsDecided`). An Argument written as a
+container literal takes the decided Parameter Type in its final reading there (`decidedArgumentNode`). The
 validator's Overload rail re-matches a committed signature against the Argument Types, and a seed still typed
 `List<Unknown>` beside a decided combiner would not re-match. A name at the same position keeps its Type, since what an empty
 literal bound to a name holds is decided at its Declaration.
@@ -1361,10 +1362,9 @@ candidate held up, and several candidates take the call's labels, the selection 
 answers an Error (`holeDecided`), so nothing is measured against a Type it may not have. One candidate taking the
 labels, or a lone signature, is no choice, so its declared Type is still measured.
 
-Up to and including that first match, a probe reports and records where it stands, since each Argument is enriched
-once. Probes after it are speculative: an unannotated Function literal is re-resolved for each candidate and
-reports from inside its body. So their reports and recordings are held, and only the committed candidate hands them
-on.
+Up to and including that first match, a probe reports where it stands, since each Argument is enriched once.
+Probes after it are speculative: an unannotated Function literal is re-resolved for each candidate and reports from
+inside its body. So their reports are held, and only the selected candidate hands them on.
 
 ### Literals a candidate does not fit
 
@@ -1435,8 +1435,8 @@ there as a refused call's Argument is (`typerRefusingErrorPlaces`). So `take(#Re
 the Parameter's `unknown-type`, not `ambiguous-case` or `path-without-context`. A Case no Choice declares is still
 `unknown-case`, and a mistake in a literal's body is still reported.
 
-The place is noted on the probe recordings (`recordDecidedArgument`), so only the candidate the call commits decides
-it. Any other Argument is typed once for every candidate. It reads no position, so it keeps its own reports.
+The final reading finds the place on the position the winner read the Argument at, whose Type is the Error. So
+only the candidate the call commits decides it. Any other Argument is typed once for every candidate. It reads no position, so it keeps its own reports.
 
 ### The no-matching-overload report
 
@@ -1446,7 +1446,7 @@ Arguments' members; see "Union Arguments". What each candidate refused is not re
 candidates are probed, since a call that resolves also probes candidates that fail. `refusedCandidates` matches
 every candidate once more for the report. Each match stops at its first refusal, where that candidate's probe
 stopped, so every Argument it asks about answers from the typer's cache. An unannotated Function literal is read
-again, so its recording and Diagnostics are thrown away.
+again, and what that reading reported is thrown away.
 
 The report leads with the closest candidate (`closestRefusal`): the one that answered the most Parameters before
 refusing. At the same depth a refusal over a Type beats one over a label, since labels are compared first. Ties go
@@ -1487,8 +1487,7 @@ every member resolves unambiguously, and its Type is the Union of the branches' 
 Namespace in hand, a failure reports the Arguments against the receiver as written. Naming one member, such as
 `Optional#Value`, would name a Case the author never wrote.
 
-Each branch commits its own recordings as it settles. The Invocation's shared Argument Nodes end up typed by the
-last branch, at its positions. An Argument that reads its position, an unannotated Function literal or a member
+The Invocation's shared Argument Nodes are read where the last branch read them. An Argument that reads its position, an unannotated Function literal or a member
 path, also gets a copy per branch (`contextualArgumentsForBranch`). The emitted dispatch hands each branch its own
 copy, so `(item) { <- item::label() }` calls each member's own `label`. A body that does not compile against one
 member's Method is an error about the call. A fault every branch shares is reported once, because Diagnostics deduplicate.
@@ -1669,8 +1668,8 @@ Two more checks keep the Warning true:
   to its base, and no written value is admitted to a refinement. If the call answers bare even then, the proof was not
   what made the fallback dead, and dropping it could change which entry runs. The Warning stays silent.
 
-Both probes hold everything aside. Their Diagnostics are dropped and their recordings never committed, so an
-Argument stays typed by the resolution the Program committed to. `probingDeadFallback` keeps a probe from
+Both probes hold everything aside. Their Diagnostics are dropped and nothing they read is kept, so an Argument
+stays typed by the resolution the Program committed to. `probingDeadFallback` keeps a probe from
 re-probing a nested call with its own `defaultingTo`, which would double the work per level and report nothing.
 
 ## Refined Aliases and predicates

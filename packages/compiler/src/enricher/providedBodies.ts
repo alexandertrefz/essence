@@ -14,7 +14,7 @@ import { discardingLiteralReports } from "./contextualParameters"
 import { type Enrichment } from "./enrichment"
 import { argumentMatchables, type ArgumentTyper } from "./invocations"
 import { selectOverload } from "./overloadSelection"
-import { discardingRecordings } from "./probes"
+import { speculatively } from "./probes"
 import { describeProtocol, protocolOf } from "./resolvers"
 
 // The Invocation that calls a Lookup, with the typer that enriches its
@@ -157,8 +157,8 @@ export function providedNamespaceMember(
 }
 
 // How the call's Arguments fit a provided Method, probed as an Overload is:
-// cleanly, only through an Error Argument, or not at all. The recordings and
-// the literals' reports are dropped, since the call resolves the winner again.
+// cleanly, only through an Error Argument, or not at all. The literals'
+// reports are dropped, since the call resolves the winner again.
 function argumentFit(
 	type: common.Type,
 	{ node, typer }: InvokingCall,
@@ -171,7 +171,7 @@ function argumentFit(
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() =>
 		discardingLiteralReports(
 			() =>
-				discardingRecordings(() =>
+				speculatively(() =>
 					selectOverload(
 						[type],
 						argumentMatchables(node.arguments, typer),

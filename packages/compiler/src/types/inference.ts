@@ -1168,9 +1168,6 @@ export type MatchableArgument<Reading = never> = {
 		position: ArgumentPosition,
 		reading: Reading,
 	) => common.typed.ExpressionNode | null | undefined
-	// Fills the Argument's own `Unknown` slots from the Type the finished call
-	// decided. Absent where there is no Node to write onto.
-	decide?: (decided: common.Type) => void
 	// Set on an Argument written as a Record Literal, the only kind that may be
 	// partial. See "Partial Record Arguments" in DEVELOPMENT.md.
 	spellsItsMembers?: boolean
@@ -1197,6 +1194,11 @@ export type ArgumentPosition = {
 	// Set where the call chooses among several Overloads, from the Argument's
 	// `amongOverloads`.
 	amongOverloads?: true
+	// Set on the positions of a match whose empty seeds the call decided. A
+	// written container read there takes the Parameter Type the call decided.
+	// See "Seeds an Invocation decides" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
+	seedsDecided?: true
 }
 
 // Each Argument's position, in written order, or null for one never read.
@@ -1477,6 +1479,8 @@ export function matchArguments<Reading>(
 		inference?: GenericInferenceContext
 		// Where to put what each refusal was about, for the reports naming it.
 		explain?: Array<ArgumentMismatchDetail>
+		// Set where the inference's seeds were decided; see `seedsDecided`.
+		seedsDecided?: true
 	} = {},
 ): ArgumentMatchResult {
 	let pairing = pairArguments(parameters, matchableArguments)
@@ -1547,6 +1551,7 @@ export function matchArguments<Reading>(
 				bindings: inferenceContext?.bindings ?? null,
 				declaredType: parameter.type,
 				amongOverloads: argument.amongOverloads,
+				seedsDecided: options.seedsDecided,
 			}
 
 			positions[argumentIndex] = argumentPosition
