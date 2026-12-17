@@ -1,6 +1,5 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { Diagnostics } from "../diagnostics/index"
 import { findParserChild, type ParserNode } from "../visitor/index"
 import type {
 	HoistDiagnosticSink,
@@ -8,7 +7,7 @@ import type {
 	PendingDeclaration,
 } from "./enrich"
 import type { HoistedTypes } from "./enrichers"
-import { Enrichment } from "./enrichment"
+import type { Enrichment } from "./enrichment"
 import { derivePredicateAliases } from "./predicateAliases"
 import { writtenProtocolNames } from "./protocolArguments"
 import { resolveProtocolDeclarationStatementType } from "./protocolDeclarations"
@@ -123,26 +122,28 @@ function hoistRefusedTypes(
 	for (;;) {
 		let names = new Map<enricher.Scope, Set<string>>()
 
-		for (let { node, scope } of waiting) {
+		for (let { node, enrichment } of waiting) {
 			if (node.nodeType !== "FunctionStatement") {
 				names.set(
-					scope,
-					(names.get(scope) ?? new Set()).add(node.name.content),
+					enrichment.scope,
+					(names.get(enrichment.scope) ?? new Set()).add(
+						node.name.content,
+					),
 				)
 			}
 		}
 
 		let remaining = waiting.filter(
-			({ node, scope }) =>
+			({ node, enrichment }) =>
 				(node.nodeType !== "TypeAliasStatement" &&
 					node.nodeType !== "ChoiceDeclarationStatement" &&
 					node.nodeType !== "ProtocolDeclarationStatement") ||
 				declarationNames(node).some(
 					(name) =>
 						name !== node.name.content &&
-						names.get(scope)?.has(name) === true,
+						names.get(enrichment.scope)?.has(name) === true,
 				) ||
-				!hoistRefused(node, scope, sink, hoistedTypes),
+				!hoistRefused(node, enrichment, sink, hoistedTypes),
 		)
 
 		if (remaining.length === waiting.length) {
@@ -158,10 +159,11 @@ function hoistRefusedTypes(
 // to the in-order enrichment.
 function hoistRefused(
 	node: HoistableTypeNode | parser.ProtocolDeclarationStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	sink: HoistDiagnosticSink,
 	hoistedTypes: HoistedTypes,
 ): boolean {
+	let { scope } = enrichment
 	let protocol = node.nodeType === "ProtocolDeclarationStatement"
 	let target = protocol ? scope.protocols : scope.types
 
@@ -169,7 +171,7 @@ function hoistRefused(
 		return false
 	}
 
-	let trial = new Enrichment(scope, new Diagnostics())
+	let trial = enrichment.trial()
 	let resolved: common.Type | common.ProtocolType
 
 	try {
@@ -205,15 +207,17 @@ function hoistRefusedFunctions(
 ): void {
 	let waiting = new Map<enricher.Scope, Set<string>>()
 
-	for (let { node, scope } of pendingNodes) {
+	for (let { node, enrichment } of pendingNodes) {
 		if (node.nodeType !== "FunctionStatement") {
-			let names = waiting.get(scope) ?? new Set<string>()
+			let names = waiting.get(enrichment.scope) ?? new Set<string>()
 
-			waiting.set(scope, names.add(node.name.content))
+			waiting.set(enrichment.scope, names.add(node.name.content))
 		}
 	}
 
-	for (let { node, scope } of pendingNodes) {
+	for (let { node, enrichment } of pendingNodes) {
+		let { scope } = enrichment
+
 		if (
 			node.nodeType !== "FunctionStatement" ||
 			signatureTypeNames(node.value).some(
@@ -224,7 +228,7 @@ function hoistRefusedFunctions(
 			continue
 		}
 
-		let trial = new Enrichment(scope, new Diagnostics())
+		let trial = enrichment.trial()
 		let resolved: common.FunctionType
 
 		// A throw leaves the Function to the in-order enrichment.
@@ -276,14 +280,16 @@ function hoistRefusedNamespaces(
 	for (;;) {
 		let names = new Map<enricher.Scope, Set<string>>()
 
-		for (let { node, scope } of waiting) {
+		for (let { node, enrichment } of waiting) {
 			names.set(
-				scope,
-				(names.get(scope) ?? new Set()).add(node.name.content),
+				enrichment.scope,
+				(names.get(enrichment.scope) ?? new Set()).add(
+					node.name.content,
+				),
 			)
 		}
 
-		let remaining = waiting.filter(({ node, scope }) => {
+		let remaining = waiting.filter(({ node, enrichment }) => {
 			if (
 				node.nodeType !== "NamespaceDefinitionStatement" &&
 				node.nodeType !== "OverloadedFunctionStatement"
@@ -291,13 +297,13 @@ function hoistRefusedNamespaces(
 				return true
 			}
 
-			let others = new Set(names.get(scope))
+			let others = new Set(names.get(enrichment.scope))
 
 			others.delete(node.name.content)
 
 			return (
 				namesAny(node, others) ||
-				!hoistRefusedNamespace(node, scope, sink, hoistedTypes)
+				!hoistRefusedNamespace(node, enrichment, sink, hoistedTypes)
 			)
 		})
 
@@ -359,15 +365,17 @@ function hoistRefusedNamespace(
 	node:
 		| parser.NamespaceDefinitionStatementNode
 		| parser.OverloadedFunctionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	sink: HoistDiagnosticSink,
 	hoistedTypes: HoistedTypes,
 ): boolean {
+	let { scope } = enrichment
+
 	if (scope.members[node.name.content] != null) {
 		return false
 	}
 
-	let trial = new Enrichment(scope, new Diagnostics())
+	let trial = enrichment.trial()
 	let resolved: common.Type
 
 	try {

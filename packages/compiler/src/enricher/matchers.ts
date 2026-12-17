@@ -8,7 +8,6 @@ import {
 } from "../helpers/alternatives"
 import type { ListLength } from "../helpers/listSteps"
 import { buildUnion } from "../types/algebra"
-import { recordAnnotation } from "./annotations"
 import {
 	emptyPatternTests,
 	literalPattern,
@@ -307,7 +306,7 @@ function resolveMatcherType(
 			).filter((member) => containerKindOf(member) === kind)
 			let matcher = held.length === 0 ? bare : buildUnion(held)
 
-			recordAnnotation(node, matcher, scope)
+			enrichment.annotations?.record(node, matcher, scope)
 
 			return matcher
 		}

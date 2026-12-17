@@ -33,17 +33,17 @@ class UntypedPropertyPending extends NotHoistedYet {}
 // Whether the hoist stops, after a round that made no progress. The first such
 // round is followed by one that settles, the second ends the hoist.
 export function hoistStalls(
-	units: ReadonlyArray<{ scope: enricher.Scope }>,
+	scopes: ReadonlyArray<enricher.Scope>,
 	stuck: boolean,
 ): boolean {
-	let settles = units.some((unit) => settling.has(unit.scope))
-	let group = new Set(units.map((unit) => modulePathOf(unit.scope)))
+	let settles = scopes.some((scope) => settling.has(scope))
+	let group = new Set(scopes.map(modulePathOf))
 
-	for (let unit of units) {
+	for (let scope of scopes) {
 		if (stuck && !settles) {
-			settling.set(unit.scope, group)
+			settling.set(scope, group)
 		} else {
-			settling.delete(unit.scope)
+			settling.delete(scope)
 		}
 	}
 

@@ -43,7 +43,6 @@ import {
 	flattenUnionMembers,
 	typeMentionsGeneric,
 } from "../types/walks"
-import { recordAnnotation } from "./annotations"
 import {
 	associatedTypeGenerics,
 	associatedTypeScopeEntries,
@@ -137,7 +136,7 @@ export function resolveType(
 ): common.Type {
 	let type = resolveTypeDeclaration(node, enrichment)
 
-	recordAnnotation(node, type, enrichment.scope)
+	enrichment.annotations?.record(node, type, enrichment.scope)
 	refuseStoredCapabilityType(node, type, enrichment)
 
 	return type

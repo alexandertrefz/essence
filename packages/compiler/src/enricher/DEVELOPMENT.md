@@ -1973,12 +1973,11 @@ Only an Error keeps a declaration back. A Warning, such as one about its documen
 whether the Type resolved. The Warnings of a kept resolution are reported then, since a hoisted Type is reused
 and never resolved again.
 
-`enrichPrograms` hoists every Program of a group at once, before any Program's collector exists. A Protocol in
-one file and a Namespace conforming to it in another then hoist in whatever order they resolve. A cycle of Modules
-can only be enriched this way. The hoist reads each declaration in a collector of its own, and hands that to a
-`HoistDiagnosticSink` together with the declaration's Node. What it collected is then kept in the collector of the
-Program that Node was written in. Otherwise a library file's Diagnostic would land in whichever compile first
-loaded the library.
+`enrichPrograms` hoists every Program of a group at once. A Protocol in one file and a Namespace conforming to it in
+another then hoist in whatever order they resolve. A cycle of Modules can only be enriched this way. The hoist reads
+each declaration in a trial of its Program's `Enrichment`, and hands the trial's collector to a `HoistDiagnosticSink`
+together with the declaration's Node. What it collected is then kept in the collector of the Program that Node was
+written in, in the order of the Program's Nodes. A lone Program's hoist keeps it at once.
 
 The hoist binds through `bindValue`, `bindType` and `bindProtocol` in `scope.ts`, as a declaration does. Those
 are the only writes to a Scope's tables. They count Type declarations and drop the memo of the Namespaces a Scope

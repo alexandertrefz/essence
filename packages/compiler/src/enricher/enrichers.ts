@@ -4630,7 +4630,7 @@ function enrichProvidedMethods(
 export function typedProvidedReads(
 	node: parser.ProtocolDeclarationStatementNode,
 	protocolType: common.ProtocolType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Record<string, Array<string>> {
 	if (
 		!Object.values(protocolType.providedReads ?? {}).some((reads) =>
@@ -4641,14 +4641,14 @@ export function typedProvidedReads(
 	}
 
 	try {
-		let trial = new Enrichment(scope, new Diagnostics())
+		let trial = enrichment.trial()
 		let methods = discardingRecordings(() =>
 			enrichProvidedMethods(node, protocolType, trial),
 		)
 
 		return trial.diagnostics.containsErrors()
 			? {}
-			: narrowedReads(protocolType, methods, scope)
+			: narrowedReads(protocolType, methods, enrichment.scope)
 	} catch {
 		return {}
 	}

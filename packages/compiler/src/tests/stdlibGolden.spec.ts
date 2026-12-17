@@ -224,7 +224,7 @@ function declaredSignatures(): Array<string> {
 
 		let equatable = derivedEquatableNamespace(
 			member.targetType,
-			new Enrichment(scope, new Diagnostics()),
+			new Enrichment(scope, new Diagnostics(), null),
 		)
 
 		if (
@@ -240,7 +240,7 @@ function declaredSignatures(): Array<string> {
 		let printable = derivedPrintableNamespace(
 			member.targetType,
 			[member],
-			new Enrichment(scope, new Diagnostics()),
+			new Enrichment(scope, new Diagnostics(), null),
 		)
 
 		if (printable !== null && !Object.hasOwn(member.methods, "toString")) {

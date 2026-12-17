@@ -1021,7 +1021,7 @@ function linkGroup(
 			null
 		bindHostImports(
 			module.program,
-			new Enrichment(state.scope, state.diagnostics),
+			new Enrichment(state.scope, state.diagnostics, null),
 		)
 
 		for (let entry of [...(module.program.imports?.entries ?? [])].sort(
@@ -1075,7 +1075,7 @@ function linkGroup(
 			read =
 				readWrittenConstantTypes(
 					statements,
-					new Enrichment(state.scope, state.diagnostics),
+					new Enrichment(state.scope, state.diagnostics, null),
 					state.writtenConstantTypes,
 					pass,
 				) || read
@@ -1250,7 +1250,7 @@ function exposedOf(
 	state: ModuleState,
 ): Record<string, Array<common.ExposedMethod>> {
 	let exposed: Record<string, Array<common.ExposedMethod>> = {}
-	let trial = new Enrichment(state.scope, new Diagnostics())
+	let trial = new Enrichment(state.scope, new Diagnostics(), null)
 
 	for (let [publicName, entry] of state.exports) {
 		let value =

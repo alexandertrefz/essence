@@ -166,10 +166,10 @@ reading.
 
 The parser and the module graph take their collector from their caller, the validator keeps one on its
 `ValidationRun`, and the linker keeps one on each Module's state. The enricher reads every Node in an `Enrichment`
-(`enricher/enrichment.ts`): the Scope its names resolve in, and the collector its Diagnostics land in. `within`
-reads in another Scope with the same collector, and `trial` keeps the Scope with a collector of its own. A function
-that reports but resolves no names takes a `Diagnostics` instead. A throw inside the enricher or the validator
-becomes an `internal-error` Diagnostic.
+(`enricher/enrichment.ts`): the Scope its names resolve in, the collector its Diagnostics land in, and the
+`Annotations` the language server asks for. `within` reads in another Scope with the same collectors, and `trial`
+keeps the Scope with a Diagnostics collector of its own. A function that reports but resolves no names takes a
+`Diagnostics` instead. A throw inside the enricher or the validator becomes an `internal-error` Diagnostic.
 
 `analysis.ts` runs every stage whatever the earlier ones reported, then orders the list with `inSourceOrder`.
 Placeless Diagnostics come first, then by position; the sort is stable, so an earlier stage stays first on a
@@ -209,8 +209,8 @@ Enricher, including `types/`:
   `captureBoundaries`. In `enricher/returnInference.ts`: `inferReturnTypeFromBodyDepth`. In
   `enricher/invocations.ts`: `probingDeadFallback`. In `enricher/probes.ts`:
   `runningProbes`, opened by `speculatively`. In `enricher/proofErasure.ts`: `erasing`, set by `erasingProofs`.
-  In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`: `heldReports`, opened by `probingCandidates` and `enteringCall`. In
-  `enricher/annotations.ts`: `activeAnnotations`, opened by `collectAnnotations`.
+  In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`:
+  `heldReports`, opened by `probingCandidates` and `enteringCall`.
 - `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
   outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`
   in `types/algebra.ts` is empty between top-level `matchTypes` calls.

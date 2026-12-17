@@ -47,7 +47,7 @@ export function reportTypeWithoutMembers(
 			: written.lookup(
 					baseType,
 					null,
-					new Enrichment(written.scope, diagnostics),
+					new Enrichment(written.scope, diagnostics, null),
 				)
 	let arms = armsDeclaring(baseType, memberName, written.scope)
 	let method =

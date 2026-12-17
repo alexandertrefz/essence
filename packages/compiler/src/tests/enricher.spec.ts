@@ -6951,6 +6951,7 @@ ${declared}
 											new Enrichment(
 												scope,
 												new Diagnostics(),
+												null,
 											),
 										)
 									: derivedEquatableNamespace(
@@ -6958,6 +6959,7 @@ ${declared}
 											new Enrichment(
 												scope,
 												new Diagnostics(),
+												null,
 											),
 										)
 

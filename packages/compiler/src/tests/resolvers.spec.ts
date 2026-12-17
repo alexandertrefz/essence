@@ -1594,7 +1594,7 @@ implementation {
 			let solved = solveConformance(
 				nonZeroInteger,
 				"Comparable",
-				new Enrichment(topLevelScope(), new Diagnostics()),
+				new Enrichment(topLevelScope(), new Diagnostics(), null),
 				position,
 			)
 
