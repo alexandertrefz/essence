@@ -43,9 +43,8 @@ import {
 } from "./enrichers"
 import { conformanceOracle } from "./existentials"
 import {
-	closePendingRefinementCopies,
 	NotHoistedYet,
-	openPendingRefinementCopies,
+	withPendingRefinementCopies,
 	pendingRefinementCopiesOf,
 } from "./hoisting"
 import { bindJavaScriptImports, javascriptImportsOf } from "./javascriptImports"
@@ -1392,23 +1391,21 @@ function pendingProtocolNames(
 }
 
 // Puts the hoistable declarations' Types into Scope before the in-order
-// enrichment. The registry of pending refinement copies is closed in the
-// `finally`, so a throw can not leave it open. See "Hoisting" in DEVELOPMENT.md.
+// enrichment, with the registry of pending refinement copies open. See
+// "Hoisting" in DEVELOPMENT.md.
 function hoistDeclarations(
 	units: Array<HoistUnit>,
 	sink: HoistDiagnosticSink = reportOnwards,
 	seedRound?: (pass: HoistPass) => boolean,
 ): HoistedTypes {
-	openPendingRefinementCopies()
-
-	try {
-		return hoistDeclarationsInner(units, sink, seedRound)
-	} finally {
-		closePendingRefinementCopies()
-	}
+	return withPendingRefinementCopies(() =>
+		hoistInRounds(units, sink, seedRound),
+	)
 }
 
-function hoistDeclarationsInner(
+// Each round hoists what it can resolve, until every declaration is hoisted or
+// a round makes no progress.
+function hoistInRounds(
 	units: Array<HoistUnit>,
 	sink: HoistDiagnosticSink,
 	seedRound: ((pass: HoistPass) => boolean) | undefined,

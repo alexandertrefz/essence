@@ -72,6 +72,20 @@ export function closePendingRefinementCopies(): void {
 	}
 }
 
+// Runs `work` with the registry open, and closes it however `work` ends, so a
+// throw can not leave it open.
+export function withPendingRefinementCopies<Result>(
+	work: () => Result,
+): Result {
+	openPendingRefinementCopies()
+
+	try {
+		return work()
+	} finally {
+		closePendingRefinementCopies()
+	}
+}
+
 // Every copy taken of this refinement, copies of copies included. Each
 // registered copy is a fresh object, so the walk needs no visited set.
 export function pendingRefinementCopiesOf(
