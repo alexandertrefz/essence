@@ -169,7 +169,7 @@ and the linker keeps one on each Module's state. The enricher reads every Node i
 (`enricher/enrichment.ts`): the Scope its names resolve in, the collector its Diagnostics land in, the modes it reads
 under, and the `Annotations` the language server asks for. `within` reads in another Scope with the same collectors and
 modes, and `trial` keeps the Scope and modes with a Diagnostics collector of its own. A mode changes for the work
-beneath one call by deriving an Enrichment, such as `withoutWidening()`. A function that reports but resolves no names
+beneath one call by deriving an Enrichment, such as `withWholeWidening()`. A function that reports but resolves no names
 takes a `Diagnostics` instead, and one that only reads a mode takes that mode. A throw inside the enricher or the
 validator becomes an `internal-error` Diagnostic.
 

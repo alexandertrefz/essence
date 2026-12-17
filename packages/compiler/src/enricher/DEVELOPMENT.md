@@ -978,19 +978,19 @@ conversion pass read committed calls, so they pass `all`. A Type Parameter never
 A Namespace Type Parameter the receiver has already bound does widen, as `Optional<Rational>::value(defaultingTo 0)`
 shows.
 
-**Exact first.** A widening must never beat an entry that takes the Arguments as written. Within an Overload set,
-`selectPreferringExact` probes the set once in `trial.withoutWidening()` and keeps that answer if a candidate fits
-cleanly. Otherwise it selects again with widening on. The Arguments are enriched ahead of the exact probe
-(`enrichAhead`), so what they report stands when that probe is dropped. Across Namespaces, `widensAnArgument` drops a
-Namespace whose chosen entry needed a widening wherever another took the call as written. Without that drop,
-`1/2::add(1)` would reach `PositiveRational::add` and skip `Rational::add(_: Integer)`. A written receiver proves its
-refinements with no widening, since a receiver is no admission.
+**Exact first.** A widening must never beat an entry that takes the Arguments as written. A probe reads with widening
+on, and marks each position it admitted an Argument at only by converting it (`converted`, set in
+`admittedArgumentType`). Within an Overload set, `selectFittingOverload` ranks a candidate that converted no Argument
+above one that did, whatever order they are written in. Across Namespaces, `convertsAnArgument` drops a Namespace whose
+chosen entry converted wherever another took the call as written. Without that drop, `1/2::add(1)` would reach
+`PositiveRational::add` and skip `Rational::add(_: Integer)`. A written receiver proves its refinements with no
+widening, since a receiver is no admission.
 
 **Dispatch.** A call that dispatches on a Union's members resolves in `enrichment.withWholeWidening()`. A branch widens
-an Integer Argument as a whole, or the Integer member of a split one, through `wholeWidenedIntegerType`. Nothing written
-inside an Argument widens, since the branches share the written List and only one value can stand in it. `keepingExact`
-drops a branch's Namespace that widens wherever another takes the Arguments as written, as `widensAnArgument` does for a
-single receiver.
+an Integer Argument as a whole, or the Integer member of a split one, through `wholeWidenedIntegerType`, and marks the
+position converted. Nothing written inside an Argument widens, since the branches share the written List and only one
+value can stand in it. `keepingExact` drops a branch's Namespace that converted wherever another takes the Arguments as
+written, as `convertsAnArgument` does for a single receiver.
 
 **Conversion.** `convertAdmittedValues` in `widenings.ts` walks the finished typed Program once, after both
 `enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
@@ -1346,7 +1346,8 @@ literal bound to a name holds is decided at its Declaration.
 ### Choosing an Overload
 
 `selectOverload` in `overloadSelection.ts` takes the first candidate that fits, unless a literal's answer chooses
-among several (see "Literals a candidate does not fit"). A refinement is assignable to its base, so an entry taking
+among several (see "Literals a candidate does not fit"). A candidate that fits only by converting an Argument ranks
+below one that takes the Arguments as written (see "Integers where a Rational is declared"). A refinement is assignable to its base, so an entry taking
 the base Type accepts every Argument a refined entry would. A refined entry written after it could never win.
 `overloadProbeOrder` therefore probes the entries that ask for a refinement first, in a stable partition. The
 standard library can then append its refined entries, whose slots are fixed by their emitted names

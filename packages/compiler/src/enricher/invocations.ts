@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util"
+
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
@@ -19,7 +21,6 @@ import {
 	admittedMergeValue,
 	admittedTypeOf,
 	asksAdmission,
-	fitsWritten,
 } from "../helpers/predicateEval"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
@@ -260,8 +261,8 @@ function admitted(
 		admissions.set(value, bySpelling)
 	}
 
-	// A widening is asked only once no candidate takes the Arguments as they
-	// stand, so the answer is kept apart.
+	// A probe asks with and without widening, to tell whether it converted the
+	// value, so each answer is kept apart.
 	let spelling = `${describeType(expectedType)} ${widening}`
 
 	if (!bySpelling.has(spelling)) {
@@ -272,6 +273,53 @@ function admitted(
 	}
 
 	return bySpelling.get(spelling) ?? null
+}
+
+// The Type a plain Argument is read as at a position, under the reading's
+// widening. A position that admitted it only by converting it is marked
+// (`converted`), which ranks its candidate below one that took the Argument as
+// written. See "Integers where a Rational is declared" in DEVELOPMENT.md.
+function admittedArgumentType(
+	value: parser.ExpressionNode,
+	type: common.Type,
+	position: ArgumentPosition,
+	reading: Enrichment,
+	admissions: Admissions,
+	enrichOnce: (value: parser.ExpressionNode) => common.typed.ExpressionNode,
+): common.Type {
+	let { expectedType } = position
+
+	// A dispatch widens an Integer Argument only as a whole.
+	let whole = wholeWidenedIntegerType(expectedType, type, reading.widening)
+
+	if (whole !== null) {
+		position.converted = true
+
+		return whole
+	}
+
+	// A written value where a refinement stands is admitted by deciding
+	// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
+	// its own Type, so a losing candidate leaves nothing behind.
+	if (reading.proofsErased) {
+		let widened = widenedIntegerType(expectedType, type, reading.widening)
+
+		if (widened !== null) {
+			position.converted = true
+		}
+
+		return widened ?? withoutRefinement(type)
+	}
+
+	let admit = (widening: Widening) =>
+		admitted(admissions, value, expectedType, widening, enrichOnce)
+	let admittedType = admit(reading.widening)
+
+	if (!isDeepStrictEqual(admittedType, admit("none"))) {
+		position.converted = true
+	}
+
+	return admittedType ?? type
 }
 
 export function makeArgumentTyper(
@@ -584,35 +632,13 @@ export function makeArgumentTyper(
 
 			let type = noteErrors(enrichOnce(value, reading).type)
 
-			// A dispatch widens an Integer Argument only as a whole.
-			let whole = wholeWidenedIntegerType(
-				expectedType,
+			return admittedArgumentType(
+				value,
 				type,
-				reading.widening,
-			)
-
-			if (whole !== null) {
-				return whole
-			}
-
-			// A written value where a refinement stands is admitted by deciding
-			// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
-			// its own Type, so a losing candidate leaves nothing behind.
-			if (reading.proofsErased) {
-				return (
-					widenedIntegerType(expectedType, type, reading.widening) ??
-					withoutRefinement(type)
-				)
-			}
-
-			return (
-				admitted(
-					admissions,
-					value,
-					expectedType,
-					reading.widening,
-					(each) => enrichOnce(each, reading),
-				) ?? type
+				position,
+				reading,
+				admissions,
+				(each) => enrichOnce(each, reading),
 			)
 		},
 		hasErrorArgument() {
@@ -1309,69 +1335,13 @@ function invocationWithDecidedSeeds(
 	return result
 }
 
-// Whether the entry a Method call selected takes one of its Arguments only by
-// widening an Integer to a Rational. A dispatch branch widens a whole
-// Argument, or the member of one it is for.
-export function widensAnArgument(
-	node: parser.MethodInvocationNode,
-	method: common.MethodType | undefined,
-	overloadIndex: number | null,
-	omittedParameterIndices: Array<number>,
-	typer: ArgumentTyper,
-	enrichment: Enrichment,
+// Whether the reading converted an Argument to admit it at one of these
+// positions, as an Integer is read as a Rational. See "Integers where a
+// Rational is declared" in DEVELOPMENT.md.
+export function convertsAnArgument(
+	positions: ArgumentPositions | undefined,
 ): boolean {
-	let signature =
-		method === undefined
-			? undefined
-			: "overloads" in method
-				? method.overloads[overloadIndex ?? 0]
-				: method
-
-	if (signature === undefined) {
-		return false
-	}
-
-	let omitted = new Set(omittedParameterIndices)
-	let written = signature.parameterTypes.filter(
-		(_, index) => index > 0 && !omitted.has(index),
-	)
-
-	return node.arguments.some((argument, index) => {
-		let parameter = written[index]?.type
-
-		// An Argument that reads its position is typed per candidate, and no
-		// Integer it holds is widened as a whole.
-		if (
-			parameter === undefined ||
-			parameter.kind === "GenericUse" ||
-			readsItsPosition(argument.value)
-		) {
-			return false
-		}
-
-		if (enrichment.widening === "whole") {
-			let exact = typer.getType(
-				argument.value,
-				{ expectedType: parameter, bindings: null },
-				enrichment.withoutWidening(),
-			)
-
-			return (
-				wholeWidenedIntegerType(
-					parameter,
-					exact,
-					enrichment.widening,
-				) !== null
-			)
-		}
-
-		let value = typer.enrichedArgumentValue(argument.value, enrichment)
-
-		return (
-			!fitsWritten(parameter, value, "none") &&
-			fitsWritten(parameter, value, enrichment.widening)
-		)
-	})
+	return (positions ?? []).some((each) => each?.converted === true)
 }
 
 // The Argument at each Parameter, or undefined where the call wrote none or its
@@ -1762,25 +1732,7 @@ export function argumentMatchables(
 			),
 		spellsItsMembers: argument.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argument.value),
-		enrichAhead: readsItsPosition(argument.value, typer.scope)
-			? undefined
-			: (enrichment) => {
-					typer.enrichedArgumentValue(argument.value, enrichment)
-				},
 	}))
-}
-
-// An Argument typed per candidate, from the Parameter it is tried against.
-function readsItsPosition(
-	value: parser.ExpressionNode,
-	scope?: enricher.Scope,
-): boolean {
-	return (
-		(value.nodeType === "FunctionValue" && needsContext(value.value)) ||
-		value.nodeType === "MemberPath" ||
-		value.nodeType === "CaseValue" ||
-		holdsPositionReader(value, scope)
-	)
 }
 
 // Whether a `::` call Argument is read under each candidate's Parameter
@@ -2293,15 +2245,7 @@ export function resolveMethodInvocation(
 	// "Integers where a Rational is declared" in DEVELOPMENT.md.
 	if (resolvedMethods.length > 1) {
 		let exact = resolvedMethods.filter(
-			(method) =>
-				!widensAnArgument(
-					node,
-					method.namespace.type.methods[node.member.content],
-					method.overloadedMethodIndex,
-					method.omittedParameterIndices,
-					typer,
-					enrichment,
-				),
+			(method) => !convertsAnArgument(method.positions),
 		)
 
 		if (exact.length > 0 && exact.length < resolvedMethods.length) {
@@ -2538,14 +2482,19 @@ export function typerSplittingArguments(
 
 			// As the typer reads a value while the caller's proof is erased.
 			// An Integer member widens as a whole, as a whole Argument does.
-			return (
-				wholeWidenedIntegerType(
-					position.expectedType,
-					member,
-					enrichment.widening,
-				) ??
-				(enrichment.proofsErased ? withoutRefinement(member) : member)
+			let whole = wholeWidenedIntegerType(
+				position.expectedType,
+				member,
+				enrichment.widening,
 			)
+
+			if (whole !== null) {
+				position.converted = true
+
+				return whole
+			}
+
+			return enrichment.proofsErased ? withoutRefinement(member) : member
 		},
 	}
 }

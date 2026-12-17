@@ -3,7 +3,6 @@ import type { common } from "@essence-lang/interfaces"
 import { containsErrors, Diagnostics } from "../diagnostics/index"
 import { type MatchableArgument } from "../types/inference"
 import { typeContainsRefinement } from "../types/walks"
-import { wideningInside } from "../types/widening"
 import { CandidateSelection } from "./contextualParameters"
 import type { Enrichment } from "./enrichment"
 import {
@@ -80,7 +79,7 @@ export function selectOverload(
 					amongOverloads: true as const,
 				}))
 	let selection = new CandidateSelection(typer, overloads, matchableArguments)
-	let selected = selectPreferringExact(
+	let selected = selectFittingOverload(
 		overloads,
 		matchableArguments,
 		enrichment,
@@ -97,63 +96,6 @@ export function selectOverload(
 	return { selected, literalReports }
 }
 
-// An Integer widens to a Rational only where no candidate takes the Arguments
-// as they stand. So `f(3)` keeps `f(_: Integer)` over `f(_: Rational)`, in
-// whatever order the two are declared. See "Integers where a Rational is
-// declared" in DEVELOPMENT.md.
-function selectPreferringExact(
-	...args: Parameters<typeof selectFittingOverload>
-): SelectedOverload | undefined {
-	let [overloads, matchableArguments, enrichment, ...rest] = args
-	let [, selection, receiverParameters = 0] = rest
-
-	if (
-		enrichment.widening === "none" ||
-		overloads.length < 2 ||
-		!overloads.some((overload) =>
-			overload.parameterTypes
-				.slice(receiverParameters)
-				.some((parameter) =>
-					parameter.type.kind === "GenericUse"
-						? false
-						: wideningInside(parameter.type),
-				),
-		)
-	) {
-		return selectFittingOverload(...args)
-	}
-
-	// What the Arguments report on their own stands even where the exact probe
-	// is dropped, so they are enriched ahead of it.
-	for (let argument of matchableArguments) {
-		argument.enrichAhead?.(enrichment)
-	}
-
-	let trial = enrichment.trial()
-	let exact = selection.typer.probeErrorArguments(() =>
-		selectFittingOverload(
-			overloads,
-			matchableArguments,
-			trial.withoutWidening(),
-			...rest,
-		),
-	)
-	let selected = exact.result
-
-	if (
-		selected === undefined ||
-		exact.sawErrorArgument ||
-		containsErrors(selected.diagnostics) ||
-		trial.diagnostics.containsErrors()
-	) {
-		return selectFittingOverload(...args)
-	}
-
-	enrichment.diagnostics.keep(trial.diagnostics)
-
-	return selected
-}
-
 function selectFittingOverload(
 	overloads: Array<common.BaseFunction>,
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
@@ -168,9 +110,12 @@ function selectFittingOverload(
 		| { selected: SelectedOverload; sawErrorArgument: boolean }
 		| undefined
 
-	// The candidates that fit while a literal's answer is read. The answers
-	// choose among them once every candidate is probed.
+	// The candidates that fit while a literal's answer is read, or after one
+	// fit only by converting an Argument. They are chosen among once every
+	// candidate is probed.
 	let fitting: Array<SelectedOverload> = []
+	// Those of them that converted an Argument, by index.
+	let converting = new Set<number>()
 
 	for (let [index, overload] of overloadProbeOrder(
 		overloads,
@@ -207,8 +152,22 @@ function selectFittingOverload(
 			!containsErrors(candidate.diagnostics) &&
 			!probed.sawErrorArgument
 		) {
-			if (fitting.length === 0 && !selection.answeredBy(index)) {
+			let converts = probed.inferred.positions.some(
+				(each) => each?.converted === true,
+			)
+
+			// The first candidate that takes the Arguments as written takes
+			// the call, unless a literal's answer is still to choose.
+			if (
+				!converts &&
+				fitting.every((each) => converting.has(each.index)) &&
+				!selection.answeredBy(index)
+			) {
 				return candidate
+			}
+
+			if (converts) {
+				converting.add(index)
 			}
 
 			fitting.push(candidate)
@@ -221,11 +180,14 @@ function selectFittingOverload(
 		}
 	}
 
-	if (fitting.length > 0) {
-		let chosen = selection.chooseByAnswers(
-			fitting.map((each) => each.index),
-		)
-		let selected = fitting.find((each) => each.index === chosen.candidate)!
+	// A candidate that converted no Argument beats one that did, whatever
+	// order they are written in.
+	let exact = fitting.filter((each) => !converting.has(each.index))
+	let ranked = exact.length > 0 ? exact : fitting
+
+	if (ranked.length > 0) {
+		let chosen = selection.chooseByAnswers(ranked.map((each) => each.index))
+		let selected = ranked.find((each) => each.index === chosen.candidate)!
 
 		// A refused call answers the hole, as `holeDecided` makes one answer.
 		// Its refusal waits with the candidate's own reports, so a Namespace

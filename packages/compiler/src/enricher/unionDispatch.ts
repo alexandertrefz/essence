@@ -48,7 +48,7 @@ import {
 	failedMethodInvocation,
 	type ResolvedMethodInvocation,
 	resolveInvokedMethodInNamespace,
-	widensAnArgument,
+	convertsAnArgument,
 } from "./invocations"
 import { otherApplicationNotes } from "./otherApplications"
 import { compilesWithoutPick } from "./protocolPicks"
@@ -311,7 +311,7 @@ export function resolveUnionMethodDispatch(
 			}
 
 			resolvedMethods = filterMostSpecificByTarget(
-				keepingExact(node, resolvedMethods, typer, enrichment),
+				keepingExact(resolvedMethods),
 				(candidate) => candidate.namespaceType,
 			)
 		}
@@ -445,7 +445,7 @@ export function resolvedBranches(
 		}
 	}
 
-	resolvedMethods = keepingExact(node, resolvedMethods, typer, enrichment)
+	resolvedMethods = keepingExact(resolvedMethods)
 
 	// As in `resolveMethodInvocation`, an undecided receiver does not let the
 	// order pick its Namespace.
@@ -464,32 +464,11 @@ export function resolvedBranches(
 
 // As in `resolveMethodInvocation`, a Namespace that takes a branch's Arguments
 // as written beats one that widens an Integer, however specific its target.
-function keepingExact<
-	Candidate extends {
-		namespaceType: common.NamespaceType
-		overloadedMethodIndex: number | null
-		omittedParameterIndices: Array<number>
-	},
->(
-	node: parser.MethodInvocationNode,
+function keepingExact<Candidate extends { positions?: ArgumentPositions }>(
 	candidates: Array<Candidate>,
-	typer: ArgumentTyper,
-	enrichment: Enrichment,
 ): Array<Candidate> {
-	if (candidates.length < 2) {
-		return candidates
-	}
-
 	let exact = candidates.filter(
-		(candidate) =>
-			!widensAnArgument(
-				node,
-				candidate.namespaceType.methods[node.member.content],
-				candidate.overloadedMethodIndex,
-				candidate.omittedParameterIndices,
-				typer,
-				enrichment,
-			),
+		(candidate) => !convertsAnArgument(candidate.positions),
 	)
 
 	return exact.length > 0 ? exact : candidates

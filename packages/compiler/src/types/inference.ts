@@ -1178,9 +1178,6 @@ export type MatchableArgument<Reading = never> = {
 	// Set on an Argument written as a Record, List or Dictionary Literal.
 	// See "Undeclared members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 	writtenLiteral?: boolean
-	// Enriches the Argument once, outside any probe, so what it reports stands
-	// whichever candidate wins. Absent where the Argument reads its position.
-	enrichAhead?: (reading: Reading) => void
 }
 
 // Where a match read one Argument: its Parameter's Type with the bindings
@@ -1205,6 +1202,10 @@ export type ArgumentPosition = {
 	// See "Seeds an Invocation decides" in
 	// packages/compiler/src/enricher/DEVELOPMENT.md.
 	seedsDecided?: true
+	// Set by the reading where it admitted the Argument only by converting it,
+	// as an Integer is read as a Rational. See "Integers where a Rational is
+	// declared" in packages/compiler/src/enricher/DEVELOPMENT.md.
+	converted?: true
 }
 
 // Each Argument's position, in written order, or null for one never read.

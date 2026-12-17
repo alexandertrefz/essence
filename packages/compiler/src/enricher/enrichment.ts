@@ -28,9 +28,11 @@ const plainReading: ReadingModes = {
 // carries the annotations the language server asks for. See "Diagnostics" in
 // packages/compiler/DEVELOPMENT.md.
 export class Enrichment {
-	// Where an Integer widens to a Rational. See "Integers where a Rational is
-	// declared" in DEVELOPMENT.md.
-	readonly widening: Widening
+	// Where an Integer widens to a Rational: anywhere, or only as a whole
+	// Argument. A probe marks the positions it widened at, so a reading never
+	// turns widening off. See "Integers where a Rational is declared" in
+	// DEVELOPMENT.md.
+	readonly widening: Exclude<Widening, "none">
 	// Whether written values stand for their base Types, as they do while a
 	// dead fallback is probed again with the caller's proof erased. See "Dead
 	// fallbacks" in DEVELOPMENT.md.
@@ -92,19 +94,11 @@ export class Enrichment {
 		)
 	}
 
-	// Reads with no Integer widened, as the probe for a candidate that takes
-	// the Arguments as they stand does.
-	withoutWidening(): Enrichment {
-		return this.reading({ widening: "none" })
-	}
-
 	// Widens an Argument as a whole and nothing written inside one. A dispatch
 	// converts a whole Argument per branch, but it has no per-branch copy of a
 	// written List's items.
 	withWholeWidening(): Enrichment {
-		return this.widening === "none"
-			? this
-			: this.reading({ widening: "whole" })
+		return this.reading({ widening: "whole" })
 	}
 
 	// Reads written values as their base Types. See `proofsErased`.
