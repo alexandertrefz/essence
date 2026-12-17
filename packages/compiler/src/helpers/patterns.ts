@@ -31,6 +31,11 @@ export type PatternBinding = {
 	throughCase?: true
 }
 
+// Which writings of a name its alternatives share are listed. The Enricher
+// binds each name once, at its first writing. The Language Server ties every
+// writing to one Declaration.
+type Writings = "first" | "every"
+
 // Every name a Pattern brings into scope, in source order, at any depth. The
 // Enricher, the Module linker and the Language Server all read this one list.
 // A `name = literal` member binds nothing, and a `name = #Case(…)` member binds
@@ -38,6 +43,7 @@ export type PatternBinding = {
 export function patternBindings(
 	pattern: parser.PatternNode,
 	steps: Array<PatternStep> = [],
+	writings: Writings = "first",
 ): Array<PatternBinding> {
 	let bindings: Array<PatternBinding> = []
 	let bind = (name: parser.IdentifierNode, spine: Array<PatternStep>) => {
@@ -59,10 +65,11 @@ export function patternBindings(
 	for (let member of Object.values(pattern.members)) {
 		if (member.kind === "Value") {
 			bindings.push(
-				...valuePatternBindings(member.value, [
-					...steps,
-					{ name: member.name, type: null },
-				]),
+				...valuePatternBindings(
+					member.value,
+					[...steps, { name: member.name, type: null }],
+					writings,
+				),
 			)
 
 			continue
@@ -77,19 +84,23 @@ export function patternBindings(
 		}
 
 		if (member.binder.nodeType === "Pattern") {
-			bindings.push(...patternBindings(member.binder, spine))
+			bindings.push(...patternBindings(member.binder, spine, writings))
 
 			continue
 		}
 
 		if (member.binder.nodeType === "ListPattern") {
-			bindings.push(...listPatternBindings(member.binder, spine))
+			bindings.push(
+				...listPatternBindings(member.binder, spine, writings),
+			)
 
 			continue
 		}
 
 		if (member.binder.nodeType === "OrPattern") {
-			bindings.push(...alternativeBindings(member.binder, spine))
+			bindings.push(
+				...alternativeBindings(member.binder, spine, writings),
+			)
 
 			continue
 		}
@@ -103,10 +114,11 @@ export function patternBindings(
 // What a Pattern of either kind binds.
 export function destructuringBindings(
 	node: parser.PatternNode | parser.ListPatternNode,
+	writings: Writings = "first",
 ): Array<PatternBinding> {
 	return node.nodeType === "Pattern"
-		? patternBindings(node)
-		: listPatternBindings(node)
+		? patternBindings(node, [], writings)
+		: listPatternBindings(node, [], writings)
 }
 
 // The names a binder declares: its one name, or what its Pattern binds.
@@ -123,6 +135,7 @@ export function boundNames(
 export function listPatternBindings(
 	node: parser.ListPatternNode,
 	steps: Array<PatternStep> = [],
+	writings: Writings = "first",
 ): Array<PatternBinding> {
 	return listPatternSteps(node).flatMap(({ step, item }) => {
 		let spine = [...steps, { name: stepName(step, item), type: null }]
@@ -149,11 +162,11 @@ export function listPatternBindings(
 				]
 			}
 			case "Pattern":
-				return patternBindings(item, spine)
+				return patternBindings(item, spine, writings)
 			case "ListPattern":
-				return listPatternBindings(item, spine)
+				return listPatternBindings(item, spine, writings)
 			default:
-				return valuePatternBindings(item, spine)
+				return valuePatternBindings(item, spine, writings)
 		}
 	})
 }
@@ -171,57 +184,47 @@ function stepName(
 export function valuePatternBindings(
 	value: parser.ValuePatternNode,
 	steps: Array<PatternStep> = [],
+	writings: Writings = "first",
 ): Array<PatternBinding> {
 	if (value.nodeType === "OrPattern") {
-		return alternativeBindings(value, steps)
+		return alternativeBindings(value, steps, writings)
 	}
 
 	if (value.nodeType !== "CaseMatcher") {
 		return []
 	}
 
-	return caseBinderBindings(value, steps).map((binding) => ({
+	return caseBinderBindings(value, steps, writings).map((binding) => ({
 		...binding,
 		throughCase: true as const,
 	}))
 }
 
-// The names alternatives bind, each at its first writing. Every alternative
-// binds the same names, which the Enricher checks, so a name one alternative
-// lacks is listed rather than reported again as undeclared.
+// The names alternatives bind. Every alternative binds the same names, which
+// the Enricher checks, so a name one alternative lacks is listed rather than
+// reported again as undeclared.
 function alternativeBindings(
 	node: parser.OrPatternNode,
 	steps: Array<PatternStep>,
+	writings: Writings,
 ): Array<PatternBinding> {
-	return joinAlternatives(
-		node.alternatives.map((alternative) =>
-			alternative.nodeType === "Pattern"
-				? patternBindings(alternative, steps)
-				: alternative.nodeType === "ListPattern"
-					? listPatternBindings(alternative, steps)
-					: valuePatternBindings(alternative, steps),
-		),
+	let lists = node.alternatives.map((alternative) =>
+		alternative.nodeType === "Pattern"
+			? patternBindings(alternative, steps, writings)
+			: alternative.nodeType === "ListPattern"
+				? listPatternBindings(alternative, steps, writings)
+				: valuePatternBindings(alternative, steps, writings),
 	)
+
+	return writings === "every" ? lists.flat() : firstOfEachName(lists)
 }
 
-// How the names of alternatives join: each once, or each writing of each,
-// which `everyBinding` asks for while it reads.
-let joinAlternatives = firstOfEachName
-
-// As `patternBindings`, but a name alternatives share comes once per writing.
-// The Language Server ties every writing to one Declaration.
+// As `destructuringBindings`, but a name alternatives share comes once per
+// writing. The Language Server ties every writing to one Declaration.
 export function everyBinding(
 	pattern: parser.PatternNode | parser.ListPatternNode,
 ): Array<PatternBinding> {
-	let previous = joinAlternatives
-
-	joinAlternatives = (lists) => lists.flat()
-
-	try {
-		return destructuringBindings(pattern)
-	} finally {
-		joinAlternatives = previous
-	}
+	return destructuringBindings(pattern, "every")
 }
 
 function firstOfEachName(
@@ -245,6 +248,7 @@ function firstOfEachName(
 export function caseBinderBindings(
 	matcher: parser.CaseMatcherNode,
 	steps: Array<PatternStep> = [],
+	writings: Writings = "first",
 ): Array<PatternBinding> {
 	let binding = matcher.binding
 
@@ -265,14 +269,14 @@ export function caseBinderBindings(
 	}
 
 	if (binding.nodeType === "Pattern") {
-		return patternBindings(binding, steps)
+		return patternBindings(binding, steps, writings)
 	}
 
 	if (binding.nodeType === "ListPattern") {
-		return listPatternBindings(binding, steps)
+		return listPatternBindings(binding, steps, writings)
 	}
 
-	return valuePatternBindings(binding, steps)
+	return valuePatternBindings(binding, steps, writings)
 }
 
 // Every name a Matcher introduces, in written order: a Pattern's bindings, or
@@ -281,7 +285,11 @@ export function matcherBindings(
 	matcher: parser.MatcherNode,
 ): Array<PatternBinding> {
 	if (matcher.nodeType === "OrMatcher") {
-		return joinAlternatives(matcher.alternatives.map(matcherBindings))
+		return firstOfEachName(
+			matcher.alternatives.map((alternative) =>
+				matcherBindings(alternative),
+			),
+		)
 	}
 
 	if (matcher.nodeType === "Pattern") {
