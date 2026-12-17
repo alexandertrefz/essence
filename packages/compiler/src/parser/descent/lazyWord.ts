@@ -1,6 +1,6 @@
 import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../../diagnostics/index"
+import { type Diagnostics, primary } from "../../diagnostics/index"
 import type { TokenStream } from "./tokenStream"
 import { isIdentifierToken } from "./words"
 
@@ -38,8 +38,9 @@ export function readLazyWord(tokens: TokenStream): lexer.Token | null {
 export function refuseMisplacedLazy(
 	position: common.Position,
 	label: string,
+	diagnostics: Diagnostics,
 ): void {
-	reportError("This Parameter can not be lazy", position, {
+	diagnostics.reportError("This Parameter can not be lazy", position, {
 		code: "misplaced-lazy",
 		labels: [primary(position, label)],
 		notes: [
@@ -56,6 +57,7 @@ export function attachLazyWord(
 	parameter: parser.ParameterNode,
 	word: lexer.Token | null,
 	isLiteral: boolean,
+	diagnostics: Diagnostics,
 ): void {
 	if (word === null) {
 		return
@@ -67,6 +69,7 @@ export function attachLazyWord(
 		refuseMisplacedLazy(
 			word.position,
 			"a Function literal's Parameter can not be lazy",
+			diagnostics,
 		)
 	} else if (
 		internalName?.nodeType === "Pattern" ||
@@ -75,6 +78,7 @@ export function attachLazyWord(
 		refuseMisplacedLazy(
 			word.position,
 			"a Pattern takes the value apart before the body reads it",
+			diagnostics,
 		)
 	} else {
 		parameter.lazyPosition = word.position
@@ -82,13 +86,17 @@ export function attachLazyWord(
 }
 
 // Reads past a `lazy` in a Function Type's Parameter, and refuses it.
-export function refuseFunctionTypeLazy(tokens: TokenStream): void {
+export function refuseFunctionTypeLazy(
+	tokens: TokenStream,
+	diagnostics: Diagnostics,
+): void {
 	let word = readLazyWord(tokens)
 
 	if (word !== null) {
 		refuseMisplacedLazy(
 			word.position,
 			"a Function Type's Parameter can not be lazy",
+			diagnostics,
 		)
 	}
 }

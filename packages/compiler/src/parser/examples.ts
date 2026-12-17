@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, report, reportWarning, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { boundNames } from "../helpers/patterns"
 import { forEachParserChild, type ParserNode } from "../visitor/index"
 import { parseTestBody } from "./descent/parse"
@@ -26,6 +26,7 @@ export function hasDocumentationExamples(program: parser.Program): boolean {
 export function exampleTestsOf(
 	program: parser.Program,
 	source: string | undefined,
+	diagnostics: Diagnostics,
 ): Array<parser.TestNode> {
 	if (source === undefined) {
 		return []
@@ -33,7 +34,7 @@ export function exampleTestsOf(
 
 	let found = findExamples(program)
 
-	reportNestedExamples(program, found)
+	reportNestedExamples(program, found, diagnostics)
 
 	if (found.length === 0) {
 		return []
@@ -55,6 +56,7 @@ export function exampleTestsOf(
 				? `${entry.name} example`
 				: `${entry.name} example ${seen}`,
 			lines,
+			diagnostics,
 		)
 
 		return node === null ? [] : [node]
@@ -82,14 +84,9 @@ function exampleTest(
 	entry: FoundExample,
 	name: string,
 	lines: Array<string>,
+	diagnostics: Diagnostics,
 ): parser.TestNode | null {
-	let { body, diagnostics } = parseTestBody(sourceOf(entry.example, lines))
-
-	// The parse collected its Diagnostics apart, so they are reported into
-	// the collection this compile opened.
-	for (let diagnostic of diagnostics) {
-		report(diagnostic)
-	}
+	let body = parseTestBody(sourceOf(entry.example, lines), diagnostics)
 
 	if (body.length === 0) {
 		return null
@@ -310,6 +307,7 @@ function protocolExamples(
 function reportNestedExamples(
 	program: parser.Program,
 	found: Array<FoundExample>,
+	diagnostics: Diagnostics,
 ): void {
 	let reachable = new Set(found.map((entry) => entry.example))
 
@@ -323,6 +321,7 @@ function reportNestedExamples(
 						example,
 						own ?? "this declaration",
 						outer,
+						diagnostics,
 					)
 				}
 			}
@@ -338,6 +337,7 @@ function reportNestedExample(
 	example: common.DocumentationExample,
 	name: string,
 	outer: parser.TestsNode,
+	diagnostics: Diagnostics,
 ): void {
 	let position = example.tag?.position ?? example.position
 	let inTestOrSuite = outer.nodeType === "Test" || outer.nodeType === "Suite"
@@ -346,23 +346,32 @@ function reportNestedExample(
 			? outer.name.position
 			: null
 
-	reportWarning(`This '@example' of '${name}' never runs`, position, {
-		code: "nested-example",
-		labels: [
-			primary(position, "no test is made from this example"),
-			...(outerName === null
-				? []
-				: [secondary(outerName, `'${name}' is declared inside this`)]),
-		],
-		notes: [
-			"An '@example' runs as a test beside the file's top-level declarations, and a nested declaration is in scope only inside what declares it.",
-		],
-		helps: [
-			inTestOrSuite
-				? `Write it as a test where '${name}' is in scope, or remove the '@example' tag to keep these lines as prose.`
-				: `Show it through an '@example' on the top-level declaration '${name}' is nested in, or remove the '@example' tag to keep these lines as prose.`,
-		],
-	})
+	diagnostics.reportWarning(
+		`This '@example' of '${name}' never runs`,
+		position,
+		{
+			code: "nested-example",
+			labels: [
+				primary(position, "no test is made from this example"),
+				...(outerName === null
+					? []
+					: [
+							secondary(
+								outerName,
+								`'${name}' is declared inside this`,
+							),
+						]),
+			],
+			notes: [
+				"An '@example' runs as a test beside the file's top-level declarations, and a nested declaration is in scope only inside what declares it.",
+			],
+			helps: [
+				inTestOrSuite
+					? `Write it as a test where '${name}' is in scope, or remove the '@example' tag to keep these lines as prose.`
+					: `Show it through an '@example' on the top-level declaration '${name}' is nested in, or remove the '@example' tag to keep these lines as prose.`,
+			],
+		},
+	)
 }
 
 function examplesOn(node: ParserNode): Array<common.DocumentationExample> {

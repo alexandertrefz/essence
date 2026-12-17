@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../../diagnostics/index"
 
 // One `import { … }` or `export { … }` block as read, with the side of the
 // implementation it stood on. A Diagnostic about the side points at the
@@ -17,12 +17,13 @@ export function reportMisplacedSection(
 	section: ModuleSectionRead,
 	implementationPosition: common.Position,
 	placed: common.Position | null,
+	diagnostics: Diagnostics,
 ): void {
 	let isImport = section.node.nodeType === "ImportSection"
 	let keyword: "import" | "export" = isImport ? "import" : "export"
 	let expectedSide = isImport ? "above" : "below"
 
-	reportError(
+	diagnostics.reportError(
 		`The '${keyword} { … }' block belongs ${expectedSide} the implementation`,
 		section.keywordPosition,
 		{

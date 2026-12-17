@@ -3,12 +3,9 @@ import { type common, lexer, type parser } from "@essence-lang/interfaces"
 // The compiler's hand-written recursive descent parser. It builds its ASTs
 // through the node generators in ../nodeGenerators.
 import {
-	collectDiagnostics,
+	Diagnostics,
 	inSourceOrder,
-	markDiagnostics,
 	primary,
-	reportError,
-	rewindDiagnostics,
 	secondary,
 } from "../../diagnostics/index"
 import {
@@ -80,6 +77,7 @@ import {
 	type TokenStreamState,
 } from "./tokenStream"
 import { reportTrailingTokens } from "./trailingTokens"
+import { reportUnclosedBlock } from "./unclosedBlocks"
 import {
 	identifierTokenTypes,
 	isIdentifierToken,
@@ -489,6 +487,8 @@ type ReadingContext = {
 }
 
 class DescentParser {
+	// Where the parse's Diagnostics land. A reading thrown away rewinds it.
+	protected diagnostics: Diagnostics
 	protected tokens: TokenStream
 	protected suppressDiagnostics: boolean
 	protected allowDeclarationsHeader: boolean
@@ -537,8 +537,13 @@ class DescentParser {
 	// `writtenText` in `testsRefusals.ts`.
 	private sourceLines: Array<string>
 
-	constructor(source: string, options: ParserOptions = {}) {
-		this.tokens = new TokenStream(source)
+	constructor(
+		source: string,
+		diagnostics: Diagnostics,
+		options: ParserOptions = {},
+	) {
+		this.diagnostics = diagnostics
+		this.tokens = new TokenStream(source, diagnostics)
 		this.sourceLines = source.split("\n")
 		this.allowDeclarationsHeader = options.allowDeclarationsHeader ?? false
 		this.context.insideTestBody = options.insideTestBody ?? false
@@ -711,6 +716,7 @@ class DescentParser {
 					tests: tests?.position ?? null,
 					implementation: closing,
 				},
+				this.diagnostics,
 			)
 		}
 	}
@@ -786,6 +792,7 @@ class DescentParser {
 					section,
 					implementationPosition,
 					rightSide(section.node.nodeType),
+					this.diagnostics,
 				)
 			}
 
@@ -1029,7 +1036,7 @@ class DescentParser {
 
 			if (!this.allowDeclarationsHeader) {
 				if (!this.suppressDiagnostics) {
-					reportError(
+					this.diagnostics.reportError(
 						"Only the standard library may open a 'declarations' block",
 						keyword.position,
 						{
@@ -1120,7 +1127,7 @@ class DescentParser {
 			return
 		}
 
-		reportError(
+		this.diagnostics.reportError(
 			"The 'tests { … }' block belongs below the 'implementation { … }' block",
 			keywordPosition,
 			{
@@ -1151,7 +1158,7 @@ class DescentParser {
 			return
 		}
 
-		reportError(
+		this.diagnostics.reportError(
 			"The 'tests { … }' block belongs below the 'export { … }' block",
 			sectionPosition,
 			{
@@ -1508,7 +1515,7 @@ class DescentParser {
 		let error = this.furthestOf(caught)
 
 		if (error.position === null) {
-			reportError(error.message, null, {
+			this.diagnostics.reportError(error.message, null, {
 				code: error.code,
 				labels: [],
 				notes: error.notes,
@@ -1519,7 +1526,7 @@ class DescentParser {
 			return
 		}
 
-		reportError(error.message, error.position, {
+		this.diagnostics.reportError(error.message, error.position, {
 			code: error.code,
 			labels: [
 				error.label === null
@@ -1577,7 +1584,7 @@ class DescentParser {
 				continue
 			}
 
-			reportError(
+			this.diagnostics.reportError(
 				`${kind} '${entry.name.content}' is already defined`,
 				entry.name.position,
 				{
@@ -1694,20 +1701,26 @@ class DescentParser {
 		}
 
 		if (!this.suppressDiagnostics) {
-			reportError("A Comment is written with '//'", hash.position, {
-				code: "foreign-syntax",
-				labels: [primary(hash.position, "Essence writes '//' here")],
-				notes: [
-					"A '//' Comment runs to the end of its line, and a '///' block above a Declaration documents it.",
-					"A '#' opens a Case, so '#count' is a value and each word behind it is read as a Statement of its own.",
-				],
-				helps: ["Write '//' in place of '#'."],
-				data: {
-					kind: "essence-spelling",
-					position: hash.position,
-					spelling: "//",
+			this.diagnostics.reportError(
+				"A Comment is written with '//'",
+				hash.position,
+				{
+					code: "foreign-syntax",
+					labels: [
+						primary(hash.position, "Essence writes '//' here"),
+					],
+					notes: [
+						"A '//' Comment runs to the end of its line, and a '///' block above a Declaration documents it.",
+						"A '#' opens a Case, so '#count' is a value and each word behind it is read as a Statement of its own.",
+					],
+					helps: ["Write '//' in place of '#'."],
+					data: {
+						kind: "essence-spelling",
+						position: hash.position,
+						spelling: "//",
+					},
 				},
-			})
+			)
 		}
 
 		while (this.tokens.peek()?.position.start.line === line) {
@@ -1929,7 +1942,7 @@ class DescentParser {
 		// Only the innermost torn-open block reports, since a missing `}`
 		// tears open every enclosing block too.
 		if (!this.suppressDiagnostics) {
-			this.reportUnclosedBlock(openingPosition)
+			reportUnclosedBlock(openingPosition, this.tokens, this.diagnostics)
 
 			this.suppressDiagnostics = true
 		}
@@ -1939,48 +1952,6 @@ class DescentParser {
 		this.claimAbandonedDeclarations(openingPosition, endPosition, section)
 
 		return endPosition
-	}
-
-	// Reports where the brace is missing, which is not where its absence is
-	// noticed. See "Unclosed blocks" in DEVELOPMENT.md.
-	protected reportUnclosedBlock(
-		openingPosition: common.Position | null,
-	): void {
-		let outdented = this.tokens.outdentedClose()
-		let endPosition = this.tokens.endPosition()
-
-		if (outdented === null) {
-			reportError("This block is never closed", endPosition, {
-				code: "unclosed-block",
-				labels: [
-					primary(endPosition, "the input ends here"),
-					...(openingPosition === null
-						? []
-						: [secondary(openingPosition, "opened here")]),
-				],
-				helps: [this.tokens.missingBracesHelp()],
-			})
-
-			return
-		}
-
-		reportError("This block is never closed", outdented.opened.position, {
-			code: "unclosed-block",
-			labels: [
-				primary(
-					outdented.opened.position,
-					"this block is never closed",
-				),
-				secondary(
-					outdented.closed.position,
-					"this '}' is written further out, so it closes the block around it",
-				),
-			],
-			notes: [
-				"Which block a '}' closes is counted rather than read off the indentation, so a file one brace short hands every '}' below the mistake to the block above the one it was written for — and the end of the input is where that is noticed.",
-			],
-			helps: ["Write the '}' where this block's Statements end."],
-		})
 	}
 
 	// #endregion
@@ -2051,7 +2022,7 @@ class DescentParser {
 			this.tokens.peek(1)?.type === TokenType.KeywordFunction
 		) {
 			if (this.mode !== "declarations" && !this.suppressDiagnostics) {
-				reportError(
+				this.diagnostics.reportError(
 					"Only the standard library may write an 'overload function' block",
 					token.position,
 					{
@@ -2444,7 +2415,7 @@ class DescentParser {
 
 		let written = account.span ?? token.position
 
-		reportError(account.message, written, {
+		this.diagnostics.reportError(account.message, written, {
 			code: "foreign-syntax",
 			labels: [primary(written, account.label)],
 			notes: account.notes,
@@ -2824,7 +2795,7 @@ class DescentParser {
 			defaultValue = this.parseExpression()
 
 			if (type === null) {
-				reportError(
+				this.diagnostics.reportError(
 					`Case '#${name.content}' carries no payload to default`,
 					defaultValue.position,
 					{
@@ -3900,7 +3871,7 @@ class DescentParser {
 			return
 		}
 
-		reportError(
+		this.diagnostics.reportError(
 			`'${keyword.value}' may only be written in a test's body`,
 			position,
 			{
@@ -4293,7 +4264,7 @@ class DescentParser {
 			return
 		}
 
-		reportError(refusal.message, refusal.position, {
+		this.diagnostics.reportError(refusal.message, refusal.position, {
 			code: refusal.code,
 			labels: [primary(refusal.position, refusal.label)],
 			notes: refusal.notes,
@@ -4475,7 +4446,11 @@ class DescentParser {
 	protected parseParenthesised(): parser.ExpressionNode {
 		let grouped = wrapsAValue(this.tokens)
 			? this.backtrack(() =>
-					readGroup(this.tokens, () => this.parseExpression()),
+					readGroup(
+						this.tokens,
+						() => this.parseExpression(),
+						this.diagnostics,
+					),
 				)
 			: null
 
@@ -4987,6 +4962,7 @@ class DescentParser {
 	protected get patterns(): PatternReader {
 		this.patternReader ??= new PatternReader({
 			tokens: this.tokens,
+			diagnostics: this.diagnostics,
 			parseIdentifier: () => this.parseIdentifier(),
 			parseMemberName: () => this.parseMemberName(),
 			parseType: () => this.parseType(),
@@ -5456,7 +5432,7 @@ class DescentParser {
 
 		let spelling = steps.map((step) => step.content).join(".")
 
-		reportError("This descend updates nothing", position, {
+		this.diagnostics.reportError("This descend updates nothing", position, {
 			code: "empty-path-group",
 			labels: [primary(position, "no member is written here")],
 			notes: [
@@ -5538,24 +5514,28 @@ class DescentParser {
 			}
 
 			if (clash.key === key) {
-				reportError(`Member '${key}' is already defined`, position, {
-					code: "duplicate-member",
-					labels: [
-						primary(position, "defined a second time here"),
-						secondary(clash.position, "first defined here"),
-					],
-					// The second writing is the one to remove.
-					helps: [
-						`Remove the second '${key}', or give it a name of its own.`,
-					],
-				})
+				this.diagnostics.reportError(
+					`Member '${key}' is already defined`,
+					position,
+					{
+						code: "duplicate-member",
+						labels: [
+							primary(position, "defined a second time here"),
+							secondary(clash.position, "first defined here"),
+						],
+						// The second writing is the one to remove.
+						helps: [
+							`Remove the second '${key}', or give it a name of its own.`,
+						],
+					},
+				)
 
 				continue
 			}
 
 			let shared = clash.key.length < key.length ? clash.key : key
 
-			reportError(
+			this.diagnostics.reportError(
 				`Member '${key}' and '${clash.key}' both write '${shared}'`,
 				position,
 				{
@@ -6348,7 +6328,7 @@ class DescentParser {
 	protected parseGenericDeclaration(
 		inferred: boolean,
 	): parser.GenericDeclarationNode {
-		refuseInferWord(this.tokens)
+		refuseInferWord(this.tokens, this.diagnostics)
 
 		let name = this.parseIdentifier()
 		let start = name.position.start
@@ -6502,6 +6482,7 @@ class DescentParser {
 			parameter,
 			this.lazyWord as lexer.Token | null,
 			allowsInferredTypes,
+			this.diagnostics,
 		)
 
 		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
@@ -6633,7 +6614,7 @@ class DescentParser {
 		// internal name goes.
 		if (this.destructuringFollows()) {
 			return this.parsePatternParameter(
-				parameterLabel(name),
+				parameterLabel(name, this.diagnostics),
 				null,
 				documentation,
 			)
@@ -6662,6 +6643,7 @@ class DescentParser {
 				reportRedundantLabel(
 					labelPosition,
 					internalName?.content ?? "_",
+					this.diagnostics,
 				)
 
 				return generators.parameter(
@@ -6678,7 +6660,7 @@ class DescentParser {
 			let type = this.parseParameterType()
 
 			return generators.parameter(
-				parameterLabel(name),
+				parameterLabel(name, this.diagnostics),
 				internalName,
 				type,
 				{ start: name.position.start, end: type.position.end },
@@ -6703,7 +6685,7 @@ class DescentParser {
 		let type = this.parseParameterType()
 
 		return generators.parameter(
-			parameterLabel(name),
+			parameterLabel(name, this.diagnostics),
 			name,
 			type,
 			{ start: name.position.start, end: type.position.end },
@@ -6765,14 +6747,20 @@ class DescentParser {
 
 			let position = parameter.internalName.position
 
-			reportError(`A ${kind} can not take a Parameter apart`, position, {
-				code: "pattern-without-body",
-				labels: [primary(position, "no body to bind these in")],
-				notes: [
-					`A ${kind} declares what a call looks like and nothing about how it is carried out, so a Pattern here would name parts for nobody to read.`,
-				],
-				helps: ["Write one name, and take it apart where it is used."],
-			})
+			this.diagnostics.reportError(
+				`A ${kind} can not take a Parameter apart`,
+				position,
+				{
+					code: "pattern-without-body",
+					labels: [primary(position, "no body to bind these in")],
+					notes: [
+						`A ${kind} declares what a call looks like and nothing about how it is carried out, so a Pattern here would name parts for nobody to read.`,
+					],
+					helps: [
+						"Write one name, and take it apart where it is used.",
+					],
+				},
+			)
 		}
 	}
 
@@ -6783,7 +6771,11 @@ class DescentParser {
 	): void {
 		for (let parameter of parameters) {
 			if (parameter.defaultValue !== null) {
-				reportMisplacedDefault(parameter.defaultValue.position, place)
+				reportMisplacedDefault(
+					parameter.defaultValue.position,
+					place,
+					this.diagnostics,
+				)
 
 				parameter.defaultValue = null
 			}
@@ -7146,7 +7138,7 @@ class DescentParser {
 	// A Function Type's Parameter can not be lazy, since a value of the Type
 	// is called like any other. A written `lazy` is refused and read past.
 	protected parseFunctionTypeParameterType(): parser.TypeDeclarationNode {
-		refuseFunctionTypeLazy(this.tokens)
+		refuseFunctionTypeLazy(this.tokens, this.diagnostics)
 
 		return this.parseType()
 	}
@@ -7616,7 +7608,7 @@ class DescentParser {
 		let savedSuppressDiagnostics = this.suppressDiagnostics
 		// A thrown-away reading must not mark the body around it completing.
 		let savedCompletesSeen = this.completesSeen
-		let diagnosticMark = markDiagnostics()
+		let diagnosticMark = this.diagnostics.mark()
 		let slipMark = this.layoutSlips.length
 		let depth = this.speculationDepth
 
@@ -7646,7 +7638,7 @@ class DescentParser {
 
 				this.suppressDiagnostics = savedSuppressDiagnostics
 				this.completesSeen = savedCompletesSeen
-				rewindDiagnostics(diagnosticMark)
+				this.diagnostics.rewind(diagnosticMark)
 				this.layoutSlips.length = slipMark
 
 				throw error
@@ -7662,7 +7654,7 @@ class DescentParser {
 		this.tokens.restore(saved)
 		this.suppressDiagnostics = savedSuppressDiagnostics
 		this.completesSeen = savedCompletesSeen
-		rewindDiagnostics(diagnosticMark)
+		this.diagnostics.rewind(diagnosticMark)
 		this.layoutSlips.length = slipMark
 
 		return null
@@ -7710,11 +7702,10 @@ export function parseWithDiagnostics(
 	chunk: string,
 	options?: ParserOptions,
 ): ParseResult {
-	let { result, diagnostics } = collectDiagnostics(() =>
-		new DescentParser(chunk, options).parseProgram(),
-	)
+	let diagnostics = new Diagnostics()
+	let program = new DescentParser(chunk, diagnostics, options).parseProgram()
 
-	return { program: result, diagnostics: inSourceOrder(diagnostics) }
+	return { program, diagnostics: inSourceOrder(diagnostics.reported) }
 }
 
 export function parse(chunk: string, options?: ParserOptions): parser.Program {
@@ -7726,19 +7717,13 @@ export function parse(chunk: string, options?: ParserOptions): parser.Program {
 // source.
 export function parseTestBody(
 	chunk: string,
+	diagnostics: Diagnostics,
 	options: ParserOptions = {},
-): {
-	body: Array<parser.ImplementationNode>
-	diagnostics: Array<common.Diagnostic>
-} {
-	let { result, diagnostics } = collectDiagnostics(() => {
-		let parser = new DescentParser(chunk, {
-			...options,
-			insideTestBody: true,
-		})
-
-		return parser.parseStatements()
+): Array<parser.ImplementationNode> {
+	let parser = new DescentParser(chunk, diagnostics, {
+		...options,
+		insideTestBody: true,
 	})
 
-	return { body: result, diagnostics }
+	return parser.parseStatements()
 }

@@ -1,6 +1,6 @@
 import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../../diagnostics/index"
 import * as generators from "../nodeGenerators"
 import { describeToken, fail, type TokenStream } from "./tokenStream"
 import {
@@ -28,6 +28,7 @@ export const literalMatcherTokenTypes = new Set([
 // same Token stream and share its nesting budget.
 export type PatternHost = {
 	tokens: TokenStream
+	diagnostics: Diagnostics
 	parseIdentifier: () => parser.IdentifierNode
 	parseMemberName: () => parser.IdentifierNode
 	parseType: () => parser.TypeDeclarationNode
@@ -54,6 +55,10 @@ export class PatternReader {
 
 	private get tokens(): TokenStream {
 		return this.host.tokens
+	}
+
+	private get diagnostics(): Diagnostics {
+		return this.host.diagnostics
 	}
 
 	// `allowsWholeValueBinder` is false in a Match Handler, where `@` already
@@ -96,7 +101,7 @@ export class PatternReader {
 
 		return wildcard === undefined
 			? matcher
-			: refuseWildcardAlternative(wildcard)
+			: refuseWildcardAlternative(wildcard, this.diagnostics)
 	}
 
 	// `_` is a wildcard only in Matcher position; elsewhere it marks an
@@ -422,7 +427,7 @@ export class PatternReader {
 		// Reported and dropped rather than thrown, so the arm still parses.
 		let position = { start: keyword.position.start, end: name.position.end }
 
-		reportError(
+		this.diagnostics.reportError(
 			"A Matcher's Pattern can not name the whole value",
 			position,
 			{
@@ -569,7 +574,7 @@ export class PatternReader {
 				return true
 			}
 
-			reportError(
+			this.diagnostics.reportError(
 				"A List Pattern can hold only one rest",
 				item.position,
 				{
@@ -661,15 +666,22 @@ type SingleMatcher = Exclude<parser.MatcherNode, parser.OrMatcherNode>
 // kept alone, so the arm still parses as `case _`.
 function refuseWildcardAlternative(
 	wildcard: SingleMatcher,
+	diagnostics: Diagnostics,
 ): parser.WildcardMatcherNode {
-	reportError("A '_' can not stand among alternatives", wildcard.position, {
-		code: "wildcard-alternative",
-		labels: [primary(wildcard.position, "this already takes every value")],
-		notes: [
-			"An arm matches when any of its alternatives does, and '_' always does, so the others never decide anything.",
-		],
-		helps: ["Write 'case _' on its own, or drop the '_'."],
-	})
+	diagnostics.reportError(
+		"A '_' can not stand among alternatives",
+		wildcard.position,
+		{
+			code: "wildcard-alternative",
+			labels: [
+				primary(wildcard.position, "this already takes every value"),
+			],
+			notes: [
+				"An arm matches when any of its alternatives does, and '_' always does, so the others never decide anything.",
+			],
+			helps: ["Write 'case _' on its own, or drop the '_'."],
+		},
+	)
 
 	return generators.wildcardMatcher(wildcard.position)
 }

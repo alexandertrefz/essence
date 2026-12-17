@@ -1,11 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	containsErrors,
-	primary,
-	reportError,
-} from "../diagnostics/index"
+import { containsErrors, Diagnostics, primary } from "../diagnostics/index"
 import { configurableWarnings } from "../diagnostics/policy"
 import { closestMatch } from "../helpers/suggest"
 
@@ -62,20 +57,30 @@ type ReadTag = {
 	position: common.Position
 }
 
-function reportNotCodes(whole: common.Position): void {
-	reportError("A '//!' line holds only the warnings it allows", whole, {
-		code: "malformed-allow",
-		labels: [primary(whole, "not a list of warning codes")],
-		notes: [
-			"A '//!' line takes warnings off the element below it, and says nothing else. A note for a reader is a '//' Comment.",
-		],
-		helps: ["Write '//' for a Comment, or '//! code: reason'."],
-	})
+function reportNotCodes(
+	whole: common.Position,
+	diagnostics: Diagnostics,
+): void {
+	diagnostics.reportError(
+		"A '//!' line holds only the warnings it allows",
+		whole,
+		{
+			code: "malformed-allow",
+			labels: [primary(whole, "not a list of warning codes")],
+			notes: [
+				"A '//!' line takes warnings off the element below it, and says nothing else. A note for a reader is a '//' Comment.",
+			],
+			helps: ["Write '//' for a Comment, or '//! code: reason'."],
+		},
+	)
 }
 
 // The codes and reason a `//!` line writes, or null after reporting what is
 // wrong with it.
-function readTag(tag: parser.AllowTag): ReadTag | null {
+function readTag(
+	tag: parser.AllowTag,
+	diagnostics: Diagnostics,
+): ReadTag | null {
 	let text = tag.text.trimEnd()
 	let bodyStart = ALLOW_COMMENT.length
 
@@ -88,7 +93,7 @@ function readTag(tag: parser.AllowTag): ReadTag | null {
 	let [, written = "", reason] = linePattern.exec(body)!
 
 	if (written === "") {
-		reportError("This '//!' line names no warning", whole, {
+		diagnostics.reportError("This '//!' line names no warning", whole, {
 			code: "malformed-allow",
 			labels: [primary(whole, "a warning's code belongs here")],
 			notes: [
@@ -118,27 +123,34 @@ function readTag(tag: parser.AllowTag): ReadTag | null {
 
 		// Words with no ':' after them are a note, not a misspelt code.
 		if (reason === undefined) {
-			reportNotCodes(whole)
+			reportNotCodes(whole, diagnostics)
 
 			return null
 		}
 
-		reportError(`'${code}' is not written as a warning's code`, position, {
-			code: "malformed-allow",
-			labels: [
-				primary(position, "a code is lowercase words joined by '-'"),
-			],
-			notes: [
-				"Codes are separated by commas, as in '//! unused-name, unused-result: …'.",
-			],
-			helps: ["Write the code as a warning prints it."],
-		})
+		diagnostics.reportError(
+			`'${code}' is not written as a warning's code`,
+			position,
+			{
+				code: "malformed-allow",
+				labels: [
+					primary(
+						position,
+						"a code is lowercase words joined by '-'",
+					),
+				],
+				notes: [
+					"Codes are separated by commas, as in '//! unused-name, unused-result: …'.",
+				],
+				helps: ["Write the code as a warning prints it."],
+			},
+		)
 
 		return null
 	}
 
 	if (reason === undefined || reason === "") {
-		reportError("This '//!' line gives no reason", whole, {
+		diagnostics.reportError("This '//!' line gives no reason", whole, {
 			code: "malformed-allow",
 			labels: [primary(whole, "the reason belongs after a ':'")],
 			notes: [
@@ -154,17 +166,17 @@ function readTag(tag: parser.AllowTag): ReadTag | null {
 }
 
 // Reports a code no `//!` line can take off. Answers whether it can.
-function checkCode(entry: {
-	code: string
-	position: common.Position
-}): boolean {
+function checkCode(
+	entry: { code: string; position: common.Position },
+	diagnostics: Diagnostics,
+): boolean {
 	if (configurableWarnings.includes(entry.code as common.DiagnosticCode)) {
 		return true
 	}
 
 	let suggestion = closestMatch(entry.code, [...configurableWarnings])
 
-	reportError(
+	diagnostics.reportError(
 		`'${entry.code}' is not a warning a source can draw`,
 		entry.position,
 		{
@@ -189,8 +201,9 @@ function checkCode(entry: {
 function reportCoversNothing(
 	tag: parser.AllowTag,
 	position: common.Position,
+	diagnostics: Diagnostics,
 ): void {
-	reportError("This '//!' line covers nothing", position, {
+	diagnostics.reportError("This '//!' line covers nothing", position, {
 		code: "misplaced-allow",
 		labels: [
 			primary(
@@ -339,23 +352,26 @@ export function coveredTags(
 }
 
 // The lines read, each mistake in one reported.
-function allowancesOf(tags: Array<parser.AllowTag>): Array<Allowance> {
+function allowancesOf(
+	tags: Array<parser.AllowTag>,
+	diagnostics: Diagnostics,
+): Array<Allowance> {
 	let allowances: Array<Allowance> = []
 
 	for (let tag of tags) {
-		let read = readTag(tag)
+		let read = readTag(tag, diagnostics)
 
 		if (read === null) {
 			continue
 		}
 
 		if (tag.covers === null) {
-			reportCoversNothing(tag, read.position)
+			reportCoversNothing(tag, read.position, diagnostics)
 
 			continue
 		}
 
-		let codes = read.codes.filter(checkCode)
+		let codes = read.codes.filter((entry) => checkCode(entry, diagnostics))
 
 		if (codes.length > 0) {
 			allowances.push({
@@ -388,10 +404,9 @@ export function withAllowances(
 
 	// Read here rather than by the parser, so a line written wrong never stops
 	// the formatter.
-	let { result: allowances, diagnostics: problems } = collectDiagnostics(() =>
-		allowancesOf(tags),
-	)
-	let diagnostics = [...reported, ...problems]
+	let problems = new Diagnostics()
+	let allowances = allowancesOf(tags, problems)
+	let diagnostics = [...reported, ...problems.reported]
 
 	let used = new Set<string>()
 	let key = (index: number, code: string) => `${index} ${code}`

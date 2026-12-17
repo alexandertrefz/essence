@@ -6,6 +6,7 @@ import {
 	collectDiagnosticsInto,
 	containsErrors,
 	Diagnostics,
+	openDiagnostics,
 	primary,
 	report,
 	reportError,
@@ -359,7 +360,7 @@ function testsSectionOf(
 
 	// The `@example` blocks join the written tests in one enrichment, so a
 	// file's tests come out as one manifest.
-	let examples = exampleTestsOf(program, source)
+	let examples = exampleTestsOf(program, source, openDiagnostics())
 
 	if (
 		program.tests === null &&

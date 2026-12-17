@@ -1,12 +1,7 @@
 import type { common, lexer, parser } from "@essence-lang/interfaces"
 import { lexer as lexerValues } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	reportError,
-	secondary,
-} from "../diagnostics/index"
+import { buildDiagnostic, primary, secondary } from "../diagnostics/index"
 
 const TokenType = lexerValues.TokenType
 
@@ -110,48 +105,52 @@ function layoutDiagnostics(
 		}
 
 		if (!lines.some((line) => misread.has(line))) {
-			let { diagnostics } = collectDiagnostics(() => reportSlip(slip))
-
-			reported.push(
-				...diagnostics.map((diagnostic) => ({ slip, diagnostic })),
-			)
+			reported.push({ slip, diagnostic: slipDiagnostic(slip) })
 		}
 	}
 
 	return reported
 }
 
-function reportSlip(slip: parser.LayoutSlip): void {
+function slipDiagnostic(slip: parser.LayoutSlip): common.Diagnostic {
 	if (slip.kind === "same-line") {
-		reportError("Two Statements stand on one line", slip.start, {
-			code: "statements-on-one-line",
-			labels: [
-				primary(
-					slip.start,
-					"this starts on the line of the Statement before it",
-				),
-				secondary(slip.ended, "that Statement ends here"),
-			],
-			notes: [
-				"A Statement ends where its line ends, so a second one on that line is most often a continuation that was not read as one.",
-			],
-			helps: ["Move it onto a line of its own."],
-		})
-
-		return
+		return buildDiagnostic(
+			"error",
+			"Two Statements stand on one line",
+			slip.start,
+			{
+				code: "statements-on-one-line",
+				labels: [
+					primary(
+						slip.start,
+						"this starts on the line of the Statement before it",
+					),
+					secondary(slip.ended, "that Statement ends here"),
+				],
+				notes: [
+					"A Statement ends where its line ends, so a second one on that line is most often a continuation that was not read as one.",
+				],
+				helps: ["Move it onto a line of its own."],
+			},
+		)
 	}
 
-	reportError("This '[' starts a new line, so it opens a List", slip.start, {
-		code: "index-on-new-line",
-		labels: [
-			primary(slip.start, "a List, not an index"),
-			secondary(slip.ended, "the line above ends here"),
-		],
-		notes: [
-			"Only a '[' written flush against a value reads as an index, and Essence refuses that too: an item is read with a Method.",
-		],
-		helps: [
-			"To read an item of the value above, write '::item(at …)' after it on its own line.",
-		],
-	})
+	return buildDiagnostic(
+		"error",
+		"This '[' starts a new line, so it opens a List",
+		slip.start,
+		{
+			code: "index-on-new-line",
+			labels: [
+				primary(slip.start, "a List, not an index"),
+				secondary(slip.ended, "the line above ends here"),
+			],
+			notes: [
+				"Only a '[' written flush against a value reads as an index, and Essence refuses that too: an item is read with a Method.",
+			],
+			helps: [
+				"To read an item of the value above, write '::item(at …)' after it on its own line.",
+			],
+		},
+	)
 }

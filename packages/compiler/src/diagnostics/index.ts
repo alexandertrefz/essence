@@ -1,7 +1,20 @@
 import type { common } from "@essence-lang/interfaces"
 
+import {
+	buildDiagnostic,
+	internalErrorAt,
+	type LocatedDetails,
+	type PlacelessDetails,
+} from "./build"
 import { Diagnostics } from "./collector"
 
+export {
+	buildDiagnostic,
+	internalError,
+	placelessDiagnostic,
+	primary,
+	secondary,
+} from "./build"
 export { Diagnostics } from "./collector"
 
 // Whether a function that may refuse what it reads reports the refusal. A
@@ -9,67 +22,25 @@ export { Diagnostics } from "./collector"
 // refusal is reported once.
 export type Reporting = "report" | "silent"
 
-// The open collector, kept in module state so that no stage threads one
-// through its functions. Stages run synchronously, so collections only ever
-// nest. A report made outside any collection lands here, and no caller reads
-// it.
+// The open collector, kept in module state for the stages that do not yet
+// take one from their caller. Stages run synchronously, so collections only
+// ever nest. A report made outside any collection lands here, and no caller
+// reads it.
 let activeDiagnostics = new Diagnostics()
 
-export function primary(
-	position: common.Position,
-	message: string,
-): common.DiagnosticLabel {
-	return { position, message, kind: "primary" }
-}
-
-export function secondary(
-	position: common.Position,
-	message: string,
-): common.DiagnosticLabel {
-	return { position, message, kind: "secondary" }
+// The open collector, for a caller that reports into it to hand to a
+// function that takes its collector from its caller.
+export function openDiagnostics(): Diagnostics {
+	return activeDiagnostics
 }
 
 export function report(diagnostic: common.Diagnostic): void {
 	activeDiagnostics.report(diagnostic)
 }
 
-// `notes` and `helps` default to empty, since a site with nothing to add
-// would only write `[]` there.
-type DiagnosticDetails = {
-	code: common.DiagnosticCode
-	notes?: Array<string>
-	helps?: Array<string>
-	tags?: Array<common.DiagnosticTag>
-	data?: common.DiagnosticData
-	stack?: string
-}
-
-// The overloads require a Diagnostic with a Position to name at least one
-// Label, and a placeless one to name none. A site holding a
-// `Position | null` matches neither, and branches.
-type LocatedDetails = DiagnosticDetails & {
-	labels: [common.DiagnosticLabel, ...Array<common.DiagnosticLabel>]
-}
-
-type PlacelessDetails = DiagnosticDetails & { labels: [] }
-
-function buildDiagnostic(
-	severity: common.DiagnosticSeverity,
-	message: string,
-	position: common.Position | null,
-	details: LocatedDetails | PlacelessDetails,
-): common.Diagnostic {
-	let base = { severity, message, notes: [], helps: [], ...details }
-
-	return position === null
-		? { ...base, position, labels: [] }
-		: {
-				...base,
-				position,
-				labels: details.labels as LocatedDetails["labels"],
-			}
-}
-
+// `reportError`, `reportWarning`, `reportInformation` and `reportInternalError`
+// report into the open collector, as the methods of those names on
+// `Diagnostics` report into theirs.
 export function reportError(
 	message: string,
 	position: common.Position,
@@ -106,9 +77,6 @@ export function reportWarning(
 	report(buildDiagnostic("warning", message, position, details))
 }
 
-// A remark about what the compiler did, which a reader may ignore and still
-// have a correct Program. It has a Warning's shape, so it can be looked up
-// and placed.
 export function reportInformation(
 	message: string,
 	position: common.Position,
@@ -127,62 +95,16 @@ export function reportInformation(
 	report(buildDiagnostic("information", message, position, details))
 }
 
-// A Diagnostic about the run rather than a Program, such as a file that could
-// not be read. It has no source to point into.
-export function placelessDiagnostic(
-	severity: common.DiagnosticSeverity,
-	message: string,
-	code: common.DiagnosticCode,
-): common.Diagnostic {
-	return {
-		severity,
-		message,
-		position: null,
-		labels: [],
-		notes: [],
-		helps: [],
-		code,
-	}
-}
-
-// A throw inside a stage is a Compiler bug. It becomes an `internal-error`, so
-// the rest of the Program is still checked, and it keeps the stack.
-export function internalError(error: unknown): common.Diagnostic {
-	return {
-		...placelessDiagnostic(
-			"error",
-			internalErrorMessage(error),
-			"internal-error",
-		),
-		...stackOf(error),
-	}
-}
-
 export function reportInternalError(
 	error: unknown,
 	position: common.Position,
 ): void {
-	reportError(internalErrorMessage(error), position, {
-		code: "internal-error",
-		labels: [primary(position, "the Compiler threw here")],
-		notes: ["This is a bug in the Compiler, not in the Program."],
-		...stackOf(error),
-	})
+	report(internalErrorAt(error, position))
 }
 
-function internalErrorMessage(error: unknown): string {
-	return `Internal Compiler Error: ${
-		error instanceof Error ? error.message : String(error)
-	}`
-}
-
-function stackOf(error: unknown): { stack?: string } {
-	return error instanceof Error && error.stack !== undefined
-		? { stack: error.stack }
-		: {}
-}
-
-export function containsErrors(diagnostics: Array<common.Diagnostic>): boolean {
+export function containsErrors(
+	diagnostics: ReadonlyArray<common.Diagnostic>,
+): boolean {
 	return diagnostics.some((diagnostic) => diagnostic.severity === "error")
 }
 
@@ -191,7 +113,7 @@ export function containsErrors(diagnostics: Array<common.Diagnostic>): boolean {
 // which explains the later, stays first. A placeless Diagnostic has no line
 // and goes first.
 export function inSourceOrder(
-	diagnostics: Array<common.Diagnostic>,
+	diagnostics: ReadonlyArray<common.Diagnostic>,
 ): Array<common.Diagnostic> {
 	return diagnostics
 		.map((diagnostic, index) => ({ diagnostic, index }))

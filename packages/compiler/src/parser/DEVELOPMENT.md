@@ -181,7 +181,8 @@ make the file compile with the wrong meaning.
 Indentation shows what the author meant, and the counting ignores it. `outdentedClose` finds the first `}` that
 stands further out than the line that opened the block it closed. That `}` was meant for a block further out, so the
 block it took the brace from never got its own. The first such pair is the answer, because a file short of two
-braces is short of the innermost one first. `reportUnclosedBlock` asks it only where a block really is unclosed.
+braces is short of the innermost one first. `reportUnclosedBlock` in `unclosedBlocks.ts` asks it only where a block
+really is unclosed.
 
 Where `outdentedClose` answers, `unclosed-block` stands on that block's `{`, with the outdented `}` as the second
 Label. Where it does not, the report stands at the end of the input about the innermost open block. Only that block
@@ -276,6 +277,11 @@ The rule still costs one name and one reading, and nothing reports either:
   the undeclared `matches` rather than silence.
 
 ## Error recovery
+
+The parser reports into the `Diagnostics` its caller hands `DescentParser`, and shares that collector with the
+`TokenStream`, which reports what lexing finds wrong. A helper module that reports, such as `trailingTokens.ts`,
+takes the collector as its last parameter. `parseWithDiagnostics` hands in a fresh collector and returns what it
+collected in line order. `parseTestBody` reports into its caller's.
 
 The parser always returns a Program. `parseStatementList` reads a block's elements one at a time. When an element
 throws a `ParseError`, `recoverFromError` reports one Diagnostic for it, resynchronises, and drops the element from

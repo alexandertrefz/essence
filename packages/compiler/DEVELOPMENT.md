@@ -154,19 +154,21 @@ notes](src/visitor/DEVELOPMENT.md).
 A Diagnostic about the run rather than a source, such as an unreadable entry file, has `position: null` and
 no labels. `placelessDiagnostic` builds one.
 
-Stages raise Diagnostics with `reportError`, `reportWarning` and `reportInformation` from
-`diagnostics/index.ts`, building labels with `primary` and `secondary`. Their overloads make a label
-required on a positioned Diagnostic.
+Diagnostics land in a collector, a `Diagnostics` from `diagnostics/collector.ts`. A stage reports into the one its
+caller hands it, with the methods `reportError`, `reportWarning`, `reportInformation` and `reportInternalError`,
+building labels with `primary` and `secondary`. Their overloads make a label required on a positioned Diagnostic.
+`buildDiagnostic` builds one without reporting it, for a caller that places it itself.
 
-Diagnostics land in a collector, a `Diagnostics` from `diagnostics/collector.ts`. It drops a Diagnostic equal
-to one it already holds in severity, code, message and position. Work that may be thrown away reports into
-a collector of its own, a trial, and the caller keeps what the trial collected with `keep` or drops it.
-`mark` and `rewind` drop what a rejected reading reported, more cheaply than a trial per reading.
+A collector drops a Diagnostic equal to one it already holds in severity, code, message and position. Work that
+may be thrown away reports into a collector of its own, a trial, and the caller keeps what the trial collected with
+`keep` or drops it. `mark` and `rewind` drop what a rejected reading reported, more cheaply than a trial per
+reading.
 
-Each stage entry wraps its work in `collectDiagnostics`, which opens a trial and returns what it collected.
-`collectDiagnosticsInto` opens a collector the caller holds, as the enricher does for each Program. The
-parser uses `markDiagnostics` and `rewindDiagnostics` on the open collector. A throw inside the enricher or
-the validator becomes an `internal-error` Diagnostic.
+The parser takes its collector from its caller. The other stages do not yet: they report into the open collector
+with the free functions of the same names in `diagnostics/index.ts`. `collectDiagnostics` opens a trial around its
+work and returns what it collected, and `collectDiagnosticsInto` opens a collector the caller holds, as the
+enricher does for each Program. Such a stage hands `openDiagnostics()` to a function that takes a collector. A
+throw inside the enricher or the validator becomes an `internal-error` Diagnostic.
 
 `analysis.ts` runs every stage whatever the earlier ones reported, then orders the list with `inSourceOrder`.
 Placeless Diagnostics come first, then by position; the sort is stable, so an earlier stage stays first on a

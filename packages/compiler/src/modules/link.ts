@@ -3,6 +3,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 import { type CompileMode, modeOf } from "../compileMode"
 import {
 	collectDiagnostics,
+	Diagnostics,
 	primary,
 	reportError,
 	reportWarning,
@@ -2224,9 +2225,12 @@ function usedNames(
 	}
 
 	if (byName) {
-		let examples = collectDiagnostics(() =>
-			exampleTestsOf(module.program, module.sourceText),
-		).result
+		// What reading them reports is the test compile's to say.
+		let examples = exampleTestsOf(
+			module.program,
+			module.sourceText,
+			new Diagnostics(),
+		)
 
 		for (let example of examples) {
 			visitParsed(example)

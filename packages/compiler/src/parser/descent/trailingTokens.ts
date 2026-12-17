@@ -1,6 +1,6 @@
 import { type common, lexer } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../../diagnostics/index"
 import { describeToken } from "./tokenStream"
 
 const TokenType = lexer.TokenType
@@ -22,6 +22,7 @@ type Blocks = {
 export function reportTrailingTokens(
 	rest: Array<lexer.Token>,
 	blocks: Blocks,
+	diagnostics: Diagnostics,
 ): void {
 	let [token] = rest
 
@@ -39,7 +40,7 @@ export function reportTrailingTokens(
 	// A stray `}` or `;`, or a lone Token, is what goes. An empty
 	// `essence-spelling` asks the Quick Fix to delete the span.
 	if (rest.length === 1 || isStray(token)) {
-		reportError(message, token.position, {
+		diagnostics.reportError(message, token.position, {
 			code: "unexpected-token",
 			labels,
 			notes: [PROGRAM_NOTE],
@@ -59,29 +60,33 @@ export function reportTrailingTokens(
 	let surplus = last.brace === null ? null : surplusBrace(rest)
 
 	if (last.brace !== null && surplus !== null) {
-		reportError(`This '}' ends ${last.name} early`, last.brace, {
-			code: "unexpected-token",
-			labels: [
-				primary(last.brace, `${last.name} ends here`),
-				secondary(
-					token.position,
-					"so this stands after the end of the Program",
-				),
-				secondary(
-					surplus.position,
-					"and this '}' was written to close the block",
-				),
-			],
-			notes: [
-				"What follows the block closes one more '}' than it opens, so it was written inside the block.",
-			],
-			helps: ["Remove the '}'."],
-			data: {
-				kind: "essence-spelling",
-				position: last.brace,
-				spelling: "",
+		diagnostics.reportError(
+			`This '}' ends ${last.name} early`,
+			last.brace,
+			{
+				code: "unexpected-token",
+				labels: [
+					primary(last.brace, `${last.name} ends here`),
+					secondary(
+						token.position,
+						"so this stands after the end of the Program",
+					),
+					secondary(
+						surplus.position,
+						"and this '}' was written to close the block",
+					),
+				],
+				notes: [
+					"What follows the block closes one more '}' than it opens, so it was written inside the block.",
+				],
+				helps: ["Remove the '}'."],
+				data: {
+					kind: "essence-spelling",
+					position: last.brace,
+					spelling: "",
+				},
 			},
-		})
+		)
 
 		return
 	}
@@ -90,7 +95,7 @@ export function reportTrailingTokens(
 	// holds Statements too.
 	let home = blocks.implementation === null ? "tests" : "implementation"
 
-	reportError(message, token.position, {
+	diagnostics.reportError(message, token.position, {
 		code: "unexpected-token",
 		labels,
 		notes: [PROGRAM_NOTE],

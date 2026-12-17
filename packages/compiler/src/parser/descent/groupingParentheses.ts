@@ -1,6 +1,6 @@
 import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../../diagnostics/index"
+import { type Diagnostics, primary } from "../../diagnostics/index"
 import type { TokenStream } from "./tokenStream"
 
 const TokenType = lexer.TokenType
@@ -45,6 +45,7 @@ export function wrapsAValue(tokens: TokenStream): boolean {
 export function readGroup(
 	tokens: TokenStream,
 	parseExpression: () => parser.ExpressionNode,
+	diagnostics: Diagnostics,
 ): parser.ExpressionNode {
 	let open = tokens.next()
 	let value = parseExpression()
@@ -54,7 +55,7 @@ export function readGroup(
 		end: close.position.end,
 	}
 
-	reportError("Essence has no grouping parentheses", position, {
+	diagnostics.reportError("Essence has no grouping parentheses", position, {
 		code: "foreign-syntax",
 		labels: [primary(position, "these parentheses group one value")],
 		notes: [

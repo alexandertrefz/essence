@@ -2,6 +2,13 @@ import { isDeepStrictEqual } from "node:util"
 
 import type { common } from "@essence-lang/interfaces"
 
+import {
+	buildDiagnostic,
+	internalErrorAt,
+	type LocatedDetails,
+	type PlacelessDetails,
+} from "./build"
+
 // Where Diagnostics land. Work that may be thrown away reports into a trial, a
 // collector of its own. The caller keeps what the trial collected, or drops
 // it. See "Diagnostics" in packages/compiler/DEVELOPMENT.md.
@@ -14,6 +21,67 @@ export class Diagnostics {
 		if (!this.#reported.some((reported) => isSame(reported, diagnostic))) {
 			this.#reported.push(diagnostic)
 		}
+	}
+
+	reportError(
+		message: string,
+		position: common.Position,
+		details: LocatedDetails,
+	): void
+	reportError(
+		message: string,
+		position: null,
+		details: PlacelessDetails,
+	): void
+	reportError(
+		message: string,
+		position: common.Position | null,
+		details: LocatedDetails | PlacelessDetails,
+	): void {
+		this.report(buildDiagnostic("error", message, position, details))
+	}
+
+	reportWarning(
+		message: string,
+		position: common.Position,
+		details: LocatedDetails,
+	): void
+	reportWarning(
+		message: string,
+		position: null,
+		details: PlacelessDetails,
+	): void
+	reportWarning(
+		message: string,
+		position: common.Position | null,
+		details: LocatedDetails | PlacelessDetails,
+	): void {
+		this.report(buildDiagnostic("warning", message, position, details))
+	}
+
+	// A remark about what the compiler did, which a reader may ignore and
+	// still have a correct Program. It has a Warning's shape, so it can be
+	// looked up and placed.
+	reportInformation(
+		message: string,
+		position: common.Position,
+		details: LocatedDetails,
+	): void
+	reportInformation(
+		message: string,
+		position: null,
+		details: PlacelessDetails,
+	): void
+	reportInformation(
+		message: string,
+		position: common.Position | null,
+		details: LocatedDetails | PlacelessDetails,
+	): void {
+		this.report(buildDiagnostic("information", message, position, details))
+	}
+
+	reportInternalError(error: unknown, position: common.Position): void {
+		this.report(internalErrorAt(error, position))
 	}
 
 	// Reports here what a trial collected.

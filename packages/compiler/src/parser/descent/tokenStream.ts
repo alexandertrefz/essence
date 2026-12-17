@@ -1,11 +1,6 @@
 import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
-import {
-	primary,
-	reportError,
-	reportWarning,
-	secondary,
-} from "../../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../../diagnostics/index"
 import {
 	type ParameterListOwner,
 	receiverWords,
@@ -214,10 +209,13 @@ export function describeToken(token: Token): string {
 // Reported here rather than by `parseDocumentation`, which stays a pure
 // function of its lines. Here `backtrack` rewinds the report along with a
 // Declaration that turned out to be something else.
-function reportMissingSeparator(problem: DocumentationProblem): void {
+function reportMissingSeparator(
+	problem: DocumentationProblem,
+	diagnostics: Diagnostics,
+): void {
 	let head = problem.name === null ? "@returns" : `@param ${problem.name}`
 
-	reportWarning(
+	diagnostics.reportWarning(
 		`This '@${problem.tag}' tag is not separated from its text`,
 		problem.position,
 		{
@@ -244,8 +242,12 @@ function characterAt(cursor: common.Cursor): common.Position {
 // The hole's `{` and its first quote are the two places an edit fixes, so
 // the report labels both. See "A quote inside a hole" in
 // packages/compiler/src/lexer/DEVELOPMENT.md.
-function reportQuoteInHole(position: common.Position, hole: StringHole): void {
-	reportError("This String Literal is never closed", position, {
+function reportQuoteInHole(
+	position: common.Position,
+	hole: StringHole,
+	diagnostics: Diagnostics,
+): void {
+	diagnostics.reportError("This String Literal is never closed", position, {
 		code: "unclosed-string",
 		labels: [
 			primary(position, "the input ends here"),
@@ -320,9 +322,13 @@ export class TokenStream {
 	protected source: string
 	// Split on the first recovery that compares indentation.
 	protected sourceLines: Array<string> | null = null
+	// The parse's collector, shared with the parser, for what lexing and the
+	// Token readers find wrong.
+	private diagnostics: Diagnostics
 
-	constructor(source: string) {
+	constructor(source: string, diagnostics: Diagnostics) {
 		this.source = source
+		this.diagnostics = diagnostics
 
 		let sourceLexer = new Lexer()
 
@@ -430,7 +436,7 @@ export class TokenStream {
 			// truncates the stream as an unclosed String does.
 			if (error.code === "unclosed-comment") {
 				this.hadLexerError = true
-				reportError(error.message, error.position, {
+				this.diagnostics.reportError(error.message, error.position, {
 					code: "unclosed-comment",
 					labels: [
 						primary(
@@ -448,7 +454,7 @@ export class TokenStream {
 			}
 
 			if (error.code === "comment-in-hole") {
-				reportError(error.message, error.position, {
+				this.diagnostics.reportError(error.message, error.position, {
 					code: "comment-in-hole",
 					labels: [
 						primary(
@@ -468,7 +474,7 @@ export class TokenStream {
 			}
 
 			if (error.code === "invalid-escape") {
-				reportError(error.message, error.position, {
+				this.diagnostics.reportError(error.message, error.position, {
 					code: "invalid-escape",
 					labels: [
 						primary(error.position, "this escape is not known"),
@@ -487,7 +493,7 @@ export class TokenStream {
 			// The `\u{…}` escapes arrive with their Label, Notes and Helps
 			// written where the escape was read. See `LexingError.report`.
 			if (error.report !== undefined) {
-				reportError(error.message, error.position, {
+				this.diagnostics.reportError(error.message, error.position, {
 					code: error.code,
 					labels: [primary(error.position, error.report.label)],
 					notes: error.report.notes,
@@ -497,7 +503,7 @@ export class TokenStream {
 				continue
 			}
 
-			reportError(error.message, error.position, {
+			this.diagnostics.reportError(error.message, error.position, {
 				code: "invalid-number",
 				labels: [primary(error.position, "this is not a Number")],
 				notes: [
@@ -535,15 +541,21 @@ export class TokenStream {
 		)
 		let spelling = sigil === "§§" ? "///" : sigil === "§?" ? "//?" : "//"
 
-		reportError("A Comment is written with '//'", position, {
-			code: "foreign-syntax",
-			labels: [primary(position, `Essence writes '${spelling}' here`)],
-			notes: [
-				"A '//' Comment runs to the end of its line, a '///' block above a Declaration documents it, and '/* … */' wraps any span.",
-			],
-			helps: [`Write '${spelling}' in place of '${sigil}'.`],
-			data: { kind: "essence-spelling", position, spelling },
-		})
+		this.diagnostics.reportError(
+			"A Comment is written with '//'",
+			position,
+			{
+				code: "foreign-syntax",
+				labels: [
+					primary(position, `Essence writes '${spelling}' here`),
+				],
+				notes: [
+					"A '//' Comment runs to the end of its line, a '///' block above a Declaration documents it, and '/* … */' wraps any span.",
+				],
+				helps: [`Write '${spelling}' in place of '${sigil}'.`],
+				data: { kind: "essence-spelling", position, spelling },
+			},
+		)
 	}
 
 	// The one fatal Lexer error, which stops the Token stream. See "Which
@@ -573,7 +585,7 @@ export class TokenStream {
 		// `"a } b { c"`: a quote in the hole opened a String of its own, so a
 		// quote added to any line inside the hole opens one more.
 		if (error.hole !== null) {
-			reportQuoteInHole(position, error.hole)
+			reportQuoteInHole(position, error.hole, this.diagnostics)
 
 			return
 		}
@@ -582,38 +594,46 @@ export class TokenStream {
 			// `"{\"a\": 1}"`: the `{` opened a hole, so a missing quote is
 			// not the problem. See `holeHoldsAnEscape`.
 			if (holeHoldsAnEscape(lineFrom(source, error.openedAt))) {
-				reportError("This String Literal is never closed", position, {
-					code: "unclosed-string",
-					labels: [
-						primary(position, "the input ends here"),
-						secondary(
-							characterAt(error.openedAt),
-							"opened here, and a '{' inside it opens a hole",
-						),
-					],
-					notes: [
-						"A '{' inside a String opens a hole, which holds an Expression — so the text between the braces is read as one, and a quote written inside it opens a String of its own.",
-					],
-					helps: [
-						"Write '\\{' and '\\}' for the braces that stand for themselves.",
-					],
-				})
+				this.diagnostics.reportError(
+					"This String Literal is never closed",
+					position,
+					{
+						code: "unclosed-string",
+						labels: [
+							primary(position, "the input ends here"),
+							secondary(
+								characterAt(error.openedAt),
+								"opened here, and a '{' inside it opens a hole",
+							),
+						],
+						notes: [
+							"A '{' inside a String opens a hole, which holds an Expression — so the text between the braces is read as one, and a quote written inside it opens a String of its own.",
+						],
+						helps: [
+							"Write '\\{' and '\\}' for the braces that stand for themselves.",
+						],
+					},
+				)
 
 				return
 			}
 
 			// The quote belongs where the Quick Fix writes it, not at the end
 			// of the input, where it would close a String holding every line.
-			reportError("This String Literal is never closed", position, {
-				code: "unclosed-string",
-				labels: [
-					primary(position, "the input ends here"),
-					secondary(characterAt(error.openedAt), "opened here"),
-				],
-				helps: [
-					`Add the missing '"' at the end of line ${error.openedAt.line}.`,
-				],
-			})
+			this.diagnostics.reportError(
+				"This String Literal is never closed",
+				position,
+				{
+					code: "unclosed-string",
+					labels: [
+						primary(position, "the input ends here"),
+						secondary(characterAt(error.openedAt), "opened here"),
+					],
+					helps: [
+						`Add the missing '"' at the end of line ${error.openedAt.line}.`,
+					],
+				},
+			)
 
 			return
 		}
@@ -621,7 +641,7 @@ export class TokenStream {
 		// The report names the String that spans lines and stands on its
 		// opening quote, the first Label on a `"`, which `closeStringAction`
 		// reads.
-		reportError(
+		this.diagnostics.reportError(
 			"This String Literal is never closed",
 			characterAt(swallower.openedAt),
 			{
@@ -762,7 +782,7 @@ export class TokenStream {
 		})
 
 		for (let problem of problems) {
-			reportMissingSeparator(problem)
+			reportMissingSeparator(problem, this.diagnostics)
 		}
 
 		return documentation
@@ -850,7 +870,7 @@ export class TokenStream {
 			this.parameterListOwner(this.tokens.indexOf(leftParen)),
 		)
 
-		reportError(account.message, word.position, {
+		this.diagnostics.reportError(account.message, word.position, {
 			code: account.code,
 			labels: [primary(word.position, account.label)],
 			notes: account.notes,

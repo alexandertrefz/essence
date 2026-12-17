@@ -1,6 +1,6 @@
 import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../../diagnostics/index"
+import { type Diagnostics, primary } from "../../diagnostics/index"
 import { describeToken, ParseError, type TokenStream } from "./tokenStream"
 
 const TokenType = lexer.TokenType
@@ -11,15 +11,20 @@ const TokenType = lexer.TokenType
 export function reportRedundantLabel(
 	position: common.Position,
 	binder: string,
+	diagnostics: Diagnostics,
 ): void {
-	reportError("A Parameter without a Type can not carry a label", position, {
-		code: "redundant-parameter-label",
-		labels: [primary(position, "two names, no Type")],
-		notes: [
-			"Such a Parameter takes its Type from the expected Function Type, and a Function Type has no labels.",
-		],
-		helps: [`Write only '${binder}'.`],
-	})
+	diagnostics.reportError(
+		"A Parameter without a Type can not carry a label",
+		position,
+		{
+			code: "redundant-parameter-label",
+			labels: [primary(position, "two names, no Type")],
+			notes: [
+				"Such a Parameter takes its Type from the expected Function Type, and a Function Type has no labels.",
+			],
+			helps: [`Write only '${binder}'.`],
+		},
+	)
 }
 
 // `start` and `complete` can not be a Parameter's label, since no call
@@ -27,12 +32,13 @@ export function reportRedundantLabel(
 // dropped and the Parameter keeps its name.
 export function parameterLabel(
 	name: parser.IdentifierNode,
+	diagnostics: Diagnostics,
 ): parser.IdentifierNode | null {
 	if (name.content !== "start" && name.content !== "complete") {
 		return name
 	}
 
-	reportError(
+	diagnostics.reportError(
 		`A Parameter's label can not be spelled '${name.content}'`,
 		name.position,
 		{
