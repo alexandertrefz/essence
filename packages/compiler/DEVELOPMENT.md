@@ -195,8 +195,6 @@ Diagnostics and helpers:
 - `activeDiagnostics` in `diagnostics/index.ts`: the open collection. `collectDiagnostics` swaps it and
   restores it in `finally`. A report made outside any collection lands in the base list, which no caller
   collects.
-- `protocolSpeller` in `helpers/describe.ts`: how a printed Type names a Protocol. `withProtocolSpellings` sets it
-  for one language server request.
 - `fingerprint` and `toolchain` in `cache/index.ts`: computed once per process.
 - `graphemeSegmenter` in `helpers/predicateEval.ts`: created on first use.
 

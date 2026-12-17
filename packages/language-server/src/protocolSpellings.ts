@@ -1,5 +1,8 @@
 import { builtinProtocols } from "@essence-lang/compiler/enricher/builtins"
-import { displayProtocolName } from "@essence-lang/compiler/helpers"
+import {
+	displayProtocolName,
+	type ProtocolSpelling,
+} from "@essence-lang/compiler/helpers"
 import type { common } from "@essence-lang/interfaces"
 
 import type { DocumentAnalysis } from "./analyse"
@@ -11,7 +14,7 @@ import { typedProgramNodes } from "./sections"
 export function protocolSpellings(
 	program: common.typed.Program | null,
 	imported: Record<string, common.ProtocolType>,
-): (identity: string) => string {
+): ProtocolSpelling {
 	let bound: Array<[string, common.ProtocolType]> = [
 		...Object.entries(builtinProtocols()),
 		...Object.entries(imported),
@@ -36,7 +39,7 @@ export function protocolSpellings(
 
 export function documentProtocolSpellings(
 	document: DocumentAnalysis | null,
-): (identity: string) => string {
+): ProtocolSpelling {
 	return protocolSpellings(
 		document?.enrichedProgram ?? null,
 		document?.module?.imported.protocols ?? {},

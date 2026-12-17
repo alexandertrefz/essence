@@ -8,8 +8,8 @@ import {
 	printSignature,
 	recordDefaultMembers,
 	recordDefaultNesting,
+	type ProtocolSpelling,
 	spellProtocol,
-	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
 import {
 	printCaseWithPayload,
@@ -53,6 +53,8 @@ type State = {
 	imported: Record<string, common.ProtocolType>
 	program: common.typed.Program
 	parserProgram: parser.Program | null
+	// How a bound or a Protocol's name is printed: as the document spells it.
+	protocolSpelling: ProtocolSpelling
 }
 
 type ParsedDeclaration =
@@ -163,9 +165,7 @@ export function findHover(
 		imported?: Record<string, common.ProtocolType>
 	} = {},
 ): HoverInfo | null {
-	return withProtocolSpellings(protocolSpellings(program, imported), () =>
-		hoverAt(program, cursor, parserProgram, annotations, text, imported),
-	)
+	return hoverAt(program, cursor, parserProgram, annotations, text, imported)
 }
 
 function hoverAt(
@@ -188,6 +188,7 @@ function hoverAt(
 		imported,
 		program,
 		parserProgram,
+		protocolSpelling: protocolSpellings(program, imported),
 	}
 
 	// Every body the Program holds, test bodies included.
@@ -287,7 +288,11 @@ function consider(
 	if (signatures !== null) {
 		state.best = {
 			position,
-			content: describeSignatures(signatures, label ?? ""),
+			content: describeSignatures(
+				signatures,
+				label ?? "",
+				state.protocolSpelling,
+			),
 			documentation: withNote(
 				renderDocumentation(
 					documentationFor(
@@ -340,11 +345,11 @@ function considerSignatures(
 	let provided =
 		providedBy === null
 			? null
-			: `Provided by \`${spellProtocol(providedBy)}\`.`
+			: `Provided by \`${spellProtocol(providedBy, state.protocolSpelling)}\`.`
 
 	state.best = {
 		position,
-		content: describeSignatures(signatures, label),
+		content: describeSignatures(signatures, label, state.protocolSpelling),
 		documentation:
 			provided === null
 				? documentation
@@ -456,9 +461,12 @@ function wins(state: State, position: common.Position): boolean {
 function describeSignatures(
 	signatures: Array<common.BaseFunction>,
 	label: string,
+	protocolSpelling: ProtocolSpelling,
 ): string {
 	return signatures
-		.map((signature) => printSignature(signature, label))
+		.map((signature) =>
+			printSignature(signature, label, { protocolSpelling }),
+		)
 		.join("\n")
 }
 
@@ -730,7 +738,14 @@ function visitNamespace(
 		let generics =
 			node.type.generics.length === 0
 				? ""
-				: `<${node.type.generics.map(printGenericDeclaration).join(", ")}>`
+				: `<${node.type.generics
+						.map((generic) =>
+							printGenericDeclaration(
+								generic,
+								state.protocolSpelling,
+							),
+						)
+						.join(", ")}>`
 
 		let target =
 			node.targetType === null ? "" : ` for ${printType(node.targetType)}`
@@ -776,7 +791,10 @@ function visitNamespace(
 			) {
 				state.best = {
 					position: condition.genericPosition,
-					content: printTypedGenericDeclaration(generic),
+					content: printTypedGenericDeclaration(
+						generic,
+						state.protocolSpelling,
+					),
 					documentation: null,
 				}
 			}
@@ -877,7 +895,11 @@ function visitProtocol(
 	node: common.typed.ProtocolDeclarationStatementNode,
 	state: State,
 ) {
-	let content = describeProtocol(node.name.content, node.protocolType)
+	let content = describeProtocol(
+		node.name.content,
+		node.protocolType,
+		state.protocolSpelling,
+	)
 
 	for (let position of [node.headPosition, node.name.position]) {
 		if (wins(state, position)) {
@@ -954,7 +976,14 @@ function visitChoice(
 	// Answer>`, and its payloads in terms of them.
 	let generics =
 		node.type.kind === "GenericAlias" && node.type.generics.length > 0
-			? `<${node.type.generics.map(printGenericDeclaration).join(", ")}>`
+			? `<${node.type.generics
+					.map((generic) =>
+						printGenericDeclaration(
+							generic,
+							state.protocolSpelling,
+						),
+					)
+					.join(", ")}>`
 			: ""
 
 	let content = [
@@ -1002,7 +1031,10 @@ function visitGenericDeclaration(
 	if (wins(state, generic.position)) {
 		state.best = {
 			position: generic.position,
-			content: printTypedGenericDeclaration(generic),
+			content: printTypedGenericDeclaration(
+				generic,
+				state.protocolSpelling,
+			),
 			documentation: null,
 		}
 	}
@@ -1193,11 +1225,14 @@ function aliasedRecordShape(type: common.Type): common.Type | null {
 
 // A Type Parameter as declared, `Item` or `Item is Comparable`, for
 // declarations. Call sites print Generics through `printType`.
-function printGenericDeclaration(generic: common.GenericDeclaration): string {
+function printGenericDeclaration(
+	generic: common.GenericDeclaration,
+	protocolSpelling: ProtocolSpelling,
+): string {
 	let constraint =
 		generic.constraint == null
 			? ""
-			: ` is ${spellProtocol(generic.constraint)}`
+			: ` is ${spellProtocol(generic.constraint, protocolSpelling)}`
 
 	return `${generic.name}${constraint}`
 }
@@ -1206,13 +1241,17 @@ function printGenericDeclaration(generic: common.GenericDeclaration): string {
 // adapter rather than a cast, so reconciling the two breaks the build here.
 function printTypedGenericDeclaration(
 	generic: common.typed.GenericDeclarationNode,
+	protocolSpelling: ProtocolSpelling,
 ): string {
-	return printGenericDeclaration({
-		name: generic.name,
-		infer: generic.inferred,
-		constraint: generic.constraint,
-		defaultType: generic.defaultType,
-	})
+	return printGenericDeclaration(
+		{
+			name: generic.name,
+			infer: generic.inferred,
+			constraint: generic.constraint,
+			defaultType: generic.defaultType,
+		},
+		protocolSpelling,
+	)
 }
 
 // A Protocol's Hover, spelled by hand: the keyword, the name, each required
@@ -1220,6 +1259,7 @@ function printTypedGenericDeclaration(
 function describeProtocol(
 	name: string,
 	protocolType: common.ProtocolType,
+	protocolSpelling: ProtocolSpelling,
 ): string {
 	let requirements = Object.entries(protocolType.methods)
 		.flatMap(([methodName, method]) => {
@@ -1232,6 +1272,7 @@ function describeProtocol(
 				printSignature(
 					signature,
 					isStatic ? `static ${methodName}` : methodName,
+					{ protocolSpelling },
 				),
 			)
 		})
@@ -1279,7 +1320,7 @@ function visitProtocolReference(
 
 	state.best = {
 		position,
-		content: describeProtocol(name, protocolType),
+		content: describeProtocol(name, protocolType, state.protocolSpelling),
 		documentation: renderDocumentation(protocolType.documentation ?? null),
 	}
 }

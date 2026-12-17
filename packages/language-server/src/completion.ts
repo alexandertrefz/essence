@@ -4,7 +4,7 @@ import {
 } from "@essence-lang/compiler/enricher"
 import {
 	printSignatureSummary,
-	withProtocolSpellings,
+	type ProtocolSpelling,
 } from "@essence-lang/compiler/helpers"
 import {
 	printCaseWithPayload,
@@ -218,15 +218,13 @@ export function findCompletions(
 		onInternalError?: (error: unknown) => void
 	} = {},
 ): Array<CompletionEntry> {
-	return withProtocolSpellings(documentProtocolSpellings(analysis), () =>
-		completionsAt(
-			documentText,
-			cursor,
-			filePath,
-			workspace,
-			analysis,
-			onInternalError,
-		),
+	return completionsAt(
+		documentText,
+		cursor,
+		filePath,
+		workspace,
+		analysis,
+		onInternalError,
 	)
 }
 
@@ -1040,6 +1038,7 @@ function methodCompletions(
 		document?: DocumentAnalysis | null
 	} = {},
 ): Array<CompletionEntry> {
+	let protocolSpelling = documentProtocolSpellings(document)
 	// The Namespaces in Scope first, so a Method that resolves today wins its name
 	// over one that needs an import.
 	let offers = new Map(
@@ -1100,8 +1099,8 @@ function methodCompletions(
 					snippets: callSnippetsFor(name, resolved),
 					detail:
 						offer === undefined
-							? printInvokedSignature(resolved)
-							: `${printInvokedSignature(resolved)} — ${offer.specifier}`,
+							? printInvokedSignature(resolved, protocolSpelling)
+							: `${printInvokedSignature(resolved, protocolSpelling)} — ${offer.specifier}`,
 					documentation: describe(documentationOf(resolved)) || null,
 					tier:
 						offer === undefined
@@ -1169,8 +1168,13 @@ function specifierCompletions(
 
 // A detail is one line, so an Overload set shows its first signature and
 // counts the rest.
-function printInvokedSignature(method: common.MethodType): string {
-	return printSignatureSummary(signaturesOf(method) ?? [])
+function printInvokedSignature(
+	method: common.MethodType,
+	protocolSpelling: ProtocolSpelling,
+): string {
+	return printSignatureSummary(signaturesOf(method) ?? [], "", {
+		protocolSpelling,
+	})
 }
 
 /*******************/

@@ -48,9 +48,9 @@ export {
 	programSpelling,
 	requiredParameterCount,
 	spellMatcher,
+	type ProtocolSpelling,
 	spellProtocol,
 	withArticle,
-	withProtocolSpellings,
 } from "./describe"
 export { applicationOf } from "./appliedProtocols"
 export { mixedRationalSpellings } from "./mixedRational"

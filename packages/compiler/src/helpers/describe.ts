@@ -666,36 +666,26 @@ function shownTypeArguments(
 }
 
 // How a printed bound names a Protocol, by identity. A language server request
-// sets it for its document; everything else prints the declared name.
-let protocolSpeller: (identity: string) => string = displayProtocolName
+// spells one as its document does; everything else prints the declared name.
+export type ProtocolSpelling = (identity: string) => string
 
-export function withProtocolSpellings<Value>(
-	spell: (identity: string) => string,
-	run: () => Value,
-): Value {
-	let outer = protocolSpeller
-
-	protocolSpeller = spell
-
-	try {
-		return run()
-	} finally {
-		protocolSpeller = outer
-	}
-}
-
-export function spellProtocol(identity: string): string {
+export function spellProtocol(
+	identity: string,
+	spelling: ProtocolSpelling = displayProtocolName,
+): string {
 	let parts = composedParts(identity)
 
 	if (parts !== null) {
-		return joinBoundNames(parts.map(spellProtocol))
+		return joinBoundNames(
+			parts.map((part) => spellProtocol(part, spelling)),
+		)
 	}
 
 	let application = applicationOf(identity)
 
 	return application === null
-		? protocolSpeller(identity)
-		: `${spellProtocol(application.base)}<${describeApplication(application)}>`
+		? spelling(identity)
+		: `${spellProtocol(application.base, spelling)}<${describeApplication(application)}>`
 }
 
 // The first signature, counting the other Overloads, for where one line is
@@ -720,9 +710,12 @@ export function printSignatureSummary(
 	})`
 }
 
-// Whether a Parameter with a default is marked `?`. Off where the text may be
-// written back as source.
-type SignaturePrinting = { marksOmittable?: boolean }
+type SignaturePrinting = {
+	// Whether a Parameter with a default is marked `?`. Off where the text may
+	// be written back as source.
+	marksOmittable?: boolean
+	protocolSpelling?: ProtocolSpelling
+}
 
 export function printSignature(
 	functionType: common.BaseFunction,
@@ -762,7 +755,7 @@ export function describeSignature(
 						// A bound prints as written, `ItemType is Comparable`.
 						generic.constraint == null
 							? generic.name
-							: `${generic.name} is ${spellProtocol(generic.constraint)}`,
+							: `${generic.name} is ${spellProtocol(generic.constraint, printing.protocolSpelling)}`,
 					)
 					.join(", ")}>`
 	// The receiver binds its Namespace's Type Parameters, so a Method bounds
@@ -770,7 +763,8 @@ export function describeSignature(
 	let conditions = functionType.generics.flatMap((generic) =>
 		generic.ofNamespace === true && generic.constraint != null
 			? (composedParts(generic.constraint) ?? [generic.constraint]).map(
-					(part) => `${generic.name} is ${spellProtocol(part)}`,
+					(part) =>
+						`${generic.name} is ${spellProtocol(part, printing.protocolSpelling)}`,
 				)
 			: [],
 	)

@@ -1,8 +1,8 @@
 import {
 	describeSignature,
 	type ParameterRange,
+	type ProtocolSpelling,
 	requiredParameterCount,
-	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
 import { signaturesOf } from "@essence-lang/compiler/printType"
 import {
@@ -54,14 +54,12 @@ export function findSignatureHelp(
 		onInternalError?: (error: unknown) => void
 	} = {},
 ): SignatureHelpInfo | null {
-	return withProtocolSpellings(documentProtocolSpellings(analysis), () =>
-		signatureHelpAt(
-			documentText,
-			cursor,
-			filePath,
-			analysis,
-			onInternalError,
-		),
+	return signatureHelpAt(
+		documentText,
+		cursor,
+		filePath,
+		analysis,
+		onInternalError,
 	)
 }
 
@@ -75,6 +73,7 @@ function signatureHelpAt(
 	// The document's analysis, derived as `findCompletions` derives it.
 	let document =
 		analysis ?? documentAnalysisOf(documentText, filePath, onInternalError)
+	let protocolSpelling = documentProtocolSpellings(document)
 	let moduleView = document?.module ?? null
 	let lines = documentText.split("\n")
 	let headText = [
@@ -137,6 +136,7 @@ function signatureHelpAt(
 			invocation.overloadedMethodIndex,
 			activeParameter,
 			writtenLabels,
+			protocolSpelling,
 		)
 	}
 
@@ -157,6 +157,7 @@ function signatureHelpAt(
 					invocation.overloadedMethodIndex,
 					activeParameter,
 					writtenLabels,
+					protocolSpelling,
 				)
 			}
 		}
@@ -210,6 +211,7 @@ function signatureHelpAt(
 					? `<${candidate.namespaceName}>${invocation.member.name}`
 					: invocation.member.name,
 				candidate.fallback,
+				protocolSpelling,
 			),
 		),
 		activeSignature: activeSignatureOf(signatures, null, activeParameter),
@@ -228,6 +230,7 @@ function help(
 	overloadedMethodIndex: number | null,
 	activeArgument: number,
 	writtenLabels: Array<string | null>,
+	protocolSpelling: ProtocolSpelling,
 ): SignatureHelpInfo {
 	let activeSignature = activeSignatureOf(
 		signatures,
@@ -237,7 +240,7 @@ function help(
 
 	return {
 		signatures: signatures.map((signature) =>
-			signatureInfo(signature, name, fallback),
+			signatureInfo(signature, name, fallback, protocolSpelling),
 		),
 		activeSignature,
 		activeParameter: activeParameterFor(
@@ -299,8 +302,9 @@ function signatureInfo(
 	signature: common.BaseFunction,
 	name: string,
 	fallback: common.Documentation | null,
+	protocolSpelling: ProtocolSpelling,
 ): SignatureInfo {
-	let described = describeSignature(signature, name)
+	let described = describeSignature(signature, name, { protocolSpelling })
 	let documentation = signature.documentation ?? fallback
 
 	return {

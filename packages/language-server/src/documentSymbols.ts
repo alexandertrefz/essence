@@ -1,7 +1,7 @@
 import {
 	destructuringBindings,
 	printSignatureSummary,
-	withProtocolSpellings,
+	type ProtocolSpelling,
 } from "@essence-lang/compiler/helpers"
 import {
 	printCaseWithPayload,
@@ -73,9 +73,9 @@ export function findDocumentSymbols(
 	if (enrichedProgram !== null) {
 		symbols = withDetails(
 			symbols,
-			withProtocolSpellings(
+			detailsOf(
+				enrichedProgram,
 				protocolSpellings(enrichedProgram, imported),
-				() => detailsOf(enrichedProgram),
 			),
 		)
 	}
@@ -483,20 +483,28 @@ function cursorKey(cursor: common.Cursor): string {
 	return `${cursor.line}:${cursor.column}`
 }
 
-function detailsOf(program: common.typed.Program): Details {
-	let details: Details = new Map()
+// What the walk for details fills, and how a signature spells a bound.
+type DetailsWalk = { details: Details; protocolSpelling: ProtocolSpelling }
+
+function detailsOf(
+	program: common.typed.Program,
+	protocolSpelling: ProtocolSpelling,
+): Details {
+	let walk: DetailsWalk = { details: new Map(), protocolSpelling }
 
 	// The tests section's bodies too, so their Constants show Types.
 	for (let body of typedProgramBodies(program)) {
 		for (let node of body) {
-			collectDetails(node, details)
+			collectDetails(node, walk)
 		}
 	}
 
-	return details
+	return walk.details
 }
 
-function collectDetails(node: TypedNode, details: Details): void {
+function collectDetails(node: TypedNode, walk: DetailsWalk): void {
+	let { details } = walk
+
 	switch (node.nodeType) {
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
@@ -519,11 +527,11 @@ function collectDetails(node: TypedNode, details: Details): void {
 			record(
 				details,
 				node.name.position.start,
-				signatureDetail(node.type),
+				signatureDetail(node.type, walk.protocolSpelling),
 			)
 			break
 		case "NamespaceDefinitionStatement":
-			recordMemberDetails(node, details)
+			recordMemberDetails(node, walk)
 			break
 		case "ChoiceDeclarationStatement":
 			for (let choiceCase of node.cases) {
@@ -537,12 +545,12 @@ function collectDetails(node: TypedNode, details: Details): void {
 			break
 	}
 
-	forEachTypedChild(node, collectDetails, details)
+	forEachTypedChild(node, collectDetails, walk)
 }
 
 function recordMemberDetails(
 	node: common.typed.NamespaceDefinitionStatementNode,
-	details: Details,
+	{ details, protocolSpelling }: DetailsWalk,
 ) {
 	for (let property of Object.values(node.properties)) {
 		record(details, property.name.position.start, typeDetail(property.type))
@@ -555,7 +563,7 @@ function recordMemberDetails(
 			record(
 				details,
 				member.name.position.start,
-				signatureDetail(methodType),
+				signatureDetail(methodType, protocolSpelling),
 			)
 		}
 	}
@@ -578,8 +586,13 @@ function typeDetail(type: common.Type): string | null {
 
 // Without the name, which stands beside it. Overloads past the first are
 // counted, since a detail is one line.
-function signatureDetail(type: common.Type): string | null {
+function signatureDetail(
+	type: common.Type,
+	protocolSpelling: ProtocolSpelling,
+): string | null {
 	let signatures = signaturesOf(type)
 
-	return signatures === null ? null : printSignatureSummary(signatures)
+	return signatures === null
+		? null
+		: printSignatureSummary(signatures, "", { protocolSpelling })
 }

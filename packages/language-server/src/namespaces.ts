@@ -19,6 +19,7 @@ import {
 	enumerableProtocolName,
 	printableProtocolName,
 	protocolSelfBindings,
+	type ProtocolSpelling,
 	spellProtocol,
 } from "@essence-lang/compiler/helpers"
 import { providedMethodProtocol } from "@essence-lang/compiler/helpers"
@@ -35,6 +36,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import type { DocumentAnalysis } from "./analyse"
 import { documentAnalysisOf } from "./moduleLink"
+import { documentProtocolSpellings } from "./protocolSpellings"
 import { typedProgramBodies } from "./sections"
 
 // Every Namespace whose target Type matches a receiver, whatever the
@@ -250,6 +252,8 @@ export function matchingNamespaces(
 ): Array<common.NamespaceType> {
 	// Derived once for a caller that hands in no analysis.
 	let analysed = document ?? documentAnalysisOf(documentText, filePath)
+	// A Namespace named after a Protocol is named as the document spells it.
+	let protocolSpelling = documentProtocolSpellings(analysed)
 
 	// A receiver whose Type is a bounded Type Parameter resolves only through its
 	// Protocol, listed under the Protocol's name.
@@ -280,7 +284,7 @@ export function matchingNamespaces(
 		return [
 			{
 				kind: "Namespace",
-				name: spellProtocol(protocol.identity),
+				name: spellProtocol(protocol.identity, protocolSpelling),
 				targetType: baseType,
 				generics: [],
 				properties: {},
@@ -291,6 +295,7 @@ export function matchingNamespaces(
 				baseType,
 				protocolFor,
 				() => false,
+				protocolSpelling,
 			),
 		]
 	}
@@ -355,7 +360,12 @@ export function matchingNamespaces(
 			continue
 		}
 
-		let provided = providedNamespaceOf(protocol, baseType, written)
+		let provided = providedNamespaceOf(
+			protocol,
+			baseType,
+			written,
+			protocolSpelling,
+		)
 
 		if (provided !== null) {
 			namespaces.push(provided)
@@ -373,6 +383,7 @@ function providedNamespaceOf(
 	protocol: common.ProtocolType,
 	baseType: common.Type,
 	written: (methodName: string) => boolean,
+	protocolSpelling: ProtocolSpelling,
 ): common.NamespaceType | null {
 	let selfBindings: GenericBindings = new Map([["Self", baseType]])
 	let methods: Record<string, common.MethodType> = {}
@@ -402,7 +413,7 @@ function providedNamespaceOf(
 
 	return {
 		kind: "Namespace",
-		name: spellProtocol(protocol.identity),
+		name: spellProtocol(protocol.identity, protocolSpelling),
 		targetType: baseType,
 		generics: [],
 		properties: {},
@@ -418,6 +429,7 @@ function providedNamespacesOf(
 	baseType: common.Type,
 	protocolFor: (identity: string) => common.ProtocolType | undefined,
 	written: (methodName: string) => boolean,
+	protocolSpelling: ProtocolSpelling,
 ): Array<common.NamespaceType> {
 	let namespaces: Array<common.NamespaceType> = []
 
@@ -429,7 +441,12 @@ function providedNamespacesOf(
 			continue
 		}
 
-		let provided = providedNamespaceOf(ancestor, baseType, written)
+		let provided = providedNamespaceOf(
+			ancestor,
+			baseType,
+			written,
+			protocolSpelling,
+		)
 
 		if (provided !== null) {
 			namespaces.push(provided)
