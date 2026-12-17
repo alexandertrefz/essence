@@ -3,11 +3,12 @@ import * as path from "node:path"
 import {
 	type Cache,
 	type Color,
-	ColorGenerator,
+	Colors,
 	Config,
 	Label,
 	paint,
 	Report,
+	type ReportColors,
 	Source,
 } from "@essence-lang/ariadne"
 import type { common } from "@essence-lang/interfaces"
@@ -16,6 +17,36 @@ import { countOf } from "../helpers/describe"
 
 interface RenderOptions {
 	color?: boolean
+}
+
+// Every color is the terminal's own: its default text, dim, or a named color.
+// A report is then readable on a light and a dark background, and needs no more
+// than 16 colors. They agree with the CLI's palette, which a spec there checks.
+const reportColors: ReportColors = {
+	error: Colors.red,
+	warning: Colors.yellow,
+	// A remark is not a verdict, so it takes no verdict's color.
+	advice: null,
+	// Terminals draw dim at about half the contrast, so only the frame is dim.
+	margin: Colors.dim,
+	skippedMargin: Colors.dim,
+	unimportant: null,
+	note: null,
+}
+
+// Each secondary Label gets its own color, since crossing arrows of one color
+// can not be followed. None is a verdict's color. Blue comes last because many
+// dark themes draw it faintly.
+const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
+
+// Compiler Positions are 1-based with exclusive end columns, counted in UTF-16
+// code units, so the report's Config reads offsets as "utf16".
+function createConfig(options: RenderOptions): Config {
+	return new Config({
+		color: options.color ?? true,
+		colors: reportColors,
+		indexType: "utf16",
+	})
 }
 
 // How every report names a file: the shorter of its own path and its path
@@ -31,8 +62,6 @@ export function displayPath(fileName: string): string {
 	return relative.length < fileName.length ? relative : fileName
 }
 
-// Compiler Positions are 1-based with exclusive end columns, counted in UTF-16
-// code units, so the report's Config reads offsets as "utf16".
 function toOffset(source: Source, cursor: common.Cursor): number {
 	let line = source.line(
 		Math.min(Math.max(cursor.line - 1, 0), source.lines.length - 1),
@@ -65,23 +94,44 @@ function namedCache(source: Source, fileName: string): Cache<unknown> {
 	}
 }
 
+function isSecondary(label: common.DiagnosticLabel): boolean {
+	return label.kind === "secondary"
+}
+
+// Colors go out in source order, so two neighbours differ even where a report
+// has more secondary Labels than there are colors.
+function colorSecondaryLabels(
+	labels: Array<common.DiagnosticLabel>,
+): Map<common.DiagnosticLabel, Color> {
+	let inSourceOrder = labels
+		.filter(isSecondary)
+		.sort(
+			({ position: { start: left } }, { position: { start: right } }) =>
+				left.line - right.line || left.column - right.column,
+		)
+
+	return new Map(
+		inSourceOrder.map((label, index) => [
+			label,
+			secondaryColors[index % secondaryColors.length],
+		]),
+	)
+}
+
 export function renderDiagnostic(
 	diagnostic: common.Diagnostic,
 	source: Source,
 	fileName: string,
 	options: RenderOptions = {},
 ): string {
-	let color = options.color ?? true
-	let config = new Config({ color, indexType: "utf16" })
+	let config = createConfig(options)
 	let severityColor =
 		diagnostic.severity === "error"
 			? config.errorColor()
 			: diagnostic.severity === "warning"
 				? config.warningColor()
 				: config.adviceColor()
-	// Each secondary Label gets its own color, since crossing arrows of one
-	// color can not be followed.
-	let secondaryColors = new ColorGenerator()
+	let labelColors = colorSecondaryLabels(diagnostic.labels)
 	let labels: Array<Label> = []
 	let primaryOffset = 0
 
@@ -91,17 +141,12 @@ export function renderDiagnostic(
 
 	// A Diagnostic with a Position always has a Label, as its Type requires.
 	for (let label of diagnostic.labels) {
-		let isPrimary = (label.kind ?? "primary") === "primary"
-		let labelColor: Color | null = null
-
-		if (color) {
-			labelColor = isPrimary ? severityColor : secondaryColors.next()
-		}
+		let isPrimary = !isSecondary(label)
 
 		labels.push(
 			new Label(toSpan(source, label.position), {
 				message: label.message,
-				color: labelColor ?? undefined,
+				color: labelColors.get(label) ?? severityColor ?? undefined,
 				// Ariadne groups Labels into one excerpt only while their order
 				// agrees with their line order, so the array index would split
 				// a report.
@@ -158,7 +203,7 @@ function renderSummary(
 		return ""
 	}
 
-	let config = new Config({ color: options.color ?? true })
+	let config = createConfig(options)
 	let errors = diagnostics.filter(
 		(diagnostic) => diagnostic.severity === "error",
 	).length

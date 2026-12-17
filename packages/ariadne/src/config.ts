@@ -13,6 +13,32 @@ export type IndexType = "char" | "utf16"
 // The attachment point of inline label arrows.
 export type LabelAttach = "start" | "middle" | "end"
 
+// The colors of everything but the labels, which carry their own. `null` is the
+// terminal's default text color.
+export interface ReportColors {
+	error: Color | null
+	warning: Color | null
+	advice: Color | null
+	margin: Color | null
+	// The margin beside rows that show no line of the source.
+	skippedMargin: Color | null
+	// Source text that no label covers.
+	unimportant: Color | null
+	// The code, and the words `Note` and `Help`.
+	note: Color | null
+}
+
+// Upstream's colors. The greys are tuned for a dark background.
+const defaultColors: ReportColors = {
+	error: Colors.red,
+	warning: Colors.yellow,
+	advice: Colors.fixed(147),
+	margin: Colors.fixed(246),
+	skippedMargin: Colors.fixed(240),
+	unimportant: Colors.fixed(249),
+	note: Colors.fixed(115),
+}
+
 export interface ConfigOptions {
 	// When label lines cross one-another, should there be a gap? The
 	// alternative is to insert crossing characters, which interact poorly with
@@ -28,6 +54,8 @@ export interface ConfigOptions {
 	multilineArrows: boolean
 	// Enable colored output. Defaults to `true`.
 	color: boolean
+	// Replaces the colors it names. The rest keep upstream's.
+	colors: Partial<ReportColors>
 	// Display width of tab characters. Defaults to `4`.
 	tabWidth: number
 	// Character set for boxes and arrows. Defaults to `"unicode"`.
@@ -56,6 +84,7 @@ export class Config implements ConfigOptions {
 	readonly underlines: boolean = true
 	readonly multilineArrows: boolean = true
 	readonly color: boolean = true
+	readonly colors: ReportColors = defaultColors
 	readonly tabWidth: number = 4
 	readonly charSet: CharSet = "unicode"
 	readonly indexType: IndexType = "char"
@@ -66,35 +95,37 @@ export class Config implements ConfigOptions {
 	readonly enumerateHelps: boolean = true
 
 	constructor(options: Partial<ConfigOptions> = {}) {
-		Object.assign(this, options)
+		Object.assign(this, options, {
+			colors: { ...defaultColors, ...options.colors },
+		})
 	}
 
 	errorColor(): Color | null {
-		return this.color ? Colors.red : null
+		return this.filterColor(this.colors.error)
 	}
 
 	warningColor(): Color | null {
-		return this.color ? Colors.yellow : null
+		return this.filterColor(this.colors.warning)
 	}
 
 	adviceColor(): Color | null {
-		return this.color ? Colors.fixed(147) : null
+		return this.filterColor(this.colors.advice)
 	}
 
 	marginColor(): Color | null {
-		return this.color ? Colors.fixed(246) : null
+		return this.filterColor(this.colors.margin)
 	}
 
 	skippedMarginColor(): Color | null {
-		return this.color ? Colors.fixed(240) : null
+		return this.filterColor(this.colors.skippedMargin)
 	}
 
 	unimportantColor(): Color | null {
-		return this.color ? Colors.fixed(249) : null
+		return this.filterColor(this.colors.unimportant)
 	}
 
 	noteColor(): Color | null {
-		return this.color ? Colors.fixed(115) : null
+		return this.filterColor(this.colors.note)
 	}
 
 	filterColor(color: Color | null): Color | null {

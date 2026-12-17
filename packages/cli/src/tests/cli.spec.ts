@@ -18,6 +18,7 @@ import {
 	type ProjectConfiguration,
 	readProjectConfiguration,
 } from "@essence-lang/compiler/configuration"
+import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { closestMatch } from "@essence-lang/compiler/helpers"
 import { optimiserPassNames } from "@essence-lang/compiler/optimiser"
 import { testDiagnostic } from "@essence-lang/compiler/tests/diagnosticFactory"
@@ -984,6 +985,42 @@ describe("CLI", () => {
 					),
 				}).toEqual({ fileName, colours: null })
 			}
+		})
+
+		// The compiler owns the colours of a Diagnostic, since it can not depend on
+		// the CLI. This keeps them the palette's.
+		it("draws Diagnostics in the palette's colours", () => {
+			let palette = createPalette(createTheme(true, true))
+			let opening = (styled: string) =>
+				styled.slice(0, styled.indexOf("text"))
+			let position = {
+				start: { line: 1, column: 1 },
+				end: { line: 1, column: 2 },
+			}
+			let render = (severity: "error" | "warning") =>
+				renderDiagnostics(
+					[
+						testDiagnostic({
+							severity,
+							message: "m",
+							position,
+							labels: [{ position, message: "l" }],
+						}),
+					],
+					"a\n",
+					"Test.es",
+					{ color: true },
+				)
+
+			expect(render("error")).toContain(
+				`${opening(palette.failed("text"))}Error`,
+			)
+			expect(render("warning")).toContain(
+				`${opening(palette.lookHere("text"))}Warning`,
+			)
+			expect(render("error")).toContain(
+				`${opening(palette.context("text"))}1 │`,
+			)
 		})
 
 		it("falls back to ASCII symbols without Unicode", () => {

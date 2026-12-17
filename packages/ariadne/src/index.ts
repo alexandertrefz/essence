@@ -6,6 +6,7 @@ export {
 	type ConfigOptions,
 	type IndexType,
 	type LabelAttach,
+	type ReportColors,
 } from "./config"
 export { ColorGenerator } from "./draw"
 export { Label, type LabelOptions, type LabelShowLines } from "./label"

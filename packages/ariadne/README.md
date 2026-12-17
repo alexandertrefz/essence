@@ -48,12 +48,22 @@ be colored individually (`ColorGenerator` produces distinct colors), ordered,
 prioritised, and span multiple lines; see `LabelOptions` and `ConfigOptions`
 for everything that can be tuned.
 
+The `colors` option replaces any of the colors the labels do not set. Those it
+leaves out keep upstream's. `null` is the terminal's default text color, and
+`Colors.dim` is that color at a lower intensity:
+
+```ts
+new Config({ colors: { margin: Colors.dim, unimportant: null } })
+```
+
 ## Differences from upstream
 
 - Span offsets are counted in Unicode code points (`indexType: "char"`, the
   default) or UTF-16 code units (`indexType: "utf16"`), the JavaScript-native
   analog of upstream's byte spans.
 - The `Report`/`Label`/`Config` builders are replaced with options objects.
+- Every color of a `Config` can be replaced through `colors`, and a color can
+  be dim. The defaults are upstream's.
 - The unstable named-styles feature (`Styleable`/`Config::styles`) and the
   `concolor`/stream-detection integration are not ported. Terminal color
   support detection is the caller's responsibility (`color: false` disables

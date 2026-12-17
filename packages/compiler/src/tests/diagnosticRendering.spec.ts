@@ -390,7 +390,7 @@ describe("diagnostic rendering", () => {
 		)
 
 		// Ariadne colors a Label's arrow, not its message. The primary arrow
-		// takes the severity color, the secondary a generated 8-bit color.
+		// takes the severity color, the secondary the first of its own.
 		let lines = output.split("\n")
 		let primaryArrow = lines.find((line) =>
 			line.includes("this is a String"),
@@ -400,8 +400,95 @@ describe("diagnostic rendering", () => {
 		) as string
 
 		expect(primaryArrow).toContain("\x1b[31m╰\x1b[0m")
-		expect(secondaryArrow).toContain("\x1b[38;5;")
+		expect(secondaryArrow).toContain("\x1b[36m╰\x1b[0m")
 		expect(secondaryArrow).not.toContain("\x1b[31m")
+	})
+
+	test("colors neighbouring secondary Labels differently", () => {
+		// Reported from the last line to the first, so the order of the report
+		// is not the order on screen.
+		let lines = [5, 3, 1, 4, 2]
+		let position = (line: number) => ({
+			start: { line, column: 1 },
+			end: { line, column: 2 },
+		})
+		let output = renderDiagnostic(
+			testDiagnostic({
+				severity: "warning",
+				message: "Every line is labelled",
+				position: position(6),
+				labels: [
+					{
+						position: position(6),
+						message: "label 6",
+						kind: "primary",
+					},
+					...lines.map((line) => ({
+						position: position(line),
+						message: `label ${line}`,
+						kind: "secondary" as const,
+					})),
+				],
+			}),
+			new Source("a\nb\nc\nd\ne\nf\n"),
+			"Test.es",
+		)
+		let arrowCodes = [1, 2, 3, 4, 5, 6].map((line) => {
+			let row = output
+				.split("\n")
+				.find((text) => text.includes(`label ${line}`)) as string
+
+			return ["33", "34", "35", "36"].find((code) =>
+				row.includes(`\x1b[${code}m╰`),
+			)
+		})
+
+		expect(arrowCodes).toEqual(["36", "35", "34", "36", "35", "33"])
+	})
+
+	test("uses only colors of the terminal's own theme", () => {
+		let position = (line: number) => ({
+			start: { line, column: 1 },
+			end: { line, column: 2 },
+		})
+
+		for (let severity of ["error", "warning", "information"] as const) {
+			let output = renderDiagnostics(
+				[
+					testDiagnostic({
+						severity,
+						message: "x",
+						position: position(3),
+						labels: [
+							{
+								position: position(3),
+								message: "here",
+								kind: "primary",
+							},
+							{
+								position: position(1),
+								message: "there",
+								kind: "secondary",
+							},
+						],
+						notes: ["a note"],
+						helps: ["a help"],
+					}),
+				],
+				"a\nb\nc\n",
+				"Test.es",
+			)
+			let codes = output
+				.split("\x1b[")
+				.slice(1)
+				.map((text) => text.slice(0, text.indexOf("m")))
+
+			// Reset, dim, red, yellow and cyan. A 256-color value is `38;5;…`.
+			expect(["0", "2", "31", "33", "36"]).toEqual(
+				expect.arrayContaining(codes),
+			)
+			expect(output).toContain("│\x1b[0m Note: a note")
+		}
 	})
 
 	test("colored output styles the severity header", () => {
@@ -420,7 +507,7 @@ describe("diagnostic rendering", () => {
 		)
 
 		expect(output).toContain(
-			"\x1b[38;5;115m[constant-reassignment]\x1b[0m\n\x1b[31mError\x1b[0m",
+			"[constant-reassignment]\n\x1b[31mError\x1b[0m",
 		)
 	})
 })

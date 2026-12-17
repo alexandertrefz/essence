@@ -5,7 +5,16 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { ColorGenerator, Config, Label, Report, Source, sources } from "./index"
+import {
+	ColorGenerator,
+	Colors,
+	Config,
+	Label,
+	paint,
+	Report,
+	Source,
+	sources,
+} from "./index"
 
 function noColor(): Config {
 	return new Config({ color: false })
@@ -1514,6 +1523,30 @@ describe("ariadne colors", () => {
 		// Report kind in red, margin in fixed color 246
 		expect(message).toContain("\x1b[31mError\x1b[0m")
 		expect(message).toContain("\x1b[38;5;246m")
+	})
+
+	test("colors replaces the colors it names and keeps the rest", () => {
+		let config = new Config({
+			colors: { margin: Colors.dim, unimportant: null },
+		})
+
+		expect(config.marginColor()).toEqual(Colors.dim)
+		expect(config.unimportantColor()).toBeNull()
+		expect(config.noteColor()).toEqual(Colors.fixed(115))
+		expect(config.errorColor()).toEqual(Colors.red)
+	})
+
+	test("colors has no effect while color is off", () => {
+		let config = new Config({
+			color: false,
+			colors: { margin: Colors.dim },
+		})
+
+		expect(config.marginColor()).toBeNull()
+	})
+
+	test("paint draws dim text", () => {
+		expect(paint("│", Colors.dim)).toBe("\x1b[2m│\x1b[0m")
 	})
 
 	test("stripAnsi removes all escape codes", () => {

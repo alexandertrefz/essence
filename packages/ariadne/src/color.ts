@@ -1,14 +1,18 @@
 // ANSI terminal colors, replacing the `yansi` crate used by the original
-// ariadne. Only foreground colors are needed by the renderer.
+// ariadne. The renderer needs only foreground colors and dim, which is the
+// terminal's own text color at a lower intensity.
 
 export type Color =
 	| { type: "named"; code: number }
 	| { type: "fixed"; index: number }
 	| { type: "rgb"; red: number; green: number; blue: number }
+	| { type: "dim" }
 
 function named(code: number): Color {
 	return { type: "named", code }
 }
+
+const dim: Color = { type: "dim" }
 
 export const Colors = {
 	black: named(30),
@@ -20,6 +24,8 @@ export const Colors = {
 	cyan: named(36),
 	white: named(37),
 
+	dim,
+
 	fixed(index: number): Color {
 		return { type: "fixed", index }
 	},
@@ -29,7 +35,7 @@ export const Colors = {
 	},
 }
 
-function foregroundCode(color: Color): string {
+function styleCode(color: Color): string {
 	switch (color.type) {
 		case "named":
 			return `${color.code}`
@@ -37,17 +43,19 @@ function foregroundCode(color: Color): string {
 			return `38;5;${color.index}`
 		case "rgb":
 			return `38;2;${color.red};${color.green};${color.blue}`
+		case "dim":
+			return "2"
 	}
 }
 
-// Wraps `text` in ANSI escape codes for the given foreground color. A `null`
-// color leaves the text unstyled, mirroring `Option<Style>` upstream.
+// Wraps `text` in ANSI escape codes for the given color. A `null` color leaves the
+// text unstyled, mirroring `Option<Style>` upstream.
 export function paint(text: string, color: Color | null): string {
 	if (color === null || text === "") {
 		return text
 	}
 
-	return `\x1b[${foregroundCode(color)}m${text}\x1b[0m`
+	return `\x1b[${styleCode(color)}m${text}\x1b[0m`
 }
 
 const ANSI_PATTERN = /\x1b\[[0-9;]*m/g
