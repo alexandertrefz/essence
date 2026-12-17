@@ -6,12 +6,7 @@ import {
 	admissionOfWrittenValue,
 	describePredicate,
 } from "../helpers/predicateEval"
-import {
-	applyGenericBindings,
-	type GenericBindings,
-	matchesType,
-	matchesTypeWithBindings,
-} from "../types/algebra"
+import { matchesType, matchesTypeWithBindings } from "../types/algebra"
 import { refinementWithTypeArguments } from "../types/pendingRefinements"
 import {
 	canonicalPredicateConjuncts,
@@ -20,6 +15,10 @@ import {
 	predicateConjunctKey,
 	provenConjuncts,
 } from "../types/predicates"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import { typeContainsError } from "../types/walks"
 import { withoutWidening } from "../types/widening"
 import { narrowedToCases } from "./caseTests"

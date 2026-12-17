@@ -33,12 +33,12 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
+import { matchesType } from "../types/algebra"
+import { bindNamespaceTarget } from "../types/inference"
 import {
 	applyGenericBindings,
 	type GenericBindings,
-	matchesType,
-} from "../types/algebra"
-import { bindNamespaceTarget } from "../types/inference"
+} from "../types/substitution"
 import { isReportedValue, typeMentionsGeneric } from "../types/walks"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import {

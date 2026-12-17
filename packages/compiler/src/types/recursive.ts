@@ -1,21 +1,11 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { applyGenericBindings } from "./substitution"
+
 // A recursive Type's back edges. A declaration that names itself resolves to
 // its body. Each place inside the body that names the declaration again is a
 // `Recursive` Type. It refers to the definition, with the Type Arguments of that
 // use. See "Recursive Types" in packages/compiler/src/types/DEVELOPMENT.md.
-
-type Substitute = (
-	type: common.Type,
-	bindings: Map<common.GenericName, common.Type>,
-) => common.Type
-
-// Set by `algebra.ts`, which owns substitution and imports this module.
-let substitute: Substitute = (type) => type
-
-export function installSubstitution(apply: Substitute): void {
-	substitute = apply
-}
 
 // A key that tells two Types apart well enough to cache an unfolding or to
 // remember an assumed comparison. A Type with no spelling here is keyed by its
@@ -81,7 +71,7 @@ export function unfoldRecursive(type: common.RecursiveType): common.Type {
 	let unfolded = cached.get(key)
 
 	if (unfolded === undefined) {
-		unfolded = substitute(
+		unfolded = applyGenericBindings(
 			definition.body,
 			new Map(
 				definition.generics.map((generic, index) => [

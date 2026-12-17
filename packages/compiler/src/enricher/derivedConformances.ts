@@ -11,14 +11,14 @@ import {
 	printableProtocolName,
 } from "../helpers/conformance"
 import { countOf, describeType } from "../helpers/describe"
-import {
-	applyGenericBindings,
-	type GenericBindings,
-	matchesType,
-} from "../types/algebra"
+import { matchesType } from "../types/algebra"
 import { foldedEdge } from "../types/folding"
 import { bindNamespaceTarget } from "../types/inference"
 import { exposed, typeKey } from "../types/recursive"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import {
 	borrowedGenericName,
 	flattenUnionMembers,

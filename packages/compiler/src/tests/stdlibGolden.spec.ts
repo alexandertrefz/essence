@@ -26,7 +26,7 @@ import { signaturesOf } from "../printType"
 import { simplify } from "../simplifier/index"
 import { loadStdlib } from "../stdlib/load"
 import { rewrite } from "../stdlib/rewrite"
-import { applyGenericBindings } from "../types/algebra"
+import { applyGenericBindings } from "../types/substitution"
 import { validate } from "../validator/index"
 
 // The failure message prints the short names, and the paths are read.

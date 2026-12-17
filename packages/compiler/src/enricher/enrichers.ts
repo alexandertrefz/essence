@@ -46,9 +46,7 @@ import { spellWrittenBound } from "../helpers/spellWritten"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { signaturesOf } from "../printType"
 import {
-	applyGenericBindings,
 	buildUnion,
-	type GenericBindings,
 	isPartialOf,
 	matchesType,
 	matchesTypeWithBindings,
@@ -68,6 +66,10 @@ import {
 } from "../types/inference"
 import { refinableBaseTag } from "../types/predicates"
 import { exposed, exposedNode } from "../types/recursive"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import {
 	flattenUnionMembers,
 	isReportedValue,

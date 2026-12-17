@@ -11,11 +11,7 @@ import {
 import { countOf, describeType, withArticle } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { parameterInternalName } from "../helpers/names"
-import {
-	applyGenericBindings,
-	type GenericBindings,
-	matchesType,
-} from "../types/algebra"
+import { matchesType } from "../types/algebra"
 import {
 	createFreshenedInference,
 	type MatchableArgument,
@@ -23,6 +19,10 @@ import {
 	mentionsUnsolvedTypeParameter,
 	pairArguments,
 } from "../types/inference"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import { typeContainsError, typeContainsRefinement } from "../types/walks"
 import { findParserChild, type ParserNode } from "../visitor/index"
 import { insideHoist } from "./hoisting"

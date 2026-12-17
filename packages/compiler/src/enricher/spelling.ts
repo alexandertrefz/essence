@@ -15,7 +15,8 @@ import {
 } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
 import { loadStdlib, stdlibIsLoading } from "../stdlib/load"
-import { type GenericBindings, matchesTypeWithBindings } from "../types/algebra"
+import { matchesTypeWithBindings } from "../types/algebra"
+import { type GenericBindings } from "../types/substitution"
 import { flattenUnionMembers } from "../types/walks"
 import { modulePathOf } from "./scope"
 

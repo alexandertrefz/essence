@@ -1,11 +1,7 @@
 // The `@essence-lang/compiler/types` subpath, for packages outside the
 // Compiler. The Compiler's own stages import the module they need.
 
-export {
-	applyGenericBindings,
-	type GenericBindings,
-	matchesType,
-} from "./algebra"
+export { matchesType } from "./algebra"
 export {
 	argumentPairingInverse,
 	bindNamespaceTarget,
@@ -15,6 +11,7 @@ export {
 	phantomParametersOf,
 	type PhantomPositions,
 } from "./inference"
+export { applyGenericBindings, type GenericBindings } from "./substitution"
 export {
 	flattenUnionMembers,
 	genericNamesMentioned,

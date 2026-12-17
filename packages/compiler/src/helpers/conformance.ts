@@ -1,8 +1,11 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { applyGenericBindings, type GenericBindings } from "../types/algebra"
 import { findFulfillingMethod } from "../types/inference"
 import { refusePendingPredicate } from "../types/pendingRefinements"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import { overloadName } from "./names"
 
 // The Namespace the derived equality of a Choice answers to. The Lexer reads

@@ -7,12 +7,14 @@ import {
 } from "../helpers/appliedProtocols"
 import { composedParts } from "../helpers/describe"
 import {
-	applyGenericBindings,
 	createInferenceContext,
-	type GenericBindings,
 	matchesTypeWithBindings,
 	mentionedGenericNames,
 } from "../types/algebra"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import type { InferredInvocation } from "./invocations"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { conformingBindings } from "./otherApplications"

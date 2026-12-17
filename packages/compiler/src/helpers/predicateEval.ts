@@ -2,9 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 import { reduced } from "@essence-lang/runtime/bigRational"
 
 import {
-	applyGenericBindings,
 	buildUnion,
-	type GenericBindings,
 	matchesType,
 	matchesTypeWithBindings,
 } from "../types/algebra"
@@ -14,6 +12,10 @@ import {
 	existentialInside,
 } from "../types/existentialAdmission"
 import { provenConjuncts } from "../types/predicates"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import {
 	genericNamesMentioned,
 	isMergedLevel,

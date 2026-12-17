@@ -8,11 +8,11 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { printType } from "../printType"
+import { matchesType } from "../types/algebra"
 import {
 	applyGenericBindings,
 	type GenericBindings,
-	matchesType,
-} from "../types/algebra"
+} from "../types/substitution"
 import { flattenUnionMembers } from "../types/walks"
 import { describeProtocol, protocolOf } from "./resolvers"
 import { annotateAtChoiceHelp } from "./spelling"

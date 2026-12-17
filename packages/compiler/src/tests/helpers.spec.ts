@@ -50,7 +50,6 @@ import {
 import { stripPosition, stripPositionFromArray } from "../helpers/nodes"
 import { closestMatch } from "../helpers/suggest"
 import {
-	applyGenericBindings,
 	buildUnion,
 	createInferenceContext,
 	isPartialOf,
@@ -70,6 +69,7 @@ import {
 	predicateConjunctKey,
 	provenConjuncts,
 } from "../types/predicates"
+import { applyGenericBindings } from "../types/substitution"
 import {
 	typeContainsError,
 	typeContainsRefinement,

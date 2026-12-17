@@ -11,10 +11,8 @@ import {
 	undeclaredMembers,
 } from "../helpers/undeclaredMembers"
 import {
-	applyGenericBindings,
 	bindingsWithErrorFallback,
 	createInferenceContext,
-	type GenericBindings,
 	type GenericInferenceContext,
 	isPartialOf,
 	markBindings,
@@ -29,6 +27,7 @@ import {
 	settleErrorBindings,
 	signatureMatches,
 } from "./algebra"
+import { applyGenericBindings, type GenericBindings } from "./substitution"
 import {
 	decidesAnUndecidedSlot,
 	flattenUnionMembers,

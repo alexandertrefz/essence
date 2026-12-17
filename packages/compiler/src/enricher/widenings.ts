@@ -2,17 +2,16 @@ import type { common, enricher } from "@essence-lang/interfaces"
 
 import { dispatchedLazyIndices } from "../helpers/lazyParameters"
 import { fitsWritten } from "../helpers/predicateEval"
-import {
-	applyGenericBindings,
-	buildUnion,
-	type GenericBindings,
-	matchesTypeWithBindings,
-} from "../types/algebra"
+import { buildUnion, matchesTypeWithBindings } from "../types/algebra"
 import {
 	type BoxedItems,
 	boxedExistentialType,
 	boxedItemsOf,
 } from "../types/existentialAdmission"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import { genericNamesMentioned, returnedTypeOf } from "../types/walks"
 import { isIntegerKind, widenedIntegerType } from "../types/widening"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"

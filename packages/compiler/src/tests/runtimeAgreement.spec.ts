@@ -18,7 +18,7 @@ import {
 } from "@essence-lang/runtime/type"
 
 import { loadStdlib } from "../stdlib/load"
-import { applyGenericBindings } from "../types/algebra"
+import { applyGenericBindings } from "../types/substitution"
 import { acceptsAllAtRuntime, overlapsAtRuntime } from "../validator/index"
 
 // The Validator decides which Handlers can run from Types, the runtime from

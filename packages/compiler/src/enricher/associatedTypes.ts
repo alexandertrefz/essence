@@ -3,11 +3,11 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
 import { projectionName } from "../helpers/conformance"
 import { composedIdentity, describeType } from "../helpers/describe"
+import { matchesType } from "../types/algebra"
 import {
 	applyGenericBindings,
 	type GenericBindings,
-	matchesType,
-} from "../types/algebra"
+} from "../types/substitution"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import { NotHoistedYet } from "./hoisting"

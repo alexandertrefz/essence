@@ -38,11 +38,7 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { conformanceParameterName } from "../helpers/names"
-import {
-	applyGenericBindings,
-	type GenericBindings,
-	matchesType,
-} from "../types/algebra"
+import { matchesType } from "../types/algebra"
 import {
 	bindNamespaceTarget,
 	disagreeingTypeArguments,
@@ -50,6 +46,10 @@ import {
 	type NamespaceTarget,
 } from "../types/inference"
 import { exposed } from "../types/recursive"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import {
 	borrowedGenericName,
 	isReportedValue,

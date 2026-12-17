@@ -26,9 +26,7 @@ import {
 } from "../helpers/predicateEval"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
-	applyGenericBindings,
 	buildUnion,
-	type GenericBindings,
 	type GenericInferenceContext,
 	matchesType,
 	matchesTypeWithBindings,
@@ -44,6 +42,10 @@ import {
 	resolveUnknownSlots,
 	unfreshenBindings,
 } from "../types/inference"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import {
 	flattenUnionMembers,
 	genericNamesMentioned,

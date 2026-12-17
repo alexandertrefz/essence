@@ -1,10 +1,7 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import {
-	applyGenericBindings,
-	matchesType,
-	matchesTypeWithBindings,
-} from "../types/algebra"
+import { matchesType, matchesTypeWithBindings } from "../types/algebra"
+import { applyGenericBindings } from "../types/substitution"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 import { findTypeInScope } from "./resolvers"
 

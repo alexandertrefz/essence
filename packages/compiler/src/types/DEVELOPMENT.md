@@ -2,8 +2,9 @@
 
 `types/` answers how Types relate: whether one fits another, what a call binds its Type Parameters to, and the
 Unions and merged Records those answers build. Every stage that reads a Type asks it, the language server too. The
-modules are layered. `walks.ts` reads one Type, `predicates.ts` reads a refinement's conjuncts, `algebra.ts`
-matches and builds Types, and `inference.ts` builds on it. `pendingRefinements.ts` is the seam through which a
+modules are layered. `walks.ts` reads one Type, `predicates.ts` reads a refinement's conjuncts, `substitution.ts`
+puts a Type Parameter's binding where it is used, `algebra.ts` matches and builds Types, and `inference.ts` builds
+on it. `pendingRefinements.ts` is the seam through which a
 copy of a refinement still being hoisted reaches the Enricher. The compiler's own map is
 [packages/compiler/DEVELOPMENT.md](../../DEVELOPMENT.md).
 

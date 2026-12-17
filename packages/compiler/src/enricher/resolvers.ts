@@ -36,17 +36,15 @@ import { compoundAssignmentHelps, foreignOperatorIn } from "../helpers/foreign"
 import { conformanceParameterName } from "../helpers/names"
 import { admittedPartialType } from "../helpers/predicateEval"
 import { closestMatch } from "../helpers/suggest"
-import {
-	applyGenericBindings,
-	buildUnion,
-	buildWrittenUnion,
-	type GenericBindings,
-	withoutHoles,
-} from "../types/algebra"
+import { buildUnion, buildWrittenUnion, withoutHoles } from "../types/algebra"
 import { memberView } from "../types/distinct"
 import { bindNamespaceTarget, resolveUnknownSlots } from "../types/inference"
 import { refinementWithTypeArguments } from "../types/pendingRefinements"
 import { exposed } from "../types/recursive"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import {
 	choiceArgumentBounds,
 	flattenUnionMembers,

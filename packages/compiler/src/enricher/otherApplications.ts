@@ -11,13 +11,16 @@ import {
 	shownNamespaceName,
 	withArticle,
 } from "../helpers/describe"
-import { applyGenericBindings, type GenericBindings } from "../types/algebra"
 import {
 	bindNamespaceTarget,
 	coversApartFromTypeArguments,
 	phantomMismatchOf,
 	phantomParametersOf,
 } from "../types/inference"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import { flattenUnionMembers, typeMentionsGeneric } from "../types/walks"
 import {
 	getAllNamespacesInScope,

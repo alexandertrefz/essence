@@ -3,9 +3,10 @@ import * as path from "node:path"
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { primary, secondary } from "../diagnostics/index"
-import { applyGenericBindings, matchesType } from "../types/algebra"
+import { matchesType } from "../types/algebra"
 import { asynchronyMismatch, type AsynchronyMismatch } from "../types/inference"
 import { exposed } from "../types/recursive"
+import { applyGenericBindings } from "../types/substitution"
 import {
 	choiceArgumentBounds,
 	decidesAnUndecidedSlot,

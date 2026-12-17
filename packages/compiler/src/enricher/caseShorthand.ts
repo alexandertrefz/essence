@@ -2,12 +2,12 @@ import type { common } from "@essence-lang/interfaces"
 
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import {
-	applyGenericBindings,
 	isPartialOf,
 	matchesTypeWithBindings,
 	mergedRecordType,
 } from "../types/algebra"
 import { createFreshenedChoiceInference } from "../types/inference"
+import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned, refusedFunctionsAsHoles } from "../types/walks"
 
 // Wraps a bare value handed to a one-member Case into the Record the validator

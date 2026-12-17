@@ -1,7 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
-import { applyGenericBindings } from "../types/algebra"
+import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned } from "../types/walks"
 import { resolveType } from "./resolvers"
 

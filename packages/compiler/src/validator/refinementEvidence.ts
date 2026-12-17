@@ -8,11 +8,7 @@ import {
 	fitsWritten,
 	unadmittedWrittenItem,
 } from "../helpers/predicateEval"
-import {
-	applyGenericBindings,
-	matchesType,
-	matchesTypeWithBindings,
-} from "../types/algebra"
+import { matchesType, matchesTypeWithBindings } from "../types/algebra"
 import {
 	constructedFrom,
 	type DistinctType,
@@ -21,6 +17,7 @@ import {
 	opaqueOwnerOf,
 } from "../types/distinct"
 import { type ArgumentMismatch } from "../types/inference"
+import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned } from "../types/walks"
 
 type Evidence = {

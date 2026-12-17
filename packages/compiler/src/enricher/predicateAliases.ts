@@ -7,8 +7,11 @@ import {
 } from "../helpers/conformance"
 import { parameterInternalName } from "../helpers/names"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
-import { applyGenericBindings, type GenericBindings } from "../types/algebra"
 import { answersForBase, refinableBaseTag } from "../types/predicates"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+} from "../types/substitution"
 import { selfProjections } from "./associatedTypes"
 import { caseTestOf, choiceCaseNames } from "./caseTests"
 import {

@@ -2,10 +2,10 @@ import type { common, enricher } from "@essence-lang/interfaces"
 
 import { projectionName } from "../helpers/conformance"
 import {
-	applyGenericBindings,
 	createInferenceContext,
 	matchesTypeWithBindings,
 } from "../types/algebra"
+import { applyGenericBindings } from "../types/substitution"
 import { protocolOf } from "./resolvers"
 
 // An associated Type a conformance leaves unfixed, read off the Methods that
