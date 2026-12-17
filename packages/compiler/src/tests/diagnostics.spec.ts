@@ -4,10 +4,13 @@ import type { common } from "@essence-lang/interfaces"
 
 import {
 	collectDiagnostics,
+	collectDiagnosticsInto,
 	containsErrors,
+	Diagnostics,
 	report,
 	placelessDiagnostic,
 	primary,
+	reportedOnLine,
 	reportError,
 	reportWarning,
 } from "../diagnostics/index"
@@ -164,6 +167,112 @@ describe("Diagnostics", () => {
 
 		expect(diagnostics).toHaveLength(1)
 		expect(diagnostics[0].message).toBe("Outer Error.")
+	})
+
+	describe("a collector", () => {
+		function errorAt(
+			at: common.Position,
+			message = "Some Error.",
+		): common.Diagnostic {
+			return collectDiagnostics(() =>
+				reportError(message, at, {
+					code: "internal-error",
+					labels: [primary(at, "here")],
+				}),
+			).diagnostics[0]
+		}
+
+		it("should keep only the first of equal Diagnostics", () => {
+			let diagnostics = new Diagnostics()
+
+			diagnostics.report(errorAt(position))
+			diagnostics.report(errorAt(position))
+			diagnostics.report(errorAt(otherPosition))
+
+			expect(diagnostics.reported).toEqual([
+				errorAt(position),
+				errorAt(otherPosition),
+			])
+		})
+
+		it("should keep what a trial collected, without duplicates", () => {
+			let diagnostics = new Diagnostics()
+			let trial = new Diagnostics()
+
+			diagnostics.report(errorAt(position))
+			trial.report(errorAt(position))
+			trial.report(errorAt(otherPosition))
+			diagnostics.keep(trial)
+
+			expect(diagnostics.reported).toEqual([
+				errorAt(position),
+				errorAt(otherPosition),
+			])
+			expect(trial.reported).toHaveLength(2)
+		})
+
+		it("should drop what was reported since a mark when rewound", () => {
+			let diagnostics = new Diagnostics()
+
+			diagnostics.report(errorAt(position))
+
+			let mark = diagnostics.mark()
+
+			diagnostics.report(errorAt(otherPosition))
+			diagnostics.rewind(mark)
+
+			expect(diagnostics.reported).toEqual([errorAt(position)])
+		})
+
+		it("should tell whether a code already stands on a line", () => {
+			let diagnostics = new Diagnostics()
+
+			diagnostics.report(errorAt(otherPosition, "Other Error."))
+
+			expect(diagnostics.reportedOnLine("internal-error", 2)).toBe(true)
+			expect(
+				diagnostics.reportedOnLine("internal-error", 2, "Other Error."),
+			).toBe(true)
+			expect(
+				diagnostics.reportedOnLine("internal-error", 2, "Some Error."),
+			).toBe(false)
+			expect(diagnostics.reportedOnLine("internal-error", 1)).toBe(false)
+			expect(diagnostics.reportedOnLine("foreign-syntax", 2)).toBe(false)
+		})
+
+		it("should be the open collection while work runs into it", () => {
+			let diagnostics = new Diagnostics()
+
+			let { diagnostics: outer } = collectDiagnostics(() => {
+				collectDiagnosticsInto(diagnostics, () => {
+					report(errorAt(position))
+
+					expect(reportedOnLine("internal-error", 1)).toBe(true)
+				})
+
+				expect(reportedOnLine("internal-error", 1)).toBe(false)
+			})
+
+			expect(diagnostics.reported).toEqual([errorAt(position)])
+			expect(outer).toEqual([])
+		})
+
+		it("should restore the outer collection when the work throws", () => {
+			let diagnostics = new Diagnostics()
+
+			let { diagnostics: outer } = collectDiagnostics(() => {
+				try {
+					collectDiagnosticsInto(diagnostics, () => {
+						throw new Error("Boom")
+					})
+				} catch {}
+
+				report(errorAt(position))
+			})
+
+			expect(diagnostics.reported).toEqual([])
+			expect(outer).toEqual([errorAt(position)])
+		})
 	})
 
 	describe("containsErrors", () => {

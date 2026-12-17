@@ -1,10 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnosticsInto,
-	primary,
-	reportError,
-} from "../diagnostics/index"
+import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
 import { isCapabilityName } from "../enricher/capabilities"
 import type { Module } from "../modules/graph"
 
@@ -77,8 +73,10 @@ export function missingCapabilities(
 		let diagnostics = missing.get(filePath) ?? []
 
 		missing.set(filePath, diagnostics)
-		collectDiagnosticsInto(diagnostics, () =>
-			reportMissingCapability(name, defined, provided),
+		diagnostics.push(
+			...collectDiagnostics(() =>
+				reportMissingCapability(name, defined, provided),
+			).diagnostics,
 		)
 	}
 

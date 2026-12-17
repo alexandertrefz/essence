@@ -1,10 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnosticsInto,
-	primary,
-	reportError,
-} from "../diagnostics/index"
+import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
 import { printType } from "../printType"
 import { matchesType } from "../types/algebra"
 import type { LinkedModule } from "./link"
@@ -42,8 +38,10 @@ export function reportDisagreeingCapabilities(
 			let entry = hostEntryNamed(linked, name)
 
 			if (entry !== null) {
-				collectDiagnosticsInto(linked.diagnostics, () =>
-					reportDisagreement(name, entry, type, earlier),
+				linked.diagnostics.push(
+					...collectDiagnostics(() =>
+						reportDisagreement(name, entry, type, earlier),
+					).diagnostics,
 				)
 			}
 		}

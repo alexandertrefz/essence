@@ -1,28 +1,19 @@
-import { isDeepStrictEqual } from "node:util"
-
 import type { common } from "@essence-lang/interfaces"
+
+import { Diagnostics } from "./collector"
+
+export { Diagnostics } from "./collector"
 
 // Whether a function that may refuse what it reads reports the refusal. A
 // caller that only asks, such as a hoist or a probe, stays silent, so each
 // refusal is reported once.
 export type Reporting = "report" | "silent"
 
-// The open collection, kept in module state so that no stage threads a
-// collector through its functions. Stages run synchronously, so collections
-// only ever nest.
-let activeDiagnostics: Array<common.Diagnostic> = []
-
-// A Node typed more than once in one enrichment reports its problems each
-// time, so `report` keeps only the first of equal Diagnostics.
-function isDuplicate(diagnostic: common.Diagnostic): boolean {
-	return activeDiagnostics.some(
-		(existingDiagnostic) =>
-			existingDiagnostic.severity === diagnostic.severity &&
-			existingDiagnostic.code === diagnostic.code &&
-			existingDiagnostic.message === diagnostic.message &&
-			isDeepStrictEqual(existingDiagnostic.position, diagnostic.position),
-	)
-}
+// The open collector, kept in module state so that no stage threads one
+// through its functions. Stages run synchronously, so collections only ever
+// nest. A report made outside any collection lands here, and no caller reads
+// it.
+let activeDiagnostics = new Diagnostics()
 
 export function primary(
 	position: common.Position,
@@ -39,9 +30,7 @@ export function secondary(
 }
 
 export function report(diagnostic: common.Diagnostic): void {
-	if (!isDuplicate(diagnostic)) {
-		activeDiagnostics.push(diagnostic)
-	}
+	activeDiagnostics.report(diagnostic)
 }
 
 // `notes` and `helps` default to empty, since a site with nothing to add
@@ -228,56 +217,44 @@ export function inSourceOrder(
 }
 
 // Whether a Diagnostic of this code, and of `message` when given, already
-// stands on this line. The resolvers ask before refusing the next piece of a
-// foreign String, or guessing a bare Case on a foreign line.
+// stands on this line in the open collection. The resolvers ask before
+// refusing the next piece of a foreign String, or guessing a bare Case on a
+// foreign line.
 export function reportedOnLine(
 	code: common.DiagnosticCode,
 	line: number,
 	message?: string,
 ): boolean {
-	return activeDiagnostics.some(
-		(diagnostic) =>
-			diagnostic.code === code &&
-			(message === undefined || diagnostic.message === message) &&
-			diagnostic.position !== null &&
-			diagnostic.position.start.line === line,
-	)
+	return activeDiagnostics.reportedOnLine(code, line, message)
 }
 
-// A savepoint in the open collection, for speculative work that is mostly
-// abandoned. It is cheaper than a fresh collection per attempt. Rewinding
-// drops what the rejected reading reported since the mark.
+// A savepoint in the open collection. See `Diagnostics.mark`.
 export function markDiagnostics(): number {
-	return activeDiagnostics.length
+	return activeDiagnostics.mark()
 }
 
 export function rewindDiagnostics(mark: number): void {
-	activeDiagnostics.length = mark
+	activeDiagnostics.rewind(mark)
 }
 
-// Collects what `work` reports into a fresh list, which never leaks into the
+// Collects what `work` reports into a trial, which never leaks into the
 // surrounding collection. Speculative work hands on what it keeps with
 // `report`.
 export function collectDiagnostics<T>(work: () => T): {
 	result: T
 	diagnostics: Array<common.Diagnostic>
 } {
-	let previousDiagnostics = activeDiagnostics
-	activeDiagnostics = []
+	let trial = new Diagnostics()
+	let result = collectDiagnosticsInto(trial, work)
 
-	try {
-		let result = work()
-
-		return { result, diagnostics: activeDiagnostics }
-	} finally {
-		activeDiagnostics = previousDiagnostics
-	}
+	return { result, diagnostics: [...trial.reported] }
 }
 
-// As `collectDiagnostics`, into a list a collection left earlier. A Program
-// enriched a Statement at a time keeps one list, which `reportedOnLine` reads.
+// Opens `diagnostics` as the collection `work` reports into. A Program
+// enriched a Statement at a time keeps one collector, which `reportedOnLine`
+// reads.
 export function collectDiagnosticsInto<T>(
-	diagnostics: Array<common.Diagnostic>,
+	diagnostics: Diagnostics,
 	work: () => T,
 ): T {
 	let previousDiagnostics = activeDiagnostics

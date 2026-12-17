@@ -156,12 +156,17 @@ no labels. `placelessDiagnostic` builds one.
 
 Stages raise Diagnostics with `reportError`, `reportWarning` and `reportInformation` from
 `diagnostics/index.ts`, building labels with `primary` and `secondary`. Their overloads make a label
-required on a positioned Diagnostic. `report` drops a Diagnostic equal to one already collected in severity, code,
-message and position.
+required on a positioned Diagnostic.
 
-Each stage entry wraps its work in `collectDiagnostics`, which collects into a fresh list and restores the
-outer one afterwards. The parser uses `markDiagnostics` and `rewindDiagnostics` to drop what a rejected
-reading reported. A throw inside the enricher or the validator becomes an `internal-error` Diagnostic.
+Diagnostics land in a collector, a `Diagnostics` from `diagnostics/collector.ts`. It drops a Diagnostic equal
+to one it already holds in severity, code, message and position. Work that may be thrown away reports into
+a collector of its own, a trial, and the caller keeps what the trial collected with `keep` or drops it.
+`mark` and `rewind` drop what a rejected reading reported, more cheaply than a trial per reading.
+
+Each stage entry wraps its work in `collectDiagnostics`, which opens a trial and returns what it collected.
+`collectDiagnosticsInto` opens a collector the caller holds, as the enricher does for each Program. The
+parser uses `markDiagnostics` and `rewindDiagnostics` on the open collector. A throw inside the enricher or
+the validator becomes an `internal-error` Diagnostic.
 
 `analysis.ts` runs every stage whatever the earlier ones reported, then orders the list with `inSourceOrder`.
 Placeless Diagnostics come first, then by position; the sort is stable, so an earlier stage stays first on a
@@ -192,9 +197,9 @@ stage but the bundler is synchronous, so this state never interleaves with a sec
 
 Diagnostics and helpers:
 
-- `activeDiagnostics` in `diagnostics/index.ts`: the open collection. `collectDiagnostics` swaps it and
-  restores it in `finally`. A report made outside any collection lands in the base list, which no caller
-  collects.
+- `activeDiagnostics` in `diagnostics/index.ts`: the open collector. `collectDiagnosticsInto` swaps it and
+  restores it in `finally`. A report made outside any collection lands in the base collector, which no
+  caller reads.
 - `fingerprint` and `toolchain` in `cache/index.ts`: computed once per process.
 - `graphemeSegmenter` in `helpers/predicateEval.ts`: created on first use.
 

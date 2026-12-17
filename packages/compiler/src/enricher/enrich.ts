@@ -5,6 +5,7 @@ import {
 	collectDiagnostics,
 	collectDiagnosticsInto,
 	containsErrors,
+	Diagnostics,
 	primary,
 	report,
 	reportError,
@@ -519,7 +520,7 @@ const enrichProgramsInner = (
 	)
 
 	let enriched = inputs.map((input) => {
-		let diagnostics: Array<common.Diagnostic> = []
+		let diagnostics = new Diagnostics()
 		// Each turn reports into the Program's one collection, and asks its
 		// conformances of the Module's own Scope.
 		let within = <Result>(work: () => Result): Result =>
@@ -591,7 +592,7 @@ const enrichProgramsInner = (
 			convertAdmittedValues(program, entry.scope),
 		)
 
-		return { program, diagnostics: entry.diagnostics }
+		return { program, diagnostics: [...entry.diagnostics.reported] }
 	})
 }
 
