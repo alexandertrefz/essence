@@ -1,24 +1,16 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { containsErrors } from "../diagnostics/index"
+import { containsErrors, Diagnostics } from "../diagnostics/index"
 import { type MatchableArgument } from "../types/inference"
 import { typeContainsRefinement } from "../types/walks"
 import { wideningInside } from "../types/widening"
-import {
-	answeredBy,
-	chooseByAnswers,
-	holeDecided,
-	noteFitting,
-	probingCandidate,
-	probingCandidates,
-} from "./contextualParameters"
+import { CandidateSelection } from "./contextualParameters"
 import type { Enrichment } from "./enrichment"
 import {
 	type ArgumentTyper,
 	probeOverload,
 	type SelectedOverload,
 } from "./invocations"
-import { speculatively } from "./probes"
 
 // The order candidates are probed in: entries asking for a refinement first,
 // then the rest, stably. See "Choosing an Overload" in DEVELOPMENT.md.
@@ -52,14 +44,31 @@ function overloadProbeOrder(
 	return asking.length === 0 ? candidates : [...asking, ...rest]
 }
 
+// What choosing among a call's candidates came to: the candidate selected, if
+// any, and what the call's literals reported that stands with it.
+export type OverloadSelection = {
+	selected: SelectedOverload | undefined
+	// The caller keeps these where the call's last word is this selection,
+	// and drops them where it commits another.
+	literalReports: Diagnostics
+}
+
 // Selects an Overload, counting bounds and Error Arguments as part of fitting.
 // Falls back on the first candidate whose Arguments matched. A literal's report
 // against a candidate it does not fit waits for the selection. See "Choosing an
 // Overload" in DEVELOPMENT.md.
 export function selectOverload(
-	...args: Parameters<typeof selectFittingOverload>
-): SelectedOverload | undefined {
-	let [overloads, written, enrichment, ...rest] = args
+	overloads: Array<common.BaseFunction>,
+	written: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
+	position: common.Position,
+	typer: ArgumentTyper,
+	// How many leading Parameters the call did not write: one for a Method's
+	// receiver, else none. Read only by `overloadProbeOrder`.
+	receiverParameters = 0,
+	// Handed to every probe for the one Help it decides.
+	atPrintingCall = false,
+): OverloadSelection {
 	// Among several Overloads, each position the Arguments are read at says
 	// so. A `::` call Argument that two Namespaces answer picks by its
 	// position only where the call has one candidate.
@@ -70,19 +79,22 @@ export function selectOverload(
 					...argument,
 					amongOverloads: true as const,
 				}))
-
-	return probingCandidates(
-		() =>
-			selectPreferringExact(
-				overloads,
-				matchableArguments,
-				enrichment,
-				...rest,
-			),
+	let selection = new CandidateSelection(typer, overloads, matchableArguments)
+	let selected = selectPreferringExact(
 		overloads,
 		matchableArguments,
-		enrichment.diagnostics,
+		enrichment,
+		position,
+		selection,
+		receiverParameters,
+		atPrintingCall,
 	)
+
+	let literalReports = new Diagnostics()
+
+	selection.reportStanding(selected?.index, literalReports)
+
+	return { selected, literalReports }
 }
 
 // An Integer widens to a Rational only where no candidate takes the Arguments
@@ -93,7 +105,7 @@ function selectPreferringExact(
 	...args: Parameters<typeof selectFittingOverload>
 ): SelectedOverload | undefined {
 	let [overloads, matchableArguments, enrichment, ...rest] = args
-	let [, typer, receiverParameters = 0] = rest
+	let [, selection, receiverParameters = 0] = rest
 
 	if (
 		enrichment.widening === "none" ||
@@ -118,14 +130,12 @@ function selectPreferringExact(
 	}
 
 	let trial = enrichment.trial()
-	let exact = speculatively(() =>
-		typer.probeErrorArguments(() =>
-			selectFittingOverload(
-				overloads,
-				matchableArguments,
-				trial.withoutWidening(),
-				...rest,
-			),
+	let exact = selection.typer.probeErrorArguments(() =>
+		selectFittingOverload(
+			overloads,
+			matchableArguments,
+			trial.withoutWidening(),
+			...rest,
 		),
 	)
 	let selected = exact.result
@@ -149,13 +159,11 @@ function selectFittingOverload(
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	enrichment: Enrichment,
 	position: common.Position,
-	typer: ArgumentTyper,
-	// How many leading Parameters the call did not write: one for a Method's
-	// receiver, else none. Read only by `overloadProbeOrder`.
+	selection: CandidateSelection,
 	receiverParameters = 0,
-	// Handed to every probe for the one Help it decides.
 	atPrintingCall = false,
 ): SelectedOverload | undefined {
+	let { typer } = selection
 	let firstArgumentMatch:
 		| { selected: SelectedOverload; sawErrorArgument: boolean }
 		| undefined
@@ -172,18 +180,14 @@ function selectFittingOverload(
 		// Later probes are speculative, so their reports are held until one is
 		// selected.
 		let trial = firstArgumentMatch === undefined ? null : enrichment.trial()
-		let probe = () =>
-			probingCandidate(index, () =>
-				probeOverload(
-					overload,
-					matchableArguments,
-					trial ?? enrichment,
-					position,
-					typer,
-					atPrintingCall,
-				),
-			)
-		let probed = trial === null ? probe() : speculatively(probe)
+		let probed = probeOverload(
+			overload,
+			selection.argumentsFor(index, matchableArguments),
+			trial ?? enrichment,
+			position,
+			typer,
+			atPrintingCall,
+		)
 
 		if (probed === undefined) {
 			continue
@@ -203,12 +207,12 @@ function selectFittingOverload(
 			!containsErrors(candidate.diagnostics) &&
 			!probed.sawErrorArgument
 		) {
-			if (fitting.length === 0 && !answeredBy(index)) {
+			if (fitting.length === 0 && !selection.answeredBy(index)) {
 				return candidate
 			}
 
 			fitting.push(candidate)
-			noteFitting(index)
+			selection.noteFitting(index)
 		}
 
 		firstArgumentMatch ??= {
@@ -218,7 +222,9 @@ function selectFittingOverload(
 	}
 
 	if (fitting.length > 0) {
-		let chosen = chooseByAnswers(fitting.map((each) => each.index))
+		let chosen = selection.chooseByAnswers(
+			fitting.map((each) => each.index),
+		)
 		let selected = fitting.find((each) => each.index === chosen.candidate)!
 
 		// A refused call answers the hole, as `holeDecided` makes one answer.
@@ -246,5 +252,5 @@ function selectFittingOverload(
 		typer.noteErrorArgument()
 	}
 
-	return holeDecided(firstArgumentMatch)
+	return selection.holeDecided(firstArgumentMatch)
 }

@@ -207,10 +207,8 @@ Helpers:
 
 Enricher, including `types/`:
 
-- Stacks and flags that the work setting them restores in `finally`. In `enricher/invocations.ts`:
-  `probingDeadFallback`. In `enricher/probes.ts`: `depth`, raised by `speculatively`. In
-  `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`:
-  `heldReports`, opened by `probingCandidates` and `enteringCall`.
+- Flags that the work setting them restores in `finally`. In `enricher/invocations.ts`: `probingDeadFallback`. In
+  `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`.
 - `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
   outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`
   in `types/algebra.ts` is empty between top-level `matchTypes` calls.

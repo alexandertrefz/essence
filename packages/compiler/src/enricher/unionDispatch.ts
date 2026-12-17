@@ -51,7 +51,6 @@ import {
 	widensAnArgument,
 } from "./invocations"
 import { otherApplicationNotes } from "./otherApplications"
-import { speculatively } from "./probes"
 import { compilesWithoutPick } from "./protocolPicks"
 import {
 	describeProtocol,
@@ -272,15 +271,14 @@ export function resolveUnionMethodDispatch(
 		// As in `resolveMethodInvocation`, each Namespace is probed. Unlike
 		// there, the literals report as they read.
 		for (let [namespaceName, namespaceType] of matchingNamespaces) {
-			let resolvedMethod = speculatively(() =>
-				resolveInvokedMethodInNamespace(
-					node,
-					namespaceType,
-					unionType,
-					enrichment,
-					typer,
-					memberType,
-				),
+			let resolvedMethod = resolveInvokedMethodInNamespace(
+				node,
+				namespaceType,
+				unionType,
+				enrichment,
+				typer,
+				enrichment.diagnostics,
+				memberType,
 			)
 
 			if (resolvedMethod) {
@@ -428,15 +426,14 @@ export function resolvedBranches(
 	let resolvedMethods: Array<ResolvedBranch> = []
 
 	for (let [namespaceName, namespaceType] of namespaces) {
-		let resolvedMethod = speculatively(() =>
-			resolveInvokedMethodInNamespace(
-				node,
-				namespaceType,
-				receiver.baseType,
-				enrichment,
-				typer,
-				receiver.member,
-			),
+		let resolvedMethod = resolveInvokedMethodInNamespace(
+			node,
+			namespaceType,
+			receiver.baseType,
+			enrichment,
+			typer,
+			enrichment.diagnostics,
+			receiver.member,
 		)
 
 		if (resolvedMethod) {

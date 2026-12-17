@@ -10,11 +10,9 @@ import {
 	protocolsProviding,
 	providedMethodNamespaceFor,
 } from "./conformanceSolving"
-import { discardingLiteralReports } from "./contextualParameters"
 import { type Enrichment } from "./enrichment"
 import { argumentMatchables, type ArgumentTyper } from "./invocations"
 import { selectOverload } from "./overloadSelection"
-import { speculatively } from "./probes"
 import { describeProtocol, protocolOf } from "./resolvers"
 
 // The Invocation that calls a Lookup, with the typer that enriches its
@@ -168,20 +166,15 @@ function argumentFit(
 		return null
 	}
 
-	let { result, sawErrorArgument } = typer.probeErrorArguments(() =>
-		discardingLiteralReports(
-			() =>
-				speculatively(() =>
-					selectOverload(
-						[type],
-						argumentMatchables(node.arguments, typer),
-						enrichment,
-						node.position,
-						typer,
-					),
-				),
-			enrichment.diagnostics,
-		),
+	let { result, sawErrorArgument } = typer.probeErrorArguments(
+		() =>
+			selectOverload(
+				[type],
+				argumentMatchables(node.arguments, typer),
+				enrichment,
+				node.position,
+				typer,
+			).selected,
 	)
 
 	return result === undefined ? null : sawErrorArgument ? "error" : "clean"

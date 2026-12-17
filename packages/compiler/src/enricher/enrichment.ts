@@ -50,6 +50,17 @@ export class Enrichment {
 		this.captureBoundary = modes.captureBoundary
 	}
 
+	// Whether another Enrichment reads under the same modes, so a reading made
+	// in one reads the same in the other.
+	readsLike(other: Enrichment): boolean {
+		return (
+			this.widening === other.widening &&
+			this.proofsErased === other.proofsErased &&
+			this.inferringReturnType === other.inferringReturnType &&
+			this.captureBoundary === other.captureBoundary
+		)
+	}
+
 	// The same collectors and modes, reading names in another Scope.
 	within(scope: enricher.Scope): Enrichment {
 		return scope === this.scope

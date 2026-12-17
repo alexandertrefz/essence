@@ -47,7 +47,6 @@ import {
 	writtenArgumentTypes,
 } from "./invocations"
 import { namespacesTargeting } from "./namespacesInScope"
-import { silently } from "./probes"
 import { holdsOnlyHoles, typerAroundRefusedFunctions } from "./refusedArguments"
 import {
 	describeProtocol,
@@ -694,12 +693,12 @@ export function refusedCandidates(
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	enrichment: Enrichment,
 ): Array<CandidateRefusal> {
-	return silently(enrichment, (trial) =>
-		candidates.map((candidate) => ({
-			candidate,
-			detail: candidateRefusal(candidate, matchableArguments, trial),
-		})),
-	)
+	let trial = enrichment.trial()
+
+	return candidates.map((candidate) => ({
+		candidate,
+		detail: candidateRefusal(candidate, matchableArguments, trial),
+	}))
 }
 
 // One candidate's first refusal, or null where the Arguments could not be
@@ -742,27 +741,23 @@ export function candidateAccepts(
 	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	enrichment: Enrichment,
 ): boolean {
-	return silently(enrichment, (trial) => {
-		let { signature } = candidate
+	let trial = enrichment.trial()
+	let { signature } = candidate
 
-		if (signature.generics.length === 0) {
-			return (
-				matchArguments(
-					signature.parameterTypes,
-					matchableArguments,
-					trial,
-				).type === "Match"
-			)
-		}
-
-		let { parameterTypes, context } = createFreshenedInference(signature)
-
+	if (signature.generics.length === 0) {
 		return (
-			matchArguments(parameterTypes, matchableArguments, trial, {
-				inference: context,
-			}).type === "Match"
+			matchArguments(signature.parameterTypes, matchableArguments, trial)
+				.type === "Match"
 		)
-	})
+	}
+
+	let { parameterTypes, context } = createFreshenedInference(signature)
+
+	return (
+		matchArguments(parameterTypes, matchableArguments, trial, {
+			inference: context,
+		}).type === "Match"
+	)
 }
 
 // The Arguments after one edit: two exchanged where `swap` says so, each taking

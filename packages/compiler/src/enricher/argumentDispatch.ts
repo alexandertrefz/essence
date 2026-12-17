@@ -8,7 +8,7 @@ import {
 	typeContainsUnknown,
 } from "../types/walks"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
-import { discardingLiteralReports, needsContext } from "./contextualParameters"
+import { needsContext } from "./contextualParameters"
 import { branchNamespaces } from "./dispatchReceivers"
 import type { Enrichment } from "./enrichment"
 import {
@@ -17,7 +17,6 @@ import {
 	reportUndecidedReceiverType,
 } from "./invocationRefusals"
 import { type ArgumentTyper, typerSplittingArguments } from "./invocations"
-import { silently } from "./probes"
 import { partitionInstanceMethodNamespaces } from "./resolvers"
 import {
 	type ResolvedBranch,
@@ -379,18 +378,15 @@ function refusedCombinationsFor(
 			combinationTyper,
 		).length === 0
 
-	let refused = silentlyWithoutLiterals(
-		(trial) =>
-			refuses(typer, trial)
-				? argumentCombinations(split).filter((combination) =>
-						refuses(
-							typerSplittingArguments(node, typer, combination),
-							trial,
-						),
-					)
-				: [],
-		enrichment,
-	)
+	let trial = enrichment.trial()
+	let refused = refuses(typer, trial)
+		? argumentCombinations(split).filter((combination) =>
+				refuses(
+					typerSplittingArguments(node, typer, combination),
+					trial,
+				),
+			)
+		: []
 
 	return refused.map((combination) => ({ member, combination }))
 }
@@ -411,45 +407,28 @@ function eachArgumentFits(
 
 	// The Errors stand in for other Arguments only here, so the call keeps no
 	// Error Argument from them.
-	return typer.probeErrorArguments(() =>
-		silentlyWithoutLiterals(
-			(trial) =>
-				split.every((argument) =>
-					argument.members.some((memberType) => {
-						let combination = split.map((other) => ({
-							index: other.index,
-							memberType:
-								other === argument ? memberType : anything,
-						}))
+	let trial = enrichment.trial()
 
-						return (
-							resolvedBranches(
-								node,
-								receiver,
-								namespaces,
-								trial,
-								typerSplittingArguments(
-									node,
-									typer,
-									combination,
-								),
-							).length > 0
-						)
-					}),
-				),
-			enrichment,
+	return typer.probeErrorArguments(() =>
+		split.every((argument) =>
+			argument.members.some((memberType) => {
+				let combination = split.map((other) => ({
+					index: other.index,
+					memberType: other === argument ? memberType : anything,
+				}))
+
+				return (
+					resolvedBranches(
+						node,
+						receiver,
+						namespaces,
+						trial,
+						typerSplittingArguments(node, typer, combination),
+					).length > 0
+				)
+			}),
 		),
 	).result
-}
-
-// Runs probes as questions only, their literal reports dropped too.
-function silentlyWithoutLiterals<Result>(
-	probe: (trial: Enrichment) => Result,
-	enrichment: Enrichment,
-): Result {
-	return silently(enrichment, (trial) =>
-		discardingLiteralReports(() => probe(trial), trial.diagnostics),
-	)
 }
 
 // A combination more Namespaces than one answer, refused as a call with those

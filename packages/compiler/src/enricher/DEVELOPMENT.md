@@ -48,8 +48,8 @@ the commit, because the selection must stay silent about the candidates it rejec
 
 A construction passed as an Argument is read by every probe of its call and once more when the call commits. The
 call's typer hands each of those one set of readings (`payloadOf`), so a payload read under one candidate Case is
-read once. Probes held for a later candidate get a set of their own, since what such a probe decides is committed
-only if its candidate wins. A question asked of the construction before the commit, as a refusal report asks, reads a
+read once. A probe reading under modes of its own, as the probe that widens no Integer does, gets a set of its own
+(`readsLike`). A question asked of the construction before the commit, as a refusal report asks, reads a
 set of its own and keeps nothing. Each reading of a payload reads the bodies of the literals in it, which hold the next
 level of nesting, so a fresh set per probe doubled the reads at every level.
 
@@ -1284,16 +1284,19 @@ reads in a trial `Enrichment` of its own, whose reports stand only where the cal
 reads is recorded per Node, so a losing candidate leaves nothing behind. The final pass reads each Argument at the
 winner's position instead (see "Argument positions").
 
-`probes.ts` counts the probes enclosing the work running (`probeDepth`), raised by `speculatively`. A Case
-construction's payload readings are kept per depth (`payloadOf`). So a probe, which may read under modes of its own
-such as no widening, reads them apart from the enrichment around it. `silently` runs a question whose reports are
-dropped.
+No module-level state says that a probe is running. A question whose reports are dropped reads in
+`enrichment.trial()`, and the caller never keeps it.
 
-A `::` call that probes several Namespaces does so through `CandidateProbes`, which holds what its literals
-reported. Every path through the call settles it once. `won` drops the held reports, since the winner reads its
-literals again, and `refused` lets them stand. `handOff` leaves the call to per-member dispatch, which probes it
-afresh, and the reports stand. `dispatched` leaves it to dispatch branches, which read the literals again, and the
-reports are dropped.
+`selectOverload` makes a `CandidateSelection` for the candidates it chooses among, and probes each with the
+Arguments tagged for that candidate (`argumentsFor`). Every position a match reads them at carries the tag, a
+`CandidateProbe`, which `getType` finds with `probeAt`. So a reading knows the candidate it is for from the
+position it is handed. What the probe learns about the call's literals goes into its selection (see "Literals a
+candidate does not fit"). A call nested in an Argument makes positions of its own, which carry no tag of this one.
+
+A `::` call that probes several Namespaces hands each probe one collector for what its literals reported.
+Every path through the call then keeps it or drops it. Where a Namespace is committed, the winner reads its literals
+again, and the collector is dropped. So it is where dispatch branches read them. Where none is committed, or the
+call is left to per-member dispatch, it is kept.
 
 ### Seeds an Invocation decides
 
@@ -1363,21 +1366,23 @@ answers an Error (`holeDecided`), so nothing is measured against a Type it may n
 labels, or a lone signature, is no choice, so its declared Type is still measured.
 
 Up to and including that first match, a probe reports where it stands, since each Argument is enriched once.
-Probes after it are speculative: an unannotated Function literal is re-resolved for each candidate and reports from
+Probes after it read in a trial: an unannotated Function literal is re-resolved for each candidate and reports from
 inside its body. So their reports are held, and only the selected candidate hands them on.
 
 ### Literals a candidate does not fit
 
 A Function literal read against a candidate it does not fit reports about the candidate: more Parameters than the
-candidate's Function takes, or a Parameter there that is no Function at all. So `probingCandidates` holds a literal's
-`uninferable-parameter-type` while `selectOverload` probes, with the candidate it was read against
-(`probingCandidate`). Only a literal that is itself one of the call's Arguments is held (`readingArgumentLiteral`),
-since only such a literal is read again for each candidate. Once a candidate is selected, what the literal reported
+candidate's Function takes, or a Parameter there that is no Function at all. So the selection holds a literal's
+`uninferable-parameter-type` while `selectOverload` probes, with the candidate it was read against. The typer resolves
+the literal with a collector of its own for those reports where its position carries a probe, and hands them to it.
+Only a literal that is itself one of the call's Arguments is held, since only such a literal is read again for each
+candidate. Once a candidate is selected, what the literal reported
 against it stands, so `1::run(step (a, b) { … })` selects the Overload taking two Parameters and reports nothing. A
 literal that was never read against the selected candidate keeps its reports. Where no candidate is selected, a
 Parameter every resolution left without a Type is reported, with the closest candidate's count in its Note. The
 call's own refusal stands beside it. A lone signature's refusal is matched outside the hold, so the report there is
-the same one.
+the same one. `selectOverload` answers what stands with the candidate it selected (`literalReports`). A Function call
+keeps it, and a `::` call keeps it only where it commits no Namespace.
 
 A literal's body can tell candidates apart too. Where more candidates than one take the call's labels, a literal whose
 Parameter Types a candidate decides is read under them, silently (`typerReadingLiteralBodies`). It is read once per
@@ -1418,14 +1423,14 @@ A literal inside another Argument, as a Record member, a List item, a Case paylo
 takes no Types from the call. It reads the same against every candidate, so its report is never held, and it
 reports whichever candidate is selected. Its Help reads its body once per Scope it stands in.
 
-The hold belongs to the call probing. Every call is enriched inside `enteringCall`, which pushes a barrier, so a call
-nested in an Argument reports its own literals whatever the call around it selects.
+The hold belongs to the call probing. A call nested in an Argument reads at positions of its own, which no probe
+of the call around it tags. So it reports its own literals whatever the call around it selects.
 
-A `::` call holds what each Namespace's probe of its literals reported (`holdLiteralReports`). Where
-`resolveMethodInvocation` commits one Namespace, the winner reads its literals again, so the hold is dropped. With no
-winner, or several, the hold stands beside the refusal. `providedNamespaceMember` only asks whether each provider
-fits, so it drops its hold (`discardingLiteralReports`). Only literal reports are held: an Argument's first
-enrichment reports directly, and the typer never enriches it again.
+A `::` call holds what each Namespace's probe of its literals reported. Where `resolveMethodInvocation` commits one
+Namespace, the winner reads its literals again, so the hold is dropped. With no winner, or several, the hold stands
+beside the refusal. `providedNamespaceMember` only asks whether each provider fits, so it drops what the selection
+answers. Only literal reports are held: an Argument's first enrichment reports directly, and the typer never enriches
+it again.
 
 ### Arguments at a refused Parameter
 

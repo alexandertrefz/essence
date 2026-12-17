@@ -91,7 +91,6 @@ import {
 	resolveConformances,
 } from "./conformanceChecks"
 import { solveConformance } from "./conformanceSolving"
-import { enteringCall } from "./contextualParameters"
 import {
 	derivedCaseTags,
 	derivedEnumerableNamespaceFor,
@@ -156,7 +155,6 @@ import {
 import { typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
 import { printedName, printedRead } from "./printed"
-import { speculatively } from "./probes"
 import { parameterUses } from "./protocolArguments"
 import {
 	incompatibleRestatements,
@@ -396,13 +394,13 @@ function enrichExpressionShape(
 	let { scope } = enrichment
 
 	switch (node.nodeType) {
-		// A call reads its own Arguments' positions; see `enteringCall`.
+		// A call nested in a refused call's Argument is no refused call.
 		case "MethodInvocation":
-			return enteringCall(() =>
+			return outsideRefusedCall(() =>
 				enrichMethodInvocation(node, enrichment, expectedType),
 			)
 		case "FunctionInvocation":
-			return enteringCall(() =>
+			return outsideRefusedCall(() =>
 				enrichFunctionInvocation(node, enrichment, expectedType),
 			)
 		case "Combination":
@@ -4331,9 +4329,7 @@ export function typedProvidedReads(
 
 	try {
 		let trial = enrichment.trial()
-		let methods = speculatively(() =>
-			enrichProvidedMethods(node, protocolType, trial),
-		)
+		let methods = enrichProvidedMethods(node, protocolType, trial)
 
 		return trial.diagnostics.containsErrors()
 			? {}

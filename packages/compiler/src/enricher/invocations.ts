@@ -2,7 +2,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
 	containsErrors,
-	type Diagnostics,
+	Diagnostics,
 	primary,
 	secondary,
 } from "../diagnostics/index"
@@ -80,9 +80,8 @@ import {
 import { resolveConformances } from "./conformanceChecks"
 import { routedRecordCall } from "./conformanceSolving"
 import {
-	holdLiteralReports,
 	needsContext,
-	readingArgumentLiteral,
+	probeAt,
 	resolveContextualParameterTypes,
 	returnTypeHelpIn,
 	typerReadingLiteralBodies,
@@ -124,7 +123,6 @@ import {
 import { namespaceCallHelps } from "./namespaceValues"
 import { selectOverload } from "./overloadSelection"
 import { resolvedDocumentation } from "./parameterDocumentation"
-import { CandidateProbes, probeDepth, silently, speculatively } from "./probes"
 import {
 	answeringNamespaces,
 	compilesWithoutPick,
@@ -284,7 +282,7 @@ export function makeArgumentTyper(
 	expectedType: common.Type | null = null,
 ): ArgumentTyper {
 	let cache = new Map<parser.ExpressionNode, common.typed.ExpressionNode>()
-	let payloads = new Map<parser.CaseValueNode, Map<number, PayloadReadings>>()
+	let payloads: SharedPayloads = new Map()
 	let admissions: Admissions = new Map()
 	let sawErrorArgument = false
 	// Each `::` call that two Namespaces answer when read alone, with that
@@ -335,7 +333,7 @@ export function makeArgumentTyper(
 
 		if (value.nodeType === "CaseValue") {
 			return underRefusedCall(() =>
-				silently(enrichment, (trial) => enrichCaseValue(value, trial)),
+				enrichCaseValue(value, enrichment.trial()),
 			)
 		}
 
@@ -344,9 +342,7 @@ export function makeArgumentTyper(
 			(value.nodeType === "FunctionValue" && needsContext(value.value))
 		) {
 			return underRefusedCall(() =>
-				silently(enrichment, (trial) =>
-					enrichedContainer(value, trial, null),
-				),
+				enrichedContainer(value, enrichment.trial(), null),
 			)
 		}
 
@@ -461,22 +457,6 @@ export function makeArgumentTyper(
 		)
 	}
 
-	// A construction's payload readings, shared by the probes and the
-	// enrichment that run at one depth of probes. A probe reads apart, since
-	// it may read under modes of its own, such as no widening.
-	function payloadOf(
-		node: parser.CaseValueNode,
-		enrichment: Enrichment,
-	): PayloadReadings {
-		let byDepth = payloads.get(node) ?? new Map<number, PayloadReadings>()
-		let readings =
-			byDepth.get(probeDepth()) ?? makePayloadReadings(node, enrichment)
-
-		payloads.set(node, byDepth.set(probeDepth(), readings))
-
-		return readings
-	}
-
 	// An Argument's final reading. One that reads its position is read at the
 	// position its call read it at, and a refused call's in a refused one.
 	function finalReading(
@@ -492,7 +472,7 @@ export function makeArgumentTyper(
 					value,
 					enrichment,
 					position,
-					payloadOf(value, enrichment),
+					payloadOf(payloads, value, enrichment),
 				)
 			case "MethodInvocation":
 				return finalCallReading(value, enrichment, position)
@@ -533,13 +513,22 @@ export function makeArgumentTyper(
 			let literal = contextualLiteral(value, scope, expectedType)
 
 			if (literal !== null) {
-				let resolved = readingArgumentLiteral(literal.value, () =>
-					resolveFunctionDefinitionType(
-						literal.value,
-						reading,
-						expectedType,
-					),
+				let probe = probeAt(position)
+				let parameterReports =
+					probe === null ? reading.diagnostics : new Diagnostics()
+				let resolved = resolveFunctionDefinitionType(
+					literal.value,
+					reading,
+					expectedType,
+					parameterReports,
 				)
+
+				if (probe !== null && needsContext(literal.value)) {
+					probe.literalReported(
+						literal.value,
+						parameterReports.reported,
+					)
+				}
 
 				literalsByPosition.set(position, resolved)
 
@@ -554,7 +543,7 @@ export function makeArgumentTyper(
 						value,
 						expectedType,
 						reading,
-						payloadOf(value, reading),
+						payloadOf(payloads, value, reading),
 					).type,
 				)
 			}
@@ -644,9 +633,7 @@ export function makeArgumentTyper(
 			let literal = contextualLiteral(value, scope, position.expectedType)
 
 			if (literal !== null) {
-				return silently(reading, (trial) =>
-					literalAt(literal, trial, position),
-				)
+				return literalAt(literal, reading.trial(), position)
 			}
 
 			if (!holdsPositionReader(value, scope)) {
@@ -675,6 +662,35 @@ export function makeArgumentTyper(
 	}
 
 	return typerRefusingErrorPlaces(typerReadingLiteralBodies(typer))
+}
+
+// Each construction's payload readings in one call, with the Enrichment the
+// first reading of them asked under.
+type SharedPayloads = Map<
+	parser.CaseValueNode,
+	Array<{ reading: Enrichment; readings: PayloadReadings }>
+>
+
+// A construction's payload readings, shared by every probe of a call and its
+// final reading under the same modes. A probe under modes of its own, such as
+// no widening, reads apart.
+function payloadOf(
+	payloads: SharedPayloads,
+	node: parser.CaseValueNode,
+	enrichment: Enrichment,
+): PayloadReadings {
+	let shared = payloads.get(node) ?? []
+	let found = shared.find(({ reading }) => reading.readsLike(enrichment))
+
+	if (found !== undefined) {
+		return found.readings
+	}
+
+	let readings = makePayloadReadings(node, enrichment)
+
+	payloads.set(node, [...shared, { reading: enrichment, readings }])
+
+	return readings
 }
 
 // What the payload alone makes of a bare construction, read silently and
@@ -829,6 +845,9 @@ function resolveFunctionDefinitionType(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
+	// Where a Parameter nothing gives a Type is reported; see
+	// `resolveContextualParameterTypes`.
+	parameterReports: Diagnostics = enrichment.diagnostics,
 ): common.FunctionType {
 	if (!needsContext(node)) {
 		return resolveFunctionSignatureType(node, enrichment)
@@ -844,6 +863,7 @@ function resolveFunctionDefinitionType(
 		node,
 		enrichment.within(functionScope),
 		expectedFunction,
+		parameterReports,
 	)
 
 	return {
@@ -1121,6 +1141,7 @@ function decidedSeedBindings(
 					),
 					bindings: context.bindings,
 					amongOverloads: argument.amongOverloads,
+					probe: argument.probe,
 				},
 				enrichment,
 			),
@@ -1177,6 +1198,7 @@ function decidedSeedBindings(
 					},
 					bindings,
 					amongOverloads: argument.amongOverloads,
+					probe: argument.probe,
 				},
 				enrichment.trial(),
 			)
@@ -1214,18 +1236,16 @@ function invocationWithDecidedSeeds(
 	// An Error Argument seen here belongs to the decision, and counts only if
 	// the second match is kept.
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
-		// A probe of its own. The second match reads the Arguments again, at
-		// the positions the call keeps.
-		let decided = speculatively(() =>
-			decidedSeedBindings(
-				signature,
-				parameterTypes,
-				context,
-				freshToOriginal,
-				matchableArguments,
-				typer.expectedType,
-				enrichment,
-			),
+		// Decided apart from the second match, which reads the Arguments
+		// again, at the positions the call keeps.
+		let decided = decidedSeedBindings(
+			signature,
+			parameterTypes,
+			context,
+			freshToOriginal,
+			matchableArguments,
+			typer.expectedType,
+			enrichment,
 		)
 
 		if (decided === null) {
@@ -1243,11 +1263,11 @@ function invocationWithDecidedSeeds(
 		}
 
 		let trial = enrichment.trial()
-		let result = speculatively(() =>
-			matchArguments(second.parameterTypes, matchableArguments, trial, {
-				inference: second.context,
-				seedsDecided: true,
-			}),
+		let result = matchArguments(
+			second.parameterTypes,
+			matchableArguments,
+			trial,
+			{ inference: second.context, seedsDecided: true },
 		)
 
 		// A second match that fails leaves the first one's answer standing.
@@ -1941,6 +1961,9 @@ export function resolveInvokedMethodInNamespace(
 	baseType: common.Type,
 	enrichment: Enrichment,
 	typer: ArgumentTyper,
+	// Where what the call's literals reported against this Namespace's
+	// candidates lands. It stands only where the call commits no Namespace.
+	literalReports: Diagnostics,
 	receiverType: common.Type | null = null,
 ):
 	| {
@@ -1987,7 +2010,7 @@ export function resolveInvokedMethodInNamespace(
 		return undefined
 	}
 
-	let selected = selectOverload(
+	let selection = selectOverload(
 		overloads,
 		matchableArguments,
 		enrichment,
@@ -1996,6 +2019,9 @@ export function resolveInvokedMethodInNamespace(
 		1,
 		isPrintingMethod(node, resolvedNamespace),
 	)
+	let { selected } = selection
+
+	literalReports.keep(selection.literalReports)
 
 	if (selected === undefined) {
 		return undefined
@@ -2217,19 +2243,19 @@ export function resolveMethodInvocation(
 
 	let resolvedMethods = []
 
-	// Every Namespace is probed, to find an ambiguity. Each probe's literal
-	// reports are held, and only the selected candidate's stand.
-	let probes = new CandidateProbes(holdLiteralReports(enrichment.diagnostics))
+	// Every Namespace is probed, to find an ambiguity. What the literals
+	// reported under each is held, since a committed Namespace reads them
+	// again. The hold stands where the call commits none.
+	let literalReports = new Diagnostics()
 
 	for (let [namespaceName, namespaceType] of matchingNamespaces) {
-		let resolvedMethod = probes.probe(() =>
-			resolveInvokedMethodInNamespace(
-				node,
-				namespaceType,
-				baseType,
-				enrichment,
-				typer,
-			),
+		let resolvedMethod = resolveInvokedMethodInNamespace(
+			node,
+			namespaceType,
+			baseType,
+			enrichment,
+			typer,
+			literalReports,
 		)
 
 		if (resolvedMethod) {
@@ -2276,7 +2302,7 @@ export function resolveMethodInvocation(
 		// asked; see `reportUndecidedReceiverType`. Completion still lists
 		// every Namespace.
 		if (typeContainsUnknown(baseType)) {
-			probes.refused()
+			enrichment.diagnostics.keep(literalReports)
 
 			reportUndecidedReceiverType(
 				node,
@@ -2330,9 +2356,8 @@ export function resolveMethodInvocation(
 			split,
 		)
 
+		// The branches read the literals again, so the hold is dropped.
 		if (dispatched.kind === "resolved") {
-			probes.dispatched()
-
 			return dispatchedInvocation(
 				node,
 				dispatched.cases,
@@ -2343,7 +2368,7 @@ export function resolveMethodInvocation(
 		}
 
 		if (dispatched.kind === "refused") {
-			probes.refused()
+			enrichment.diagnostics.keep(literalReports)
 
 			return failedMethodInvocation()
 		}
@@ -2352,8 +2377,9 @@ export function resolveMethodInvocation(
 	if (resolvedMethods.length === 0) {
 		// The covering Namespace rejects the Arguments, but per-member dispatch
 		// may accept them with each member's own receiver Type.
+		// Per-member dispatch probes the call afresh, and the hold stands.
 		if (baseType.kind === "Union") {
-			probes.handOff()
+			enrichment.diagnostics.keep(literalReports)
 
 			return resolveUnionMethodDispatch(
 				node,
@@ -2364,7 +2390,7 @@ export function resolveMethodInvocation(
 			)
 		}
 
-		probes.refused()
+		enrichment.diagnostics.keep(literalReports)
 
 		return failedMethodInvocation(
 			reportNoMatchingOverload(
@@ -2376,9 +2402,8 @@ export function resolveMethodInvocation(
 			),
 		)
 	} else if (resolvedMethods.length === 1) {
+		// The winner reads its literals again, so the hold is dropped.
 		let resolvedMethod = resolvedMethods[0]
-
-		probes.won()
 
 		// Reported only for the selected candidate, so losing Overloads and
 		// Namespaces leak nothing.
@@ -2461,7 +2486,7 @@ export function resolveMethodInvocation(
 			dispatch: null,
 		}
 	} else {
-		probes.refused()
+		enrichment.diagnostics.keep(literalReports)
 
 		reportAmbiguousNamespace(
 			node,
@@ -2614,7 +2639,7 @@ export function resolveFunctionInvocation(
 
 		// A callee without an `overload` block is a set of one candidate, so
 		// both callee shapes take the same path, as a SimpleMethod does.
-		let selected = selectOverload(
+		let { selected, literalReports } = selectOverload(
 			[type],
 			matchableArguments,
 			enrichment,
@@ -2622,6 +2647,8 @@ export function resolveFunctionInvocation(
 			typer,
 			0,
 		)
+
+		enrichment.diagnostics.keep(literalReports)
 
 		if (selected !== undefined) {
 			reportUnboundGenerics(
@@ -2714,7 +2741,7 @@ export function resolveFunctionInvocation(
 	) {
 		const matchableArguments = argumentMatchables(node.arguments, typer)
 
-		let selected = selectOverload(
+		let { selected, literalReports } = selectOverload(
 			type.overloads,
 			matchableArguments,
 			enrichment,
@@ -2722,6 +2749,8 @@ export function resolveFunctionInvocation(
 			typer,
 			0,
 		)
+
+		enrichment.diagnostics.keep(literalReports)
 
 		if (selected !== undefined) {
 			reportUnboundGenerics(
@@ -3023,7 +3052,7 @@ function bareAnswerWithoutFallback(
 
 		try {
 			return {
-				result: speculatively(() => probe(proof, reading)),
+				result: probe(proof, reading),
 				diagnostics: trial.diagnostics,
 			}
 		} finally {
@@ -3405,8 +3434,12 @@ function probeAcceptedOverload(
 	nestingLevelProbes.count += 1
 
 	let trial = enrichment.trial()
-	let probed = speculatively(() =>
-		probeOverload(overload, matchableArguments, trial, position, typer),
+	let probed = probeOverload(
+		overload,
+		matchableArguments,
+		trial,
+		position,
+		typer,
 	)
 
 	// None of these rejections can arise from the shapes that reach here: a
@@ -3438,15 +3471,14 @@ function probedArgumentType(
 		return null
 	}
 
-	return silently(enrichment, (trial) =>
-		argument.getType(
-			{
-				expectedType,
-				bindings: null,
-				amongOverloads: argument.amongOverloads,
-			},
-			trial,
-		),
+	return argument.getType(
+		{
+			expectedType,
+			bindings: null,
+			amongOverloads: argument.amongOverloads,
+			probe: argument.probe,
+		},
+		enrichment.trial(),
 	)
 }
 

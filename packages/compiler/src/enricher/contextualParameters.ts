@@ -8,6 +8,7 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import { parameterInternalName } from "../helpers/names"
 import { matchesType } from "../types/algebra"
 import {
+	type ArgumentPosition,
 	type ArgumentPositions,
 	createFreshenedInference,
 	type MatchableArgument,
@@ -29,32 +30,10 @@ import {
 	reportDocumentationParameters,
 } from "./parameterDocumentation"
 import { pairedByPlace, placesInWrittenOrder } from "./readerPairing"
-import {
-	insideRefusedCall,
-	outsideRefusedCall,
-	underRefusedCall,
-} from "./refusedCalls"
+import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import { resolveDeclaredType, scopeWithGenerics } from "./resolvers"
 import { inferReturnTypeFromBody } from "./returnInference"
 import { firstRead } from "./waitingReads"
-
-// What Function literals reported while a call's candidates were probed: per
-// literal, a list per resolution with the candidate it was read against. See
-// "Literals a candidate does not fit" in DEVELOPMENT.md.
-type HeldReports = {
-	candidate: number
-	// Whether more candidates than one take the call's labels, so a literal's
-	// body may be what tells them apart.
-	several: boolean
-	// What each candidate's literals answer, for `chooseByAnswers`.
-	answers: Map<number, Map<parser.ExpressionNode, LiteralAnswer>>
-	// The candidates found to fit so far, in the order they were probed.
-	fitting: Array<number>
-	byLiteral: Map<
-		parser.FunctionDefinitionNode,
-		Array<{ candidate: number; diagnostics: Array<common.Diagnostic> }>
-	>
-}
 
 // Whether a Function literal leaves an annotation out, so it takes its Types
 // from the Parameter it is passed to.
@@ -65,131 +44,208 @@ export function needsContext(node: parser.FunctionDefinitionNode): boolean {
 	)
 }
 
-// Null stands for a call being enriched, so no call around it holds its
-// reports.
-let heldReports: Array<HeldReports | null> = []
-
-// Enriches a call, whose Arguments read their own places. No refused call's
-// flag and no hold of a call around it reaches them.
-export function enteringCall<T>(work: () => T): T {
-	heldReports.push(null)
-
-	try {
-		return outsideRefusedCall(work)
-	} finally {
-		heldReports.pop()
-	}
+// What a Function literal reported when one candidate's probe resolved it.
+type LiteralBatch = {
+	candidate: number
+	diagnostics: ReadonlyArray<common.Diagnostic>
 }
 
-// Where a call's candidate probing puts what its own literals reported, while
-// a caller decides whether those reports stand. Null reports them at once.
-let holding: Array<common.Diagnostic> | null = null
+// One call's candidates being chosen among, and what their probes learnt about
+// the call's Function literals: what each reported and answered under each
+// candidate. See "Literals a candidate does not fit" in DEVELOPMENT.md.
+export class CandidateSelection {
+	// Whether more candidates than one take the call's labels, so a literal's
+	// body may be what tells them apart.
+	readonly several: boolean
+	// What each candidate's literals answer, for `chooseByAnswers`.
+	readonly #answers = new Map<
+		number,
+		Map<parser.ExpressionNode, LiteralAnswer>
+	>()
+	// The candidates found to fit so far, in the order they were probed.
+	readonly #fitting: Array<number> = []
+	// Per literal, what each resolution of it reported, in the order read.
+	readonly #byLiteral = new Map<
+		parser.FunctionDefinitionNode,
+		Array<LiteralBatch>
+	>()
 
-// What the call's own literals reported while its candidates were probed. A
-// committed winner reads its literals again, so they stand only where none is
-// committed. A report made directly, as an Argument's first enrichment, is not
-// held. See "Literals a candidate does not fit" in DEVELOPMENT.md.
-export type HeldLiteralReports = {
-	during: <T>(work: () => T) => T
-	release: (stands: boolean) => void
-}
-
-export function holdLiteralReports(
-	diagnostics: Diagnostics,
-): HeldLiteralReports {
-	let held: Array<common.Diagnostic> = []
-
-	return {
-		during: (work) => {
-			let outer = holding
-
-			holding = held
-
-			try {
-				return work()
-			} finally {
-				holding = outer
-			}
-		},
-		release: (stands) => {
-			for (let diagnostic of held.splice(0)) {
-				if (stands) {
-					diagnostics.report(diagnostic)
-				}
-			}
-		},
-	}
-}
-
-// Runs `work`, a probe that only asks whether a call fits. What its literals
-// reported is dropped, since the call reads them again once it chooses.
-export function discardingLiteralReports<T>(
-	work: () => T,
-	diagnostics: Diagnostics,
-): T {
-	return holdLiteralReports(diagnostics).during(work)
-}
-
-// Probes a call's candidates. Once one is selected, only what a literal reported
-// against it stands. Where none is, a literal reports what every resolution of
-// it did.
-export function probingCandidates<T extends { index: number }>(
-	probe: () => T | undefined,
-	candidates: Array<common.BaseFunction>,
-	matchableArguments: Array<MatchableArgument<Enrichment>>,
-	diagnostics: Diagnostics,
-): T | undefined {
-	let held: HeldReports = {
-		candidate: -1,
-		several:
+	constructor(
+		// The call's typer, which reads its Arguments for every candidate.
+		readonly typer: ArgumentTyper,
+		candidates: Array<common.BaseFunction>,
+		matchableArguments: Array<MatchableArgument<Enrichment>>,
+	) {
+		this.several =
 			candidates.filter((candidate) =>
 				pairsLabels(candidate.parameterTypes, matchableArguments),
-			).length > 1,
-		answers: new Map(),
-		fitting: [],
-		byLiteral: new Map(),
-	}
-	let into = holding
-	let selected: T | undefined
-
-	// A call inside an Argument reports as usual.
-	holding = null
-	heldReports.push(held)
-
-	try {
-		selected = probe()
-	} finally {
-		heldReports.pop()
-		holding = into
+			).length > 1
 	}
 
-	for (let batches of held.byLiteral.values()) {
-		for (let diagnostic of standingReports(batches, selected?.index)) {
-			if (into === null) {
+	// The Arguments as one candidate's probe reads them. Every position a match
+	// reads them at carries the probe (`probeAt`).
+	argumentsFor(
+		candidate: number,
+		matchableArguments: Array<MatchableArgument<Enrichment>>,
+	): Array<MatchableArgument<Enrichment>> {
+		let probe = new CandidateProbe(this, candidate)
+
+		return matchableArguments.map((argument) => ({ ...argument, probe }))
+	}
+
+	// Whether a candidate's literals were measured by their answers, which then
+	// choose among the candidates that fit.
+	answeredBy(candidate: number): boolean {
+		return this.#answers.has(candidate)
+	}
+
+	// Notes a candidate that fits, so a later one its answer dominates is not
+	// read.
+	noteFitting(candidate: number): void {
+		this.#fitting.push(candidate)
+	}
+
+	// The candidate selected over an Argument holding an Error. Where several
+	// take the call's labels, the hole may be what chose it. The call then
+	// answers the hole. See "Choosing an Overload" in DEVELOPMENT.md.
+	holeDecided<
+		Selected extends { inferred: { returnType: common.Type } },
+	>(match: { selected: Selected; sawErrorArgument: boolean }): Selected {
+		if (!match.sawErrorArgument || !this.several) {
+			return match.selected
+		}
+
+		return {
+			...match.selected,
+			inferred: {
+				...match.selected.inferred,
+				returnType: { kind: "Error" },
+			},
+		}
+	}
+
+	// The candidate whose declared answers every other fitting one takes,
+	// whatever order they are written in. Where none does, the call is refused,
+	// and the first stands for it. See "Literals a candidate does not fit" in
+	// DEVELOPMENT.md.
+	chooseByAnswers(fitting: Array<number>): {
+		candidate: number
+		// The refusal, which the caller reports only where it commits the call.
+		refusal: Array<common.Diagnostic> | null
+	} {
+		let answered = fitting.filter((candidate) =>
+			this.#answers.has(candidate),
+		)
+
+		if (answered.length < 2) {
+			return { candidate: fitting[0]!, refusal: null }
+		}
+
+		let answersOf = (candidate: number) => this.#answers.get(candidate)!
+		let takes = (wider: number, narrower: number): boolean =>
+			[...answersOf(narrower)].every(([literal, mine]) => {
+				let theirs = answersOf(wider).get(literal)
+
+				return (
+					theirs === undefined ||
+					admits(theirs.declared, mine.declared)
+				)
+			})
+		let minimum = answered.find((candidate) =>
+			answered.every((other) => takes(other, candidate)),
+		)
+
+		if (minimum !== undefined) {
+			return { candidate: minimum, refusal: null }
+		}
+
+		let refusal = new Diagnostics()
+
+		reportAmbiguousAnswers(answered.map(answersOf), refusal)
+
+		return { candidate: fitting[0]!, refusal: [...refusal.reported] }
+	}
+
+	// Reports what the call's literals reported that stands once `selected` is
+	// chosen. Each literal keeps what it reported against the selected
+	// candidate, if any read it. Otherwise it keeps each place every
+	// resolution reported.
+	reportStanding(
+		selected: number | undefined,
+		diagnostics: Diagnostics,
+	): void {
+		for (let batches of this.#byLiteral.values()) {
+			for (let diagnostic of standingReports(batches, selected)) {
 				diagnostics.report(diagnostic)
-			} else {
-				into.push(diagnostic)
 			}
 		}
 	}
 
-	return selected
+	literalReported(
+		candidate: number,
+		node: parser.FunctionDefinitionNode,
+		diagnostics: ReadonlyArray<common.Diagnostic>,
+	): void {
+		this.#byLiteral.set(node, [
+			...(this.#byLiteral.get(node) ?? []),
+			{ candidate, diagnostics },
+		])
+	}
+
+	answered(
+		candidate: number,
+		argument: parser.ExpressionNode,
+		answer: LiteralAnswer,
+	): void {
+		let answers = this.#answers.get(candidate) ?? new Map()
+
+		this.#answers.set(candidate, answers.set(argument, answer))
+	}
+
+	// Whether a candidate fitting already answers only this Argument, with an
+	// answer the asking candidate's declared answer takes. The asking one then
+	// can not be the narrowest, and takes whichever is.
+	dominated(argument: parser.ExpressionNode, declared: common.Type): boolean {
+		return this.#fitting.some((candidate) => {
+			let answers = this.#answers.get(candidate)
+			let theirs = answers?.get(argument)
+
+			return (
+				answers?.size === 1 &&
+				theirs !== undefined &&
+				admits(declared, theirs.declared)
+			)
+		})
+	}
 }
 
-// The candidate selected over an Argument holding an Error. Where several take
-// the call's labels, the hole may be what chose it. The call then answers the
-// hole. See "Choosing an Overload" in DEVELOPMENT.md.
-export function holeDecided<
-	Selected extends { inferred: { returnType: common.Type } },
->(match: { selected: Selected; sawErrorArgument: boolean }): Selected {
-	if (!match.sawErrorArgument || heldReports.at(-1)?.several !== true) {
-		return match.selected
+// One candidate's probe of a call's Arguments. Every position its match reads
+// them at carries it, so a reading there knows the candidate it is for.
+export class CandidateProbe {
+	constructor(
+		readonly selection: CandidateSelection,
+		readonly candidate: number,
+	) {}
+
+	// What resolving one of the call's literals reported under this candidate,
+	// held until the selection says whether it stands.
+	literalReported(
+		node: parser.FunctionDefinitionNode,
+		diagnostics: ReadonlyArray<common.Diagnostic>,
+	): void {
+		this.selection.literalReported(this.candidate, node, diagnostics)
 	}
 
-	return {
-		...match.selected,
-		inferred: { ...match.selected.inferred, returnType: { kind: "Error" } },
+	// What one of the call's literals answers under this candidate.
+	answered(argument: parser.ExpressionNode, answer: LiteralAnswer): void {
+		this.selection.answered(this.candidate, argument, answer)
 	}
+}
+
+// The probe a position was read in, or null for one no selection read, as a
+// lone signature's.
+export function probeAt(position: ArgumentPosition): CandidateProbe | null {
+	return position.probe instanceof CandidateProbe ? position.probe : null
 }
 
 // Whether a candidate pairs every Argument with a Parameter of its label.
@@ -209,44 +265,10 @@ function pairsLabels(
 	)
 }
 
-// The literal a candidate is reading as one of the call's Arguments. Only its
-// reports are held: a literal inside another Argument is read once, against
-// whichever candidate came first, so its report stands.
-let probedLiteral: parser.FunctionDefinitionNode | null = null
-
-export function readingArgumentLiteral<T>(
-	node: parser.FunctionDefinitionNode,
-	work: () => T,
-): T {
-	let outer = probedLiteral
-
-	probedLiteral = node
-
-	try {
-		return work()
-	} finally {
-		probedLiteral = outer
-	}
-}
-
-// Marks the candidate a probe reads the call's literals against.
-export function probingCandidate<T>(index: number, work: () => T): T {
-	let held = heldReports.at(-1)
-
-	if (held !== undefined && held !== null) {
-		held.candidate = index
-	}
-
-	return work()
-}
-
 // What a literal's resolutions reported that stands: those against the selected
 // candidate, if any read it. Otherwise each place every resolution reported.
 function standingReports(
-	batches: Array<{
-		candidate: number
-		diagnostics: Array<common.Diagnostic>
-	}>,
+	batches: Array<LiteralBatch>,
 	selected: number | undefined,
 ): Array<common.Diagnostic> {
 	let own = batches.filter((batch) => batch.candidate === selected)
@@ -281,6 +303,9 @@ export function resolveContextualParameterTypes(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
 	expectedFunction: common.FunctionType | null,
+	// Where a Parameter nothing gives a Type is reported. A candidate's probe
+	// holds it apart, until the call's selection says whether it stands.
+	parameterReports: Diagnostics = enrichment.diagnostics,
 ): Array<common.Parameter> {
 	reportDocumentationParameters(
 		node.documentation,
@@ -288,70 +313,51 @@ export function resolveContextualParameterTypes(
 		enrichment.diagnostics,
 	)
 
-	let held = probedLiteral === node ? (heldReports.at(-1) ?? null) : null
-	let batch: Array<common.Diagnostic> = []
-	let parameters = node.parameters.map(
-		(parameter, index): common.Parameter => {
-			let documentation = parameterDocumentation(
-				parameter,
-				node.documentation,
-				index,
-			)
+	return node.parameters.map((parameter, index): common.Parameter => {
+		let documentation = parameterDocumentation(
+			parameter,
+			node.documentation,
+			index,
+		)
 
-			if (parameter.type !== null) {
+		if (parameter.type !== null) {
+			return {
+				name: parameter.externalName?.content ?? null,
+				type: resolveDeclaredType(parameter.type, enrichment),
+				documentation,
+			}
+		}
+
+		let expectedParameter = expectedFunction?.parameterTypes[index]
+
+		if (expectedParameter === undefined) {
+			// Silent inside a refused call where no Function stands at the
+			// literal's place; see `callRefused`.
+			if (expectedFunction === null && insideRefusedCall()) {
 				return {
-					name: parameter.externalName?.content ?? null,
-					type: resolveDeclaredType(parameter.type, enrichment),
+					name: null,
+					type: { kind: "Error" },
 					documentation,
 				}
 			}
 
-			let expectedParameter = expectedFunction?.parameterTypes[index]
+			reportUninferableParameter(
+				node,
+				parameter,
+				index,
+				expectedFunction,
+				parameterReports,
+			)
 
-			if (expectedParameter === undefined) {
-				// Silent inside a refused call where no Function stands at the
-				// literal's place; see `callRefused`.
-				if (expectedFunction === null && insideRefusedCall()) {
-					return {
-						name: null,
-						type: { kind: "Error" },
-						documentation,
-					}
-				}
+			return { name: null, type: { kind: "Error" }, documentation }
+		}
 
-				// A held probe's refusal waits in its batch.
-				let refusal =
-					held === null ? enrichment.diagnostics : new Diagnostics()
-
-				reportUninferableParameter(
-					node,
-					parameter,
-					index,
-					expectedFunction,
-					refusal,
-				)
-
-				if (held !== null) {
-					batch.push(...refusal.reported)
-				}
-
-				return { name: null, type: { kind: "Error" }, documentation }
-			}
-
-			return {
-				name: expectedParameter.name,
-				type: expectedParameter.type,
-				documentation,
-			}
-		},
-	)
-
-	held?.byLiteral.set(node, [
-		...(held.byLiteral.get(node) ?? []),
-		{ candidate: held.candidate, diagnostics: batch },
-	])
-
-	return parameters
+		return {
+			name: expectedParameter.name,
+			type: expectedParameter.type,
+			documentation,
+		}
+	})
 }
 
 function reportUninferableParameter(
@@ -623,20 +629,20 @@ export function typerReadingLiteralBodies(typer: ArgumentTyper): ArgumentTyper {
 		...typer,
 		getType(value, position, enrichment) {
 			let type = typer.getType(value, position, enrichment)
-			let held = heldReports.at(-1)
+			let probe = probeAt(position)
 			let read = decidedReading(
 				type,
 				position.expectedType,
 				position.bindings,
 			)
 
-			if (held?.several !== true || read === null) {
+			if (probe?.selection.several !== true || read === null) {
 				return type
 			}
 
 			// An entry whose answer takes what one that fits answers can not
 			// be the narrowest, so its body is not read.
-			if (dominated(held, value, read.declared)) {
+			if (probe.selection.dominated(value, read.declared)) {
 				typer.noteErrorArgument()
 
 				return type
@@ -665,41 +671,16 @@ export function typerReadingLiteralBodies(typer: ArgumentTyper): ArgumentTyper {
 			) {
 				typer.noteErrorArgument()
 			} else if (answer !== null) {
-				let answers = held.answers.get(held.candidate) ?? new Map()
-
-				held.answers.set(
-					held.candidate,
-					answers.set(value, {
-						answer,
-						declared: read.declared,
-						type: read.type,
-					}),
-				)
+				probe.answered(value, {
+					answer,
+					declared: read.declared,
+					type: read.type,
+				})
 			}
 
 			return type
 		},
 	}
-}
-
-// Whether a candidate fitting already answers only this Argument, with an
-// answer the asking candidate's declared answer takes. The asking one then
-// can not be the narrowest, and takes whichever is.
-function dominated(
-	held: HeldReports,
-	argument: parser.ExpressionNode,
-	declared: common.Type,
-): boolean {
-	return held.fitting.some((candidate) => {
-		let answers = held.answers.get(candidate)
-		let theirs = answers?.get(argument)
-
-		return (
-			answers?.size === 1 &&
-			theirs !== undefined &&
-			admits(declared, theirs.declared)
-		)
-	})
 }
 
 // What a candidate makes of a Function-typed Argument, where it is decided:
@@ -749,57 +730,6 @@ function admits(declared: common.Type, answer: common.Type): boolean {
 		(typeContainsRefinement(declared) &&
 			matchesType(eraseRefinements(declared), answer))
 	)
-}
-
-// Whether a candidate's literals were measured by their answers, which then
-// choose among the candidates that fit.
-export function answeredBy(candidate: number): boolean {
-	return heldReports.at(-1)?.answers.has(candidate) === true
-}
-
-// Notes a candidate that fits, so a later one its answer dominates is not read.
-export function noteFitting(candidate: number): void {
-	heldReports.at(-1)?.fitting.push(candidate)
-}
-
-// The candidate whose declared answers every other fitting one takes, whatever
-// order they are written in. Where none does, the call is refused, and the
-// first stands for it. See "Literals a candidate does not fit" in
-// DEVELOPMENT.md.
-export function chooseByAnswers(fitting: Array<number>): {
-	candidate: number
-	// The refusal, which the caller reports only where it commits the call.
-	refusal: Array<common.Diagnostic> | null
-} {
-	let held = heldReports.at(-1)
-	let answered = fitting.filter((candidate) => held?.answers.has(candidate))
-
-	if (held === null || held === undefined || answered.length < 2) {
-		return { candidate: fitting[0]!, refusal: null }
-	}
-
-	let answersOf = (candidate: number) => held.answers.get(candidate)!
-	let takes = (wider: number, narrower: number): boolean =>
-		[...answersOf(narrower)].every(([literal, mine]) => {
-			let theirs = answersOf(wider).get(literal)
-
-			return (
-				theirs === undefined || admits(theirs.declared, mine.declared)
-			)
-		})
-	let minimum = answered.find((candidate) =>
-		answered.every((other) => takes(other, candidate)),
-	)
-
-	if (minimum !== undefined) {
-		return { candidate: minimum, refusal: null }
-	}
-
-	let refusal = new Diagnostics()
-
-	reportAmbiguousAnswers(answered.map(answersOf), refusal)
-
-	return { candidate: fitting[0]!, refusal: [...refusal.reported] }
 }
 
 // Reports the first literal whose answer the fitting candidates disagree on,

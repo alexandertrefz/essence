@@ -11,7 +11,6 @@ import {
 } from "./conformanceSolving"
 import type { Enrichment } from "./enrichment"
 import { type ArgumentTyper, resolveMethodInvocation } from "./invocations"
-import { speculatively } from "./probes"
 import { conformanceProvidersIn } from "./providedBodies"
 import { underRefusedCall } from "./refusedCalls"
 import {
@@ -394,13 +393,11 @@ export function compilesWithSpecifier(
 	)
 
 	let trial = enrichment.trial()
-	let result = speculatively(() =>
-		resolveMethodInvocation(
-			{ ...node, namespaceSpecifier: specifier },
-			baseType,
-			trial,
-			typer,
-		),
+	let result = resolveMethodInvocation(
+		{ ...node, namespaceSpecifier: specifier },
+		baseType,
+		trial,
+		typer,
 	)
 
 	// A call a hole decided answers an Error, yet resolved.

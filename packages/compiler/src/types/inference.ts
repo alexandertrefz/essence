@@ -1161,6 +1161,10 @@ export type MatchableArgument<Reading = never> = {
 	// Set while the call chooses among several Overloads. Every position the
 	// Argument is read at then says so.
 	amongOverloads?: true
+	// Set where a caller reads the Arguments for one of several candidates.
+	// Every position the Argument is read at carries it, unread here. See
+	// "Probes" in packages/compiler/src/enricher/DEVELOPMENT.md.
+	probe?: object
 	// The enriched value as a merge into the position's Type reads it, so a
 	// Literal with a path key is measured by its merge. Asked lazily, since it
 	// enriches.
@@ -1194,6 +1198,8 @@ export type ArgumentPosition = {
 	// Set where the call chooses among several Overloads, from the Argument's
 	// `amongOverloads`.
 	amongOverloads?: true
+	// The candidate's probe the Argument was read in, from its `probe`.
+	probe?: object
 	// Set on the positions of a match whose empty seeds the call decided. A
 	// written container read there takes the Parameter Type the call decided.
 	// See "Seeds an Invocation decides" in
@@ -1551,6 +1557,7 @@ export function matchArguments<Reading>(
 				bindings: inferenceContext?.bindings ?? null,
 				declaredType: parameter.type,
 				amongOverloads: argument.amongOverloads,
+				probe: argument.probe,
 				seedsDecided: options.seedsDecided,
 			}
 
