@@ -1186,6 +1186,10 @@ whichever candidate wins. They are re-read against each candidate, silently, and
 Type it read them under. The enrichment of the committed call then reads the winner's recording back and reports
 once.
 
+A reading takes the `Enrichment` it reports into when it is read, not when the typer is made: `getType` and the
+typer's other readings take it as an Argument, since a probe reads in a trial of its own. `matchArguments` in
+`types/inference.ts` hands it on to each reading unread, as its `Reading` Type Parameter.
+
 - A Function literal without annotations is resolved against each candidate's Parameter Type
   (`resolveFunctionValueType`).
 - A Case construction reads its Choice's Type Arguments off the position (`probedCaseValueType`).
@@ -1898,7 +1902,7 @@ An entry gets no goal where:
   where no edit can answer it. Proving anything would mean completing the call and performing its effect.
 
 Building a goal is speculative, since generating values and rebuilding the call report about code nobody wrote.
-Each goal is built inside a `collectDiagnostics` of its own, and the first message becomes the skip's reason. An
+Each goal is built in a trial of its own, and the first message it collected becomes the skip's reason. An
 internal error while building a goal skips that goal rather than failing the compile. `reportSkippedGoals`
 reports the skips once per Namespace, as the Information `ungeneratable-contract`, and offers the `Generatable`
 help only where a generation failed.
@@ -1958,7 +1962,7 @@ each other in any order. Functions may call each other recursively. Any other De
 block, from its own position on.
 
 `hoistDeclarations` resolves the hoistable declarations in rounds. A round tries every declaration still pending, each
-inside a collection of its own. A resolution without an Error enters Scope, unless the name is taken already. One with
+in a collector of its own. A resolution without an Error enters Scope, unless the name is taken already. One with
 an Error, or one that throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. A round
 that makes no progress, where nothing hoisted, no import was seeded and no predicate filled, is followed by one that
 settles (see "Static Properties while hoisting"). The rounds stop when that one makes no progress either. A
@@ -1969,11 +1973,12 @@ Only an Error keeps a declaration back. A Warning, such as one about its documen
 whether the Type resolved. The Warnings of a kept resolution are reported then, since a hoisted Type is reused
 and never resolved again.
 
-`enrichPrograms` hoists every Program of a group at once, before any Program's collection is open. A Protocol in
+`enrichPrograms` hoists every Program of a group at once, before any Program's collector exists. A Protocol in
 one file and a Namespace conforming to it in another then hoist in whatever order they resolve. A cycle of Modules
-can only be enriched this way. The hoist hands each Diagnostic to a `HoistDiagnosticSink` together with its Node.
-The Diagnostic is then replayed into the collection of the Program that Node was written in. Otherwise a library
-file's Diagnostic would land in whichever compile first loaded the library.
+can only be enriched this way. The hoist reads each declaration in a collector of its own, and hands that to a
+`HoistDiagnosticSink` together with the declaration's Node. What it collected is then kept in the collector of the
+Program that Node was written in. Otherwise a library file's Diagnostic would land in whichever compile first
+loaded the library.
 
 The hoist binds through `bindValue`, `bindType` and `bindProtocol` in `scope.ts`, as a declaration does. Those
 are the only writes to a Scope's tables. They count Type declarations and drop the memo of the Namespaces a Scope
@@ -2020,8 +2025,8 @@ once that declaration is in Scope.
 ### Enriching a group in turns
 
 After the hoist, `enrichInTurns` in `turns.ts` enriches each Program of the group in its written order, a top-level
-Statement at a time. Each Program keeps one Diagnostic collection across its turns, entered with
-`collectDiagnosticsInto`, so `reportedOnLine` and the deduplication in `report` see every Statement before.
+Statement at a time. Each Program keeps one `Enrichment` across its turns, so `reportedOnLine` and the
+collector's deduplication see every Statement before.
 
 A Constant does not hoist, so one that another Module of the cycle declares without its Type has no Type until the
 in-order enrichment reaches it. The linker hands over `lateNames`, the local names each Program may not read yet.

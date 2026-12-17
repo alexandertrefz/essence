@@ -1,11 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
-	collectDiagnostics,
-	containsErrors,
-	report,
-} from "../diagnostics/index"
-import {
 	recordFailedRead,
 	recordUntypedProperty,
 	type UntypedProperty,
@@ -15,6 +10,7 @@ import {
 import { typeContainsError, typeContainsUnknown } from "../types/walks"
 import { findTypedChild, type TypedNode } from "../visitor/index"
 import { enrichExpression } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import { NotHoistedYet } from "./hoisting"
 import { resolveType } from "./resolvers"
 import { modulePathOf } from "./scope"
@@ -62,9 +58,11 @@ export function typeBodiedProperties(
 	node: parser.NamespaceDefinitionStatementNode,
 	properties: Record<string, common.Type>,
 	selfScope: enricher.Scope,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	hoisting: boolean,
 ): void {
+	let { scope } = enrichment
+
 	for (let [memberKey, memberValue] of Object.entries(node.properties)) {
 		let value = memberValue.value
 
@@ -72,13 +70,14 @@ export function typeBodiedProperties(
 			continue
 		}
 
-		let { result, diagnostics } = enrichValue(value, selfScope, hoisting)
+		let trial = enrichment.within(selfScope).trial()
+		let result = enrichValue(value, trial, hoisting)
 		let group = settling.get(scope)
 		// A value that reads an Error unreported counts as unresolved too, or
 		// code above the Namespace would read that Error.
 		let unresolved =
 			result === null ||
-			containsErrors(diagnostics) ||
+			trial.diagnostics.containsErrors() ||
 			(hoisting && typeContainsError(result.type))
 
 		if (hoisting && group !== undefined && unresolved) {
@@ -99,7 +98,10 @@ export function typeBodiedProperties(
 					failures: new WeakMap(),
 				})
 			} else {
-				properties[memberKey] = resolveType(memberValue.type, scope)
+				properties[memberKey] = resolveType(
+					memberValue.type,
+					enrichment,
+				)
 			}
 
 			settle(properties, memberKey)
@@ -107,13 +109,16 @@ export function typeBodiedProperties(
 			continue
 		}
 
-		if (result === null || (unresolved && !containsErrors(diagnostics))) {
+		if (
+			result === null ||
+			(unresolved && !trial.diagnostics.containsErrors())
+		) {
 			throw new UntypedPropertyPending(
 				`Property '${node.name.content}.${memberKey}' reads one not typed yet`,
 			)
 		}
 
-		diagnostics.forEach(report)
+		enrichment.diagnostics.keep(trial.diagnostics)
 		properties[memberKey] = result.type
 
 		// A Type read off a settled Property may be the annotation's, so the
@@ -128,23 +133,20 @@ export function typeBodiedProperties(
 // The value is null where it read an untyped Property that can not be typed.
 function enrichValue(
 	value: parser.ExpressionNode,
-	selfScope: enricher.Scope,
+	enrichment: Enrichment,
 	hoisting: boolean,
-): {
-	result: common.typed.ExpressionNode | null
-	diagnostics: Array<common.Diagnostic>
-} {
+): common.typed.ExpressionNode | null {
 	if (!hoisting) {
-		return collectDiagnostics(() => enrichExpression(value, selfScope))
+		return enrichExpression(value, enrichment)
 	}
 
 	hoistingValues += 1
 
 	try {
-		return collectDiagnostics(() => enrichExpression(value, selfScope))
+		return enrichExpression(value, enrichment)
 	} catch (error) {
 		if (error instanceof UntypedPropertyPending) {
-			return { result: null, diagnostics: [] }
+			return null
 		}
 
 		throw error
@@ -215,6 +217,7 @@ export function namespaceMemberType(
 	memberName: string,
 	positions: { member: common.Position },
 	scope: enricher.Scope | null,
+	enrichment: Enrichment,
 ): common.Type | null {
 	if (!Object.hasOwn(namespace.properties, memberName)) {
 		return Object.hasOwn(namespace.methods, memberName)
@@ -234,7 +237,7 @@ export function namespaceMemberType(
 			? "cycle"
 			: (property.settledType ??
 				property.typedOnRead ??
-				typeOnRead(property))
+				typeOnRead(property, enrichment))
 
 	if (typeof answer !== "string") {
 		return answer
@@ -276,7 +279,10 @@ let nestedCauses: Set<UntypedReadCause> | null = null
 
 // The value's Type as the Scope it was written in now stands, or why it can
 // not be typed there. A value that reads itself back is not typed.
-function typeOnRead(property: UntypedProperty): common.Type | UntypedReadCause {
+function typeOnRead(
+	property: UntypedProperty,
+	enrichment: Enrichment,
+): common.Type | UntypedReadCause {
 	if (property.typing) {
 		return "other"
 	}
@@ -289,16 +295,17 @@ function typeOnRead(property: UntypedProperty): common.Type | UntypedReadCause {
 	nestedCauses = nested
 
 	try {
-		let { result, diagnostics } = collectDiagnostics(() =>
-			enrichExpression(property.value, property.selfScope),
-		)
+		let trial = enrichment.within(property.selfScope).trial()
+		let result = enrichExpression(property.value, trial)
 
 		if (
-			containsErrors(diagnostics) ||
+			trial.diagnostics.containsErrors() ||
 			result.type.kind === "Error" ||
 			nested.size > 0
 		) {
-			return onlyUndeclared(diagnostics, nested) ? "undeclared" : "other"
+			return onlyUndeclared(trial.diagnostics.reported, nested)
+				? "undeclared"
+				: "other"
 		}
 
 		if (typeContainsUnknown(result.type)) {
@@ -317,7 +324,7 @@ function typeOnRead(property: UntypedProperty): common.Type | UntypedReadCause {
 // Whether a value failed only on names not declared where it was typed, its
 // own or those of the Properties it read.
 function onlyUndeclared(
-	diagnostics: Array<common.Diagnostic>,
+	diagnostics: ReadonlyArray<common.Diagnostic>,
 	nested: ReadonlySet<UntypedReadCause>,
 ): boolean {
 	let errors = diagnostics.filter(

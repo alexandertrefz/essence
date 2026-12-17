@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	describeType,
 	namespaceHead,
@@ -25,6 +25,7 @@ import {
 	recordConstantValue,
 	resolveWildcardMatcherType,
 } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import {
 	alwaysLeaves,
 	branchScope,
@@ -59,13 +60,15 @@ function assertionNode(
 // interpolation `"{value}"` an author could write.
 function enrichSnapshotValue(
 	node: parser.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.typed.ExpressionNode {
-	let expression = enrichExpression(node, scope)
+	let { scope } = enrichment
+
+	let expression = enrichExpression(node, enrichment)
 	let solved = solveConformance(
 		expression.type,
 		"Printable",
-		scope,
+		enrichment,
 		expression.position,
 	)
 
@@ -81,7 +84,7 @@ function enrichSnapshotValue(
 						scope,
 					)
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`${describeType(expression.type)} can not be recorded as a snapshot`,
 			expression.position,
 			{
@@ -147,14 +150,14 @@ function enrichSnapshotValue(
 // `constant` instead.
 export function enrichAssertionStatement(
 	node: parser.ExpectStatementNode | parser.RequireStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.ImplementationNode> {
 	// A snapshot compares the value as it prints, so it binds nothing.
 	if (node.snapshot !== null) {
 		return [
 			assertionNode(
 				node.nodeType,
-				enrichSnapshotValue(node.value, scope),
+				enrichSnapshotValue(node.value, enrichment),
 				null,
 				{
 					nodeType: "Snapshot",
@@ -175,14 +178,14 @@ export function enrichAssertionStatement(
 	}
 
 	if (node.type !== null) {
-		return enrichTypeAssertion(node, node.type, scope)
+		return enrichTypeAssertion(node, node.type, enrichment)
 	}
 
 	// The Boolean form reads its Expression once and binds nothing. The
 	// validator refuses a value that is no Boolean with `expect-not-boolean`,
 	// offering the questions noted here.
-	let value = enrichExpression(node.value, scope)
-	let answered = askAssertionQuestions(value, scope)
+	let value = enrichExpression(node.value, enrichment)
+	let answered = askAssertionQuestions(value, enrichment)
 
 	return [
 		assertionNode(
@@ -203,9 +206,11 @@ export function enrichAssertionStatement(
 function enrichTypeAssertion(
 	node: parser.ExpectStatementNode | parser.RequireStatementNode,
 	type: parser.TypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.ImplementationNode> {
-	let taken = takeApart(type, node.value, scope, "subject")
+	let { scope } = enrichment
+
+	let taken = takeApart(type, node.value, enrichment, "subject")
 	let assertion = assertionNode(
 		node.nodeType,
 		taken.subject,
@@ -234,23 +239,25 @@ function enrichTypeAssertion(
 // See "Refutable constants" in DEVELOPMENT.md.
 export function enrichRefutableConstant(
 	node: parser.RefutableConstantStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.ImplementationNode> {
+	let { scope } = enrichment
+
 	if (node.otherwisePosition === null && node.insideTest) {
-		return enrichFailingConstant(node, scope)
+		return enrichFailingConstant(node, enrichment)
 	}
 
-	let taken = takeApart(node.matcher, node.value, scope, "binding")
+	let taken = takeApart(node.matcher, node.value, enrichment, "binding")
 	let declined = declinedNarrowing(taken.value, taken.resolved, scope)
-	let otherwiseScope = branchScope(declined, scope)
+	let otherwiseScope = branchScope(declined, enrichment)
 	let otherwise = node.otherwise.flatMap((statement) =>
-		enrichNode(statement, otherwiseScope),
+		enrichNode(statement, enrichment.within(otherwiseScope)),
 	)
 
 	if (node.otherwisePosition === null) {
-		reportMissingElse(node.matcher)
+		reportMissingElse(node.matcher, enrichment.diagnostics)
 	} else if (!alwaysLeaves(otherwise)) {
-		reportElseMustLeave(node.otherwisePosition)
+		reportElseMustLeave(node.otherwisePosition, enrichment.diagnostics)
 	}
 
 	let statement: common.typed.RefutableConstantStatementNode = {
@@ -278,9 +285,11 @@ export function enrichRefutableConstant(
 // reads the value narrowed to the Matcher's Type.
 function enrichFailingConstant(
 	node: parser.RefutableConstantStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.ImplementationNode> {
-	let taken = takeApart(node.matcher, node.value, scope, "subject")
+	let { scope } = enrichment
+
+	let taken = takeApart(node.matcher, node.value, enrichment, "subject")
 	let declined = declinedNarrowing(taken.value, taken.resolved, scope)
 	let assertion: common.typed.RequireStatementNode = {
 		nodeType: "RequireStatement",
@@ -308,7 +317,7 @@ function enrichFailingConstant(
 function takeApart(
 	matcherNode: parser.MatcherNode,
 	valueNode: parser.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	synthesized: "subject" | "binding",
 ): {
 	value: common.typed.ExpressionNode
@@ -318,11 +327,11 @@ function takeApart(
 	matcher: common.typed.AssertionMatcherNode
 	bind: () => Array<common.typed.ConstantDeclarationStatementNode>
 } {
-	let value = enrichExpression(valueNode, scope)
-	let resolved = resolveMatcher(matcherNode, value.type, [], scope)
+	let value = enrichExpression(valueNode, enrichment)
+	let resolved = resolveMatcher(matcherNode, value.type, [], enrichment)
 	let baseName = synthesizedName("assertion", valueNode.position)
 
-	declareVariableInScope(baseName, value.type, scope, "constant")
+	declareVariableInScope(baseName, value.type, enrichment, "constant")
 
 	// The name rather than the Expression, so a Method Invocation runs once
 	// however many parts the Matcher reads.
@@ -345,7 +354,7 @@ function takeApart(
 		synthesized,
 	}
 
-	recordConstantValue(baseName, value, scope)
+	recordConstantValue(baseName, value, enrichment.scope)
 
 	let matcher: common.typed.AssertionMatcherNode = {
 		matcher: resolved.matcher,
@@ -371,15 +380,27 @@ function takeApart(
 	let bind = (): Array<common.typed.ConstantDeclarationStatementNode> => {
 		let bindings =
 			resolved.alternatives === null
-				? resolveMatcherBindings(matcherNode, resolved.matcher)
-				: joinAlternativeBindings(resolved.alternatives)
+				? resolveMatcherBindings(
+						matcherNode,
+						resolved.matcher,
+						enrichment.diagnostics,
+					)
+				: joinAlternativeBindings(
+						resolved.alternatives,
+						enrichment.diagnostics,
+					)
 
 		if (resolved.alternatives !== null) {
-			refuseReadsApart(resolved.alternatives)
+			refuseReadsApart(resolved.alternatives, enrichment.diagnostics)
 		}
 
 		return bindings.map((binding) =>
-			declareAssertionBinding(binding, baseName, resolved.matcher, scope),
+			declareAssertionBinding(
+				binding,
+				baseName,
+				resolved.matcher,
+				enrichment,
+			),
 		)
 	}
 
@@ -418,8 +439,11 @@ function declinedNarrowing(
 
 // An `else` block that carries on would run the Statements after it with no
 // value for the names the Matcher binds.
-function reportElseMustLeave(otherwisePosition: common.Position): void {
-	reportError(
+function reportElseMustLeave(
+	otherwisePosition: common.Position,
+	diagnostics: Diagnostics,
+): void {
+	diagnostics.reportError(
 		"The 'else' of a refutable Constant must leave",
 		otherwisePosition,
 		{
@@ -439,8 +463,11 @@ function reportElseMustLeave(otherwisePosition: common.Position): void {
 
 // `constant #Value(item) = maybe` with no `else` has nowhere to go where the
 // Matcher declines, as a refutable Pattern in a Declaration has not.
-function reportMissingElse(matcher: parser.MatcherNode): void {
-	reportError(
+function reportMissingElse(
+	matcher: parser.MatcherNode,
+	diagnostics: Diagnostics,
+): void {
+	diagnostics.reportError(
 		"A Constant without 'else' can not match a value against a Matcher",
 		matcher.position,
 		{
@@ -464,9 +491,9 @@ function declareAssertionBinding(
 	binding: MatcherBinding,
 	baseName: string,
 	matcher: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.typed.ConstantDeclarationStatementNode {
-	declareVariableInScope(binding.name, binding.type, scope, "constant")
+	declareVariableInScope(binding.name, binding.type, enrichment, "constant")
 
 	let base: common.typed.ExpressionNode = {
 		nodeType: "Identifier",

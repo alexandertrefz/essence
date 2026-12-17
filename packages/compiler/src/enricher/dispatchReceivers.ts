@@ -1,6 +1,7 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
 import { displayGenericName } from "../helpers/describe"
+import { type Enrichment } from "./enrichment"
 import {
 	namespacesDeclaringMethod,
 	partitionInstanceMethodNamespaces,
@@ -12,17 +13,17 @@ import {
 export function branchNamespaces(
 	node: parser.MethodInvocationNode,
 	memberType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Map<string, common.NamespaceType> {
 	return namespacesDeclaringMethod(
 		node.member.content,
 		resolveMethodLookupNamespacesForReceiverType(
 			memberType,
 			node.namespaceSpecifier,
-			scope,
+			enrichment,
 		),
 		memberType,
-		scope,
+		enrichment,
 		node.position,
 		node.namespaceSpecifier,
 	)
@@ -33,13 +34,17 @@ export function branchNamespaces(
 export function answersFor(
 	node: parser.MethodInvocationNode,
 	memberType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	let namespaces = namespacesDeclaringMethod(
 		node.member.content,
-		resolveMethodLookupNamespacesForReceiverType(memberType, null, scope),
+		resolveMethodLookupNamespacesForReceiverType(
+			memberType,
+			null,
+			enrichment,
+		),
 		memberType,
-		scope,
+		enrichment,
 		node.position,
 	)
 

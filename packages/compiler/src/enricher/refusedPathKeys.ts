@@ -1,19 +1,20 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
 import {
 	enrichMember,
 	expectedRecordMembers,
 	type PathKeyEntry,
 	stepInto,
 } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 
 // A path key outside a merged position reaches into nothing, so it is reported,
 // with or without a value. Its first step holds a hole. Called only where
 // `hasPathKeys` found one. See "Path keys" in DEVELOPMENT.md.
 export function refusePathKeys(
 	members: Record<string, parser.RecordValueMemberNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedMembers: Record<string, common.Type> | null,
 ): Record<string, parser.RecordValueMemberNode> {
 	let plain: Record<string, parser.RecordValueMemberNode> = {}
@@ -41,20 +42,24 @@ export function refusePathKeys(
 			},
 		}
 
-		reportError("A path key reaches into nothing here", position, {
-			code: "path-key-outside-combination",
-			labels: [primary(position, "this reaches into a value")],
-			notes: [
-				"A Record Literal writes its members from nothing, so there is no value under this key to reach into. A path key needs one that is already there — the value a 'with' updates, or the value a default fills in for an Argument or a Case payload.",
-			],
-			helps: [
-				`Write the whole member: '${member.steps[0].content} = { … }'.`,
-				`Or update a value that already has it: '{ original with ${key}${member.group === undefined ? " = …" : ".{ … }"} }'.`,
-			],
-		})
+		enrichment.diagnostics.reportError(
+			"A path key reaches into nothing here",
+			position,
+			{
+				code: "path-key-outside-combination",
+				labels: [primary(position, "this reaches into a value")],
+				notes: [
+					"A Record Literal writes its members from nothing, so there is no value under this key to reach into. A path key needs one that is already there — the value a 'with' updates, or the value a default fills in for an Argument or a Case payload.",
+				],
+				helps: [
+					`Write the whole member: '${member.steps[0].content} = { … }'.`,
+					`Or update a value that already has it: '{ original with ${key}${member.group === undefined ? " = …" : ".{ … }"} }'.`,
+				],
+			},
+		)
 	}
 
-	readDroppedPathValues(members, expectedMembers, scope)
+	readDroppedPathValues(members, expectedMembers, enrichment)
 
 	return plain
 }
@@ -64,14 +69,14 @@ export function refusePathKeys(
 export function readDroppedPathValues(
 	members: Record<string, parser.RecordValueMemberNode>,
 	expectedMembers: Record<string, common.Type> | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	readDroppedEntries(
 		Object.values(members).flatMap((member) =>
 			member.steps === undefined ? [] : [{ steps: member.steps, member }],
 		),
 		expectedMembers,
-		scope,
+		enrichment,
 	)
 }
 
@@ -80,7 +85,7 @@ export function readDroppedPathValues(
 export function readDroppedEntries(
 	entries: Array<PathKeyEntry>,
 	expectedMembers: Record<string, common.Type> | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	for (let entry of entries) {
 		let name = entry.steps[0].content
@@ -90,12 +95,12 @@ export function readDroppedEntries(
 				: { kind: "Error" }
 
 		if (entry.steps.length === 1 && entry.member.group === undefined) {
-			enrichMember(entry.member, scope, expected)
+			enrichMember(entry.member, enrichment, expected)
 		} else {
 			readDroppedEntries(
 				stepInto(entry),
 				expectedRecordMembers(expected),
-				scope,
+				enrichment,
 			)
 		}
 	}

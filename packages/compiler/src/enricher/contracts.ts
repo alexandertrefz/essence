@@ -1,13 +1,9 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	containsErrors,
-	primary,
-	reportInformation,
-} from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { countOf } from "../helpers/describe"
 import { enrichExpression } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import {
 	deriveGenerator,
 	invocationArguments,
@@ -46,7 +42,7 @@ function skipOf(answer: common.typed.TestNode | GoalSkip): GoalSkip | null {
 // Nodes, or null where they promise nothing this can build.
 export function contractSuite(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	modulePath: string | null,
 ): common.typed.SuiteNode | null {
@@ -63,7 +59,7 @@ export function contractSuite(
 
 		// The Module's own Namespaces, read off the Scope rather than through
 		// `getAllNamespacesInScope`, which adds the standard library's.
-		let namespace = scope.members[node.name.content]
+		let namespace = enrichment.scope.members[node.name.content]
 
 		if (namespace === undefined || namespace.kind !== "Namespace") {
 			continue
@@ -75,14 +71,14 @@ export function contractSuite(
 		let synthesis = namespaceGoals(
 			namespace,
 			declared,
-			scope,
+			enrichment,
 			position,
 			modulePath,
 			derived,
 		)
 
 		goals.push(...synthesis.goals)
-		reportSkippedGoals(node, synthesis.skipped)
+		reportSkippedGoals(node, synthesis.skipped, enrichment.diagnostics)
 	}
 
 	if (goals.length === 0) {
@@ -111,7 +107,7 @@ export function contractSuite(
 function namespaceGoals(
 	namespace: common.NamespaceType,
 	declared: Set<string>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	modulePath: string | null,
 	derived: WeakMap<common.Type, common.typed.TestGenerator>,
@@ -143,20 +139,20 @@ function namespaceGoals(
 			// Speculative: the Diagnostics are read for their first message
 			// and dropped, and a throw skips the goal rather than failing the
 			// compile.
-			let attempt
+			let trial = enrichment.trial()
+			let goal
+
 			try {
-				attempt = collectDiagnostics(() =>
-					goalOf(
-						namespace,
-						methodName,
-						entry,
-						isStatic,
-						name,
-						scope,
-						position,
-						modulePath,
-						derived,
-					),
+				goal = goalOf(
+					namespace,
+					methodName,
+					entry,
+					isStatic,
+					name,
+					trial,
+					position,
+					modulePath,
+					derived,
 				)
 			} catch (error) {
 				synthesis.skipped.push({
@@ -170,9 +166,9 @@ function namespaceGoals(
 				continue
 			}
 
-			let skip = skipOf(attempt.result)
+			let skip = skipOf(goal)
 
-			if (skip !== null || containsErrors(attempt.diagnostics)) {
+			if (skip !== null || trial.diagnostics.containsErrors()) {
 				// No conformance could make a generic entry eligible.
 				if (skip?.skip === "generic") {
 					continue
@@ -181,7 +177,7 @@ function namespaceGoals(
 				let generation =
 					skip === null ||
 					skip.skip === "generation" ||
-					attempt.diagnostics.some(
+					trial.diagnostics.reported.some(
 						(diagnostic) =>
 							diagnostic.code === "ungeneratable-type",
 					)
@@ -189,7 +185,7 @@ function namespaceGoals(
 				synthesis.skipped.push({
 					name,
 					reason:
-						attempt.diagnostics[0]?.message ??
+						trial.diagnostics.reported[0]?.message ??
 						(skip?.skip === "call"
 							? "the call it would make does not typecheck"
 							: skip?.skip === "conjunct"
@@ -203,22 +199,22 @@ function namespaceGoals(
 				continue
 			}
 
-			synthesis.goals.push(attempt.result as common.typed.TestNode)
+			synthesis.goals.push(goal as common.typed.TestNode)
 		}
 	}
 
 	return synthesis
 }
 
-// One entry's goal, or why it has none. It runs inside the caller's
-// collection, where a skip and a reported Diagnostic mean the same thing.
+// One entry's goal, or why it has none. It reports into the caller's trial,
+// where a skip and a reported Diagnostic mean the same thing.
 function goalOf(
 	namespace: common.NamespaceType,
 	methodName: string,
 	entry: common.BaseFunction,
 	isStatic: boolean,
 	testName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	modulePath: string | null,
 	derived: WeakMap<common.Type, common.typed.TestGenerator>,
@@ -236,7 +232,7 @@ function goalOf(
 	for (let [index, parameter] of entry.parameterTypes.entries()) {
 		let generator =
 			derived.get(parameter.type) ??
-			deriveGenerator(parameter.type, scope, position, [])
+			deriveGenerator(parameter.type, enrichment, position, [])
 
 		if (generator === null) {
 			return { skip: "generation" }
@@ -260,7 +256,7 @@ function goalOf(
 
 	// One Constant per generated value, built whole: a name written into a
 	// Scope after a read would miss its memoised Namespace table.
-	let bodyScope = childScope(scope, {
+	let bodyScope = childScope(enrichment.scope, {
 		members,
 		constants: new Set(Object.keys(members)),
 	})
@@ -272,7 +268,7 @@ function goalOf(
 		values,
 		position,
 	)
-	let answer = enrichExpression(call, bodyScope)
+	let answer = enrichExpression(call, enrichment.within(bodyScope))
 
 	if (answer.type.kind === "Error") {
 		return { skip: "call" }
@@ -284,7 +280,7 @@ function goalOf(
 		return { skip: "asynchronous" }
 	}
 
-	let body = bodyOf(answer, bodyScope, position)
+	let body = bodyOf(answer, enrichment.within(bodyScope), position)
 
 	if (body === null) {
 		return { skip: "conjunct" }
@@ -324,7 +320,7 @@ function goalOf(
 // `eliminate-dead-code` would drop an unread Constant.
 function bodyOf(
 	answer: common.typed.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): Array<common.typed.ImplementationNode> | null {
 	let refinement = answer.type
@@ -346,7 +342,7 @@ function bodyOf(
 			conjunct,
 			refinement,
 			ANSWER,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -517,6 +513,7 @@ function goalName(
 function reportSkippedGoals(
 	node: parser.NamespaceDefinitionStatementNode,
 	skipped: Synthesis["skipped"],
+	diagnostics: Diagnostics,
 ): void {
 	if (skipped.length === 0) {
 		return
@@ -526,7 +523,7 @@ function reportSkippedGoals(
 	// The `Generatable` help applies only where a generation failed.
 	let generation = skipped.some((entry) => entry.generation)
 
-	reportInformation(
+	diagnostics.reportInformation(
 		`${countOf(skipped.length, "Method")} of '${node.name.content}' got no contract test`,
 		node.name.position,
 		{

@@ -2,12 +2,7 @@ import { isDeepStrictEqual } from "node:util"
 
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	report,
-	reportError,
-} from "../diagnostics/index"
+import { Diagnostics, primary } from "../diagnostics/index"
 import { countOf, describeType, withArticle } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { parameterInternalName } from "../helpers/names"
@@ -25,6 +20,7 @@ import {
 } from "../types/substitution"
 import { typeContainsError, typeContainsRefinement } from "../types/walks"
 import { findParserChild, type ParserNode } from "../visitor/index"
+import type { Enrichment } from "./enrichment"
 import { insideHoist } from "./hoisting"
 import type { ArgumentTyper } from "./invocations"
 import {
@@ -97,7 +93,9 @@ export type HeldLiteralReports = {
 	release: (stands: boolean) => void
 }
 
-export function holdLiteralReports(): HeldLiteralReports {
+export function holdLiteralReports(
+	diagnostics: Diagnostics,
+): HeldLiteralReports {
 	let held: Array<common.Diagnostic> = []
 
 	return {
@@ -115,7 +113,7 @@ export function holdLiteralReports(): HeldLiteralReports {
 		release: (stands) => {
 			for (let diagnostic of held.splice(0)) {
 				if (stands) {
-					report(diagnostic)
+					diagnostics.report(diagnostic)
 				}
 			}
 		},
@@ -124,8 +122,11 @@ export function holdLiteralReports(): HeldLiteralReports {
 
 // Runs `work`, a probe that only asks whether a call fits. What its literals
 // reported is dropped, since the call reads them again once it chooses.
-export function discardingLiteralReports<T>(work: () => T): T {
-	return holdLiteralReports().during(work)
+export function discardingLiteralReports<T>(
+	work: () => T,
+	diagnostics: Diagnostics,
+): T {
+	return holdLiteralReports(diagnostics).during(work)
 }
 
 // Probes a call's candidates. Once one is selected, only what a literal reported
@@ -134,7 +135,8 @@ export function discardingLiteralReports<T>(work: () => T): T {
 export function probingCandidates<T extends { index: number }>(
 	probe: () => T | undefined,
 	candidates: Array<common.BaseFunction>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	diagnostics: Diagnostics,
 ): T | undefined {
 	let held: HeldReports = {
 		candidate: -1,
@@ -163,7 +165,7 @@ export function probingCandidates<T extends { index: number }>(
 	for (let batches of held.byLiteral.values()) {
 		for (let diagnostic of standingReports(batches, selected?.index)) {
 			if (into === null) {
-				report(diagnostic)
+				diagnostics.report(diagnostic)
 			} else {
 				into.push(diagnostic)
 			}
@@ -192,7 +194,7 @@ export function holeDecided<
 // Whether a candidate pairs every Argument with a Parameter of its label.
 function pairsLabels(
 	parameters: common.BaseFunction["parameterTypes"],
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 ): boolean {
 	let pairing = pairArguments(parameters, matchableArguments)
 
@@ -276,10 +278,14 @@ function atPlaceOf(
 // unannotated Parameters may mix.
 export function resolveContextualParameterTypes(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedFunction: common.FunctionType | null,
 ): Array<common.Parameter> {
-	reportDocumentationParameters(node.documentation, [node.parameters])
+	reportDocumentationParameters(
+		node.documentation,
+		[node.parameters],
+		enrichment.diagnostics,
+	)
 
 	let held = probedLiteral === node ? (heldReports.at(-1) ?? null) : null
 	let batch: Array<common.Diagnostic> = []
@@ -294,7 +300,7 @@ export function resolveContextualParameterTypes(
 			if (parameter.type !== null) {
 				return {
 					name: parameter.externalName?.content ?? null,
-					type: resolveDeclaredType(parameter.type, scope),
+					type: resolveDeclaredType(parameter.type, enrichment),
 					documentation,
 				}
 			}
@@ -312,18 +318,20 @@ export function resolveContextualParameterTypes(
 					}
 				}
 
-				let reportHere = () =>
-					reportUninferableParameter(
-						node,
-						parameter,
-						index,
-						expectedFunction,
-					)
+				// A held probe's refusal waits in its batch.
+				let refusal =
+					held === null ? enrichment.diagnostics : new Diagnostics()
 
-				if (held === null) {
-					reportHere()
-				} else {
-					batch.push(...collectDiagnostics(reportHere).diagnostics)
+				reportUninferableParameter(
+					node,
+					parameter,
+					index,
+					expectedFunction,
+					refusal,
+				)
+
+				if (held !== null) {
+					batch.push(...refusal.reported)
 				}
 
 				return { name: null, type: { kind: "Error" }, documentation }
@@ -350,8 +358,9 @@ function reportUninferableParameter(
 	parameter: parser.ParameterNode,
 	index: number,
 	expectedFunction: common.FunctionType | null,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`The Type of Parameter '${parameterLabel(parameter)}' could not be inferred`,
 		parameter.position,
 		{
@@ -386,16 +395,18 @@ function parameterLabel(parameter: parser.ParameterNode): string {
 // the Parameter at their place, so a mistake inside one is still reported.
 export function readLiteralsByPlace(
 	signatures: Array<common.BaseFunction>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 ): void {
 	if (signatures.length !== 1) {
 		return
 	}
 
 	let { parameterTypes, context } = createFreshenedInference(signatures[0])
+	let [paired, kept] = pairedByPlace(parameterTypes, matchableArguments)
 
 	underRefusedCall(() =>
-		matchArguments(...pairedByPlace(parameterTypes, matchableArguments), {
+		matchArguments(paired, kept, enrichment, {
 			collectAllMismatches: true,
 			inference: context,
 		}),
@@ -564,19 +575,18 @@ function readsSelf(node: ParserNode): true | undefined {
 // there where its body has errors of its own. So it does where its answer
 // does not fit the candidate's. See "Literals a candidate does not fit" in
 // DEVELOPMENT.md.
-export function typerReadingLiteralBodies(
-	scope: enricher.Scope,
-	typer: ArgumentTyper,
-): ArgumentTyper {
+export function typerReadingLiteralBodies(typer: ArgumentTyper): ArgumentTyper {
 	// One reading per literal and Parameter Types, whichever candidate asks.
 	let readings: Array<BodyReading> = []
 
+	// `enrichment` reads in the typer's Scope.
 	let readingOf = (
 		node: parser.FunctionDefinitionNode,
 		parameters: Array<common.Parameter>,
+		enrichment: Enrichment,
 	): BodyReading => {
 		let parameterTypes = parameters.map((parameter) => parameter.type)
-		let shared = sharedReadings(node, scope)
+		let shared = sharedReadings(node, enrichment.scope)
 		let found = [...readings, ...(shared ?? [])].find(
 			(reading) =>
 				reading.node === node &&
@@ -591,7 +601,7 @@ export function typerReadingLiteralBodies(
 		let answer = inferReturnTypeFromBody(
 			node,
 			parameters,
-			scopeWithGenerics(node.generics, scope),
+			enrichment.within(scopeWithGenerics(node.generics, enrichment)),
 			refused,
 		)
 		let reading = { node, parameterTypes, refused: refused.body, answer }
@@ -604,10 +614,11 @@ export function typerReadingLiteralBodies(
 
 	return {
 		...typer,
-		getType(value, expectedType, bindings, declaredType) {
+		getType(value, expectedType, enrichment, bindings, declaredType) {
 			let type = typer.getType(
 				value,
 				expectedType,
+				enrichment,
 				bindings,
 				declaredType,
 			)
@@ -630,7 +641,11 @@ export function typerReadingLiteralBodies(
 				value.nodeType === "FunctionValue" ? value.value : null
 			let reading =
 				literal !== null && needsContext(literal)
-					? readingOf(literal, read.parameters)
+					? readingOf(
+							literal,
+							read.parameters,
+							enrichment.within(typer.scope),
+						)
 					: null
 			// A written `-> Type`, or the Type of a named Function, is the
 			// answer as it stands.
@@ -775,17 +790,18 @@ export function chooseByAnswers(fitting: Array<number>): {
 		return { candidate: minimum, refusal: null }
 	}
 
-	let { diagnostics } = collectDiagnostics(() =>
-		reportAmbiguousAnswers(answered.map(answersOf)),
-	)
+	let refusal = new Diagnostics()
 
-	return { candidate: fitting[0]!, refusal: diagnostics }
+	reportAmbiguousAnswers(answered.map(answersOf), refusal)
+
+	return { candidate: fitting[0]!, refusal: [...refusal.reported] }
 }
 
 // Reports the first literal whose answer the fitting candidates disagree on,
 // with a Help writing each one's declared answer as its `-> Type`.
 function reportAmbiguousAnswers(
 	answers: Array<Map<parser.ExpressionNode, LiteralAnswer>>,
+	diagnostics: Diagnostics,
 ): void {
 	let [first] = answers
 	let argument = [...(first?.keys() ?? [])].find(
@@ -823,7 +839,7 @@ function reportAmbiguousAnswers(
 			? "more than one entry takes"
 			: `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)} ${quoted.length === 2 ? "both" : "all"} take`
 
-	reportError(
+	diagnostics.reportError(
 		"More than one Overload takes what this Function answers",
 		position,
 		{

@@ -1,4 +1,4 @@
-import type { common, enricher } from "@essence-lang/interfaces"
+import type { common } from "@essence-lang/interfaces"
 
 import {
 	applicationOf,
@@ -15,6 +15,7 @@ import {
 	applyGenericBindings,
 	type GenericBindings,
 } from "../types/substitution"
+import { type Enrichment } from "./enrichment"
 import type { InferredInvocation } from "./invocations"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { conformingBindings } from "./otherApplications"
@@ -28,7 +29,7 @@ import { protocolOf } from "./resolvers"
 export function withConformanceArguments(
 	signature: common.BaseFunction,
 	inferred: InferredInvocation,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): InferredInvocation {
 	let written = new Set(
 		signature.generics
@@ -52,7 +53,7 @@ export function withConformanceArguments(
 		learnt = false
 
 		for (let generic of signature.generics) {
-			let found = boundArguments(generic, bindings, unbound, scope)
+			let found = boundArguments(generic, bindings, unbound, enrichment)
 
 			for (let [name, type] of found.learnt) {
 				bindings.set(name, type)
@@ -137,7 +138,7 @@ function boundArguments(
 	generic: common.GenericDeclaration,
 	bindings: GenericBindings,
 	unbound: ReadonlySet<string>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): {
 	learnt: GenericBindings
 	competing: Map<string, CompetingConformances>
@@ -177,7 +178,7 @@ function boundArguments(
 		let fits = conformedApplications(
 			binding,
 			unappliedIdentity(part),
-			scope,
+			enrichment,
 		).flatMap((candidate) => {
 			let found = argumentsFrom(wanted, candidate, unbound)
 
@@ -251,13 +252,15 @@ function argumentsFrom(
 function conformedApplications(
 	type: common.Type,
 	base: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
+	let { scope } = enrichment
+
 	let declared =
 		type.kind === "GenericUse"
 			? (composedParts(type.constraint ?? "") ??
 				(type.constraint === undefined ? [] : [type.constraint]))
-			: [...getAllNamespacesInScope(scope, null).values()].flatMap(
+			: [...getAllNamespacesInScope(enrichment, null).values()].flatMap(
 					(namespace) => {
 						let bindings =
 							namespace.targetType === null

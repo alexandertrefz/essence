@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { closestMatch } from "../helpers/suggest"
 import { loadStdlib } from "../stdlib/load"
+import { type Enrichment } from "./enrichment"
 import { suggestionData } from "./spelling"
 import { hostNamespacePrefix } from "./travellingNamespaces"
 
@@ -152,12 +153,12 @@ export function hostNamespacesOf(
 // Module's declarations are hoisted, by `bindDefinedCapabilities`.
 export function bindHostImports(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	for (let group of program.imports?.host ?? []) {
 		for (let entry of group.entries) {
 			if (entry.type === null) {
-				bindHostImport(entry.name, scope)
+				bindHostImport(entry.name, enrichment)
 			}
 		}
 	}
@@ -167,17 +168,17 @@ export function bindHostImports(
 // which is bound as the host's own all the same.
 export function bindHostImport(
 	name: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
-	let capability = capabilityOf(name.content, scope)
+	let capability = capabilityOf(name.content, enrichment.scope)
 
 	if (capability === null) {
-		reportUnknownCapability(name)
+		reportUnknownCapability(name, enrichment.diagnostics)
 
 		return
 	}
 
-	bindHostName(name, capability.type, capability.namespace, scope)
+	bindHostName(name, capability.type, capability.namespace, enrichment)
 }
 
 // Binds one host name for the whole Module, unless a name of the Module
@@ -186,12 +187,14 @@ export function bindHostName(
 	name: parser.IdentifierNode,
 	type: common.Type,
 	namespace: common.NamespaceType | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
+	let { scope } = enrichment
+
 	if (scope.members[name.content] != null) {
 		let first = scope.declarations[name.content] ?? null
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`'${name.content}' is already declared here`,
 			name.position,
 			{
@@ -237,25 +240,30 @@ export function bindHostName(
 // written after it would define the capability.
 export function reportUnknownCapability(
 	name: parser.IdentifierNode,
+	diagnostics: Diagnostics,
 	where: "host" | "test" = "host",
 ): void {
 	let offered = [...capabilityNames]
 	let suggestion = closestMatch(name.content, offered)
 
-	reportError(`The host offers no '${name.content}'`, name.position, {
-		code: "unknown-capability",
-		labels: [primary(name.position, "no capability of this name")],
-		notes: [
-			`The host offers ${offered.map((each) => `'${each}'`).join(", ")}.`,
-		],
-		helps:
-			suggestion === null
-				? where === "test"
-					? []
-					: [
-							`A capability the JavaScript host defines writes its Type, as in '${name.content}: KeyValueStore'.`,
-						]
-				: [`Did you mean '${suggestion}'?`],
-		...suggestionData(suggestion),
-	})
+	diagnostics.reportError(
+		`The host offers no '${name.content}'`,
+		name.position,
+		{
+			code: "unknown-capability",
+			labels: [primary(name.position, "no capability of this name")],
+			notes: [
+				`The host offers ${offered.map((each) => `'${each}'`).join(", ")}.`,
+			],
+			helps:
+				suggestion === null
+					? where === "test"
+						? []
+						: [
+								`A capability the JavaScript host defines writes its Type, as in '${name.content}: KeyValueStore'.`,
+							]
+					: [`Did you mean '${suggestion}'?`],
+			...suggestionData(suggestion),
+		},
+	)
 }

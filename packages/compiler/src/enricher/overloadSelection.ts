@@ -1,10 +1,6 @@
-import type { common, enricher } from "@essence-lang/interfaces"
+import type { common } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	containsErrors,
-	report,
-} from "../diagnostics/index"
+import { containsErrors } from "../diagnostics/index"
 import { type MatchableArgument } from "../types/inference"
 import { typeContainsRefinement } from "../types/walks"
 import { wideningInside, wideningOn, withoutWidening } from "../types/widening"
@@ -16,6 +12,7 @@ import {
 	probingCandidate,
 	probingCandidates,
 } from "./contextualParameters"
+import type { Enrichment } from "./enrichment"
 import {
 	type ArgumentTyper,
 	probeOverload,
@@ -62,7 +59,7 @@ function overloadProbeOrder(
 export function selectOverload(
 	...args: Parameters<typeof selectFittingOverload>
 ): SelectedOverload | undefined {
-	let [overloads, , , , typer] = args
+	let [overloads, matchableArguments, enrichment, , typer] = args
 	let picking = typer.picksByPosition.on
 
 	typer.picksByPosition.on = picking && overloads.length === 1
@@ -70,8 +67,9 @@ export function selectOverload(
 	try {
 		return probingCandidates(
 			() => selectPreferringExact(...args),
-			args[0],
-			args[1],
+			overloads,
+			matchableArguments,
+			enrichment.diagnostics,
 		)
 	} finally {
 		typer.picksByPosition.on = picking
@@ -85,7 +83,8 @@ export function selectOverload(
 function selectPreferringExact(
 	...args: Parameters<typeof selectFittingOverload>
 ): SelectedOverload | undefined {
-	let [overloads, , , , typer, receiverParameters = 0] = args
+	let [overloads, matchableArguments, enrichment, ...rest] = args
+	let [, typer, receiverParameters = 0] = rest
 
 	if (
 		!wideningOn() ||
@@ -103,45 +102,46 @@ function selectPreferringExact(
 		return selectFittingOverload(...args)
 	}
 
-	let [, matchableArguments] = args
-
 	// What the Arguments report on their own stands even where the exact probe
 	// is dropped, so they are enriched ahead of it.
 	for (let argument of matchableArguments) {
-		argument.enrichAhead?.()
+		argument.enrichAhead?.(enrichment)
 	}
 
+	let trial = enrichment.trial()
 	let { result: exact, recording } = speculatively(() =>
-		collectDiagnostics(() =>
-			typer.probeErrorArguments(() =>
-				withoutWidening(() => selectFittingOverload(...args)),
+		typer.probeErrorArguments(() =>
+			withoutWidening(() =>
+				selectFittingOverload(
+					overloads,
+					matchableArguments,
+					trial,
+					...rest,
+				),
 			),
 		),
 	)
-	let selected = exact.result.result
+	let selected = exact.result
 
 	if (
 		selected === undefined ||
-		exact.result.sawErrorArgument ||
+		exact.sawErrorArgument ||
 		containsErrors(selected.diagnostics) ||
-		containsErrors(exact.diagnostics)
+		trial.diagnostics.containsErrors()
 	) {
 		return selectFittingOverload(...args)
 	}
 
 	commitRecording(recording)
-
-	for (let diagnostic of exact.diagnostics) {
-		report(diagnostic)
-	}
+	enrichment.diagnostics.keep(trial.diagnostics)
 
 	return selected
 }
 
 function selectFittingOverload(
 	overloads: Array<common.BaseFunction>,
-	matchableArguments: Array<MatchableArgument>,
-	scope: enricher.Scope,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 	position: common.Position,
 	typer: ArgumentTyper,
 	// How many leading Parameters the call did not write: one for a Method's
@@ -166,23 +166,20 @@ function selectFittingOverload(
 		// Up to the first candidate whose Arguments match, a probe reports and
 		// records. Later probes are speculative, so their reports and
 		// recordings are held until one is committed.
+		let trial = firstArgumentMatch === undefined ? null : enrichment.trial()
 		let probe = () =>
 			probingCandidate(index, () =>
 				probeOverload(
 					overload,
 					matchableArguments,
-					scope,
+					trial ?? enrichment,
 					position,
 					typer,
 					atPrintingCall,
 				),
 			)
-		let held =
-			firstArgumentMatch === undefined
-				? undefined
-				: speculatively(() => collectDiagnostics(probe))
-		let { result: probed, diagnostics: argumentDiagnostics } =
-			held?.result ?? { result: probe(), diagnostics: [] }
+		let held = trial === null ? undefined : speculatively(probe)
+		let probed = held === undefined ? probe() : held.result
 
 		if (probed === undefined) {
 			continue
@@ -192,7 +189,10 @@ function selectFittingOverload(
 			index,
 			inferred: probed.inferred,
 			conformances: probed.conformances,
-			diagnostics: [...argumentDiagnostics, ...probed.diagnostics],
+			diagnostics: [
+				...(trial?.diagnostics.reported ?? []),
+				...probed.diagnostics,
+			],
 		}
 
 		if (

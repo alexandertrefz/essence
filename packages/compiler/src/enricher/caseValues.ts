@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "util"
 
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	countOf,
 	describeType,
@@ -41,6 +41,7 @@ import {
 	positionWasRefused,
 	refuseRefinementMatcher,
 } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { heldValuesOf } from "./invocationRefusals"
 import { listBindingsOf, resolveListPattern } from "./listPatterns"
 import { refusedOpaqueReach } from "./opaqueTypes"
@@ -77,8 +78,10 @@ import {
 export function resolveCaseReference(
 	choice: parser.IdentifierNode,
 	caseName: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.CaseType | common.ErrorType {
+	let { scope } = enrichment
+
 	let choiceType = resolveWrittenTypeName(choice.content, scope)
 
 	if (choiceType === null) {
@@ -88,7 +91,7 @@ export function resolveCaseReference(
 			return { kind: "Error" }
 		}
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`Type '${choice.content}' is not declared`,
 			choice.position,
 			{
@@ -127,6 +130,7 @@ export function resolveCaseReference(
 			members.flatMap((member) =>
 				member.kind === "Case" ? [member.name] : [],
 			),
+			enrichment.diagnostics,
 		)
 
 		return { kind: "Error" }
@@ -263,11 +267,13 @@ function holdsCaseNamed(valueType: common.Type, caseName: string): boolean {
 
 export function resolveBareCaseReference(
 	caseName: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// See `positionWasRefused`. A refused position reports no ambiguity, but a
 	// name no Choice declares still reports.
 	refusedPosition: boolean = false,
 ): common.CaseType | common.ErrorType {
+	let { scope } = enrichment
+
 	let casesInScope = findCaseTypesInScope(scope)
 	let candidates = casesInScope.filter(
 		(candidate) => candidate.name === caseName.content,
@@ -284,9 +290,9 @@ export function resolveBareCaseReference(
 	}
 
 	if (candidates.length === 0) {
-		reportUnknownBareCase(caseName, casesInScope)
+		reportUnknownBareCase(caseName, casesInScope, enrichment.diagnostics)
 	} else if (!refusedPosition) {
-		reportAmbiguousCase(caseName, candidates, "in scope", scope)
+		reportAmbiguousCase(caseName, candidates, "in scope", enrichment)
 	}
 
 	return { kind: "Error" }
@@ -298,6 +304,7 @@ export function resolveBareCaseReference(
 function reportUnknownBareCase(
 	caseName: parser.IdentifierNode,
 	casesInScope: Array<common.CaseType>,
+	diagnostics: Diagnostics,
 ): void {
 	let expected = expectedChoicesOf(caseName)
 
@@ -305,7 +312,7 @@ function reportUnknownBareCase(
 		let choiceNames = [...expected.keys()]
 		let accepted = [...expected.values()].flat()
 
-		reportError(
+		diagnostics.reportError(
 			// One Choice is named outright. Several come from Overload
 			// candidates that disagree, so each is a note.
 			choiceNames.length === 1
@@ -353,7 +360,7 @@ function reportUnknownBareCase(
 				]
 			: []
 
-	reportError(
+	diagnostics.reportError(
 		`No Choice in scope declares a Case '#${caseName.content}'`,
 		caseName.position,
 		{
@@ -377,7 +384,7 @@ function reportUnknownBareCase(
 function resolveCaseInExpectedType(
 	caseName: parser.IdentifierNode,
 	expectedType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.CaseType | common.ErrorType | null {
 	let members =
 		expectedType.kind === "Union"
@@ -394,7 +401,12 @@ function resolveCaseInExpectedType(
 	}
 
 	if (candidates.length > 1) {
-		reportAmbiguousCase(caseName, candidates, "in the expected Type", scope)
+		reportAmbiguousCase(
+			caseName,
+			candidates,
+			"in the expected Type",
+			enrichment,
+		)
 
 		return { kind: "Error" }
 	}
@@ -410,9 +422,11 @@ function resolveCaseInExpectedType(
 function refusePrivateCase(
 	caseName: parser.IdentifierNode,
 	resolved: common.CaseType | common.ErrorType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	matched = false,
 ): common.CaseType | common.ErrorType {
+	let { scope } = enrichment
+
 	if (resolved.kind !== "Case") {
 		return resolved
 	}
@@ -428,7 +442,7 @@ function refusePrivateCase(
 	// A refused Matcher binds `@` to an Error, so the arm's reads of its
 	// payload are not refused a second time.
 	if (opaque !== null) {
-		reportOpaqueCase(caseName, opaque)
+		reportOpaqueCase(caseName, opaque, enrichment.diagnostics)
 
 		return matched ? { kind: "Error" } : resolved
 	}
@@ -437,7 +451,7 @@ function refusePrivateCase(
 		return resolved
 	}
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${foreign.name}' keeps its Case '#${caseName.content}' to ${foreign.fileName}`,
 		caseName.position,
 		{
@@ -462,8 +476,9 @@ function refusePrivateCase(
 function reportOpaqueCase(
 	caseName: parser.IdentifierNode,
 	opaque: ForeignChoice,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`'${opaque.name}' keeps its Case '#${caseName.content}' to ${opaque.fileName}`,
 		caseName.position,
 		{
@@ -486,7 +501,7 @@ export type PayloadReader = (
 ) => common.typed.ExpressionNode | null
 export function resolveCaseValueType(
 	node: parser.CaseValueNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
 	payloadUnder: PayloadReader = () => null,
 ): common.CaseType | common.ErrorType {
@@ -497,11 +512,11 @@ export function resolveCaseValueType(
 			let contextual = resolveCaseInExpectedType(
 				node.caseName,
 				expectedType,
-				scope,
+				enrichment,
 			)
 
 			if (contextual !== null) {
-				return refusePrivateCase(node.caseName, contextual, scope)
+				return refusePrivateCase(node.caseName, contextual, enrichment)
 			}
 
 			// Kept for the refusal, written where the position is gone; see
@@ -511,8 +526,8 @@ export function resolveCaseValueType(
 
 		let bareCase = refusePrivateCase(
 			node.caseName,
-			resolveBareCaseReference(node.caseName, scope, refused),
-			scope,
+			resolveBareCaseReference(node.caseName, enrichment, refused),
+			enrichment,
 		)
 
 		// A unit Case of a generic Choice has no payload to decide its Type
@@ -534,7 +549,7 @@ export function resolveCaseValueType(
 				bareCase.choiceGenerics,
 				node,
 				false,
-				scope,
+				enrichment,
 			)
 		}
 
@@ -544,7 +559,7 @@ export function resolveCaseValueType(
 	return resolvePrefixedCaseValueType(
 		node,
 		node.choice,
-		scope,
+		enrichment,
 		expectedType,
 		payloadUnder,
 	)
@@ -555,14 +570,14 @@ export function resolveCaseValueType(
 function resolvePrefixedCaseValueType(
 	node: parser.CaseValueNode,
 	choice: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedType: common.Type | null,
 	payloadUnder: PayloadReader,
 ): common.CaseType | common.ErrorType {
 	let declaredCase = refusePrivateCase(
 		node.caseName,
-		resolveCaseReference(choice, node.caseName, scope),
-		scope,
+		resolveCaseReference(choice, node.caseName, enrichment),
+		enrichment,
 	)
 
 	if (declaredCase.kind === "Error") {
@@ -574,11 +589,15 @@ function resolvePrefixedCaseValueType(
 			node.typeArguments,
 			declaredCase,
 			choice,
-			scope,
+			enrichment,
 		)
 	}
 
-	let aliasGenerics = aliasTypeParameters(choice.content, declaredCase, scope)
+	let aliasGenerics = aliasTypeParameters(
+		choice.content,
+		declaredCase,
+		enrichment.scope,
+	)
 	let generics = aliasGenerics ?? declaredCase.choiceGenerics
 
 	if (generics === undefined) {
@@ -605,10 +624,10 @@ function resolvePrefixedCaseValueType(
 	return reportUndecidedTypeArguments(
 		`${choice.content}#${node.caseName.content}`,
 		choice.content,
-		node.caseName.content,
 		generics,
 		node,
 		Object.keys(declaredCase.members).length > 0,
+		enrichment.diagnostics,
 	)
 }
 
@@ -619,18 +638,18 @@ function resolveAppliedCase(
 	typeArguments: Array<parser.TypeDeclarationNode>,
 	declaredCase: common.CaseType,
 	choice: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.CaseType | common.ErrorType {
 	// Looked up raw, so a Generic Alias does not apply its defaults before
 	// these Arguments, as in `resolveGenericTypeDeclarationType`.
-	let baseType = resolveWrittenTypeName(choice.content, scope) ?? {
+	let baseType = resolveWrittenTypeName(choice.content, enrichment.scope) ?? {
 		kind: "Error" as const,
 	}
 
 	let applied = applyTypeArguments(
 		baseType,
 		typeArguments,
-		scope,
+		enrichment,
 		choice.position,
 	)
 
@@ -913,7 +932,7 @@ type RecordPattern = Extract<common.typed.MatcherPattern, { kind: "record" }>
 export function resolvePatternMatcherType(
 	pattern: parser.PatternNode,
 	valueType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	path: Array<string> = [],
 	oneShape = false,
@@ -921,7 +940,7 @@ export function resolvePatternMatcherType(
 	let members: Record<string, common.Type> = {}
 	let trees: Record<string, common.typed.MatcherPattern> = {}
 
-	if (refusedOpaqueArm(valueType, pattern.position, scope)) {
+	if (refusedOpaqueArm(valueType, pattern.position, enrichment)) {
 		for (let name of Object.keys(pattern.members)) {
 			members[name] = { kind: "Error" }
 			trees[name] = { kind: "type", type: { kind: "Error" } }
@@ -944,13 +963,14 @@ export function resolvePatternMatcherType(
 			valueType,
 			oneShape,
 			path,
+			enrichment.diagnostics,
 		)
 
 		if (member.kind === "Value") {
 			let checked = resolveValuePattern(
 				member.value,
 				unknown ? { kind: "Error" } : carried,
-				scope,
+				enrichment,
 				tests,
 				memberPath,
 			)
@@ -965,8 +985,9 @@ export function resolvePatternMatcherType(
 			member.type === null
 				? null
 				: refuseRefinementMatcher(
-						resolveType(member.type, scope),
+						resolveType(member.type, enrichment),
 						member.type.position,
+						enrichment.diagnostics,
 					)
 		let memberType: common.Type = unknown
 			? { kind: "Error" }
@@ -981,7 +1002,7 @@ export function resolvePatternMatcherType(
 			let nested = resolveListPattern(
 				member.binder,
 				memberType,
-				scope,
+				enrichment,
 				tests,
 				memberPath,
 				oneShape,
@@ -1003,7 +1024,7 @@ export function resolvePatternMatcherType(
 			let nested = resolvePatternMatcherType(
 				member.binder,
 				memberType,
-				scope,
+				enrichment,
 				tests,
 				memberPath,
 				oneShape,
@@ -1035,13 +1056,19 @@ export function resolvePatternMatcherType(
 function refusedOpaqueArm(
 	valueType: common.Type,
 	position: common.Position,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	let hidden = unionArmsOf(valueType).find(isOpaque)
 
 	return (
 		hidden !== undefined &&
-		refusedOpaqueReach(hidden, position, "take apart", scope)
+		refusedOpaqueReach(
+			hidden,
+			position,
+			"take apart",
+			enrichment.scope,
+			enrichment.diagnostics,
+		)
 	)
 }
 
@@ -1051,12 +1078,12 @@ function refusedOpaqueArm(
 export function resolveValuePattern(
 	node: parser.ValuePatternNode,
 	valueType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	path: Array<string>,
 ): ResolvedPattern {
 	if (node.nodeType === "CaseMatcher") {
-		return resolveNestedCase(node, valueType, scope, tests, path)
+		return resolveNestedCase(node, valueType, enrichment, tests, path)
 	}
 
 	// `resolveMatcher` writes alternatives out before anything resolves, so
@@ -1068,7 +1095,7 @@ export function resolveValuePattern(
 		}
 	}
 
-	let enrichedValue = enrichExpression(node, scope)
+	let enrichedValue = enrichExpression(node, enrichment)
 
 	tests.literals[path.join(".")] = enrichedValue
 
@@ -1082,11 +1109,11 @@ export function resolveValuePattern(
 function resolveNestedCase(
 	node: parser.CaseMatcherNode,
 	valueType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	path: Array<string>,
 ): ResolvedPattern {
-	let caseType = resolveCaseMatcherType(node, valueType, scope, {
+	let caseType = resolveCaseMatcherType(node, valueType, enrichment, {
 		reported: false,
 	})
 
@@ -1103,7 +1130,7 @@ function resolveNestedCase(
 		}
 	}
 
-	let payload = readCasePayload(node, caseType, scope, tests, path)
+	let payload = readCasePayload(node, caseType, enrichment, tests, path)
 
 	return {
 		type: payload.provenCase,
@@ -1134,6 +1161,7 @@ export function literalPattern(
 export function refuseRefutablePattern(
 	pattern: parser.PatternNode | parser.ListPatternNode,
 	kind: string,
+	diagnostics: Diagnostics,
 	takesElse = false,
 ): void {
 	let elseHelp = takesElse
@@ -1144,14 +1172,14 @@ export function refuseRefutablePattern(
 
 	if (pattern.nodeType === "ListPattern") {
 		if (!takesEveryList(pattern)) {
-			reportRefutableListPattern(pattern, kind, elseHelp)
+			reportRefutableListPattern(pattern, kind, elseHelp, diagnostics)
 		}
 
 		return
 	}
 
 	for (let { member } of refutablePatternMembers(pattern)) {
-		reportError(
+		diagnostics.reportError(
 			`A ${kind} can not match a value against a Pattern`,
 			member.position,
 			{
@@ -1177,8 +1205,9 @@ function reportRefutableListPattern(
 	pattern: parser.ListPatternNode,
 	kind: string,
 	elseHelp: Array<string>,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`A ${kind} can not match a value against a List Pattern`,
 		pattern.position,
 		{
@@ -1286,13 +1315,14 @@ export type WrittenStep = { content: string; position: common.Position }
 export function resolveMatcherBindings(
 	node: parser.MatcherNode,
 	matcher: common.Type,
+	diagnostics: Diagnostics,
 ): Array<MatcherBinding> {
 	if (node.nodeType === "Pattern") {
-		return bindingsOf(node, matcher, [])
+		return bindingsOf(node, matcher, [], diagnostics)
 	}
 
 	if (node.nodeType === "ListPattern") {
-		return listBindingsOf(node, [])
+		return listBindingsOf(node, [], diagnostics)
 	}
 
 	if (node.nodeType !== "CaseMatcher" || node.binding === null) {
@@ -1304,7 +1334,7 @@ export function resolveMatcherBindings(
 		return unresolvedCaseBindings(node.binding)
 	}
 
-	return caseBindingsOf(node, [])
+	return caseBindingsOf(node, [], diagnostics)
 }
 
 // The Type of each name a Pattern binds, read at `subjectType`, which is what
@@ -1313,6 +1343,7 @@ export function bindingsOf(
 	pattern: parser.PatternNode,
 	subjectType: common.Type,
 	prefix: Array<WrittenStep>,
+	diagnostics: Diagnostics,
 ): Array<MatcherBinding> {
 	let bindings: Array<MatcherBinding> = []
 	let bind = (
@@ -1343,7 +1374,9 @@ export function bindingsOf(
 
 		if (member.kind === "Value") {
 			if (member.value.nodeType === "CaseMatcher") {
-				bindings.push(...caseBindingsOf(member.value, steps))
+				bindings.push(
+					...caseBindingsOf(member.value, steps, diagnostics),
+				)
 			}
 
 			continue
@@ -1352,9 +1385,11 @@ export function bindingsOf(
 		if (member.binder === null) {
 			bind(member.name, member.name, steps, memberType)
 		} else if (member.binder.nodeType === "Pattern") {
-			bindings.push(...bindingsOf(member.binder, memberType, steps))
+			bindings.push(
+				...bindingsOf(member.binder, memberType, steps, diagnostics),
+			)
 		} else if (member.binder.nodeType === "ListPattern") {
-			bindings.push(...listBindingsOf(member.binder, steps))
+			bindings.push(...listBindingsOf(member.binder, steps, diagnostics))
 		} else if (member.binder.nodeType === "Identifier") {
 			bind(member.binder, member.name, steps, memberType)
 		}
@@ -1369,6 +1404,7 @@ export function bindingsOf(
 export function caseBindingsOf(
 	node: parser.CaseMatcherNode,
 	prefix: Array<WrittenStep>,
+	diagnostics: Diagnostics,
 ): Array<MatcherBinding> {
 	let binding = node.binding
 	let reading = payloadReadings.get(node)
@@ -1383,13 +1419,18 @@ export function caseBindingsOf(
 
 	if (binding.nodeType === "Pattern") {
 		// The shorthand's step is not written, so it stands at the Matcher.
-		return bindingsOf(binding, reading.subjectType, [
-			...prefix,
-			...reading.path.map((step) => ({
-				content: step,
-				position: node.position,
-			})),
-		])
+		return bindingsOf(
+			binding,
+			reading.subjectType,
+			[
+				...prefix,
+				...reading.path.map((step) => ({
+					content: step,
+					position: node.position,
+				})),
+			],
+			diagnostics,
+		)
 	}
 
 	if (binding.nodeType === "ListPattern") {
@@ -1397,10 +1438,14 @@ export function caseBindingsOf(
 
 		return memberName === undefined
 			? unresolvedCaseBindings(binding)
-			: listBindingsOf(binding, [
-					...prefix,
-					{ content: memberName, position: binding.position },
-				])
+			: listBindingsOf(
+					binding,
+					[
+						...prefix,
+						{ content: memberName, position: binding.position },
+					],
+					diagnostics,
+				)
 	}
 
 	if (binding.nodeType === "CaseMatcher") {
@@ -1408,10 +1453,14 @@ export function caseBindingsOf(
 
 		return memberName === undefined
 			? unresolvedCaseBindings(binding)
-			: caseBindingsOf(binding, [
-					...prefix,
-					{ content: memberName, position: binding.position },
-				])
+			: caseBindingsOf(
+					binding,
+					[
+						...prefix,
+						{ content: memberName, position: binding.position },
+					],
+					diagnostics,
+				)
 	}
 
 	if (binding.nodeType !== "Identifier") {
@@ -1424,7 +1473,7 @@ export function caseBindingsOf(
 	// A binder that is one name names a one-member Case's value. A Case with no
 	// members or several has no single value; the Help offers the Pattern form.
 	if (memberNames.length !== 1) {
-		reportNoSingleValue(node, caseType, binding, "bind")
+		reportNoSingleValue(node, caseType, binding, "bind", diagnostics)
 
 		return []
 	}
@@ -1453,10 +1502,11 @@ function reportNoSingleValue(
 	caseType: common.CaseType,
 	binding: parser.CaseBinderNode,
 	verb: "bind" | "match",
+	diagnostics: Diagnostics,
 ): void {
 	let memberNames = Object.keys(caseType.members)
 
-	reportError(
+	diagnostics.reportError(
 		`'${describeType(caseType)}' has no single value to ${verb}`,
 		binding.position,
 		{
@@ -1517,7 +1567,7 @@ export type CasePayload = {
 export function readCasePayload(
 	node: parser.CaseMatcherNode,
 	caseType: common.CaseType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	// The path from `@` to the Case, under which its literals are keyed.
 	prefix: Array<string> = [],
@@ -1531,7 +1581,14 @@ export function readCasePayload(
 	}
 
 	if (binding.nodeType === "Pattern") {
-		return readPayloadPattern(node, binding, caseType, scope, tests, prefix)
+		return readPayloadPattern(
+			node,
+			binding,
+			caseType,
+			enrichment,
+			tests,
+			prefix,
+		)
 	}
 
 	// A value Pattern or a List Pattern in the parentheses reads the Case's one
@@ -1539,7 +1596,13 @@ export function readCasePayload(
 	let memberNames = Object.keys(caseType.members)
 
 	if (memberNames.length !== 1) {
-		reportNoSingleValue(node, caseType, binding, "match")
+		reportNoSingleValue(
+			node,
+			caseType,
+			binding,
+			"match",
+			enrichment.diagnostics,
+		)
 
 		return { memberTypes: null, provenCase: caseType, trees: {} }
 	}
@@ -1551,12 +1614,12 @@ export function readCasePayload(
 			? resolveListPattern(
 					binding,
 					declared,
-					scope,
+					enrichment,
 					tests,
 					[...prefix, memberName],
 					false,
 				)
-			: resolveValuePattern(binding, declared, scope, tests, [
+			: resolveValuePattern(binding, declared, enrichment, tests, [
 					...prefix,
 					memberName,
 				])
@@ -1590,7 +1653,7 @@ function readPayloadPattern(
 	node: parser.CaseMatcherNode,
 	pattern: parser.PatternNode,
 	caseType: common.CaseType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	prefix: Array<string>,
 ): CasePayload {
@@ -1598,7 +1661,7 @@ function readPayloadPattern(
 	let required = resolvePatternMatcherType(
 		pattern,
 		typeAtPath(caseType, subject.path),
-		scope,
+		enrichment,
 		tests,
 		[...prefix, ...subject.path],
 	)
@@ -1683,9 +1746,9 @@ function payloadPatternSubject(
 export function scopeLendingBindings(
 	bindings: Array<MatcherBinding>,
 	matcher: common.Type,
-	bodyScope: enricher.Scope,
+	enrichment: Enrichment,
 ): enricher.Scope {
-	let guardScope = childScope(bodyScope, {
+	let guardScope = childScope(enrichment.scope, {
 		selfMemberAliases: Object.fromEntries(
 			bindings.map((binding) => [
 				binding.name.content,
@@ -1702,7 +1765,7 @@ export function scopeLendingBindings(
 		declareVariableInScope(
 			binding.name,
 			binding.type,
-			guardScope,
+			enrichment.within(guardScope),
 			"constant",
 		)
 	}
@@ -1717,10 +1780,10 @@ export function scopeLendingBindings(
 export function declareMatcherBindings(
 	bindings: Array<MatcherBinding>,
 	matcher: common.Type,
-	bodyScope: enricher.Scope,
+	enrichment: Enrichment,
 	narrowings: Map<string, common.Type>,
 ): Array<common.typed.ImplementationNode> {
-	declareBindingNames(bindings, bodyScope, narrowings)
+	declareBindingNames(bindings, enrichment, narrowings)
 
 	return matcherBindingStatements(bindings, matcher)
 }
@@ -1728,14 +1791,14 @@ export function declareMatcherBindings(
 // Each name in the body's Scope, at the Type the Guard narrowed it to.
 export function declareBindingNames(
 	bindings: Array<MatcherBinding>,
-	bodyScope: enricher.Scope,
+	enrichment: Enrichment,
 	narrowings: Map<string, common.Type>,
 ): void {
 	for (let binding of bindings) {
 		declareVariableInScope(
 			binding.name,
 			narrowings.get(binding.name.content) ?? binding.type,
-			bodyScope,
+			enrichment,
 			"constant",
 		)
 	}
@@ -1823,14 +1886,14 @@ export function selfPathLookup(
 export function resolveCaseMatcherType(
 	node: parser.CaseMatcherNode,
 	valueType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	heldSubject: { reported: boolean },
 ): common.Type {
 	if (node.choice !== null) {
 		let declaredCase = refusePrivateCase(
 			node.caseName,
-			resolveCaseReference(node.choice, node.caseName, scope),
-			scope,
+			resolveCaseReference(node.choice, node.caseName, enrichment),
+			enrichment,
 			true,
 		)
 
@@ -1853,7 +1916,7 @@ export function resolveCaseMatcherType(
 		// Error elsewhere may carry no report, so only the Error itself is
 		// silent.
 		if (valueType.kind !== "Error") {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`The matched value has no Case '${node.choice.content}#${node.caseName.content}'`,
 				node.caseName.position,
 				{
@@ -1902,7 +1965,7 @@ export function resolveCaseMatcherType(
 		return refusePrivateCase(
 			node.caseName,
 			joinCaseInstantiations(candidates) ?? { kind: "Error" },
-			scope,
+			enrichment,
 			true,
 		)
 	}
@@ -1922,7 +1985,11 @@ export function resolveCaseMatcherType(
 		// a Case reports it.
 		let held = heldSubject.reported
 			? null
-			: heldCaseSubject(valueType, node.caseName.content, scope)
+			: heldCaseSubject(
+					valueType,
+					node.caseName.content,
+					enrichment.scope,
+				)
 
 		if (held === null && holdsCaseNamed(valueType, node.caseName.content)) {
 			return { kind: "Error" }
@@ -1933,7 +2000,7 @@ export function resolveCaseMatcherType(
 		let suggestion = caseSuggestion(node.caseName.content, memberCaseNames)
 
 		// Only the name is underlined, so a Quick Fix replaces just the name.
-		reportError(
+		enrichment.diagnostics.reportError(
 			`The matched value has no Case '#${node.caseName.content}'`,
 			node.caseName.position,
 			{
@@ -1963,7 +2030,7 @@ export function resolveCaseMatcherType(
 			node.caseName,
 			candidates,
 			"in the matched Union",
-			scope,
+			enrichment,
 		)
 	}
 
@@ -1990,8 +2057,9 @@ export function reportUnknownCase(
 	caseName: parser.IdentifierNode,
 	choiceDescription: string,
 	declaredCaseNames: Array<string>,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`${choiceDescription} has no Case '#${caseName.content}'`,
 		caseName.position,
 		{

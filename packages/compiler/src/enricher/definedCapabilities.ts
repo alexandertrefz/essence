@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { spellType } from "../helpers/describe"
 import { bindHostImport, bindHostName, isCapabilityName } from "./capabilities"
+import { type Enrichment } from "./enrichment"
 import { resolveType } from "./resolvers"
 import { spellingIn } from "./spelling"
 
@@ -14,12 +15,12 @@ import { spellingIn } from "./spelling"
 // Module declares further down.
 export function bindDefinedCapabilities(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	for (let group of program.imports?.host ?? []) {
 		for (let entry of group.entries) {
 			if (entry.type !== null) {
-				bindDefinedCapability(entry.name, entry.type, scope)
+				bindDefinedCapability(entry.name, entry.type, enrichment)
 			}
 		}
 	}
@@ -28,29 +29,31 @@ export function bindDefinedCapabilities(
 function bindDefinedCapability(
 	name: parser.IdentifierNode,
 	written: parser.TypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	// Each refused entry still binds its name, so its reads report nothing more.
 	if (isCapabilityName(name.content)) {
-		reportStandardTypeWritten(name, written)
-		bindHostImport(name, scope)
+		reportStandardTypeWritten(name, written, enrichment.diagnostics)
+		bindHostImport(name, enrichment)
 
 		return
 	}
 
-	let type = resolveType(written, scope)
+	let type = resolveType(written, enrichment)
 
 	if (!isRecordOfMembers(type)) {
 		if (type.kind !== "Unknown") {
-			reportNotRecord(name, written, type, scope)
+			reportNotRecord(name, written, type, enrichment)
 		}
 
-		bindHostName(name, type, null, scope)
+		bindHostName(name, type, null, enrichment)
 
 		return
 	}
 
-	if (bindHostName(name, type, null, scope)) {
+	if (bindHostName(name, type, null, enrichment)) {
 		scope.hostTypes ??= {}
 		scope.hostTypes[name.content] = type
 	}
@@ -79,8 +82,9 @@ function isRecordOfMembers(type: common.Type): boolean {
 function reportStandardTypeWritten(
 	name: parser.IdentifierNode,
 	written: parser.TypeDeclarationNode,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`The host's own '${name.content}' takes no written Type`,
 		written.position,
 		{
@@ -102,9 +106,9 @@ function reportNotRecord(
 	name: parser.IdentifierNode,
 	written: parser.TypeDeclarationNode,
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
-	reportError(
+	enrichment.diagnostics.reportError(
 		`The capability '${name.content}' must be a Record`,
 		written.position,
 		{
@@ -112,7 +116,7 @@ function reportNotRecord(
 			labels: [
 				primary(
 					written.position,
-					`this is ${spellType(type, spellingIn(scope))}`,
+					`this is ${spellType(type, spellingIn(enrichment.scope))}`,
 				),
 			],
 			notes: [

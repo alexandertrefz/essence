@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	describeType,
 	recordMismatchEvidence,
@@ -40,6 +40,7 @@ export const noModifiers: TestModifiers = {
 export function resolveTestModifiers(
 	modifiers: Array<parser.TestModifierNode>,
 	item: "test" | "suite",
+	diagnostics: Diagnostics,
 ): TestModifiers {
 	let tags: Array<string> = []
 	let skipped: common.typed.TestSkip | null = null
@@ -51,21 +52,25 @@ export function resolveTestModifiers(
 		let first = seen.get(name)
 
 		if (first !== undefined) {
-			reportError(`This ${item} is '${name}' twice`, modifier.position, {
-				code: "duplicate-modifier",
-				labels: [
-					primary(modifier.position, "written again here"),
-					secondary(first, "already written here"),
-				],
-				notes: [
-					`A Modifier says something about the whole ${item}, so saying it twice can only ever repeat it or contradict it.`,
-				],
-				helps: [
-					name === "tagged"
-						? "Write every tag on one 'tagged', separated by commas."
-						: "Remove one of them.",
-				],
-			})
+			diagnostics.reportError(
+				`This ${item} is '${name}' twice`,
+				modifier.position,
+				{
+					code: "duplicate-modifier",
+					labels: [
+						primary(modifier.position, "written again here"),
+						secondary(first, "already written here"),
+					],
+					notes: [
+						`A Modifier says something about the whole ${item}, so saying it twice can only ever repeat it or contradict it.`,
+					],
+					helps: [
+						name === "tagged"
+							? "Write every tag on one 'tagged', separated by commas."
+							: "Remove one of them.",
+					],
+				},
+			)
 
 			continue
 		}
@@ -74,35 +79,42 @@ export function resolveTestModifiers(
 
 		switch (name) {
 			case "focused":
-				refuseArguments(modifier, item)
+				refuseArguments(modifier, item, diagnostics)
 				focused = modifier.position
 
 				break
 			case "skipped":
-				skipped = resolveSkipReason(modifier, item)
+				skipped = resolveSkipReason(modifier, item, diagnostics)
 
 				break
 			case "tagged":
-				tags = resolveTags(modifier)
+				tags = resolveTags(modifier, diagnostics)
 
 				break
 			default:
-				refuseUnknownModifier(modifier, item)
+				refuseUnknownModifier(modifier, item, diagnostics)
 		}
 	}
 
 	if (skipped !== null && focused !== null) {
-		reportError(`This ${item} is skipped and focused`, focused, {
-			code: "contradictory-modifiers",
-			labels: [
-				primary(focused, "this asks for it to run, and alone"),
-				secondary(skipped.position, "this asks for it never to run"),
-			],
-			notes: [
-				"Which of the two was meant is not something the source says, and guessing at it is how a test nobody watches stops running.",
-			],
-			helps: ["Remove whichever one you did not mean."],
-		})
+		diagnostics.reportError(
+			`This ${item} is skipped and focused`,
+			focused,
+			{
+				code: "contradictory-modifiers",
+				labels: [
+					primary(focused, "this asks for it to run, and alone"),
+					secondary(
+						skipped.position,
+						"this asks for it never to run",
+					),
+				],
+				notes: [
+					"Which of the two was meant is not something the source says, and guessing at it is how a test nobody watches stops running.",
+				],
+				helps: ["Remove whichever one you did not mean."],
+			},
+		)
 	}
 
 	return { tags, skipped, focused }
@@ -220,11 +232,12 @@ function namesAModifier(name: string): boolean {
 function resolveSkipReason(
 	modifier: parser.TestModifierNode,
 	item: "test" | "suite",
+	diagnostics: Diagnostics,
 ): common.typed.TestSkip | null {
 	let [reason, ...rest] = modifier.arguments
 
 	if (reason === undefined) {
-		reportError(
+		diagnostics.reportError(
 			`This ${item} is skipped for no stated reason`,
 			modifier.position,
 			{
@@ -243,33 +256,52 @@ function resolveSkipReason(
 	}
 
 	if (reason.nodeType !== "StringValue") {
-		refuseArgument(reason, "skipped", "a String saying why", {
-			note: "The reason is what the report repeats on every run, so it is written for whoever reads that report.",
-		})
+		refuseArgument(
+			reason,
+			"skipped",
+			"a String saying why",
+			{
+				note: "The reason is what the report repeats on every run, so it is written for whoever reads that report.",
+			},
+			diagnostics,
+		)
 
 		return null
 	}
 
 	for (let extra of rest) {
-		refuseArgument(extra, "skipped", "one reason and nothing else", {
-			note: "A test is skipped for one reason. Two of them is two skips.",
-			help: "Remove the extra reason — 'skipped' carries one.",
-		})
+		refuseArgument(
+			extra,
+			"skipped",
+			"one reason and nothing else",
+			{
+				note: "A test is skipped for one reason. Two of them is two skips.",
+				help: "Remove the extra reason — 'skipped' carries one.",
+			},
+			diagnostics,
+		)
 	}
 
 	return { reason: reason.value, position: modifier.position }
 }
 
-function resolveTags(modifier: parser.TestModifierNode): Array<string> {
+function resolveTags(
+	modifier: parser.TestModifierNode,
+	diagnostics: Diagnostics,
+): Array<string> {
 	if (modifier.arguments.length === 0) {
-		reportError("This is tagged with nothing", modifier.position, {
-			code: "malformed-modifier",
-			labels: [primary(modifier.position, "this names no tag")],
-			notes: [
-				"A tag is what the command line selects on — 'essence test --tag slow' — so a 'tagged' naming none selects nothing.",
-			],
-			helps: ["Write the tags after it: tagged slow, network."],
-		})
+		diagnostics.reportError(
+			"This is tagged with nothing",
+			modifier.position,
+			{
+				code: "malformed-modifier",
+				labels: [primary(modifier.position, "this names no tag")],
+				notes: [
+					"A tag is what the command line selects on — 'essence test --tag slow' — so a 'tagged' naming none selects nothing.",
+				],
+				helps: ["Write the tags after it: tagged slow, network."],
+			},
+		)
 
 		return []
 	}
@@ -278,9 +310,15 @@ function resolveTags(modifier: parser.TestModifierNode): Array<string> {
 
 	for (let argument of modifier.arguments) {
 		if (argument.nodeType !== "Identifier") {
-			refuseArgument(argument, "tagged", "a bare name", {
-				note: "A tag is written the way it is typed on a command line — 'essence test --tag slow' — so it is a name rather than a value.",
-			})
+			refuseArgument(
+				argument,
+				"tagged",
+				"a bare name",
+				{
+					note: "A tag is written the way it is typed on a command line — 'essence test --tag slow' — so it is a name rather than a value.",
+				},
+				diagnostics,
+			)
 
 			continue
 		}
@@ -288,7 +326,7 @@ function resolveTags(modifier: parser.TestModifierNode): Array<string> {
 		// A tag is matched exactly on the command line, so lower case
 		// keeps one tag from having two spellings.
 		if (argument.content !== argument.content.toLowerCase()) {
-			reportError(
+			diagnostics.reportError(
 				`The tag '${argument.content}' is not lower case`,
 				argument.position,
 				{
@@ -319,9 +357,10 @@ function resolveTags(modifier: parser.TestModifierNode): Array<string> {
 function refuseArguments(
 	modifier: parser.TestModifierNode,
 	item: "test" | "suite",
+	diagnostics: Diagnostics,
 ): void {
 	for (let argument of modifier.arguments) {
-		reportError(
+		diagnostics.reportError(
 			`'${modifier.name.content}' takes nothing`,
 			argument.position,
 			{
@@ -343,18 +382,24 @@ function refuseArgument(
 	modifier: string,
 	wanted: string,
 	{ note, help = `Write ${wanted} here.` }: { note: string; help?: string },
+	diagnostics: Diagnostics,
 ): void {
-	reportError(`'${modifier}' takes ${wanted}`, argument.position, {
-		code: "malformed-modifier",
-		labels: [primary(argument.position, `this is not ${wanted}`)],
-		notes: [note],
-		helps: [help],
-	})
+	diagnostics.reportError(
+		`'${modifier}' takes ${wanted}`,
+		argument.position,
+		{
+			code: "malformed-modifier",
+			labels: [primary(argument.position, `this is not ${wanted}`)],
+			notes: [note],
+			helps: [help],
+		},
+	)
 }
 
 function refuseUnknownModifier(
 	modifier: parser.TestModifierNode,
 	item: "test" | "suite",
+	diagnostics: Diagnostics,
 ): void {
 	let name = modifier.name.content
 	let suggestion = closestMatch(name, [...MODIFIERS])
@@ -363,25 +408,33 @@ function refuseUnknownModifier(
 	]
 
 	if (suggestion === null) {
-		reportError(`There is no Modifier '${name}'`, modifier.name.position, {
-			code: "unknown-modifier",
-			labels: [primary(modifier.name.position, "no such Modifier")],
-			notes,
-			helps: [
-				"Remove it, or move what it was meant to say into the body — a Modifier is what the runner reads, never what the test does.",
-			],
-		})
+		diagnostics.reportError(
+			`There is no Modifier '${name}'`,
+			modifier.name.position,
+			{
+				code: "unknown-modifier",
+				labels: [primary(modifier.name.position, "no such Modifier")],
+				notes,
+				helps: [
+					"Remove it, or move what it was meant to say into the body — a Modifier is what the runner reads, never what the test does.",
+				],
+			},
+		)
 
 		return
 	}
 
-	reportError(`There is no Modifier '${name}'`, modifier.name.position, {
-		code: "unknown-modifier",
-		labels: [primary(modifier.name.position, "no such Modifier")],
-		notes,
-		helps: [`Did you mean '${suggestion}'?`],
-		data: { kind: "suggestion", suggestion },
-	})
+	diagnostics.reportError(
+		`There is no Modifier '${name}'`,
+		modifier.name.position,
+		{
+			code: "unknown-modifier",
+			labels: [primary(modifier.name.position, "no such Modifier")],
+			notes,
+			helps: [`Did you mean '${suggestion}'?`],
+			data: { kind: "suggestion", suggestion },
+		},
+	)
 }
 
 // #endregion
@@ -395,6 +448,7 @@ export function refuseReservedSuite(
 	nodes: Array<parser.TestsNode>,
 	name: string,
 	fills: string,
+	diagnostics: Diagnostics,
 ): boolean {
 	let taken = false
 
@@ -404,7 +458,7 @@ export function refuseReservedSuite(
 		}
 
 		taken = true
-		reportError(
+		diagnostics.reportError(
 			`The suite name '${name}' is taken by ${fills}`,
 			node.name.position,
 			{
@@ -428,13 +482,16 @@ export function refuseReservedSuite(
 
 // Every row is written whole in the table, so a default on the row Parameter
 // would never be read.
-export function refuseTableDefaults(node: parser.TestTableNode): void {
+export function refuseTableDefaults(
+	node: parser.TestTableNode,
+	diagnostics: Diagnostics,
+): void {
 	for (let parameter of node.parameters) {
 		if (parameter.defaultValue === null) {
 			continue
 		}
 
-		reportError(
+		diagnostics.reportError(
 			"A table Parameter takes no default",
 			parameter.defaultValue.position,
 			{
@@ -465,8 +522,9 @@ export function reportPropertyParameters(
 	message: string,
 	label: string,
 	{ help, note }: { help: string; note?: string },
+	diagnostics: Diagnostics,
 ): void {
-	reportError(message, position, {
+	diagnostics.reportError(message, position, {
 		code: "property-parameters",
 		labels: [primary(position, label)],
 		notes: note === undefined ? [] : [note],
@@ -477,7 +535,10 @@ export function reportPropertyParameters(
 // Two tests of one name in one suite share an identity, and with it every
 // stored snapshot and baseline. A test and a suite of one name never collide,
 // because a suite is a step of the path rather than its end.
-export function refuseDuplicateNames(nodes: Array<parser.TestsNode>): void {
+export function refuseDuplicateNames(
+	nodes: Array<parser.TestsNode>,
+	diagnostics: Diagnostics,
+): void {
 	let seen = new Map<string, common.Position>()
 
 	for (let node of nodes) {
@@ -496,7 +557,7 @@ export function refuseDuplicateNames(nodes: Array<parser.TestsNode>): void {
 			continue
 		}
 
-		reportError(
+		diagnostics.reportError(
 			`There is already a ${item} called '${name}' here`,
 			node.name.position,
 			{
@@ -523,12 +584,13 @@ export function reportRowTypeMismatch(
 	row: common.typed.ExpressionNode,
 	declaredType: common.Type,
 	nameReadsTheRow: boolean,
+	diagnostics: Diagnostics,
 ): void {
 	let record = recordMismatchEvidence(declaredType, row.type, row, {
 		subject: "the row Parameter's Type",
 	})
 
-	reportError(
+	diagnostics.reportError(
 		"This row does not fit the row Parameter",
 		record.lead?.position ?? row.position,
 		{

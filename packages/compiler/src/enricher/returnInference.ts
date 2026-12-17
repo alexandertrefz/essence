@@ -1,8 +1,9 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, containsErrors } from "../diagnostics/index"
+import { containsErrors } from "../diagnostics/index"
 import { buildUnion, mergeUnionMembers } from "../types/algebra"
 import { enrichNode, enrichParameterList } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import { childScope } from "./scope"
 
 // Every `<-` the body reaches, skipping nested Function literals, which return
@@ -67,7 +68,7 @@ const undecidedWithoutAReturnType: ReadonlySet<common.DiagnosticCode> = new Set(
 export function inferReturnTypeFromBody(
 	node: parser.FunctionDefinitionNode,
 	parameterTypes: Array<common.Parameter>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Set where the body has errors of its own, so the caller does not restate
 	// them as an unreadable return Type.
 	refused?: { body: boolean },
@@ -75,54 +76,15 @@ export function inferReturnTypeFromBody(
 	inferReturnTypeFromBodyDepth += 1
 
 	try {
-		let { result, diagnostics } = collectDiagnostics(() => {
-			let inferenceScope = childScope(scope)
-
-			// Declared as the real pass declares them, so Pattern bindings are
-			// in scope.
-			enrichParameterList(node.parameters, inferenceScope, parameterTypes)
-
-			// Null rather than unset, so the search does not walk out to the
-			// enclosing Function's return Type. A bare Case after `<-`
-			// therefore stays unresolved.
-			inferenceScope.expectedReturnType = null
-
-			// The same barrier for asynchrony, so the enclosing body's is not
-			// consulted.
-			inferenceScope.completing = null
-
-			let types: Array<common.Type> = []
-
-			collectReturnedTypes(
-				node.body.flatMap((bodyNode) =>
-					enrichNode(bodyNode, inferenceScope),
-				),
-				types,
-			)
-
-			// An Error among the returned Types answers the hole. A body with
-			// no `<-` answers null, and the validator reports the missing
-			// return.
-			if (types.some((type) => type.kind === "Error")) {
-				return { kind: "Error" as const }
-			}
-
-			let answer: common.Type | null = unionOfTypes(types)
-
-			// A completing body's `<-` answers the value, so the return Type
-			// wraps it: `(url) { <- complete headline(url) }` is `(_: String)
-			// -> Future<String>`.
-			return answer === null || node.completing !== true
-				? answer
-				: { kind: "Future" as const, valueType: answer }
-		})
+		let trial = enrichment.trial()
+		let result = bodyReturnType(node, parameterTypes, trial)
 
 		// Errors here will be reported by the real pass, which is what
 		// `refused` says. The codes this pass causes itself are left out.
 		if (
 			refused !== undefined &&
 			containsErrors(
-				diagnostics.filter(
+				trial.diagnostics.reported.filter(
 					(diagnostic) =>
 						!undecidedWithoutAReturnType.has(diagnostic.code),
 				),
@@ -133,10 +95,55 @@ export function inferReturnTypeFromBody(
 
 		// An Error this pass raised itself, as a bare Case it could not resolve
 		// does, answers null. Any other was reported where it was written.
-		return result?.kind === "Error" && containsErrors(diagnostics)
+		return result?.kind === "Error" && trial.diagnostics.containsErrors()
 			? null
 			: result
 	} finally {
 		inferReturnTypeFromBodyDepth -= 1
 	}
+}
+
+// What the body returns, read in a Scope of its own. That is a Union of every
+// `<-`, an Error where one returns an Error, or null where none does.
+function bodyReturnType(
+	node: parser.FunctionDefinitionNode,
+	parameterTypes: Array<common.Parameter>,
+	enrichment: Enrichment,
+): common.Type | null {
+	let inferenceScope = childScope(enrichment.scope)
+	let body = enrichment.within(inferenceScope)
+
+	// Declared as the real pass declares them, so Pattern bindings are in
+	// scope.
+	enrichParameterList(node.parameters, body, parameterTypes)
+
+	// Null rather than unset, so the search does not walk out to the enclosing
+	// Function's return Type. A bare Case after `<-` therefore stays
+	// unresolved.
+	inferenceScope.expectedReturnType = null
+
+	// The same barrier for asynchrony, so the enclosing body's is not
+	// consulted.
+	inferenceScope.completing = null
+
+	let types: Array<common.Type> = []
+
+	collectReturnedTypes(
+		node.body.flatMap((bodyNode) => enrichNode(bodyNode, body)),
+		types,
+	)
+
+	// An Error among the returned Types answers the hole. A body with no `<-`
+	// answers null, and the validator reports the missing return.
+	if (types.some((type) => type.kind === "Error")) {
+		return { kind: "Error" }
+	}
+
+	let answer: common.Type | null = unionOfTypes(types)
+
+	// A completing body's `<-` answers the value, so the return Type wraps it:
+	// `(url) { <- complete headline(url) }` is `(_: String) -> Future<String>`.
+	return answer === null || node.completing !== true
+		? answer
+		: { kind: "Future", valueType: answer }
 }

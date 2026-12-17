@@ -1,6 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { bindNamespaceTarget } from "../types/inference"
+import { type Enrichment } from "./enrichment"
 import {
 	noteNamespaceName,
 	type ScopeVersions,
@@ -29,9 +30,11 @@ let namespacesInScopeCache = new WeakMap<
 >()
 
 export function getAllNamespacesInScope(
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	identifier: parser.IdentifierNode | null,
 ): Map<string, common.NamespaceType> {
+	let { scope } = enrichment
+
 	// A named lookup walks to the nearest binding of the name, whatever it
 	// is.
 	if (identifier) {
@@ -52,6 +55,7 @@ export function getAllNamespacesInScope(
 						Object.hasOwn(searchScope.declarations, name)
 							? searchScope.declarations[name]
 							: null,
+						enrichment.diagnostics,
 					)
 				}
 
@@ -61,7 +65,7 @@ export function getAllNamespacesInScope(
 			searchScope = searchScope.parent
 		}
 
-		reportSpecifierNamesNoValue(identifier, scope)
+		reportSpecifierNamesNoValue(identifier, enrichment)
 
 		return namespaces
 	}
@@ -76,7 +80,7 @@ export function getAllNamespacesInScope(
 	let parentNamespaces =
 		scope.parent === null
 			? EMPTY_NAMESPACES
-			: getAllNamespacesInScope(scope.parent, null)
+			: getAllNamespacesInScope(enrichment.within(scope.parent), null)
 
 	let travelling = scope.travellingNamespaces ?? []
 	let library = scope.libraryConformances ?? []

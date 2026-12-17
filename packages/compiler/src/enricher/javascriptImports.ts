@@ -2,11 +2,12 @@ import * as path from "node:path"
 
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	javascriptBindingOf,
 	javascriptEntriesOf,
 } from "../parser/javascriptFunctions"
+import { type Enrichment } from "./enrichment"
 import { modulePathOf } from "./scope"
 
 // `from javascript "./slug.js" { … }`: each entry is a Function the compiler
@@ -18,15 +19,17 @@ import { modulePathOf } from "./scope"
 // position, since the Function's own signature holds the labels and defaults.
 export function bindJavaScriptImports(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let groups = program.imports?.javascript ?? []
 
 	if (groups.length === 0) {
 		return
 	}
 
-	refuseRepeatedEntries(groups)
+	refuseRepeatedEntries(groups, enrichment.diagnostics)
 
 	let kept = new Set(javascriptEntriesOf(program))
 	let modulePath = modulePathOf(scope)
@@ -66,6 +69,7 @@ export function bindJavaScriptImports(
 // one that became a Function.
 function refuseRepeatedEntries(
 	groups: Array<parser.JavaScriptGroupNode>,
+	diagnostics: Diagnostics,
 ): void {
 	let first = new Map<string, common.Position>()
 
@@ -79,20 +83,24 @@ function refuseRepeatedEntries(
 			continue
 		}
 
-		reportError(`'${name}' is already declared here`, entry.name.position, {
-			code: "duplicate-import",
-			labels: [
-				primary(
-					entry.name.position,
-					`this binds '${name}' a second time`,
-				),
-				secondary(earlier, "first declared here"),
-			],
-			notes: [
-				"An entry binds a name in this Module exactly as a declaration does, so two of them can not share one.",
-			],
-			helps: ["Remove one of the two entries."],
-		})
+		diagnostics.reportError(
+			`'${name}' is already declared here`,
+			entry.name.position,
+			{
+				code: "duplicate-import",
+				labels: [
+					primary(
+						entry.name.position,
+						`this binds '${name}' a second time`,
+					),
+					secondary(earlier, "first declared here"),
+				],
+				notes: [
+					"An entry binds a name in this Module exactly as a declaration does, so two of them can not share one.",
+				],
+				helps: ["Remove one of the two entries."],
+			},
+		)
 	}
 }
 

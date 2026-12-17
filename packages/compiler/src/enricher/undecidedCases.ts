@@ -1,6 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	countOf,
 	describeType,
@@ -9,6 +9,7 @@ import {
 } from "../helpers/describe"
 import { mentionsUnsolvedTypeParameter } from "../types/inference"
 import { borrowedGenericName } from "../types/walks"
+import { type Enrichment } from "./enrichment"
 import { aliasWriting, spellingIn } from "./spelling"
 
 // The values a Constant or a Variable is declared with, and the arms of a
@@ -35,15 +36,16 @@ export function markDeclaredValue(value: parser.ExpressionNode): void {
 export function reportUndecidedTypeArguments(
 	construction: string,
 	choiceName: string,
-	caseName: string,
 	choiceGenerics: Array<common.GenericDeclaration>,
 	node: parser.CaseValueNode,
 	takesPayload: boolean,
+	diagnostics: Diagnostics,
 	// What the payload bound each Type Parameter to, so the Helps spell the
 	// decided half and the label names the missing one. Absent without a
 	// payload.
 	payloadArguments?: Array<common.Type | undefined>,
 ): common.ErrorType {
+	let caseName = node.caseName.content
 	let parameterNames = choiceGenerics.map((generic) => generic.name)
 	let spellings = parameterNames.map((_, index) => {
 		let typeArgument = payloadArguments?.[index]
@@ -68,7 +70,7 @@ export function reportUndecidedTypeArguments(
 	let applied = `the Type Arguments here — '${application}#${caseName}${payloadSuffix}', with the Type you mean in place of each '…'.`
 	let position = node.position
 
-	reportError(
+	diagnostics.reportError(
 		`Nothing decides the Type Arguments of '${construction}'`,
 		position,
 		{
@@ -108,8 +110,10 @@ export function reportUndecidedBareCase(
 	choiceGenerics: Array<common.GenericDeclaration>,
 	node: parser.CaseValueNode,
 	takesPayload: boolean,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.ErrorType {
+	let { scope } = enrichment
+
 	let unbound =
 		spellingIn(scope)(displayChoiceName(caseType.choice), caseType) === null
 	let alias = unbound ? aliasWriting(caseType, scope) : null
@@ -127,10 +131,10 @@ export function reportUndecidedBareCase(
 	return reportUndecidedTypeArguments(
 		construction,
 		alias?.name ?? spellChoiceName(caseType, spellingIn(scope)),
-		node.caseName.content,
 		generics,
 		node,
 		takesPayload,
+		enrichment.diagnostics,
 		takesPayload ? payloadArguments : undefined,
 	)
 }

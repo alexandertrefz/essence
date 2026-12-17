@@ -8,6 +8,7 @@ import {
 	typeContainsError,
 } from "../types/walks"
 import { needsContext } from "./contextualParameters"
+import { type Enrichment } from "./enrichment"
 import type { ArgumentTyper } from "./invocations"
 import { recordDecidedArgument } from "./probes"
 import { underRefusedCall } from "./refusedCalls"
@@ -19,13 +20,16 @@ import { underRefusedCall } from "./refusedCalls"
 export function typerAroundRefusedFunctions(
 	args: Array<parser.ArgumentNode>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): ArgumentTyper | null {
 	// Every Argument is read here, where its Diagnostics are reported, since a
 	// probe matching around the holes discards them. A Function literal is left
 	// untyped, since typing one away from its Parameter would report it.
 	let read = args
 		.filter((argument) => argument.value.nodeType !== "FunctionValue")
-		.map((argument) => typer.enrichedArgumentValue(argument.value))
+		.map((argument) =>
+			typer.enrichedArgumentValue(argument.value, enrichment),
+		)
 
 	if (!read.some((value) => holdsFunctionRefusedAsValue(value.type))) {
 		return null
@@ -33,10 +37,11 @@ export function typerAroundRefusedFunctions(
 
 	return {
 		...typer,
-		getType(value, expectedType, bindings, declaredType) {
+		getType(value, expectedType, enrichment, bindings, declaredType) {
 			let type = typer.getType(
 				value,
 				expectedType,
+				enrichment,
 				bindings,
 				declaredType,
 			)
@@ -49,15 +54,17 @@ export function typerAroundRefusedFunctions(
 			}
 
 			// `[Integer.add]` still proves a `NonEmptyList` has an item.
-			let measured = measuredValue(typer.enrichedArgumentValue(value))
+			let measured = measuredValue(
+				typer.enrichedArgumentValue(value, enrichment),
+			)
 
 			return (
 				admittedTypeOf(expectedType, measured) ??
 				refusedFunctionsAsHoles(type)
 			)
 		},
-		enrichedArgumentValue: (value) =>
-			measuredValue(typer.enrichedArgumentValue(value)),
+		enrichedArgumentValue: (value, enrichment) =>
+			measuredValue(typer.enrichedArgumentValue(value, enrichment)),
 	}
 }
 
@@ -67,12 +74,13 @@ export function typerAroundRefusedFunctions(
 export function holdsOnlyHoles(
 	argument: parser.ArgumentNode | undefined,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): boolean {
 	if (argument === undefined || argument.value.nodeType === "FunctionValue") {
 		return false
 	}
 
-	let type = typer.enrichedArgumentValue(argument.value).type
+	let type = typer.enrichedArgumentValue(argument.value, enrichment).type
 
 	return holdsFunctionRefusedAsValue(type) && !typeContainsError(type)
 }
@@ -85,11 +93,12 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 
 	return {
 		...typer,
-		getType(value, expectedType, bindings, declaredType) {
+		getType(value, expectedType, enrichment, bindings, declaredType) {
 			if (expectedType.kind !== "Error" || !readsItsPlace(value)) {
 				return typer.getType(
 					value,
 					expectedType,
+					enrichment,
 					bindings,
 					declaredType,
 				)
@@ -99,13 +108,21 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 			recordDecidedArgument(() => refused.add(value))
 
 			return underRefusedCall(() =>
-				typer.getType(value, expectedType, bindings, declaredType),
+				typer.getType(
+					value,
+					expectedType,
+					enrichment,
+					bindings,
+					declaredType,
+				),
 			)
 		},
-		enrichArgumentNode(argument) {
+		enrichArgumentNode(argument, enrichment) {
 			return refused.has(argument.value)
-				? underRefusedCall(() => typer.enrichArgumentNode(argument))
-				: typer.enrichArgumentNode(argument)
+				? underRefusedCall(() =>
+						typer.enrichArgumentNode(argument, enrichment),
+					)
+				: typer.enrichArgumentNode(argument, enrichment)
 		},
 	}
 }

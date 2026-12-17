@@ -7,10 +7,10 @@ import { type MatchableArgument, pairArguments } from "../types/inference"
 // among the unlabelled. A label no Parameter carries meets the Parameter its
 // place pairs it with, as `argument-label-mismatch` reads it, or else the one
 // Parameter left unpaired. One meeting none is left out.
-export function pairedByPlace(
+export function pairedByPlace<Reading>(
 	parameters: common.BaseFunction["parameterTypes"],
-	matchableArguments: Array<MatchableArgument>,
-): [common.BaseFunction["parameterTypes"], Array<MatchableArgument>] {
+	matchableArguments: Array<MatchableArgument<Reading>>,
+): [common.BaseFunction["parameterTypes"], Array<MatchableArgument<Reading>>] {
 	let unlabelled = parameters.filter((parameter) => parameter.name === null)
 	let unlabelledSeen = 0
 	let met = matchableArguments.map((argument) =>
@@ -44,7 +44,7 @@ export function pairedByPlace(
 	}
 
 	let paired: common.BaseFunction["parameterTypes"] = []
-	let kept: Array<MatchableArgument> = []
+	let kept: Array<MatchableArgument<Reading>> = []
 
 	for (let [index, parameter] of met.entries()) {
 		if (parameter != null && !paired.includes(parameter)) {

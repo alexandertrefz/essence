@@ -1,6 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	declaredSpelling,
 	describeType,
@@ -10,6 +10,7 @@ import {
 } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
 import { flattenUnionMembers } from "../types/walks"
+import { Enrichment } from "./enrichment"
 import type {
 	MemberAccessContext,
 	resolveMethodLookupNamespacesForReceiverType,
@@ -38,11 +39,16 @@ export function reportTypeWithoutMembers(
 	memberName: string,
 	position: common.Position,
 	written: Written,
+	diagnostics: Diagnostics,
 ): void {
 	let namespaces =
 		written.scope === null
 			? new Map<string, common.NamespaceType>()
-			: written.lookup(baseType, null, written.scope)
+			: written.lookup(
+					baseType,
+					null,
+					new Enrichment(written.scope, diagnostics),
+				)
 	let arms = armsDeclaring(baseType, memberName, written.scope)
 	let method =
 		arms.length > 0
@@ -56,7 +62,7 @@ export function reportTypeWithoutMembers(
 		)
 		.map(([name]) => `'${name}'`)
 
-	reportError("This value has no members to look up", position, {
+	diagnostics.reportError("This value has no members to look up", position, {
 		code: "type-without-members",
 		labels: [
 			primary(position, `this is ${withArticle(describeType(baseType))}`),

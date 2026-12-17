@@ -2327,6 +2327,7 @@ describe("Helpers", () => {
 							{ name: null, getType: () => integer },
 							{ name: null, getType: () => integer },
 						],
+						null,
 						{ inference: context },
 					),
 				).toEqual({ type: "Match", omittedParameterIndices: [] })
@@ -2341,6 +2342,7 @@ describe("Helpers", () => {
 							{ name: null, getType: () => integer },
 							{ name: null, getType: () => string },
 						],
+						null,
 						{ inference: inferContextFor(["T"]) },
 					),
 				).toEqual({
@@ -2358,6 +2360,7 @@ describe("Helpers", () => {
 							{ name: null, getType: () => string },
 							{ name: null, getType: () => integer },
 						],
+						null,
 						{ inference: inferContextFor(["T"]) },
 					).type,
 				).toBe("ArgumentMismatch")
@@ -2370,6 +2373,7 @@ describe("Helpers", () => {
 							{ name: null, getType: () => integer },
 							{ name: null, getType: () => integer },
 						],
+						null,
 						{ inference: inferContextFor(["T"]) },
 					),
 				).toEqual({ type: "Match", omittedParameterIndices: [] })
@@ -2408,6 +2412,7 @@ describe("Helpers", () => {
 								},
 								{ name: "to", getType: () => integer },
 							],
+							null,
 							{ inference: context },
 						),
 					).toEqual({ type: "Match", omittedParameterIndices: [] })
@@ -2433,6 +2438,7 @@ describe("Helpers", () => {
 								{ name: null, getType: () => transform },
 								{ name: null, getType: () => integer },
 							],
+							null,
 							{
 								inference: inferContextFor(["T"]),
 								collectAllMismatches: true,
@@ -2469,13 +2475,17 @@ describe("Helpers", () => {
 		}
 
 		function matching(argumentType: Type, spellsItsMembers = true) {
-			return matchArguments(parameters, [
-				{
-					name: "using",
-					getType: () => argumentType,
-					spellsItsMembers,
-				},
-			])
+			return matchArguments(
+				parameters,
+				[
+					{
+						name: "using",
+						getType: () => argumentType,
+						spellsItsMembers,
+					},
+				],
+				null,
+			)
 		}
 
 		it("should admit an Argument writing what the default leaves out", () => {
@@ -2518,7 +2528,9 @@ describe("Helpers", () => {
 		// A partial default leaves `hasDefault` unset, so `pairArguments` still
 		// requires the Argument. That is why the Type layer carries two keys.
 		it("should still require the Argument", () => {
-			expect(matchArguments(parameters, []).type).toBe("ArityMismatch")
+			expect(matchArguments(parameters, [], null).type).toBe(
+				"ArityMismatch",
+			)
 		})
 
 		// Without a default, a partial is the wrong Type.
@@ -2533,6 +2545,7 @@ describe("Helpers", () => {
 							spellsItsMembers: true,
 						},
 					],
+					null,
 				).type,
 			).toBe("ArgumentMismatch")
 		})

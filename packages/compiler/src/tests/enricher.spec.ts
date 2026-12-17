@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 
 import type { common, parser } from "@essence-lang/interfaces"
 
+import { Diagnostics } from "../diagnostics"
 import {
 	builtinNamespaces,
 	builtinProtocols,
@@ -11,6 +12,7 @@ import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
 } from "../enricher/derivedConformances"
+import { Enrichment } from "../enricher/enrichment"
 import { enrich } from "../enricher/index"
 import { nestingLevelProbes } from "../enricher/invocations"
 import { computeConformanceMethodMap } from "../helpers/conformance"
@@ -6946,11 +6948,17 @@ ${declared}
 									? derivedPrintableNamespace(
 											namespace.targetType!,
 											[namespace],
-											scope,
+											new Enrichment(
+												scope,
+												new Diagnostics(),
+											),
 										)
 									: derivedEquatableNamespace(
 											namespace.targetType!,
-											scope,
+											new Enrichment(
+												scope,
+												new Diagnostics(),
+											),
 										)
 
 							expect(derived).not.toBeNull()

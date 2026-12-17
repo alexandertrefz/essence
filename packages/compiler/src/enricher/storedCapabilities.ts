@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { distinctChain } from "../types/distinct"
 import { capabilityTypeNames } from "./capabilities"
+import { type Enrichment } from "./enrichment"
 import { findTypeInScope } from "./resolvers"
 
 // A capability travels as a Parameter or a top-level Constant, never inside a
@@ -109,6 +110,7 @@ type Holder =
 // where its answer holds a capability that none of its inputs held.
 export function refuseStoredCapability(
 	node: common.typed.ExpressionNode,
+	diagnostics: Diagnostics,
 ): common.typed.ExpressionNode {
 	let holder = valueHolderOf(node)
 
@@ -116,7 +118,7 @@ export function refuseStoredCapability(
 		let capability = capabilityIn(part.type)
 
 		if (holder !== null && capability !== null) {
-			reportStoredPart(part.position, capability, holder)
+			reportStoredPart(part.position, capability, holder, diagnostics)
 		}
 	}
 
@@ -130,7 +132,7 @@ export function refuseStoredCapability(
 			capability !== null &&
 			!callInputs(node).some((input) => storesCapability(input.type))
 		) {
-			reportStoringCall(node.position, capability)
+			reportStoringCall(node.position, capability, diagnostics)
 		}
 	}
 
@@ -186,7 +188,7 @@ function callInputs(
 export function refuseStoredCapabilityType(
 	node: parser.TypeDeclarationNode,
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	recordHolder: "Record" | "Case" = "Record",
 ): void {
 	if (!storesCapability(type)) {
@@ -207,10 +209,15 @@ export function refuseStoredCapabilityType(
 				: []
 
 	for (let part of parts) {
-		let capability = capabilityNamedBy(part, scope)
+		let capability = capabilityNamedBy(part, enrichment.scope)
 
 		if (holder !== null && capability !== null) {
-			reportStoredPart(part.position, capability, holder)
+			reportStoredPart(
+				part.position,
+				capability,
+				holder,
+				enrichment.diagnostics,
+			)
 		}
 	}
 }
@@ -233,13 +240,13 @@ function writtenBaseName(node: parser.GenericTypeDeclarationNode): string {
 export function refuseStoredCasePayload(
 	choiceCase: parser.ChoiceCaseNode,
 	members: Record<string, common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	if (choiceCase.type !== null) {
 		refuseStoredCapabilityType(
 			choiceCase.type,
 			{ kind: "Record", members },
-			scope,
+			enrichment,
 			"Case",
 		)
 	}
@@ -278,13 +285,14 @@ function reportStoredPart(
 	position: common.Position,
 	capability: string,
 	holder: Holder,
+	diagnostics: Diagnostics,
 ): void {
 	let message =
 		holder.kind === "value"
 			? `A ${holder.name} can not hold a capability`
 			: `A capability can not be a Type Argument of '${holder.name}'`
 
-	reportError(message, position, {
+	diagnostics.reportError(message, position, {
 		code: "stored-capability",
 		labels: [primary(position, `this is a ${capability}`)],
 		notes: [storedCapabilityNote],
@@ -295,11 +303,16 @@ function reportStoredPart(
 function reportStoringCall(
 	position: common.Position,
 	capability: string,
+	diagnostics: Diagnostics,
 ): void {
-	reportError("This call answers a value that holds a capability", position, {
-		code: "stored-capability",
-		labels: [primary(position, `its answer holds a ${capability}`)],
-		notes: [storedCapabilityNote],
-		helps: [storedCapabilityHelp(capability)],
-	})
+	diagnostics.reportError(
+		"This call answers a value that holds a capability",
+		position,
+		{
+			code: "stored-capability",
+			labels: [primary(position, `its answer holds a ${capability}`)],
+			notes: [storedCapabilityNote],
+			helps: [storedCapabilityHelp(capability)],
+		},
+	)
 }

@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { unappliedIdentity } from "../helpers/appliedProtocols"
 import {
 	choiceCarried,
@@ -15,6 +15,7 @@ import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { libraryNames } from "./builtins"
+import { type Enrichment } from "./enrichment"
 import { resolveClauseProtocol } from "./protocolArguments"
 import { declaredChoiceGenerics, describeProtocol } from "./resolvers"
 import { inLibraryLoad, modulePathOf } from "./scope"
@@ -40,18 +41,18 @@ const elsewhere: TypeHome = { kind: "module", modulePath: null }
 export function reportOrphanConformances(
 	node: parser.NamespaceDefinitionStatementNode,
 	namespaceType: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	if (namespaceType.targetType === null) {
 		return
 	}
 
 	for (let clause of node.conformsTo) {
-		let protocol = resolveClauseProtocol(node, clause, scope)
+		let protocol = resolveClauseProtocol(node, clause, enrichment)
 		let orphan =
 			protocol === null
 				? undefined
-				: orphanedProtocol(node, protocol, scope)
+				: orphanedProtocol(node, protocol, enrichment)
 
 		if (protocol !== null && orphan !== undefined) {
 			reportOrphan(
@@ -60,7 +61,7 @@ export function reportOrphanConformances(
 				namespaceType.targetType,
 				orphan.home,
 				{ foreign: orphan.foreign, written: protocol.identity },
-				scope,
+				enrichment,
 			)
 		}
 	}
@@ -72,13 +73,15 @@ export function reportOrphanConformances(
 export function orphanedProtocol(
 	node: parser.NamespaceDefinitionStatementNode,
 	protocol: common.ProtocolType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): { foreign: string; home: Exclude<TypeHome, { kind: "here" }> } | undefined {
+	let { scope } = enrichment
+
 	if (node.targetType === null || isLibrarySource(scope)) {
 		return undefined
 	}
 
-	let home = writtenTargetHome(node, scope)
+	let home = writtenTargetHome(node, enrichment)
 	// Conforming to a Protocol conforms to each it extends, so each answers.
 	let foreign = [protocol.identity, ...(protocol.conformsTo ?? [])].find(
 		(identity) => !protocolDeclaredHere(identity, scope),
@@ -101,8 +104,10 @@ function reportOrphan(
 	target: common.Type,
 	home: Exclude<TypeHome, { kind: "here" }>,
 	protocols: { foreign: string; written: string },
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let targetNode = node.targetType!
 	let form = targetForm(node, targetNode)
 	let shown = describeType(target)
@@ -121,7 +126,7 @@ function reportOrphan(
 	let library =
 		home.kind !== "module" && protocolModulePath(protocolIdentity) === null
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		"A conformance may only be declared beside its Type or its Protocol",
 		clause.position,
 		{
@@ -374,7 +379,7 @@ function aliasNaming(
 // not resolve. A Type Parameter stands for every Type, so it belongs nowhere.
 function writtenTargetHome(
 	node: parser.NamespaceDefinitionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): TypeHome | null {
 	let parameters = new Set(
 		node.generics.map((generic) => generic.name.content),
@@ -382,14 +387,16 @@ function writtenTargetHome(
 
 	return node.targetType === null
 		? null
-		: writtenHome(node.targetType, parameters, scope)
+		: writtenHome(node.targetType, parameters, enrichment)
 }
 
 function writtenHome(
 	written: parser.TypeDeclarationNode,
 	parameters: ReadonlySet<string>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): TypeHome | null {
+	let { scope } = enrichment
+
 	let head =
 		written.nodeType === "GenericTypeDeclaration"
 			? written.baseType
@@ -403,13 +410,13 @@ function writtenHome(
 		case "UnionTypeDeclaration":
 			return unionHome(
 				head.types.map((member) =>
-					writtenHome(member, parameters, scope),
+					writtenHome(member, parameters, enrichment),
 				),
 			)
 		case "ExistentialTypeDeclaration": {
 			let constraint = resolveWrittenBounds(
 				head.protocols,
-				scope,
+				enrichment,
 				"silent",
 			)
 

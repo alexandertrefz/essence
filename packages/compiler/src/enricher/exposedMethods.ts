@@ -2,6 +2,7 @@ import type { common, enricher } from "@essence-lang/interfaces"
 
 import { declaredCases } from "../helpers/describe"
 import { solveConformance } from "./conformanceSolving"
+import { type Enrichment } from "./enrichment"
 import { providedNamespaceAnswers } from "./providedBodies"
 import { knownProtocol } from "./resolvers"
 
@@ -10,9 +11,11 @@ import { knownProtocol } from "./resolvers"
 // packages/compiler/src/embed/DEVELOPMENT.md.
 export function exposedMethods(
 	namespace: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): Array<common.ExposedMethod> {
+	let { scope } = enrichment
+
 	if (namespace.targetType === null) {
 		return []
 	}
@@ -38,7 +41,7 @@ export function exposedMethods(
 		let solved = solveConformance(
 			self.defaultType ?? namespace.targetType,
 			self.constraint,
-			scope,
+			enrichment,
 			position,
 			namespace.name,
 		)

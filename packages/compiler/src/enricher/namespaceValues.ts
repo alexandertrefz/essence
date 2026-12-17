@@ -1,9 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
-import { matchArguments } from "../types/inference"
+import { type MatchableArgument, matchArguments } from "../types/inference"
 import {
 	flattenUnionMembers,
 	genericNamesMentioned,
@@ -17,8 +17,9 @@ import type { NameContext } from "./unknownNames"
 export function valueOf(
 	identifier: common.typed.IdentifierNode,
 	context: NameContext,
+	diagnostics: Diagnostics,
 ): common.typed.ExpressionNode {
-	return reportedNamespaceValue(identifier, context)
+	return reportedNamespaceValue(identifier, context, diagnostics)
 		? {
 				nodeType: "RefusedValue",
 				base: identifier,
@@ -34,6 +35,7 @@ export function valueOf(
 function reportedNamespaceValue(
 	node: common.typed.IdentifierNode,
 	context: NameContext,
+	diagnostics: Diagnostics,
 ): boolean {
 	let type = node.type
 
@@ -48,7 +50,7 @@ function reportedNamespaceValue(
 	let name = node.content
 	let member = memberToRead(type)
 
-	reportError(
+	diagnostics.reportError(
 		`Namespace '${name}' can not be used as a value`,
 		node.position,
 		{
@@ -189,10 +191,13 @@ function staticMethodsFitting(
 	written: Array<parser.ArgumentNode>,
 	argumentTypes: Array<common.Type>,
 ): Array<{ methodName: string; answer: common.Type }> {
-	let matchables = written.map((argument, index) => ({
-		name: argument.name?.content ?? null,
-		getType: () => argumentTypes[index],
-	}))
+	// Typed already, so a reading reports nothing and needs no Enrichment.
+	let matchables: Array<MatchableArgument<null>> = written.map(
+		(argument, index) => ({
+			name: argument.name?.content ?? null,
+			getType: () => argumentTypes[index]!,
+		}),
+	)
 
 	return Object.entries(namespace.methods).flatMap(([methodName, method]) => {
 		let overloads =
@@ -203,8 +208,8 @@ function staticMethodsFitting(
 					: []
 		let fits = overloads.find(
 			(overload) =>
-				matchArguments(overload.parameterTypes, matchables).type ===
-				"Match",
+				matchArguments(overload.parameterTypes, matchables, null)
+					.type === "Match",
 		)
 
 		return fits === undefined

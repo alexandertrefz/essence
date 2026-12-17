@@ -1,9 +1,9 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, containsErrors } from "../diagnostics/index"
 import { ASSERTION_QUESTIONS } from "../helpers/assertionVocabulary"
 import { synthesizedName } from "../helpers/names"
 import { enrichExpression } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import { childScope } from "./scope"
 
 // Which questions an asserted value that is no Boolean answers. Each is asked
@@ -13,7 +13,7 @@ import { childScope } from "./scope"
 // are the names it reached, which the file did not write.
 export function askAssertionQuestions(
 	value: common.typed.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> | undefined {
 	if (value.type.kind === "Boolean" || value.type.kind === "Error") {
 		return undefined
@@ -27,7 +27,7 @@ export function askAssertionQuestions(
 		position,
 	}
 	// What the questions resolve is recorded apart and dropped.
-	let askedScope = childScope(scope, {
+	let askedScope = childScope(enrichment.scope, {
 		members: { [asked]: value.type },
 		declarations: { [asked]: position },
 		constants: new Set([asked]),
@@ -51,9 +51,10 @@ export function askAssertionQuestions(
 			position,
 		}
 
-		return !containsErrors(
-			collectDiagnostics(() => enrichExpression(call, askedScope))
-				.diagnostics,
-		)
+		let trial = enrichment.within(askedScope).trial()
+
+		enrichExpression(call, trial)
+
+		return !trial.diagnostics.containsErrors()
 	}).map((question) => question.spelling)
 }

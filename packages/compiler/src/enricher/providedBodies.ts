@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
 import {
 	providedBodyFulfils,
 	providedMethodProtocol,
@@ -11,6 +11,7 @@ import {
 	providedMethodNamespaceFor,
 } from "./conformanceSolving"
 import { discardingLiteralReports } from "./contextualParameters"
+import { type Enrichment } from "./enrichment"
 import { argumentMatchables, type ArgumentTyper } from "./invocations"
 import { selectOverload } from "./overloadSelection"
 import { discardingRecordings } from "./probes"
@@ -125,23 +126,29 @@ export function providedNamespaceAnswers(
 export function providedNamespaceMember(
 	namespace: common.NamespaceType,
 	node: parser.LookupNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	call: InvokingCall | null,
 ): { type: common.Type; providedBy?: string } | null {
 	let memberName = node.member.content
-	let answers = providedNamespaceAnswers(namespace, memberName, scope)
+	let answers = providedNamespaceAnswers(
+		namespace,
+		memberName,
+		enrichment.scope,
+	)
 	// The Arguments choose among them, as among a `::` call's candidates. Where
 	// none fits, the first answers and reports the mismatch.
 	let fits =
 		answers.length > 1 && call !== null
-			? answers.map((answer) => argumentFit(answer.type, call, scope))
+			? answers.map((answer) =>
+					argumentFit(answer.type, call, enrichment),
+				)
 			: answers.map(() => "clean" as const)
 	let fitting = answers.filter((_, index) => fits[index] !== null)
 
 	// An Error Argument fits every candidate, and its own Diagnostic explains
 	// the call.
 	if (fitting.length > 1 && !fits.includes("error")) {
-		reportTiedProviders(namespace, node, fitting, scope)
+		reportTiedProviders(namespace, node, fitting, enrichment)
 
 		return { type: { kind: "Error" } }
 	}
@@ -155,23 +162,25 @@ export function providedNamespaceMember(
 function argumentFit(
 	type: common.Type,
 	{ node, typer }: InvokingCall,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): "clean" | "error" | null {
 	if (type.kind !== "SimpleMethod") {
 		return null
 	}
 
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() =>
-		discardingLiteralReports(() =>
-			discardingRecordings(() =>
-				selectOverload(
-					[type],
-					argumentMatchables(node.arguments, typer),
-					scope,
-					node.position,
-					typer,
+		discardingLiteralReports(
+			() =>
+				discardingRecordings(() =>
+					selectOverload(
+						[type],
+						argumentMatchables(node.arguments, typer),
+						enrichment,
+						node.position,
+						typer,
+					),
 				),
-			),
+			enrichment.diagnostics,
 		),
 	)
 
@@ -184,14 +193,14 @@ function reportTiedProviders(
 	namespace: common.NamespaceType,
 	node: parser.LookupNode,
 	providers: Array<{ providedBy: string }>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	let memberName = node.member.content
 	let names = providers.map(({ providedBy }) =>
-		describeProtocol(providedBy, scope),
+		describeProtocol(providedBy, enrichment.scope),
 	)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${memberName}' is provided to '${namespace.name}' by more than one Protocol`,
 		node.position,
 		{

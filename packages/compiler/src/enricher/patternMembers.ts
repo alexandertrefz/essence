@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import {
@@ -51,6 +51,7 @@ export function isUnknownMember(
 	oneShape: boolean,
 	// The members the Pattern stands under, none for a Case's payload.
 	path: Array<string>,
+	diagnostics: Diagnostics,
 ): boolean {
 	// A bare Case resolves against the member's Type, so it needs the member
 	// declared as a bare binding does.
@@ -72,7 +73,7 @@ export function isUnknownMember(
 		!typeContainsError(valueType)
 
 	if (unknown && !oneShape) {
-		reportUnknownPatternMember(member.name, valueType, path)
+		reportUnknownPatternMember(member.name, valueType, path, diagnostics)
 	}
 
 	return unknown
@@ -84,6 +85,7 @@ function reportUnknownPatternMember(
 	name: parser.IdentifierNode,
 	valueType: common.Type,
 	path: Array<string>,
+	diagnostics: Diagnostics,
 ): void {
 	// A typed member is a test only a Record or a Case can pass. Under a
 	// one-member Case's payload it reads the Pattern as the one member's value
@@ -108,7 +110,7 @@ function reportUnknownPatternMember(
 	]
 	let suggestion = closestMatch(name.content, memberNames)
 
-	reportError(
+	diagnostics.reportError(
 		`'${describeType(valueType)}' has no member '${name.content}'`,
 		name.position,
 		{

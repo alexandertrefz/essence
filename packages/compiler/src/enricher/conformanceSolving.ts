@@ -2,12 +2,7 @@ import { isDeepStrictEqual } from "util"
 
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	report,
-	reportError,
-} from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
 import {
 	applicationOf,
 	mayDeclare,
@@ -66,10 +61,12 @@ import {
 	derivesPrinting,
 	recursiveRecordDescriptor,
 } from "./derivedConformances"
+import type { Enrichment } from "./enrichment"
 import { existentialSource } from "./existentials"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { narrowedBodyReport, narrowedMethodReport } from "./narrowedMethods"
 import { conformingBindings } from "./otherApplications"
+import { restatementEcho } from "./protocolDeclarations"
 import { conformanceProvidersIn } from "./providedBodies"
 import { methodsRead } from "./providedReads"
 import {
@@ -82,7 +79,6 @@ import {
 	describeProtocol,
 	knownProtocol,
 	protocolOf,
-	restatementEcho,
 	specializeNamespace,
 } from "./resolvers"
 import { noteConformedName } from "./scope"
@@ -108,10 +104,10 @@ export function providerConformanceHolds(
 	bindings: GenericBindings,
 	provider: string,
 	receiver: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	return (namespace.conformsTo ?? []).some((declared) => {
-		if (!protocolGrants(declared, provider, scope)) {
+		if (!protocolGrants(declared, provider, enrichment.scope)) {
 			return false
 		}
 
@@ -122,16 +118,14 @@ export function providerConformanceHolds(
 
 		return (
 			conditions.length === 0 ||
-			collectDiagnostics(() =>
-				solveCandidateConditions(
-					conditions,
-					bindings,
-					receiver,
-					declared,
-					scope,
-					unplacedPosition,
-				),
-			).result.ok
+			solveCandidateConditions(
+				conditions,
+				bindings,
+				receiver,
+				declared,
+				enrichment.trial(),
+				unplacedPosition,
+			).ok
 		)
 	})
 }
@@ -144,9 +138,11 @@ export function derivedConformanceSource(
 	binding: common.Type,
 	protocolName: string,
 	written: common.NamespaceType | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.ConformanceSource | null {
+	let { scope } = enrichment
+
 	let choiceType = choiceTypeOf(binding, scope)
 
 	if (choiceType === null) {
@@ -223,7 +219,7 @@ export function derivedConformanceSource(
 	}
 
 	// Without a plan, the derive is unconditional.
-	let routing = choiceRouting(binding, scope, position, null)
+	let routing = choiceRouting(binding, enrichment, position, null)
 
 	if (routing === null) {
 		return {
@@ -253,7 +249,7 @@ export function derivedConformanceSource(
 		let solved = solveConformance(
 			typeArgument,
 			protocolName,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -270,7 +266,12 @@ export function derivedConformanceSource(
 
 	// Then the routed payload members, in slot order.
 	for (let [index, memberType] of routing.routedTypes.entries()) {
-		let solved = solveConformance(memberType, protocolName, scope, position)
+		let solved = solveConformance(
+			memberType,
+			protocolName,
+			enrichment,
+			position,
+		)
 
 		if (!solved.ok) {
 			return null
@@ -339,22 +340,21 @@ function declaredRecordMembers(
 export function memberConformance(
 	memberType: common.Type,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): {
 	result: ConformanceSolveResult
 	ambiguities: Array<common.Diagnostic>
 } {
-	let collected = collectDiagnostics(() =>
-		solveConformance(memberType, protocolName, scope, position),
-	)
+	let trial = enrichment.trial()
+	let result = solveConformance(memberType, protocolName, trial, position)
 
 	// An ambiguity about a Type holding an Error repeats that Error.
 	return {
-		result: collected.result,
+		result,
 		ambiguities: typeContainsError(memberType)
 			? []
-			: collected.diagnostics.filter(
+			: trial.diagnostics.reported.filter(
 					(diagnostic) => diagnostic.code === "ambiguous-conformance",
 				),
 	}
@@ -363,7 +363,7 @@ export function memberConformance(
 function recordMemberRouting(
 	binding: common.Type,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): RecordMemberRouting {
 	let members = declaredRecordMembers(binding)
@@ -374,7 +374,7 @@ function recordMemberRouting(
 
 	let described =
 		protocolName === equatableProtocolName && binding.kind === "Record"
-			? describedRecordRouting(binding, scope, position)
+			? describedRecordRouting(binding, enrichment, position)
 			: null
 
 	if (described !== null) {
@@ -385,13 +385,18 @@ function recordMemberRouting(
 	let conditions: Array<common.Conformance> = []
 
 	for (let [name, memberType] of members) {
-		let asked = memberConformance(memberType, protocolName, scope, position)
+		let asked = memberConformance(
+			memberType,
+			protocolName,
+			enrichment,
+			position,
+		)
 		let solved = asked.result
 
 		// Forwarded whatever the member answered, with a Note naming the
 		// member. A nested Record adds one Note per level, innermost first.
 		for (let ambiguity of asked.ambiguities) {
-			report({
+			enrichment.diagnostics.report({
 				...ambiguity,
 				notes: [
 					...(ambiguity.notes ?? []),
@@ -426,7 +431,7 @@ function recordMemberRouting(
 			}
 		}
 
-		if (structuralIn(scope, solved.source, protocolName)) {
+		if (structuralIn(enrichment.scope, solved.source, protocolName)) {
 			continue
 		}
 
@@ -448,50 +453,60 @@ function recordMemberRouting(
 // takes a slot as a member would. Null for a Record that does not reach itself.
 function describedRecordRouting(
 	binding: common.RecordType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): RecordMemberRouting | null {
 	let conditions: Array<common.Conformance> = []
 	let refusal: RecordMemberRouting | null = null
 
-	let descriptor = recursiveRecordDescriptor(binding, (memberType) => {
-		let asked = memberConformance(
-			memberType,
-			equatableProtocolName,
-			scope,
-			position,
-		)
+	let descriptor = recursiveRecordDescriptor(
+		binding,
+		(memberType) => {
+			let asked = memberConformance(
+				memberType,
+				equatableProtocolName,
+				enrichment,
+				position,
+			)
 
-		for (let ambiguity of asked.ambiguities) {
-			report(ambiguity)
-		}
-
-		let solved = asked.result
-
-		if (!solved.ok) {
-			if (solved.chain.length > 0 && refusal === null) {
-				refusal = {
-					kind: "refused",
-					memberPath: describeType(memberType),
-					chain: solved.chain,
-				}
+			for (let ambiguity of asked.ambiguities) {
+				enrichment.diagnostics.report(ambiguity)
 			}
 
-			return null
-		}
+			let solved = asked.result
 
-		if (structuralIn(scope, solved.source, equatableProtocolName)) {
-			return null
-		}
+			if (!solved.ok) {
+				if (solved.chain.length > 0 && refusal === null) {
+					refusal = {
+						kind: "refused",
+						memberPath: describeType(memberType),
+						chain: solved.chain,
+					}
+				}
 
-		conditions.push({
-			genericName: `slot${conditions.length}`,
-			protocolName: equatableProtocolName,
-			source: solved.source,
-		})
+				return null
+			}
 
-		return conditions.length - 1
-	})
+			if (
+				structuralIn(
+					enrichment.scope,
+					solved.source,
+					equatableProtocolName,
+				)
+			) {
+				return null
+			}
+
+			conditions.push({
+				genericName: `slot${conditions.length}`,
+				protocolName: equatableProtocolName,
+				source: solved.source,
+			})
+
+			return conditions.length - 1
+		},
+		enrichment.diagnostics,
+	)
 
 	if (descriptor === null) {
 		return null
@@ -536,10 +551,17 @@ function routedRecordSource(
 	protocolName: string,
 	methodMap: ConformanceMethodMap,
 	provided: { providedMethods?: Record<string, string> },
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): ConformanceSolveResult | null {
-	let routing = recordMemberRouting(binding, protocolName, scope, position)
+	let { scope } = enrichment
+
+	let routing = recordMemberRouting(
+		binding,
+		protocolName,
+		enrichment,
+		position,
+	)
 
 	if (routing.kind === "structural") {
 		return null
@@ -587,7 +609,7 @@ export function routedRecordCall(
 	namespace: common.NamespaceType,
 	methodName: string,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): {
 	members: Array<string>
@@ -614,7 +636,7 @@ export function routedRecordCall(
 	// Asked with reports, since this is the call the reader wrote. The
 	// refusal is always `unsatisfied-conformance-condition`, as a direct call
 	// binds no Type Parameter.
-	let solved = solveConformance(baseType, protocolName, scope, position)
+	let solved = solveConformance(baseType, protocolName, enrichment, position)
 
 	if (!solved.ok) {
 		if (solved.chain.length > 0) {
@@ -622,15 +644,15 @@ export function routedRecordCall(
 			let missing = missingConformance(
 				culprit,
 				solved.culprit?.protocolName ?? protocolName,
-				scope,
+				enrichment,
 				position,
 				"condition",
 			)
 
-			let protocol = describeProtocol(protocolName, scope)
+			let protocol = describeProtocol(protocolName, enrichment.scope)
 			let message = `${describeType(baseType)} does not conform to '${protocol}'`
 
-			reportError(message, position, {
+			enrichment.diagnostics.reportError(message, position, {
 				code: "unsatisfied-conformance-condition",
 				labels: [
 					primary(
@@ -910,7 +932,7 @@ export function conformanceSourcesFor(
 	protocol: common.ProtocolType,
 	baseType: common.Type,
 	namespaces: ReadonlyArray<common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): Array<ConformanceSourceNamespace> {
 	let sources: Array<ConformanceSourceNamespace> = []
@@ -952,21 +974,19 @@ export function conformanceSourcesFor(
 	}
 
 	if (
-		collectDiagnostics(() =>
-			derivedConformanceSource(
-				baseType,
-				protocol.identity,
-				null,
-				scope,
-				position,
-			),
-		).result === null
+		derivedConformanceSource(
+			baseType,
+			protocol.identity,
+			null,
+			enrichment.trial(),
+			position,
+		) === null
 	) {
 		return []
 	}
 
 	// A derive's `Self` is the whole Choice, so a sibling Case fits.
-	let derivedSelf = choiceTypeOf(baseType, scope) ?? baseType
+	let derivedSelf = choiceTypeOf(baseType, enrichment.scope) ?? baseType
 
 	return [
 		{
@@ -1043,9 +1063,11 @@ export function providedMethodNamespaces(
 	methodName: string,
 	baseType: common.Type,
 	namespaces: Iterable<common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): Map<string, common.NamespaceType> {
+	let { scope } = enrichment
+
 	let listed = [...namespaces]
 	let providers = protocolsProviding(methodName, scope, listed)
 
@@ -1068,7 +1090,7 @@ export function providedMethodNamespaces(
 			protocol,
 			baseType,
 			listed,
-			scope,
+			enrichment,
 			position,
 		)) {
 			if (source.writes.has(methodName)) {
@@ -1133,12 +1155,12 @@ function solveFixedConformance(
 	binding: common.Type,
 	protocolName: string,
 	fixes: Record<string, common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	only?: string,
 ): ConformanceSolveResult {
 	let unfixed = unfixedIdentity(protocolName)
-	let solved = solveConformance(binding, unfixed, scope, position, only)
+	let solved = solveConformance(binding, unfixed, enrichment, position, only)
 
 	if (!solved.ok) {
 		return solved
@@ -1160,7 +1182,7 @@ function solveFixedConformance(
 			return {
 				ok: false,
 				chain: [
-					`${describeType(binding)} does not conform to '${describeProtocol(protocolName, scope)}'.`,
+					`${describeType(binding)} does not conform to '${describeProtocol(protocolName, enrichment.scope)}'.`,
 				],
 				mismatchedFix: { member, fixed, wanted, protocol: unfixed },
 			}
@@ -1176,17 +1198,19 @@ function solveFixedConformance(
 export function solveConformance(
 	binding: common.Type,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	// The one Namespace to ask, which the memo does not key.
 	only?: string,
 ): ConformanceSolveResult {
+	let { scope } = enrichment
+
 	// A recursive Type's back edge conforms as the Type it names.
 	if (binding.kind === "Recursive") {
 		return solveConformance(
 			exposed(binding),
 			protocolName,
-			scope,
+			enrichment,
 			position,
 			only,
 		)
@@ -1195,7 +1219,13 @@ export function solveConformance(
 	let parts = composedParts(protocolName)
 
 	if (parts !== null && !boundGrants(binding, protocolName, scope)) {
-		return solveComposedConformance(binding, parts, scope, position, only)
+		return solveComposedConformance(
+			binding,
+			parts,
+			enrichment,
+			position,
+			only,
+		)
 	}
 
 	if (binding.kind === "GenericUse") {
@@ -1247,7 +1277,7 @@ export function solveConformance(
 			binding,
 			protocolName,
 			fixes,
-			scope,
+			enrichment,
 			position,
 			only,
 		)
@@ -1260,7 +1290,7 @@ export function solveConformance(
 			binding,
 			protocol,
 			protocolName,
-			scope,
+			enrichment,
 			position,
 			only,
 		)
@@ -1301,7 +1331,7 @@ export function solveConformance(
 			binding,
 			protocol,
 			protocolName,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1344,14 +1374,14 @@ function boundGrants(
 function solveComposedConformance(
 	binding: common.Type,
 	parts: Array<string>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	only: string | undefined,
 ): ConformanceSolveResult {
 	let solved: Array<common.Conformance> = []
 
 	for (let part of parts) {
-		let result = solveConformance(binding, part, scope, position, only)
+		let result = solveConformance(binding, part, enrichment, position, only)
 
 		if (!result.ok) {
 			return { ...result, part }
@@ -1414,13 +1444,15 @@ function solveNamespaceConformance(
 	binding: common.Type,
 	protocol: common.ProtocolType,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	only?: string,
 ): ConformanceSolveResult {
+	let { scope } = enrichment
+
 	let candidates: Array<ConformanceCandidate> = []
 
-	for (let [name, namespace] of getAllNamespacesInScope(scope, null)) {
+	for (let [name, namespace] of getAllNamespacesInScope(enrichment, null)) {
 		if (
 			(only !== undefined && name !== only) ||
 			namespace.conformsTo === undefined ||
@@ -1490,7 +1522,7 @@ function solveNamespaceConformance(
 			binding,
 			protocolName,
 			null,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1508,7 +1540,7 @@ function solveNamespaceConformance(
 	}
 
 	if (candidates.length > 1) {
-		reportError(
+		enrichment.diagnostics.reportError(
 			`More than one Namespace makes ${describeType(binding)} conform to '${describeProtocol(protocolName, scope)}'`,
 			position,
 			{
@@ -1562,7 +1594,7 @@ function solveNamespaceConformance(
 							candidate.conditionBindings,
 							provider,
 							binding,
-							scope,
+							enrichment,
 						)
 						? null
 						: provider
@@ -1587,7 +1619,7 @@ function solveNamespaceConformance(
 			binding,
 			protocolName,
 			candidate.type,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1630,7 +1662,7 @@ function solveNamespaceConformance(
 							candidate.type.associatedTypes ?? {},
 						)
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`Namespace '${candidate.shownName}' does not conform to '${describeProtocol(protocolName, scope)}'`,
 			position,
 			{
@@ -1663,7 +1695,7 @@ function solveNamespaceConformance(
 		candidate.conditionBindings,
 		binding,
 		protocolName,
-		scope,
+		enrichment,
 		position,
 		candidate.declaredTarget.targetType,
 	)
@@ -1683,7 +1715,7 @@ function solveNamespaceConformance(
 			protocolName,
 			result.methodMap,
 			providedMethodsOf(result),
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1703,7 +1735,7 @@ function solveNamespaceConformance(
 		},
 		candidate,
 		binding,
-		scope,
+		enrichment,
 		position,
 	)
 
@@ -1714,7 +1746,7 @@ function solveNamespaceConformance(
 	let associated = solveAssociatedWitnesses(
 		protocol,
 		candidate,
-		scope,
+		enrichment,
 		position,
 	)
 
@@ -1748,7 +1780,7 @@ function solveAssociatedWitnesses(
 		type: common.NamespaceType
 		conditionBindings: GenericBindings
 	},
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ):
 	| {
@@ -1771,7 +1803,7 @@ function solveAssociatedWitnesses(
 		let solved = solveConformance(
 			applyGenericBindings(fixed, candidate.conditionBindings),
 			bound,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1805,11 +1837,13 @@ function solveCandidateConditions(
 	conditionBindings: GenericBindings,
 	binding: common.Type,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	// The declared target, whose Cases may carry the Type Arguments.
 	target: common.Type | null = null,
 ): SolvedConditions {
+	let { scope } = enrichment
+
 	let conditions: Array<common.Conformance> = []
 
 	for (let condition of declared) {
@@ -1861,7 +1895,7 @@ function solveCandidateConditions(
 		let solved = solveConformance(
 			conditionBinding,
 			conditionProtocol,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1917,7 +1951,7 @@ function providedWitnessGroup(
 	root: GroupWitness & { conditions: Array<common.Conformance> },
 	candidate: ConformanceCandidate,
 	binding: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ):
 	| {
@@ -1930,6 +1964,8 @@ function providedWitnessGroup(
 			}
 	  }
 	| Extract<ConformanceSolveResult, { ok: false }> {
+	let { scope } = enrichment
+
 	let group: Array<GroupWitness> = [root]
 	let solved = new Map<string, GroupWitness | null>([
 		[root.protocol.identity, root],
@@ -1962,7 +1998,7 @@ function providedWitnessGroup(
 			protocolOf(identity, scope),
 			candidate,
 			binding,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1982,7 +2018,7 @@ function providedWitnessGroup(
 			{ ...protocol, methods: methodsRead(reads, protocol.methods) },
 			candidate,
 			binding,
-			scope,
+			enrichment,
 			position,
 		)
 	}
@@ -2062,7 +2098,7 @@ function providedWitnessGroup(
 					candidate.conditionBindings,
 					binding,
 					provider,
-					scope,
+					enrichment,
 					position,
 				)
 
@@ -2153,7 +2189,7 @@ function providedWitnessGroup(
 						scope,
 					)
 
-					reportError(
+					enrichment.diagnostics.reportError(
 						`Namespace '${candidate.shownName}' does not conform to '${describeProtocol(root.protocol.identity, scope)}'`,
 						position,
 						{
@@ -2199,7 +2235,7 @@ function providedWitnessGroup(
 		let witnesses = solveAssociatedWitnesses(
 			member.protocol,
 			candidate,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -2281,14 +2317,14 @@ function bodyProtocolWitness(
 	protocol: common.ProtocolType,
 	candidate: ConformanceCandidate,
 	binding: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): GroupWitness | null {
 	let { declared, result } = bodyProtocolCheck(
 		protocol,
 		candidate,
 		binding,
-		scope,
+		enrichment.scope,
 	)
 
 	if (result.kind === "conforms") {
@@ -2306,7 +2342,7 @@ function bodyProtocolWitness(
 		binding,
 		protocol.identity,
 		candidate.type,
-		scope,
+		enrichment,
 		position,
 	)
 

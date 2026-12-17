@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics } from "../diagnostics/index"
+import { Diagnostics } from "../diagnostics/index"
 import { findParserChild, type ParserNode } from "../visitor/index"
 import type {
 	HoistDiagnosticSink,
@@ -8,14 +8,15 @@ import type {
 	PendingDeclaration,
 } from "./enrich"
 import type { HoistedTypes } from "./enrichers"
+import { Enrichment } from "./enrichment"
 import { derivePredicateAliases } from "./predicateAliases"
 import { writtenProtocolNames } from "./protocolArguments"
+import { resolveProtocolDeclarationStatementType } from "./protocolDeclarations"
 import {
 	referencedTypeNames,
 	resolveChoiceDeclarationStatementType,
 	resolveFunctionSignatureType,
 	resolveOverloadedFunctionStatementType,
-	resolveProtocolDeclarationStatementType,
 } from "./resolvers"
 import {
 	bindProtocol,
@@ -168,31 +169,28 @@ function hoistRefused(
 		return false
 	}
 
-	let resolved: {
-		result: common.Type | common.ProtocolType
-		diagnostics: Array<common.Diagnostic>
-	}
+	let trial = new Enrichment(scope, new Diagnostics())
+	let resolved: common.Type | common.ProtocolType
 
 	try {
-		resolved = collectDiagnostics((): common.Type | common.ProtocolType =>
+		resolved =
 			node.nodeType === "ProtocolDeclarationStatement"
-				? resolveProtocolDeclarationStatementType(node, scope)
+				? resolveProtocolDeclarationStatementType(node, trial)
 				: node.nodeType === "TypeAliasStatement"
-					? resolveTypeAliasStatementType(node, scope)
-					: resolveChoiceDeclarationStatementType(node, scope),
-		)
+					? resolveTypeAliasStatementType(node, trial)
+					: resolveChoiceDeclarationStatementType(node, trial)
 	} catch {
 		return false
 	}
 
-	sink(node, resolved.diagnostics)
-	hoistedTypes.set(node, resolved.result)
+	sink(node, trial.diagnostics)
+	hoistedTypes.set(node, resolved)
 
-	if (resolved.result.kind === "Protocol") {
-		bindProtocol(scope, node.name.content, resolved.result)
-		registerProtocol(scope, resolved.result)
+	if (resolved.kind === "Protocol") {
+		bindProtocol(scope, node.name.content, resolved)
+		registerProtocol(scope, resolved)
 	} else {
-		bindType(scope, node.name.content, resolved.result)
+		bindType(scope, node.name.content, resolved)
 	}
 
 	return true
@@ -226,25 +224,21 @@ function hoistRefusedFunctions(
 			continue
 		}
 
-		let resolved: {
-			result: common.FunctionType
-			diagnostics: Array<common.Diagnostic>
-		}
+		let trial = new Enrichment(scope, new Diagnostics())
+		let resolved: common.FunctionType
 
 		// A throw leaves the Function to the in-order enrichment.
 		try {
-			resolved = collectDiagnostics(() =>
-				resolveFunctionSignatureType(node.value, scope),
-			)
+			resolved = resolveFunctionSignatureType(node.value, trial)
 		} catch {
 			continue
 		}
 
-		sink(node, resolved.diagnostics)
-		bindDeclaredValue(scope, node.name, resolved.result)
+		sink(node, trial.diagnostics)
+		bindDeclaredValue(scope, node.name, resolved)
 		scope.constants.add(node.name.content)
 		countTypeDeclaration()
-		hoistedTypes.set(node, resolved.result)
+		hoistedTypes.set(node, resolved)
 	}
 }
 
@@ -373,34 +367,31 @@ function hoistRefusedNamespace(
 		return false
 	}
 
-	let resolved: {
-		result: common.Type
-		diagnostics: Array<common.Diagnostic>
-	}
+	let trial = new Enrichment(scope, new Diagnostics())
+	let resolved: common.Type
 
 	try {
-		resolved = collectDiagnostics(
-			(): common.Type =>
-				node.nodeType === "NamespaceDefinitionStatement"
-					? resolveNamespaceDefinitionStatementType(node, scope)
-					: resolveOverloadedFunctionStatementType(node, scope),
-		)
+		resolved =
+			node.nodeType === "NamespaceDefinitionStatement"
+				? resolveNamespaceDefinitionStatementType(node, trial)
+				: resolveOverloadedFunctionStatementType(node, trial)
 	} catch {
 		return false
 	}
 
-	sink(node, resolved.diagnostics)
-	bindDeclaredValue(scope, node.name, resolved.result)
+	bindDeclaredValue(scope, node.name, resolved)
 	scope.constants.add(node.name.content)
 	countTypeDeclaration()
-	hoistedTypes.set(node, resolved.result)
+	hoistedTypes.set(node, resolved)
 
 	if (
 		node.nodeType === "NamespaceDefinitionStatement" &&
-		resolved.result.kind === "Namespace"
+		resolved.kind === "Namespace"
 	) {
-		derivePredicateAliases(node, resolved.result, scope)
+		derivePredicateAliases(node, resolved, trial)
 	}
+
+	sink(node, trial.diagnostics)
 
 	return true
 }

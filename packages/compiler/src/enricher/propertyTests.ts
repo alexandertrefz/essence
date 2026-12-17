@@ -1,11 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	containsErrors,
-	primary,
-	reportError,
-} from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { shownNamespaceName, spellType, withArticle } from "../helpers/describe"
 import { synthesizedName } from "../helpers/names"
 import { patternBindings } from "../helpers/patterns"
@@ -20,6 +15,7 @@ import {
 	enrichExpression,
 	equatableKeyConformance,
 } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import {
 	getAllNamespacesInScope,
 	namespacesTargeting,
@@ -44,7 +40,7 @@ import { reportPropertyParameters } from "./tests"
 
 export function enrichTestProperties(
 	node: parser.TestPropertiesNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	bodyScope: enricher.Scope,
 ): common.typed.TestPropertiesNode {
 	if (node.parameters.length === 0) {
@@ -55,6 +51,7 @@ export function enrichTestProperties(
 			{
 				help: "Write a Parameter and its Type: 'for any (n: Integer)'.",
 			},
+			enrichment.diagnostics,
 		)
 	}
 
@@ -70,7 +67,7 @@ export function enrichTestProperties(
 	return {
 		nodeType: "TestProperties",
 		parameters: node.parameters.map((parameter) =>
-			enrichTestProperty(parameter, scope, bodyScope, named),
+			enrichTestProperty(parameter, enrichment, bodyScope, named),
 		),
 		position: node.position,
 	}
@@ -78,10 +75,12 @@ export function enrichTestProperties(
 
 function enrichTestProperty(
 	parameter: parser.ParameterNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	bodyScope: enricher.Scope,
 	named: ReadonlySet<string>,
 ): common.typed.TestPropertyNode {
+	let { scope } = enrichment
+
 	let name =
 		parameter.internalName?.nodeType === "Identifier"
 			? parameter.internalName.content
@@ -92,7 +91,7 @@ function enrichTestProperty(
 	let type: common.Type =
 		parameter.type === null
 			? { kind: "Error" }
-			: resolveType(parameter.type, scope)
+			: resolveType(parameter.type, enrichment)
 
 	if (parameter.internalName?.nodeType === "Pattern") {
 		reportPropertyParameters(
@@ -103,6 +102,7 @@ function enrichTestProperty(
 				help: `Name the whole value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})' — and take it apart inside the body.`,
 				note: "A counterexample is reported beside the name it was generated for, and a Pattern names no value.",
 			},
+			enrichment.diagnostics,
 		)
 
 		// Its names are still bound at their members' Types, so the body does
@@ -115,14 +115,14 @@ function enrichTestProperty(
 					? typeAtPath(type, bound.path)
 					: annotated === bound.steps.length - 1 &&
 						  bound.type !== null
-						? resolveType(bound.type, scope)
+						? resolveType(bound.type, enrichment)
 						: { kind: "Error" }
 
 			if (!named.has(bound.name.content)) {
 				declareVariableInScope(
 					bound.name,
 					boundType,
-					bodyScope,
+					enrichment.within(bodyScope),
 					"constant",
 				)
 			}
@@ -139,6 +139,7 @@ function enrichTestProperty(
 				help: `Name the value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})'.`,
 				note: "A counterexample is reported beside the name it was generated for, and '_' names no value.",
 			},
+			enrichment.diagnostics,
 		)
 	}
 
@@ -159,6 +160,7 @@ function enrichTestProperty(
 				help: `Write the name alone: 'for any (${parameter.internalName === null ? "value" : name}: …)'.`,
 				note: "A label is what a caller writes at a call site, and nothing calls a test.",
 			},
+			enrichment.diagnostics,
 		)
 	}
 
@@ -170,13 +172,14 @@ function enrichTestProperty(
 			{
 				help: "Remove the default — every case generates a value of the Type.",
 			},
+			enrichment.diagnostics,
 		)
 	}
 
 	declareVariableInScope(
 		binding(name, parameter.position),
 		type,
-		bodyScope,
+		enrichment.within(bodyScope),
 		"constant",
 	)
 
@@ -195,6 +198,7 @@ function enrichTestProperty(
 					: `Write the Type: 'for any (${name}: …)'.`,
 				note: "The Type is the whole of what a generator is derived from.",
 			},
+			enrichment.diagnostics,
 		)
 
 		return {
@@ -214,7 +218,7 @@ function enrichTestProperty(
 		// never emitted. A Boolean keeps the Parameter in place for the body.
 		generator: deriveGenerator(
 			type,
-			scope,
+			enrichment,
 			parameter.position,
 			[],
 			conformableTypeName(parameter.type, type, scope),
@@ -265,14 +269,14 @@ type OpenRecursions = Array<{ key: string; name: string }>
 
 export function deriveGenerator(
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	enclosing: OpenRecursions,
 	// The Parameter's own Type as written, which a `Generatable` conformance
 	// would be declared for, rather than a nested member the walk refused.
 	declared: string | null = null,
 ): common.typed.TestGenerator | null {
-	let conformance = generatableConformance(type, scope, position)
+	let conformance = generatableConformance(type, enrichment, position)
 
 	if (conformance !== null) {
 		return conformance
@@ -283,7 +287,13 @@ export function deriveGenerator(
 	let folded = enclosing.length === 0 ? foldedEdge(type) : null
 
 	if (folded !== null) {
-		return recursiveGenerator(folded, scope, position, enclosing, declared)
+		return recursiveGenerator(
+			folded,
+			enrichment,
+			position,
+			enclosing,
+			declared,
+		)
 	}
 
 	switch (type.kind) {
@@ -298,7 +308,7 @@ export function deriveGenerator(
 		case "List": {
 			let item = deriveGenerator(
 				type.itemType,
-				scope,
+				enrichment,
 				position,
 				enclosing,
 				declared,
@@ -309,7 +319,7 @@ export function deriveGenerator(
 		case "Dictionary": {
 			let key = deriveGenerator(
 				type.keyType,
-				scope,
+				enrichment,
 				position,
 				enclosing,
 				declared,
@@ -321,7 +331,7 @@ export function deriveGenerator(
 
 			let value = deriveGenerator(
 				type.valueType,
-				scope,
+				enrichment,
 				position,
 				enclosing,
 				declared,
@@ -339,7 +349,7 @@ export function deriveGenerator(
 			// section.
 			let keyConformance = equatableKeyConformance(
 				type.keyType,
-				scope,
+				enrichment,
 				position,
 			)
 
@@ -360,7 +370,7 @@ export function deriveGenerator(
 		case "Record": {
 			let members = deriveMembers(
 				type.members,
-				scope,
+				enrichment,
 				position,
 				enclosing,
 				declared,
@@ -371,7 +381,7 @@ export function deriveGenerator(
 		case "Recursive":
 			return recursiveGenerator(
 				type,
-				scope,
+				enrichment,
 				position,
 				enclosing,
 				declared,
@@ -379,7 +389,7 @@ export function deriveGenerator(
 		case "Case": {
 			let members = deriveMembers(
 				type.members,
-				scope,
+				enrichment,
 				position,
 				enclosing,
 				declared,
@@ -395,7 +405,7 @@ export function deriveGenerator(
 			for (let member of flattenUnionMembers(type)) {
 				let generator = deriveGenerator(
 					member,
-					scope,
+					enrichment,
 					position,
 					enclosing,
 					declared,
@@ -411,7 +421,13 @@ export function deriveGenerator(
 			return members.length === 0 ? null : { kind: "union", members }
 		}
 		case "Refinement":
-			return refinedGenerator(type, scope, position, enclosing, declared)
+			return refinedGenerator(
+				type,
+				enrichment,
+				position,
+				enclosing,
+				declared,
+			)
 		// An Error Type has already been reported.
 		case "Error":
 			return null
@@ -421,9 +437,10 @@ export function deriveGenerator(
 				position,
 				`nothing knows how to build ${withArticle(printType(type))}`,
 				declared,
+				enrichment.diagnostics,
 				undefined,
 				declared === null
-					? generatableElsewhere(type, scope)
+					? generatableElsewhere(type, enrichment.scope)
 					: undefined,
 			)
 	}
@@ -433,7 +450,7 @@ export function deriveGenerator(
 // every edge back to it inside draws through that binder again.
 function recursiveGenerator(
 	type: common.RecursiveType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	enclosing: OpenRecursions,
 	declared: string | null,
@@ -449,7 +466,7 @@ function recursiveGenerator(
 	let name = `${type.name}/${enclosing.length}`
 	let body = deriveGenerator(
 		exposed(type),
-		scope,
+		enrichment,
 		position,
 		[...enclosing, { key, name }],
 		declared,
@@ -479,7 +496,7 @@ function anyValueGenerator(): common.typed.TestGenerator {
 
 function deriveMembers(
 	members: Record<string, common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	enclosing: OpenRecursions,
 	declared: string | null,
@@ -489,7 +506,7 @@ function deriveMembers(
 	for (let [name, memberType] of Object.entries(members)) {
 		let generator = deriveGenerator(
 			memberType,
-			scope,
+			enrichment,
 			position,
 			enclosing,
 			declared,
@@ -509,12 +526,18 @@ function deriveMembers(
 // is enriched as a filter check, and a conjunct that is neither is refused.
 function refinedGenerator(
 	type: common.RefinementType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	enclosing: OpenRecursions,
 	declared: string | null,
 ): common.typed.TestGenerator | null {
-	let base = deriveGenerator(type.base, scope, position, enclosing, declared)
+	let base = deriveGenerator(
+		type.base,
+		enrichment,
+		position,
+		enclosing,
+		declared,
+	)
 
 	if (base === null) {
 		return null
@@ -529,7 +552,13 @@ function refinedGenerator(
 			continue
 		}
 
-		let check = predicateCheck(conjunct, type, binding, scope, position)
+		let check = predicateCheck(
+			conjunct,
+			type,
+			binding,
+			enrichment,
+			position,
+		)
 
 		if (check === null) {
 			// A refinement names itself as what to declare a conformance for,
@@ -540,8 +569,9 @@ function refinedGenerator(
 				position,
 				`nothing knows how to hold '@::${conjunct.methodName}(…)'`,
 				null,
+				enrichment.diagnostics,
 				`'${type.name}' is a checked refinement, and a generated value has to satisfy its predicate.`,
-				generatableElsewhere(type, scope) ??
+				generatableElsewhere(type, enrichment.scope) ??
 					`Declare a 'Generatable' conformance for '${type.name}': 'namespace ${type.name} for ${type.name} is Generatable { … }'.`,
 			)
 		}
@@ -663,12 +693,12 @@ export function predicateCheck(
 	conjunct: common.PredicateConjunct,
 	refinement: common.RefinementType,
 	binding: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.typed.ExpressionNode | null {
 	// Typed as the refinement's base, since the check asks whether a drawn
 	// value has earned the refinement.
-	let checkScope = childScope(scope, {
+	let checkScope = childScope(enrichment.scope, {
 		members: { [binding]: refinement.base },
 		declarations: { [binding]: position },
 		constants: new Set([binding]),
@@ -677,7 +707,7 @@ export function predicateCheck(
 	// A conjunct names no Overload, so every entry of the Method is tried in
 	// order. The one that rebuilds into a call this Scope accepts is the one
 	// meant.
-	for (let signature of predicateSignatures(conjunct, scope)) {
+	for (let signature of predicateSignatures(conjunct, enrichment)) {
 		let call = predicateCall(
 			conjunct,
 			signature,
@@ -690,15 +720,14 @@ export function predicateCheck(
 			continue
 		}
 
-		let attempt = collectDiagnostics(() =>
-			enrichExpression(call, checkScope),
-		)
+		let trial = enrichment.within(checkScope).trial()
+		let attempt = enrichExpression(call, trial)
 
 		if (
-			!containsErrors(attempt.diagnostics) &&
-			attempt.result.type.kind === "Boolean"
+			!trial.diagnostics.containsErrors() &&
+			attempt.type.kind === "Boolean"
 		) {
-			return attempt.result
+			return attempt
 		}
 	}
 
@@ -807,24 +836,22 @@ export function invocationArguments(
 // Argument's label and Type. Every Overload entry comes back, in order.
 function predicateSignatures(
 	conjunct: common.PredicateConjunct,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.BaseFunction> {
 	// The lookup reports a name that is no Namespace here, which suits a
 	// written `::<Name>method()`. Nobody wrote this one, so its Diagnostics are
 	// dropped.
-	let found = collectDiagnostics(() =>
-		getAllNamespacesInScope(scope, {
-			nodeType: "Identifier",
-			content: conjunct.namespaceName,
-			position: {
-				start: { line: 1, column: 1 },
-				end: { line: 1, column: 1 },
-			},
-		}).get(conjunct.namespaceName),
-	)
-	let namespace = found.result
+	let trial = enrichment.trial()
+	let namespace = getAllNamespacesInScope(trial, {
+		nodeType: "Identifier",
+		content: conjunct.namespaceName,
+		position: {
+			start: { line: 1, column: 1 },
+			end: { line: 1, column: 1 },
+		},
+	}).get(conjunct.namespaceName)
 
-	if (namespace === undefined || containsErrors(found.diagnostics)) {
+	if (namespace === undefined || trial.diagnostics.containsErrors()) {
 		return []
 	}
 
@@ -832,7 +859,7 @@ function predicateSignatures(
 
 	if (method === undefined) {
 		for (let identity of namespace.conformsTo ?? []) {
-			let provided = protocolOf(identity, scope).methods[
+			let provided = protocolOf(identity, enrichment.scope).methods[
 				conjunct.methodName
 			]
 
@@ -940,13 +967,18 @@ function predicateArgument(
 // writes no `shrink` gets `Generatable`'s provided one.
 function generatableConformance(
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.typed.TestGenerator | null {
+	let { scope } = enrichment
+
 	// Each candidate is specialized against the Type first, as
 	// `solveConformance` does, since a generic target such as `Pair<Item>`
 	// matches no applied Type. The raw Namespace says whether it was generic.
-	let raw = namespacesTargeting(getAllNamespacesInScope(scope, null), type)
+	let raw = namespacesTargeting(
+		getAllNamespacesInScope(enrichment, null),
+		type,
+	)
 	let targeting = specializedNamespacesFor(raw, type)
 	let generic: common.NamespaceType | null = null
 
@@ -1004,11 +1036,10 @@ function generatableConformance(
 			declarations: { [source]: position },
 			constants: new Set([source]),
 		})
-		let attempt = collectDiagnostics(() =>
-			enrichExpression(call, sourceScope),
-		)
+		let attempt = enrichment.within(sourceScope).trial()
+		let generated = enrichExpression(call, attempt)
 
-		if (containsErrors(attempt.diagnostics)) {
+		if (attempt.diagnostics.containsErrors()) {
 			continue
 		}
 
@@ -1036,13 +1067,12 @@ function generatableConformance(
 			declarations: { [drawn]: position },
 			constants: new Set([drawn]),
 		})
-		let shrunk = collectDiagnostics(() =>
-			enrichExpression(shrinking, drawnScope),
-		)
+		let shrunk = enrichment.within(drawnScope).trial()
+		let shrink = enrichExpression(shrinking, shrunk)
 
 		// A conformance whose `shrink` does not resolve was already refused by
 		// the conformance check, so it is passed over.
-		if (containsErrors(shrunk.diagnostics)) {
+		if (shrunk.diagnostics.containsErrors()) {
 			continue
 		}
 
@@ -1050,15 +1080,20 @@ function generatableConformance(
 			kind: "generated",
 			name,
 			binding: source,
-			call: attempt.result,
+			call: generated,
 			shrinkBinding: drawn,
-			shrink: shrunk.result,
+			shrink,
 		}
 	}
 
 	return generic === null
 		? null
-		: refuseUnreachableConformance(generic, type, position)
+		: refuseUnreachableConformance(
+				generic,
+				type,
+				position,
+				enrichment.diagnostics,
+			)
 }
 
 // A generic Namespace's `Generatable` conformance, which nothing here can call.
@@ -1068,12 +1103,13 @@ function refuseUnreachableConformance(
 	namespace: common.NamespaceType,
 	type: common.Type,
 	position: common.Position,
+	diagnostics: Diagnostics,
 ): null {
 	let parameters = namespace.generics
 		.map((generic) => `'${generic.name}'`)
 		.join(", ")
 
-	reportError(
+	diagnostics.reportError(
 		`Namespace '${shownNamespaceName(namespace.name, namespace)}' is generic, so its '${GENERATABLE_PROTOCOL}' conformance can not be reached`,
 		position,
 		{
@@ -1139,10 +1175,11 @@ function refuseUngeneratableType(
 	// The Parameter's own Type a conformance would be declared for, or null
 	// where there is none, as for a Function or a Type Parameter.
 	declared: string | null,
+	diagnostics: Diagnostics,
 	note = "A property test generates a value of every Parameter's Type, once per case.",
 	help = "Write a Type a value can be built of, or declare a 'Generatable' conformance for this one.",
 ): null {
-	reportError(
+	diagnostics.reportError(
 		`Nothing can generate ${withArticle(printType(type))}`,
 		position,
 		{

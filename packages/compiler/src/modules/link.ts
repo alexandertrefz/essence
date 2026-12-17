@@ -1,16 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { type CompileMode, modeOf } from "../compileMode"
-import {
-	collectDiagnostics,
-	Diagnostics,
-	openDiagnostics,
-	primary,
-	reportError,
-	reportWarning,
-	secondary,
-} from "../diagnostics/index"
+import { Diagnostics, primary, secondary } from "../diagnostics/index"
 import { bindHostImports, hostNamespacesOf } from "../enricher/capabilities"
+import { Enrichment } from "../enricher/enrichment"
 import { exposedMethods } from "../enricher/exposedMethods"
 import {
 	enrichPrograms,
@@ -286,7 +279,8 @@ type ModuleState = {
 	declarations: Map<string, Declaration>
 	exports: Map<string, parser.ExportNode>
 	imports: Array<ImportBinding>
-	diagnostics: Array<common.Diagnostic>
+	// What linking the Module reports, ahead of its enrichment's own.
+	diagnostics: Diagnostics
 	// The written Types of the exported Constants, offered before their
 	// Statements are enriched. See "Constants across a cycle" in
 	// DEVELOPMENT.md.
@@ -555,24 +549,32 @@ function reportDuplicateImport(
 	entry: parser.ImportNode,
 	localName: string,
 	firstPosition: common.Position | null,
+	diagnostics: Diagnostics,
 ): void {
 	let local = entry.alias ?? entry.name
 
-	reportError(`'${localName}' is already declared here`, local.position, {
-		code: "duplicate-import",
-		labels: [
-			primary(local.position, `this binds '${localName}' a second time`),
-			...(firstPosition === null
-				? []
-				: [secondary(firstPosition, "first declared here")]),
-		],
-		notes: [
-			"An import binds a name in this Module exactly as a declaration does, so two of them can not share one.",
-		],
-		helps: [
-			`Write 'as' on the entry to bind it under another name — '${entry.name.content} as …'.`,
-		],
-	})
+	diagnostics.reportError(
+		`'${localName}' is already declared here`,
+		local.position,
+		{
+			code: "duplicate-import",
+			labels: [
+				primary(
+					local.position,
+					`this binds '${localName}' a second time`,
+				),
+				...(firstPosition === null
+					? []
+					: [secondary(firstPosition, "first declared here")]),
+			],
+			notes: [
+				"An import binds a name in this Module exactly as a declaration does, so two of them can not share one.",
+			],
+			helps: [
+				`Write 'as' on the entry to bind it under another name — '${entry.name.content} as …'.`,
+			],
+		},
+	)
 }
 
 // A builtin has no Position, so a collision without one is with the Prelude.
@@ -581,17 +583,22 @@ function reportDuplicateImport(
 function reportPreludeImport(
 	entry: parser.ImportNode,
 	localName: string,
+	diagnostics: Diagnostics,
 ): void {
 	let position = entry.name.position
 
-	reportError(`'${localName}' is in the Prelude already`, position, {
-		code: "duplicate-import",
-		labels: [primary(position, "every Program has this name in scope")],
-		notes: [
-			"A Prelude name can not be bound a second time, by an import or a declaration.",
-		],
-		helps: [`Remove the entry — '${localName}' needs no import.`],
-	})
+	diagnostics.reportError(
+		`'${localName}' is in the Prelude already`,
+		position,
+		{
+			code: "duplicate-import",
+			labels: [primary(position, "every Program has this name in scope")],
+			notes: [
+				"A Prelude name can not be bound a second time, by an import or a declaration.",
+			],
+			helps: [`Remove the entry — '${localName}' needs no import.`],
+		},
+	)
 }
 
 // The name a dependency publishes a declaration under, found by its Position.
@@ -616,6 +623,7 @@ function reportMissingExport(
 	specifier: string,
 	declaration: Declaration | null,
 	surface: ExportSurface,
+	diagnostics: Diagnostics,
 ): void {
 	let source = entry.name
 
@@ -625,7 +633,7 @@ function reportMissingExport(
 		let local = entry.alias?.content ?? source.content
 		let publishes = Object.keys(surface.kinds).length !== 0
 
-		reportError(
+		diagnostics.reportError(
 			`'${source.content}' is not exported by ${specifier}`,
 			source.position,
 			{
@@ -664,7 +672,7 @@ function reportMissingExport(
 	// A near miss among the published names, such as `aera` for `area`.
 	let suggestion = closestMatch(source.content, Object.keys(surface.kinds))
 
-	reportError(
+	diagnostics.reportError(
 		`${specifier} declares nothing named '${source.content}'`,
 		source.position,
 		{
@@ -866,8 +874,10 @@ function isLibraryModule(filePath: string): boolean {
 // See "Library Modules" in DEVELOPMENT.md.
 export function bindLibraryImports(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	for (let group of program.imports?.groups ?? []) {
 		let specifier = group.source.path
 
@@ -889,7 +899,7 @@ export function bindLibraryImports(
 						names: group.entries.map((entry) => entry.name.content),
 					},
 					program,
-					openDiagnostics(),
+					enrichment.diagnostics,
 				)
 			}
 
@@ -905,16 +915,31 @@ export function bindLibraryImports(
 				let firstPosition = scope.declarations[local.content] ?? null
 
 				if (firstPosition === null && entry.alias === null) {
-					reportPreludeImport(entry, local.content)
+					reportPreludeImport(
+						entry,
+						local.content,
+						enrichment.diagnostics,
+					)
 				} else {
-					reportDuplicateImport(entry, local.content, firstPosition)
+					reportDuplicateImport(
+						entry,
+						local.content,
+						firstPosition,
+						enrichment.diagnostics,
+					)
 				}
 
 				continue
 			}
 
 			if (surface.kinds[entry.name.content] === undefined) {
-				reportMissingExport(entry, specifier, null, surface)
+				reportMissingExport(
+					entry,
+					specifier,
+					null,
+					surface,
+					enrichment.diagnostics,
+				)
 				bindAsError(scope, local.content, entry.name.position)
 
 				continue
@@ -959,7 +984,7 @@ function linkGroup(
 			declarations: declarations.get(module.filePath) ?? new Map(),
 			exports: exportedEntries(module.program),
 			imports: [],
-			diagnostics: [],
+			diagnostics: new Diagnostics(),
 			writtenConstantTypes: new Map(),
 			conformanceNames: conformanceNamesOf(module.program),
 			travelling: [],
@@ -994,10 +1019,9 @@ function linkGroup(
 		state.scope.moduleTypes = (modulePath) =>
 			surfaceOf(modulePath, states, surfaces, new Set())?.moduleTypes ??
 			null
-		state.diagnostics.push(
-			...collectDiagnostics(() =>
-				bindHostImports(module.program, state.scope),
-			).diagnostics,
+		bindHostImports(
+			module.program,
+			new Enrichment(state.scope, state.diagnostics),
 		)
 
 		for (let entry of [...(module.program.imports?.entries ?? [])].sort(
@@ -1051,7 +1075,7 @@ function linkGroup(
 			read =
 				readWrittenConstantTypes(
 					statements,
-					state.scope,
+					new Enrichment(state.scope, state.diagnostics),
 					state.writtenConstantTypes,
 					pass,
 				) || read
@@ -1066,16 +1090,18 @@ function linkGroup(
 		for (let state of states.values()) {
 			bound = seedTravelling(state, states, surfaces) || bound
 
-			let { diagnostics } = collectDiagnostics(() => {
-				bound =
-					seedImports(state, states, declares, surfaceFor) || bound
+			bound =
+				seedImports(
+					state,
+					states,
+					declares,
+					surfaceFor,
+					state.diagnostics,
+				) || bound
 
-				if (pass === "final") {
-					refuseUnboundImports(state)
-				}
-			})
-
-			state.diagnostics.push(...diagnostics)
+			if (pass === "final") {
+				refuseUnboundImports(state)
+			}
 		}
 
 		return bound
@@ -1140,14 +1166,20 @@ function linkGroup(
 	}
 
 	return [...states.values()].map((state, index) => {
-		let { diagnostics } = collectDiagnostics(() => {
-			reportExportProblems(state, declares, surfaceFor)
-			reportUnusedImports(state, enriched[index]!.program, dependencies)
+		// What the finished group shows about the Module.
+		let diagnostics = new Diagnostics()
 
-			if (group.length > 1) {
-				reportCyclicSideEffects(state, group)
-			}
-		})
+		reportExportProblems(state, declares, surfaceFor, diagnostics)
+		reportUnusedImports(
+			state,
+			enriched[index]!.program,
+			dependencies,
+			diagnostics,
+		)
+
+		if (group.length > 1) {
+			reportCyclicSideEffects(state, group, diagnostics)
+		}
 
 		let surface = surfaceFor(state.module.filePath) ?? emptySurface()
 		let inCycle = (filePath: string): boolean =>
@@ -1175,9 +1207,9 @@ function linkGroup(
 			},
 			diagnostics: [
 				...state.module.diagnostics,
-				...state.diagnostics,
+				...state.diagnostics.reported,
 				...enriched[index]!.diagnostics,
-				...diagnostics,
+				...diagnostics.reported,
 			],
 			surface,
 			annotations: enriched[index]!.annotations,
@@ -1218,26 +1250,24 @@ function exposedOf(
 	state: ModuleState,
 ): Record<string, Array<common.ExposedMethod>> {
 	let exposed: Record<string, Array<common.ExposedMethod>> = {}
+	let trial = new Enrichment(state.scope, new Diagnostics())
 
-	collectDiagnostics(() => {
-		for (let [publicName, entry] of state.exports) {
-			let value =
-				entry.source === null &&
-				state.declarations.has(entry.name.content)
-					? state.scope.members[entry.name.content]
-					: undefined
+	for (let [publicName, entry] of state.exports) {
+		let value =
+			entry.source === null && state.declarations.has(entry.name.content)
+				? state.scope.members[entry.name.content]
+				: undefined
 
-			if (value?.kind !== "Namespace") {
-				continue
-			}
-
-			let methods = exposedMethods(value, state.scope, entry.position)
-
-			if (methods.length > 0) {
-				exposed[publicName] = methods
-			}
+		if (value?.kind !== "Namespace") {
+			continue
 		}
-	})
+
+		let methods = exposedMethods(value, trial, entry.position)
+
+		if (methods.length > 0) {
+			exposed[publicName] = methods
+		}
+	}
 
 	return exposed
 }
@@ -1594,6 +1624,7 @@ function seedImports(
 	states: Map<string, ModuleState>,
 	declares: (filePath: string, name: string) => Declaration | null,
 	surfaceFor: (filePath: string) => ExportSurface | null,
+	diagnostics: Diagnostics,
 	// The entries to offer, where not every one is.
 	only?: ReadonlySet<ImportBinding>,
 ): boolean {
@@ -1644,9 +1675,14 @@ function seedImports(
 				null
 
 			if (firstPosition === null && entry.alias === null) {
-				reportPreludeImport(entry, localName)
+				reportPreludeImport(entry, localName, diagnostics)
 			} else {
-				reportDuplicateImport(entry, localName, firstPosition)
+				reportDuplicateImport(
+					entry,
+					localName,
+					firstPosition,
+					diagnostics,
+				)
 			}
 			binding.state = "refused"
 
@@ -1672,6 +1708,7 @@ function seedImports(
 				entry.source.path,
 				declares(dependencyPath, exportedName),
 				surface,
+				diagnostics,
 			)
 			bindAsError(state.scope, localName, entry.name.position)
 			binding.state = "refused"
@@ -1826,9 +1863,6 @@ function lateNamesOf(
 		(entries ?? []).filter(({ binding }) => binding.state === "waiting")
 	let waitingIn = (state: ModuleState) =>
 		waiting((held ??= heldEntries(states)).byImporter.get(state))
-	let inCollection = (state: ModuleState, work: () => void): void => {
-		state.diagnostics.push(...collectDiagnostics(work).diagnostics)
-	}
 	// The group's order follows the entry, and a Module's path does not.
 	let byPath = (left: number, right: number) =>
 		ordered[left]!.module.filePath < ordered[right]!.module.filePath
@@ -1877,8 +1911,13 @@ function lateNamesOf(
 						.map((entry) => entry.binding),
 				)
 
-				inCollection(state, () =>
-					seedImports(state, states, declares, surfaceOnce, only),
+				seedImports(
+					state,
+					states,
+					declares,
+					surfaceOnce,
+					state.diagnostics,
+					only,
 				)
 			}
 		},
@@ -1924,15 +1963,14 @@ function lateNamesOf(
 			let refused = members.sort(byPath)[0]!
 			let entry = entryAt(refused)
 
-			inCollection(entry.state, () =>
-				reportCyclicConstantImport(
-					entry,
-					reads.get(refused)!,
-					specifierTo(
-						entry.state.module.filePath,
-						entry.declaring!.module.filePath,
-					),
+			reportCyclicConstantImport(
+				entry,
+				reads.get(refused)!,
+				specifierTo(
+					entry.state.module.filePath,
+					entry.declaring!.module.filePath,
 				),
+				entry.state.diagnostics,
 			)
 			refuseHeld(entry)
 		},
@@ -1976,6 +2014,7 @@ function reportCyclicConstantImport(
 	{ binding: { entry }, declaring: declaringState, declaredName }: HeldEntry,
 	read: parser.IdentifierNode,
 	declaring: string,
+	diagnostics: Diagnostics,
 ): void {
 	let declared = declaringState?.declarations.get(declaredName)
 	let statement =
@@ -1992,7 +2031,7 @@ function reportCyclicConstantImport(
 				]
 			: []
 
-	reportError(
+	diagnostics.reportError(
 		`Constant '${entry.name.content}' is read before ${declaring} declares it`,
 		read.position,
 		{
@@ -2041,13 +2080,18 @@ function reportExportProblems(
 	state: ModuleState,
 	declares: (filePath: string, name: string) => Declaration | null,
 	surfaceFor: (filePath: string) => ExportSurface | null,
+	diagnostics: Diagnostics,
 ): void {
 	for (let entry of state.exports.values()) {
 		if (
 			entry.source !== null ||
 			state.declarations.has(entry.name.content)
 		) {
-			refuseMisplacedOpaque(entry, state.scope.types[entry.name.content])
+			refuseMisplacedOpaque(
+				entry,
+				state.scope.types[entry.name.content],
+				diagnostics,
+			)
 		}
 
 		if (entry.source !== null) {
@@ -2068,6 +2112,7 @@ function reportExportProblems(
 					entry.source.path,
 					declares(dependencyPath, entry.name.content),
 					surface,
+					diagnostics,
 				)
 			}
 
@@ -2085,7 +2130,7 @@ function reportExportProblems(
 						] !== undefined,
 				)?.[0] ?? null
 
-			reportError(
+			diagnostics.reportError(
 				`'${entry.name.content}' is not declared in this Module`,
 				entry.name.position,
 				{
@@ -2113,7 +2158,7 @@ function reportExportProblems(
 		}
 
 		if (declared.kind === "variable") {
-			reportError(
+			diagnostics.reportError(
 				`Variable '${entry.name.content}' can not be exported`,
 				entry.name.position,
 				{
@@ -2418,6 +2463,7 @@ function reportUnusedImports(
 	state: ModuleState,
 	program: common.typed.Program,
 	dependencies: Map<string, Array<string>>,
+	diagnostics: Diagnostics,
 ): void {
 	let bound = state.imports.filter((binding) => binding.state === "bound")
 
@@ -2451,7 +2497,7 @@ function reportUnusedImports(
 
 		let local = binding.entry.alias ?? binding.entry.name
 
-		reportWarning(
+		diagnostics.reportWarning(
 			`'${binding.localName}' is imported and never used`,
 			local.position,
 			{
@@ -2519,6 +2565,7 @@ function sideEffectIn(module: Module): parser.ImplementationNode | null {
 function reportCyclicSideEffects(
 	state: ModuleState,
 	group: Array<Module>,
+	diagnostics: Diagnostics,
 ): void {
 	let node = sideEffectIn(state.module)
 
@@ -2530,7 +2577,7 @@ function reportCyclicSideEffects(
 		.filter((module) => module.filePath !== state.module.filePath)
 		.map((module) => specifierTo(state.module.filePath, module.filePath))
 
-	reportWarning(
+	diagnostics.reportWarning(
 		"This Statement runs in an order the cycle does not state",
 		node.position,
 		{

@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
 import { typeContainsError } from "../types/walks"
@@ -16,6 +16,7 @@ import type { ResolvedAlternative } from "./matchers"
 // body reading it is not told again.
 export function joinAlternativeBindings(
 	alternatives: Array<ResolvedAlternative>,
+	diagnostics: Diagnostics,
 ): Array<MatcherBinding> {
 	let joined = new Map<string, MatcherBinding>()
 
@@ -26,7 +27,7 @@ export function joinAlternativeBindings(
 			if (earlier === undefined) {
 				joined.set(binding.name.content, binding)
 			} else if (!sameType(earlier.type, binding.type)) {
-				reportOtherType(binding, earlier)
+				reportOtherType(binding, earlier, diagnostics)
 			}
 		}
 	}
@@ -36,7 +37,7 @@ export function joinAlternativeBindings(
 			if (
 				!alternative.bindings.some((own) => own.name.content === name)
 			) {
-				reportMissingName(alternative, binding)
+				reportMissingName(alternative, binding, diagnostics)
 				joined.set(name, { ...binding, type: { kind: "Error" } })
 			}
 		}
@@ -79,11 +80,12 @@ function readApart(
 // read each alternative's paths in.
 export function refuseReadsApart(
 	alternatives: Array<ResolvedAlternative>,
+	diagnostics: Diagnostics,
 ): void {
 	for (let { binding, first } of readApart(alternatives)) {
 		let name = binding.name.content
 
-		reportError(
+		diagnostics.reportError(
 			`'${name}' stands elsewhere in this alternative`,
 			binding.name.position,
 			{
@@ -123,10 +125,11 @@ const readWhicheverMatched =
 function reportMissingName(
 	alternative: ResolvedAlternative,
 	binding: MatcherBinding,
+	diagnostics: Diagnostics,
 ): void {
 	let name = binding.name.content
 
-	reportError(
+	diagnostics.reportError(
 		`This alternative does not bind '${name}'`,
 		alternative.position,
 		{
@@ -146,10 +149,11 @@ function reportMissingName(
 function reportOtherType(
 	binding: MatcherBinding,
 	earlier: MatcherBinding,
+	diagnostics: Diagnostics,
 ): void {
 	let name = binding.name.content
 
-	reportError(
+	diagnostics.reportError(
 		`'${name}' has another Type in this alternative`,
 		binding.name.position,
 		{

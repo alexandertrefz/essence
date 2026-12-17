@@ -1,6 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import {
 	listItemType,
@@ -23,6 +23,7 @@ import {
 	unionArmsOf,
 	type WrittenStep,
 } from "./caseValues"
+import { type Enrichment } from "./enrichment"
 
 // A List Pattern in a Matcher. It establishes the List arms of its value's
 // Type, and asks for its number of items as a test of its own. Each item is
@@ -38,12 +39,12 @@ const listReadings = new WeakMap<parser.ListPatternNode, Array<common.Type>>()
 export function resolveListPattern(
 	node: parser.ListPatternNode,
 	valueType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	path: Array<string>,
 	oneShape: boolean,
 ): { type: common.Type; tree: ListTree } {
-	let listType = listArmsOf(node, valueType)
+	let listType = listArmsOf(node, valueType, enrichment.diagnostics)
 	let itemType = listItemType(listType) ?? { kind: "Error" }
 	let rest = node.items.findIndex((item) => item.nodeType === "ListRest")
 	let front: Array<common.typed.MatcherPattern> = []
@@ -59,7 +60,7 @@ export function resolveListPattern(
 		let resolved = resolveListItem(
 			item,
 			itemType,
-			scope,
+			enrichment,
 			tests,
 			itemPath,
 			oneShape,
@@ -95,7 +96,7 @@ export function resolveListPattern(
 function resolveListItem(
 	item: parser.ListPatternNode["items"][number],
 	itemType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	tests: PatternTests,
 	path: Array<string>,
 	oneShape: boolean,
@@ -113,7 +114,7 @@ function resolveListItem(
 			let nested = resolvePatternMatcherType(
 				item,
 				itemType,
-				scope,
+				enrichment,
 				tests,
 				path,
 				oneShape,
@@ -128,13 +129,13 @@ function resolveListItem(
 			return resolveListPattern(
 				item,
 				itemType,
-				scope,
+				enrichment,
 				tests,
 				path,
 				oneShape,
 			)
 		default:
-			return resolveValuePattern(item, itemType, scope, tests, path)
+			return resolveValuePattern(item, itemType, enrichment, tests, path)
 	}
 }
 
@@ -155,6 +156,7 @@ function isWrittenValue(
 function listArmsOf(
 	node: parser.ListPatternNode,
 	valueType: common.Type,
+	diagnostics: Diagnostics,
 ): common.Type {
 	let lists = unionArmsOf(valueType).filter(
 		(arm) => listItemType(arm) !== null,
@@ -165,7 +167,7 @@ function listArmsOf(
 	}
 
 	if (!typeContainsError(valueType)) {
-		reportNotAList(node.position, valueType)
+		reportNotAList(node.position, valueType, diagnostics)
 	}
 
 	return { kind: "Error" }
@@ -177,12 +179,13 @@ function listArmsOf(
 export function reportNotAList(
 	position: common.Position,
 	valueType: common.Type,
+	diagnostics: Diagnostics,
 ): void {
 	let arms = unionArmsOf(valueType)
 	let others = arms.filter((arm) => listItemType(arm) === null)
 	let verb = others.length < arms.length ? "may be" : "is"
 
-	reportError(
+	diagnostics.reportError(
 		`A List Pattern takes apart a List, but this value ${verb} '${describeType(buildUnion(others))}'`,
 		position,
 		{
@@ -204,6 +207,7 @@ export function reportNotAList(
 export function listBindingsOf(
 	node: parser.ListPatternNode,
 	prefix: Array<WrittenStep>,
+	diagnostics: Diagnostics,
 ): Array<MatcherBinding> {
 	let proven = listReadings.get(node)
 
@@ -236,11 +240,11 @@ export function listBindingsOf(
 			case "ListRest":
 				return item.name === null ? [] : bind(item.name)
 			case "Pattern":
-				return bindingsOf(item, type, steps)
+				return bindingsOf(item, type, steps, diagnostics)
 			case "ListPattern":
-				return listBindingsOf(item, steps)
+				return listBindingsOf(item, steps, diagnostics)
 			case "CaseMatcher":
-				return caseBindingsOf(item, steps)
+				return caseBindingsOf(item, steps, diagnostics)
 			// A written value or `_` binds nothing, and alternatives are written out
 			// before a Matcher's bindings are read.
 			default:

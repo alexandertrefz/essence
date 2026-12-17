@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
 import { projectionName } from "../helpers/conformance"
 import { composedIdentity, describeType } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
@@ -10,6 +10,7 @@ import {
 } from "../types/substitution"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
+import type { Enrichment } from "./enrichment"
 import { NotHoistedYet } from "./hoisting"
 import { disagreeingMethods } from "./inferredAssociatedTypes"
 import type { InferredInvocation } from "./invocations"
@@ -63,12 +64,12 @@ export function boundAssociatedTypeBounds(
 // refused one.
 export function resolveAssociatedTypeBound(
 	associated: parser.AssociatedTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	options: { deferOnPendingProtocols?: ReadonlySet<string> },
 ): string | null {
 	for (let bound of associated.bounds) {
 		if (
-			resolveWrittenProtocol(bound.protocol, scope) === null &&
+			resolveWrittenProtocol(bound.protocol, enrichment.scope) === null &&
 			options.deferOnPendingProtocols?.has(bound.protocol.content) ===
 				true
 		) {
@@ -78,7 +79,7 @@ export function resolveAssociatedTypeBound(
 		}
 	}
 
-	let bound = resolveWrittenBounds(associated.bounds, scope, "report")
+	let bound = resolveWrittenBounds(associated.bounds, enrichment, "report")
 
 	return bound === refusedBound ? null : bound
 }
@@ -157,8 +158,10 @@ export function associatedTypeScopeEntries(
 // `C.Item` in a Type annotation.
 export function resolveMemberTypeDeclarationType(
 	node: parser.MemberTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
+	let { scope } = enrichment
+
 	let base = node.base.content
 	let member = node.member.content
 	let projected = resolveWrittenTypeName(projectionName(base, member), scope)
@@ -170,10 +173,14 @@ export function resolveMemberTypeDeclarationType(
 	let baseType = resolveWrittenTypeName(base, scope)
 
 	if (baseType === null) {
-		reportError(`Type '${base}' is not declared`, node.base.position, {
-			code: "unknown-type",
-			labels: [primary(node.base.position, "no such Type")],
-		})
+		enrichment.diagnostics.reportError(
+			`Type '${base}' is not declared`,
+			node.base.position,
+			{
+				code: "unknown-type",
+				labels: [primary(node.base.position, "no such Type")],
+			},
+		)
 
 		return { kind: "Error" }
 	}
@@ -189,7 +196,7 @@ export function resolveMemberTypeDeclarationType(
 		bare?.kind === "GenericUse" &&
 		bare.name === projectionName(base, member)
 	) {
-		reportError(
+		enrichment.diagnostics.reportError(
 			`'Self.${member}' is written '${member}' in a Protocol`,
 			node.position,
 			{
@@ -205,7 +212,7 @@ export function resolveMemberTypeDeclarationType(
 		return bare
 	}
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${base}' has no associated Type '${member}'`,
 		node.member.position,
 		{
@@ -240,8 +247,10 @@ export function resolveMemberTypeDeclarationType(
 export function checkAssociatedTypes(
 	node: parser.NamespaceDefinitionStatementNode,
 	type: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	// Each associated Type owed, under the Protocol that declares it.
 	let owed = new Map<string, string>()
 
@@ -260,7 +269,7 @@ export function checkAssociatedTypes(
 			continue
 		}
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`No Protocol of '${node.name.content}' declares an associated Type '${member}'`,
 			entry.name.position,
 			{
@@ -299,7 +308,7 @@ export function checkAssociatedTypes(
 		let protocol = describeProtocol(declaring, scope)
 		let disagreeing = disagreeingMethods(type, member)
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`'${node.name.content}' does not fix '${member}' for '${protocol}'`,
 			node.name.position,
 			{
@@ -339,10 +348,10 @@ export function checkAssociatedTypes(
 export function checkAssociatedTypeBounds(
 	node: parser.NamespaceDefinitionStatementNode,
 	type: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	for (let identity of type.conformsTo ?? []) {
-		let protocol = protocolOf(identity, scope)
+		let protocol = protocolOf(identity, enrichment.scope)
 		let bindings = whereBindings(
 			type.generics,
 			type.conformanceConditions?.[identity] ?? [],
@@ -363,14 +372,12 @@ export function checkAssociatedTypeBounds(
 
 			// One the Methods fixed is reported where the Namespace is named.
 			let position = entry?.type.position ?? node.name.position
-			let solved = collectDiagnostics(() =>
-				solveConformance(
-					applyGenericBindings(fixed, bindings),
-					bound,
-					scope,
-					position,
-				),
-			).result
+			let solved = solveConformance(
+				applyGenericBindings(fixed, bindings),
+				bound,
+				enrichment.trial(),
+				position,
+			)
 
 			if (!solved.ok) {
 				reportUnmetAssociatedBound(
@@ -379,7 +386,7 @@ export function checkAssociatedTypeBounds(
 					fixed,
 					{ identity, member, bound },
 					type,
-					scope,
+					enrichment,
 				)
 			}
 		}
@@ -424,15 +431,17 @@ function reportUnmetAssociatedBound(
 	fixed: common.Type,
 	asked: { identity: string; member: string; bound: string },
 	type: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let protocol = describeProtocol(asked.identity, scope)
 	let wanted = describeProtocol(asked.bound, scope)
 	let parameter =
 		fixed.kind === "GenericUse" &&
 		type.generics.some((generic) => generic.name === fixed.name)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`${describeType(fixed)} does not conform to '${wanted}'`,
 		position,
 		{
@@ -464,9 +473,11 @@ function reportUnmetAssociatedBound(
 function fixedAssociatedType(
 	binding: common.Type,
 	associatedOf: NonNullable<common.GenericDeclaration["associatedOf"]>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.Type | undefined {
+	let { scope } = enrichment
+
 	if (binding.kind === "GenericUse") {
 		let declaring = boundAssociatedTypes(binding.constraint, scope)[
 			associatedOf.member
@@ -495,7 +506,7 @@ function fixedAssociatedType(
 	let solved = solveConformance(
 		binding,
 		associatedOf.protocol,
-		scope,
+		enrichment,
 		position,
 	)
 
@@ -510,14 +521,14 @@ function fixedAssociatedType(
 export function bindAliasProjections(
 	generics: Array<common.GenericDeclaration>,
 	bindings: GenericBindings,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): void {
 	for (let generic of generics) {
 		let base = bindings.get(generic.name)
 
 		for (let [member, protocol] of Object.entries(
-			boundAssociatedTypes(generic.constraint, scope),
+			boundAssociatedTypes(generic.constraint, enrichment.scope),
 		)) {
 			let fixed =
 				base === undefined || base.kind === "Error"
@@ -525,7 +536,7 @@ export function bindAliasProjections(
 					: fixedAssociatedType(
 							base,
 							{ base: generic.name, protocol, member },
-							scope,
+							enrichment,
 							position,
 						)
 
@@ -543,7 +554,7 @@ export function bindAliasProjections(
 export function withAssociatedTypes(
 	signature: common.BaseFunction,
 	inferred: InferredInvocation,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): InferredInvocation {
 	let associated = signature.generics.filter(
@@ -564,7 +575,12 @@ export function withAssociatedTypes(
 			continue
 		}
 
-		let fixed = fixedAssociatedType(base, associatedOf, scope, position)
+		let fixed = fixedAssociatedType(
+			base,
+			associatedOf,
+			enrichment,
+			position,
+		)
 
 		if (fixed === undefined) {
 			continue
@@ -577,7 +593,7 @@ export function withAssociatedTypes(
 			written.kind !== "Error" &&
 			!matchesType(fixed, written)
 		) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`${describeType(base)} fixes '${associatedOf.member}' as ${describeType(fixed)}, not ${describeType(written)}`,
 				position,
 				{
@@ -589,7 +605,7 @@ export function withAssociatedTypes(
 						),
 					],
 					notes: [
-						`The conformance of ${describeType(base)} to '${describeProtocol(associatedOf.protocol, scope)}' writes 'type ${associatedOf.member} = ${describeType(fixed)}'.`,
+						`The conformance of ${describeType(base)} to '${describeProtocol(associatedOf.protocol, enrichment.scope)}' writes 'type ${associatedOf.member} = ${describeType(fixed)}'.`,
 					],
 				},
 			)

@@ -1,16 +1,12 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import {
-	primary,
-	type Reporting,
-	reportError,
-	secondary,
-} from "../diagnostics/index"
+import { primary, type Reporting, secondary } from "../diagnostics/index"
 import {
 	composedIdentity,
 	composedParts,
 	composeProtocolTypes,
 } from "../helpers/describe"
+import { type Enrichment } from "./enrichment"
 import { resolveAppliedProtocol } from "./protocolArguments"
 import { describeProtocol, knownProtocol, protocolOf } from "./resolvers"
 import { childScope, protocolRegistryOf } from "./scope"
@@ -53,9 +49,11 @@ export const refusedBound: unique symbol = Symbol("refused bound")
 // `refusedBound` where one names no Protocol or two clash.
 export function resolveWrittenBounds(
 	written: Array<parser.BoundNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	reporting: Reporting,
 ): string | typeof refusedBound | null {
+	let { scope } = enrichment
+
 	if (written.length === 0) {
 		return null
 	}
@@ -63,7 +61,7 @@ export function resolveWrittenBounds(
 	let identities: Array<string> = []
 
 	for (let bound of written) {
-		let protocol = resolveAppliedProtocol(bound, scope, reporting)
+		let protocol = resolveAppliedProtocol(bound, enrichment, reporting)
 
 		if (protocol !== null) {
 			identities.push(protocol.identity)
@@ -82,7 +80,7 @@ export function resolveWrittenBounds(
 	}
 
 	if (reporting === "report") {
-		reportClashingBounds(written, clashes, scope)
+		reportClashingBounds(written, clashes, enrichment)
 	}
 
 	return refusedBound
@@ -93,14 +91,16 @@ export function resolveWrittenBounds(
 function reportClashingBounds(
 	written: Array<parser.BoundNode>,
 	clashes: Array<{ name: string; first: string; second: string }>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let { name } = clashes[0]!
 	let writtenIndex = (identity: string): number =>
 		written.findIndex(
 			(bound) =>
-				resolveAppliedProtocol(bound, scope, "silent")?.identity ===
-				identity,
+				resolveAppliedProtocol(bound, enrichment, "silent")
+					?.identity === identity,
 		)
 	// The report reads in written order, the later bound the one in question.
 	let [first, second] = [clashes[0]!.first, clashes[0]!.second].sort(
@@ -113,7 +113,7 @@ function reportClashingBounds(
 	let firstAt = at(first)
 	let secondAt = at(second)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${firstName}' and '${secondName}' both declare '${name}'`,
 		secondAt,
 		{

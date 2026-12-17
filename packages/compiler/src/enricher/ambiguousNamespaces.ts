@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import {
 	composedParts,
@@ -9,6 +9,7 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { argumentName, describeArguments } from "./argumentDispatch"
+import { type Enrichment } from "./enrichment"
 import { joinedWithAnd } from "./invocationRefusals"
 import { type ArgumentTyper } from "./invocations"
 import { getAllNamespacesInScope } from "./namespacesInScope"
@@ -44,19 +45,19 @@ let tryingSpecifiers = false
 export function reportAmbiguousNamespace(
 	node: parser.MethodInvocationNode,
 	candidates: Array<AnsweringCandidate>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	branch: DispatchedBranch | null = null,
 ): void {
 	let methodName = node.member.content
 	let named = candidates.flatMap(
 		(candidate) =>
-			specifierFor(candidate, candidates, methodName, scope) ?? [],
+			specifierFor(candidate, candidates, methodName, enrichment) ?? [],
 	)
 	let specifiers =
 		branch === null
 			? named
 			: named.filter((name) =>
-					compilesEverywhere(node, name, branch, scope),
+					compilesEverywhere(node, name, branch, enrichment),
 				)
 	let help =
 		specifiers.length > 0
@@ -65,7 +66,7 @@ export function reportAmbiguousNamespace(
 				? matchHelp(node, branch!, `<${named[0]}>`)
 				: "Drop the conformance from all but one of these Namespaces."
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${methodName}' is provided by more than one Namespace${branch === null ? "" : branchClause(branch)}`,
 		node.position,
 		{
@@ -78,7 +79,7 @@ export function reportAmbiguousNamespace(
 				...(branch === null ? [] : branchLabels(node, branch)),
 			],
 			notes: candidates.map((candidate) =>
-				candidateDeclaration(candidate, methodName, scope),
+				candidateDeclaration(candidate, methodName, enrichment.scope),
 			),
 			helps: [help],
 			// Every specifier, since a Quick Fix offers the choice the Help can
@@ -95,7 +96,7 @@ function compilesEverywhere(
 	node: parser.MethodInvocationNode,
 	name: string,
 	branch: DispatchedBranch,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	if (tryingSpecifiers) {
 		return false
@@ -112,7 +113,7 @@ function compilesEverywhere(
 				position: node.member.position,
 			},
 			branch.type,
-			scope,
+			enrichment,
 			branch.typer,
 		)
 	} finally {
@@ -231,8 +232,10 @@ function specifierFor(
 	candidate: AnsweringCandidate,
 	candidates: Array<AnsweringCandidate>,
 	methodName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): string | null {
+	let { scope } = enrichment
+
 	let body = candidate.namespaceType.providedBy
 	let box = boxProtocol(candidate.namespaceType, methodName, scope)
 
@@ -253,7 +256,7 @@ function specifierFor(
 		return describeProtocol(body, scope)
 	}
 
-	let namespaces = getAllNamespacesInScope(scope, null)
+	let namespaces = getAllNamespacesInScope(enrichment, null)
 	let conformances = (other: AnsweringCandidate) =>
 		namespaces.get(other.namespaceType.name)?.conformsTo ?? []
 	let alone = conformances(candidate).find((identity) => {

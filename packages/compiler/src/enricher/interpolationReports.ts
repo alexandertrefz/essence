@@ -1,15 +1,11 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	reportWarning,
-	secondary,
-} from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { describeType, unwaitedWorkReport } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { typeParameterBoundReport } from "./conformanceChecks"
 import { solveConformance } from "./conformanceSolving"
+import type { Enrichment } from "./enrichment"
 import { bodyCanWait, completionBarrierIn } from "./scope"
 
 // What a String Interpolation's hole is told about the value it holds.
@@ -62,7 +58,7 @@ export function interpolationAnswer(
 // has a receiver that is not itself Printable.
 export function reportRedundantInterpolatedToString(
 	expression: common.typed.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	if (
 		expression.nodeType !== "MethodInvocation" ||
@@ -75,13 +71,11 @@ export function reportRedundantInterpolatedToString(
 
 	// Solved silently: an ambiguous conformance is the receiver's Diagnostic,
 	// not the hole's.
-	let { result: receiver } = collectDiagnostics(() =>
-		solveConformance(
-			expression.base.type,
-			"Printable",
-			scope,
-			expression.base.position,
-		),
+	let receiver = solveConformance(
+		expression.base.type,
+		"Printable",
+		enrichment.trial(),
+		expression.base.position,
 	)
 
 	if (!receiver.ok) {
@@ -95,7 +89,7 @@ export function reportRedundantInterpolatedToString(
 		end: expression.position.end,
 	}
 
-	reportWarning(
+	enrichment.diagnostics.reportWarning(
 		"A String Interpolation calls 'toString' on its own",
 		callPosition,
 		{

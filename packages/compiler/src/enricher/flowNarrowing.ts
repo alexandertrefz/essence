@@ -23,6 +23,7 @@ import { typeContainsError } from "../types/walks"
 import { withoutWidening } from "../types/widening"
 import { narrowedToCases } from "./caseTests"
 import { declareVariableInScope, findDeclaringScope } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { casesProvenBy, resolvedConjunct } from "./predicateAliases"
 import { proofsErased } from "./proofErasure"
 import {
@@ -61,9 +62,9 @@ export function trueBranchNarrowings(
 // may declare a narrowed name again.
 export function branchScope(
 	narrowings: Array<Narrowing>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): enricher.Scope {
-	return childScope(scopeShadowing(narrowings, scope))
+	return childScope(scopeShadowing(narrowings, enrichment))
 }
 
 // What a condition establishes for the branch it answered `false` in. A nested
@@ -80,8 +81,10 @@ export function falseBranchNarrowings(
 // DEVELOPMENT.md.
 export function scopeShadowing(
 	narrowings: Array<Narrowing>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): enricher.Scope {
+	let { scope } = enrichment
+
 	if (narrowings.length === 0) {
 		return scope
 	}
@@ -101,7 +104,7 @@ export function scopeShadowing(
 		declareVariableInScope(
 			narrowing.name,
 			narrowing.type,
-			narrowScope,
+			enrichment.within(narrowScope),
 			"constant",
 		)
 

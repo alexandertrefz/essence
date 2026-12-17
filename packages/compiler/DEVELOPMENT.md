@@ -164,12 +164,12 @@ may be thrown away reports into a collector of its own, a trial, and the caller 
 `keep` or drops it. `mark` and `rewind` drop what a rejected reading reported, more cheaply than a trial per
 reading.
 
-The parser and the module graph take their collector from their caller, and the validator keeps one on its
-`ValidationRun`. The enricher and the linker do not yet: they report into the open collector with the free functions
-of the same names in `diagnostics/index.ts`. `collectDiagnostics` opens a trial around its work and returns what it
-collected, and `collectDiagnosticsInto` opens a collector the caller holds, as the enricher does for each Program.
-Such a stage hands `openDiagnostics()` to a function that takes a collector. A throw inside the enricher or the
-validator becomes an `internal-error` Diagnostic.
+The parser and the module graph take their collector from their caller, the validator keeps one on its
+`ValidationRun`, and the linker keeps one on each Module's state. The enricher reads every Node in an `Enrichment`
+(`enricher/enrichment.ts`): the Scope its names resolve in, and the collector its Diagnostics land in. `within`
+reads in another Scope with the same collector, and `trial` keeps the Scope with a collector of its own. A function
+that reports but resolves no names takes a `Diagnostics` instead. A throw inside the enricher or the validator
+becomes an `internal-error` Diagnostic.
 
 `analysis.ts` runs every stage whatever the earlier ones reported, then orders the list with `inSourceOrder`.
 Placeless Diagnostics come first, then by position; the sort is stable, so an earlier stage stays first on a
@@ -221,8 +221,8 @@ Enricher, including `types/`:
   `capturesReportedUndecided`. In `enricher/flowNarrowing.ts`: `instantiatedRefinementMemos`,
   `literalReceiverConjunctions` and `refinedReceiverAnswers`. In `enricher/caseValues.ts`:
   `expectedChoicesForCase`. In `enricher/invocations.ts`: `literalsAnsweringNothing`. In
-  `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In `resolvers.ts`: `declaredAncestors`, `restatementsOf` and
-  `conformanceStates`. In `enricher/scope.ts`: `scopeVersions`. In `enricher/namespacesInScope.ts`:
+  `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In `enricher/protocolDeclarations.ts`: `declaredAncestors`
+  and `restatementsOf`. In `resolvers.ts`: `conformanceStates`. In `enricher/scope.ts`: `scopeVersions`. In `enricher/namespacesInScope.ts`:
   `namespacesInScopeCache`, `namespaceIndexes` and `namespacesTargetingMemos`. In `enricher/specifiers.ts`:
   `refusedSpecifiers`. In `types/inference.ts`: `phantomParametersMemo`, `payloadGenericNamesMemo` and
   `renamedNamespaceTargets`. In `types/algebra.ts`: `bindingMentionsMemo`. In `types/predicates.ts`:

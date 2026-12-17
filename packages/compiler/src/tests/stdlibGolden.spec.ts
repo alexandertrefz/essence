@@ -6,13 +6,14 @@ import { join, resolve } from "node:path"
 import { fixturePath } from "@essence-lang/fixtures"
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { containsErrors } from "../diagnostics/index"
+import { containsErrors, Diagnostics } from "../diagnostics/index"
 import { libraryNames } from "../enricher/builtins"
 import {
 	derivedEnumerableNamespaceForChoice,
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
 } from "../enricher/derivedConformances"
+import { Enrichment } from "../enricher/enrichment"
 import { enrich } from "../enricher/index"
 import {
 	derivedEnumerableNamespaceName,
@@ -221,7 +222,10 @@ function declaredSignatures(): Array<string> {
 			protocols: {},
 		}
 
-		let equatable = derivedEquatableNamespace(member.targetType, scope)
+		let equatable = derivedEquatableNamespace(
+			member.targetType,
+			new Enrichment(scope, new Diagnostics()),
+		)
 
 		if (
 			equatable !== null &&
@@ -236,7 +240,7 @@ function declaredSignatures(): Array<string> {
 		let printable = derivedPrintableNamespace(
 			member.targetType,
 			[member],
-			scope,
+			new Enrichment(scope, new Diagnostics()),
 		)
 
 		if (printable !== null && !Object.hasOwn(member.methods, "toString")) {

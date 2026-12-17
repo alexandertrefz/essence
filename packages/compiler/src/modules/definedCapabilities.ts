@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
+import { Diagnostics, primary } from "../diagnostics/index"
 import { printType } from "../printType"
 import { matchesType } from "../types/algebra"
 import type { LinkedModule } from "./link"
@@ -38,11 +38,10 @@ export function reportDisagreeingCapabilities(
 			let entry = hostEntryNamed(linked, name)
 
 			if (entry !== null) {
-				linked.diagnostics.push(
-					...collectDiagnostics(() =>
-						reportDisagreement(name, entry, type, earlier),
-					).diagnostics,
-				)
+				let disagreement = new Diagnostics()
+
+				reportDisagreement(name, entry, type, earlier, disagreement)
+				linked.diagnostics.push(...disagreement.reported)
 			}
 		}
 	}
@@ -72,8 +71,9 @@ function reportDisagreement(
 	position: common.Position,
 	type: common.Type,
 	earlier: { type: common.Type; fileName: string },
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`'${name}' is defined with another Type in ${earlier.fileName}`,
 		position,
 		{

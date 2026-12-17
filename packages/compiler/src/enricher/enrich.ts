@@ -1,19 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import type { CompileMode } from "../compileMode"
-import {
-	collectDiagnostics,
-	collectDiagnosticsInto,
-	containsErrors,
-	Diagnostics,
-	openDiagnostics,
-	primary,
-	report,
-	reportError,
-	reportInternalError,
-	reportWarning,
-	secondary,
-} from "../diagnostics/index"
+import { Diagnostics, primary, secondary } from "../diagnostics/index"
 import { boundNames } from "../helpers/patterns"
 import { bindLibraryImports } from "../modules/link"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
@@ -43,6 +31,7 @@ import {
 	type HoistedTypes,
 	typedProvidedReads,
 } from "./enrichers"
+import { Enrichment } from "./enrichment"
 import { conformanceOracle } from "./existentials"
 import {
 	NotHoistedYet,
@@ -57,6 +46,7 @@ import {
 } from "./predicateAliases"
 import { handsTerminal, printedRefusal, printingScope } from "./printed"
 import { enrichTestProperties } from "./propertyTests"
+import { resolveProtocolDeclarationStatementType } from "./protocolDeclarations"
 import {
 	addGroups,
 	bindHoistedType,
@@ -74,7 +64,6 @@ import {
 	resolveChoiceDeclarationStatementType,
 	resolveFunctionSignatureType,
 	resolveOverloadedFunctionStatementType,
-	resolveProtocolDeclarationStatementType,
 } from "./resolvers"
 import {
 	bindProtocol,
@@ -243,90 +232,97 @@ export const enrich = (
 	let annotations: Array<common.TypeAnnotation> = []
 	// A graph's Modules have their JavaScript Functions already.
 	let program = withJavaScriptFunctions(written)
+	let scope = topLevelScope({ ...options, recovery: program.recovery })
+	let enrichment = new Enrichment(scope, new Diagnostics())
 
-	let { result, diagnostics } = collectDiagnostics(
+	bindLibraryImports(program, enrichment)
+	bindHostImports(program, enrichment)
+
+	// Conformances are asked of the Program's own Scope.
+	let enriched = underConformanceOracle(
+		conformanceOracle(enrichment),
 		(): common.typed.Program => {
-			let scope = topLevelScope({
-				...options,
-				recovery: program.recovery,
+			// The tests section is enriched after the implementation, in the
+			// Scope it filled: a test names what the file declares.
+			let enrichSections = (): {
+				implementation: common.typed.ImplementationSectionNode
+				tests: common.typed.TestsSectionNode | null
+			} => ({
+				implementation: enrichImplementation(
+					program.implementation,
+					enrichment,
+					hoistWithDefinedCapabilities(program, enrichment),
+				),
+				tests: testsSectionOf(
+					program,
+					enrichment,
+					options,
+					options.source,
+					options.testsPath,
+				),
 			})
 
-			bindLibraryImports(program, scope)
-			bindHostImports(program, scope)
+			let sections: ReturnType<typeof enrichSections>
 
-			// Conformances are asked of the Program's own Scope.
-			return underConformanceOracle(conformanceOracle(scope), () => {
-				// The tests section is enriched after the implementation, in
-				// the Scope it filled: a test names what the file declares.
-				let enrichSections = (): {
-					implementation: common.typed.ImplementationSectionNode
-					tests: common.typed.TestsSectionNode | null
-				} => ({
-					implementation: enrichImplementation(
-						program.implementation,
-						scope,
-						hoistWithDefinedCapabilities(program, scope),
-					),
-					tests: testsSectionOf(
-						program,
-						scope,
-						options,
-						options.source,
-						options.testsPath,
-					),
-				})
+			if (options.annotations === true) {
+				// The collector opens after the builtin tables are built, since
+				// the first build loads the library and would record its
+				// annotations.
+				let collected = collectAnnotations(enrichSections)
 
-				let sections: ReturnType<typeof enrichSections>
+				annotations = collected.annotations
+				sections = collected.result
+			} else {
+				sections = enrichSections()
+			}
 
-				if (options.annotations === true) {
-					// The collector opens after the builtin tables are built, since
-					// the first build loads the library and would record its
-					// annotations.
-					let collected = collectAnnotations(enrichSections)
+			let typed: common.typed.Program = {
+				nodeType: "Program",
+				imports: null,
+				...sections,
+				exports: null,
+				...definedCapabilitiesOf(scope),
+				...javascriptImportsOf(scope),
+				position: program.position,
+			}
 
-					annotations = collected.annotations
-					sections = collected.result
-				} else {
-					sections = enrichSections()
-				}
+			convertAdmittedValues(typed, enrichment)
 
-				let enriched: common.typed.Program = {
-					nodeType: "Program",
-					imports: null,
-					...sections,
-					exports: null,
-					...definedCapabilitiesOf(scope),
-					...javascriptImportsOf(scope),
-					position: program.position,
-				}
-
-				convertAdmittedValues(enriched, scope)
-
-				return enriched
-			})
+			return typed
 		},
 	)
 
-	return { program: result, diagnostics, annotations }
+	return {
+		program: enriched,
+		diagnostics: [...enrichment.diagnostics.reported],
+		annotations,
+	}
 }
 
 // A value comment outside the tests section, where no test records a value.
 // It is a Warning, and only a compile of the tests reports it; to a build it is
 // an ordinary Comment.
-function reportStrayValueComments(stray: Array<common.Position>): void {
+function reportStrayValueComments(
+	stray: Array<common.Position>,
+	diagnostics: Diagnostics,
+): void {
 	for (let position of stray) {
-		reportWarning("This value comment is answered by nothing", position, {
-			code: "value-comment-outside-tests",
-			labels: [
-				primary(position, "no test records the value of this line"),
-			],
-			notes: [
-				`A '${VALUE_COMMENT}' asks for the value of the Statement it ends, and the points that record one are handed out while a 'tests { … }' block is compiled. Everywhere else it is an ordinary Comment.`,
-			],
-			helps: [
-				`Ask it of a Statement inside the 'tests { … }' block, or write '//' for a Comment that asks nothing.`,
-			],
-		})
+		diagnostics.reportWarning(
+			"This value comment is answered by nothing",
+			position,
+			{
+				code: "value-comment-outside-tests",
+				labels: [
+					primary(position, "no test records the value of this line"),
+				],
+				notes: [
+					`A '${VALUE_COMMENT}' asks for the value of the Statement it ends, and the points that record one are handed out while a 'tests { … }' block is compiled. Everywhere else it is an ordinary Comment.`,
+				],
+				helps: [
+					`Ask it of a Statement inside the 'tests { … }' block, or write '//' for a Comment that asks nothing.`,
+				],
+			},
+		)
 	}
 }
 
@@ -335,7 +331,7 @@ function reportStrayValueComments(stray: Array<common.Position>): void {
 // file has tests.
 function testsSectionOf(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// The whole mode, since a contract run runs the written tests too.
 	mode: CompileMode,
 	source: string | undefined,
@@ -356,11 +352,12 @@ function testsSectionOf(
 
 	reportStrayValueComments(
 		valueComments.filter((position) => !insideTests(position)),
+		enrichment.diagnostics,
 	)
 
 	// The `@example` blocks join the written tests in one enrichment, so a
 	// file's tests come out as one manifest.
-	let examples = exampleTestsOf(program, source, openDiagnostics())
+	let examples = exampleTestsOf(program, source, enrichment.diagnostics)
 
 	if (
 		program.tests === null &&
@@ -380,6 +377,7 @@ function testsSectionOf(
 			written,
 			"examples",
 			"this file's '@example' blocks",
+			enrichment.diagnostics,
 		)
 	let enriched = enrichTestsSection(
 		{
@@ -392,7 +390,7 @@ function testsSectionOf(
 					: [...written, exampleSuite(examples, position)],
 			position,
 		},
-		scope,
+		enrichment,
 		testsPath,
 	)
 	let tests =
@@ -407,6 +405,7 @@ function testsSectionOf(
 			written,
 			CONTRACT_SUITE,
 			"the goals this run's declarations promise",
+			enrichment.diagnostics,
 		)
 	) {
 		return tests
@@ -416,9 +415,9 @@ function testsSectionOf(
 	// section's. Appended, so every written item keeps its manifest index.
 	let contractsSuite = contractSuite(
 		program,
-		scope,
+		enrichment,
 		position,
-		modulePathOf(scope) ?? testsPath ?? null,
+		modulePathOf(enrichment.scope) ?? testsPath ?? null,
 	)
 
 	if (contractsSuite === null) {
@@ -496,11 +495,11 @@ const enrichProgramsInner = (
 	program: common.typed.Program
 	diagnostics: Array<common.Diagnostic>
 }> => {
-	// The hoist runs before any Program's collection is open, so its
-	// Diagnostics are kept per Node and replayed into the Node's own Program.
+	// The hoist reads every Program at once, so what it reports is kept per
+	// Node and replayed into the Node's own Program.
 	let hoistDiagnostics = new Map<
 		parser.ImplementationNode,
-		Array<common.Diagnostic>
+		Array<Diagnostics>
 	>()
 
 	let hoistedTypes = hoistDeclarations(
@@ -509,40 +508,34 @@ const enrichProgramsInner = (
 			scope: input.scope,
 		})),
 		(node, diagnostics) => {
-			let collected = hoistDiagnostics.get(node)
-
-			if (collected === undefined) {
-				hoistDiagnostics.set(node, [...diagnostics])
-			} else {
-				collected.push(...diagnostics)
-			}
+			hoistDiagnostics.set(node, [
+				...(hoistDiagnostics.get(node) ?? []),
+				diagnostics,
+			])
 		},
 		options.seedRound,
 	)
 
 	let enriched = inputs.map((input) => {
-		let diagnostics = new Diagnostics()
-		// Each turn reports into the Program's one collection, and asks its
-		// conformances of the Module's own Scope.
+		let enrichment = new Enrichment(input.scope, new Diagnostics())
+		// Each turn asks its conformances of the Module's own Scope.
 		let within = <Result>(work: () => Result): Result =>
-			collectDiagnosticsInto(diagnostics, () =>
-				underConformanceOracle(conformanceOracle(input.scope), work),
-			)
+			underConformanceOracle(conformanceOracle(enrichment), work)
+
+		for (let node of input.program.implementation.nodes) {
+			for (let held of hoistDiagnostics.get(node) ?? []) {
+				enrichment.diagnostics.keep(held)
+			}
+		}
 
 		within(() => {
-			for (let node of input.program.implementation.nodes) {
-				for (let diagnostic of hoistDiagnostics.get(node) ?? []) {
-					report(diagnostic)
-				}
-			}
-
-			bindDefinedCapabilities(input.program, input.scope)
-			bindJavaScriptImports(input.program, input.scope)
+			bindDefinedCapabilities(input.program, enrichment)
+			bindJavaScriptImports(input.program, enrichment)
 		})
 
 		return {
 			...input,
-			diagnostics,
+			enrichment,
 			within,
 			nodes: [] as Array<common.typed.ImplementationNode>,
 			tests: null as common.typed.TestsSectionNode | null,
@@ -555,7 +548,11 @@ const enrichProgramsInner = (
 			step: (node) => {
 				entry.nodes.push(
 					...entry.within(() =>
-						enrichTopLevelNode(node, entry.scope, hoistedTypes),
+						enrichTopLevelNode(
+							node,
+							entry.enrichment,
+							hoistedTypes,
+						),
 					),
 				)
 			},
@@ -563,7 +560,7 @@ const enrichProgramsInner = (
 				entry.tests = entry.within(() =>
 					testsSectionOf(
 						entry.program,
-						entry.scope,
+						entry.enrichment,
 						options,
 						entry.source,
 					),
@@ -589,11 +586,12 @@ const enrichProgramsInner = (
 			position: entry.program.position,
 		}
 
-		underConformanceOracle(conformanceOracle(entry.scope), () =>
-			convertAdmittedValues(program, entry.scope),
-		)
+		entry.within(() => convertAdmittedValues(program, entry.enrichment))
 
-		return { program, diagnostics: [...entry.diagnostics.reported] }
+		return {
+			program,
+			diagnostics: [...entry.enrichment.diagnostics.reported],
+		}
 	})
 }
 
@@ -688,24 +686,20 @@ function readPendingPredicates(
 	for (let index = pending.length - 1; index >= 0; index--) {
 		let entry = pending[index]
 		let { node, scope, refinement } = entry
-		let reading: {
-			result: Array<common.PredicateConjunct> | null
-			diagnostics: Array<common.Diagnostic>
-		}
+		let trial = new Enrichment(scope, new Diagnostics())
+		let result: Array<common.PredicateConjunct> | null
 
 		try {
-			reading = collectDiagnostics(
-				(): Array<common.PredicateConjunct> | null =>
-					node.predicate === null
-						? null
-						: resolveRefinementConjuncts(
-								node.predicate,
-								refinement.base,
-								// Rebuilt per attempt, so a Namespace hoisted
-								// since is in Scope.
-								refinementPredicateScope(node, scope),
-							),
-			)
+			result =
+				node.predicate === null
+					? null
+					: resolveRefinementConjuncts(
+							node.predicate,
+							refinement.base,
+							// Rebuilt per attempt, so a Namespace hoisted since is
+							// in Scope.
+							trial.within(refinementPredicateScope(node, trial)),
+						)
 		} catch (error) {
 			if (!(error instanceof NotHoistedYet)) {
 				throw error
@@ -716,11 +710,9 @@ function readPendingPredicates(
 			continue
 		}
 
-		let { result, diagnostics } = reading
-
 		if (
 			pass === "round" &&
-			(containsErrors(diagnostics) || result === null)
+			(trial.diagnostics.containsErrors() || result === null)
 		) {
 			continue
 		}
@@ -739,12 +731,12 @@ function readPendingPredicates(
 			// A distinct Type keeps its hoisted Type, so no in-order reading
 			// reports the clause. Its reasons are reported here instead.
 			if (refinement.distinct !== undefined) {
-				sink(node, diagnostics)
+				sink(node, trial.diagnostics)
 			}
 
 			abandonPendingPredicate(entry, hoistedTypes)
 		} else {
-			sink(node, diagnostics)
+			sink(node, trial.diagnostics)
 			refinement.conjuncts = result
 
 			for (let copy of pendingRefinementCopiesOf(refinement)) {
@@ -840,30 +832,30 @@ function reportPredicateCycle(
 			sentence += `, which depends on '${step}'`
 		}
 
-		let { diagnostics } = collectDiagnostics((): void => {
-			reportError(
-				names.length === 1
-					? `The predicate of '${name}' depends on itself`
-					: `The predicate of '${name}' depends on itself through '${awaited}'`,
-				position,
-				{
-					code: "recursive-type-declaration",
-					labels: [
-						primary(
-							position,
-							`reading this checks a value against '${awaited}'`,
-						),
-					],
-					notes: [
-						...(names.length === 1 ? [] : [`${sentence} again.`]),
-						"Reading a predicate typechecks it, so one that checks a value against its own refinement, directly or through others, can never be read.",
-					],
-					helps: [
-						"Break the cycle, so that no predicate checks a value against a refinement that depends on it.",
-					],
-				},
-			)
-		})
+		let diagnostics = new Diagnostics()
+
+		diagnostics.reportError(
+			names.length === 1
+				? `The predicate of '${name}' depends on itself`
+				: `The predicate of '${name}' depends on itself through '${awaited}'`,
+			position,
+			{
+				code: "recursive-type-declaration",
+				labels: [
+					primary(
+						position,
+						`reading this checks a value against '${awaited}'`,
+					),
+				],
+				notes: [
+					...(names.length === 1 ? [] : [`${sentence} again.`]),
+					"Reading a predicate typechecks it, so one that checks a value against its own refinement, directly or through others, can never be read.",
+				],
+				helps: [
+					"Break the cycle, so that no predicate checks a value against a refinement that depends on it.",
+				],
+			},
+		)
 
 		sink(entry.node, diagnostics)
 	}
@@ -898,18 +890,14 @@ export type PendingDeclaration = {
 	scope: enricher.Scope
 }
 
-// Where the hoist's own Diagnostics go, with the Node they belong to. A lone
-// Program hoists inside its own collection and reports them on.
+// Where the hoist's own Diagnostics go: the collector a declaration was read
+// in, with the Node it belongs to. The hoist reads each declaration in a
+// collector of its own, since a group hoists before any Program's collector
+// is open.
 export type HoistDiagnosticSink = (
 	node: parser.ImplementationNode,
-	diagnostics: Array<common.Diagnostic>,
+	diagnostics: Diagnostics,
 ) => void
-
-const reportOnwards: HoistDiagnosticSink = (_node, diagnostics) => {
-	for (let diagnostic of diagnostics) {
-		report(diagnostic)
-	}
-}
 
 // The graph the cycle search runs on: each declared Type name and the names
 // it mentions. A name the Scope already holds is no node, and of two
@@ -1129,27 +1117,27 @@ function reportRecursiveTypeDeclarations(
 				notes.unshift(`${sentence} again.`)
 			}
 
-			let { diagnostics } = collectDiagnostics((): void => {
-				reportError(
-					through.length === 0
-						? `${kind} '${name}' names itself`
-						: `${kind} '${name}' names itself through '${through[0]}'`,
-					reference.position,
-					{
-						code: "recursive-type-declaration",
-						labels: [
-							primary(
-								reference.position,
-								through.length === 0
-									? "this names the declaration being made"
-									: `this names '${through[0]}'`,
-							),
-						],
-						notes,
-						helps: [refusal.help],
-					},
-				)
-			})
+			let diagnostics = new Diagnostics()
+
+			diagnostics.reportError(
+				through.length === 0
+					? `${kind} '${name}' names itself`
+					: `${kind} '${name}' names itself through '${through[0]}'`,
+				reference.position,
+				{
+					code: "recursive-type-declaration",
+					labels: [
+						primary(
+							reference.position,
+							through.length === 0
+								? "this names the declaration being made"
+								: `this names '${through[0]}'`,
+						),
+					],
+					notes,
+					helps: [refusal.help],
+				},
+			)
 
 			sink(node, diagnostics)
 			recursiveNodes.push(node)
@@ -1341,27 +1329,27 @@ function reportRecursiveProtocolDeclarations(
 			notes.unshift(`${sentence} again.`)
 		}
 
-		let { diagnostics } = collectDiagnostics((): void => {
-			reportError(
-				through.length === 0
-					? `Protocol '${name}' extends itself`
-					: `Protocol '${name}' extends itself through '${through[0]}'`,
-				reference.position,
-				{
-					code: "recursive-protocol",
-					labels: [
-						primary(
-							reference.position,
-							through.length === 0
-								? "this names the Protocol being declared"
-								: `this leads back to '${name}'`,
-						),
-					],
-					notes,
-					helps: ["Break the cycle — drop one of the extensions."],
-				},
-			)
-		})
+		let diagnostics = new Diagnostics()
+
+		diagnostics.reportError(
+			through.length === 0
+				? `Protocol '${name}' extends itself`
+				: `Protocol '${name}' extends itself through '${through[0]}'`,
+			reference.position,
+			{
+				code: "recursive-protocol",
+				labels: [
+					primary(
+						reference.position,
+						through.length === 0
+							? "this names the Protocol being declared"
+							: `this leads back to '${name}'`,
+					),
+				],
+				notes,
+				helps: ["Break the cycle — drop one of the extensions."],
+			},
+		)
 
 		sink(node, diagnostics)
 		recursive.add(node)
@@ -1397,7 +1385,7 @@ function pendingProtocolNames(
 // "Hoisting" in DEVELOPMENT.md.
 function hoistDeclarations(
 	units: Array<HoistUnit>,
-	sink: HoistDiagnosticSink = reportOnwards,
+	sink: HoistDiagnosticSink,
 	seedRound?: (pass: HoistPass) => boolean,
 ): HoistedTypes {
 	return withPendingRefinementCopies(() =>
@@ -1529,78 +1517,26 @@ function hoistInRounds(
 			// Only the resolution reads the back edges. The result binds in
 			// the declaration's own Scope.
 			let resolving = resolvingScope(groups, node, scope)
-			let speculation: {
-				result: common.Type | common.ProtocolType
-				diagnostics: Array<common.Diagnostic>
-			}
+			// Read in a collector of its own, since an Error keeps the
+			// declaration back for a later round.
+			let trial = new Enrichment(scope, new Diagnostics())
+			let result: common.Type | common.ProtocolType
 
 			try {
-				speculation = collectDiagnostics(
-					(): common.Type | common.ProtocolType => {
-						// The skeleton; the fill reads the predicate later.
-						// See "Reading a refined Alias" in DEVELOPMENT.md.
-						if (node.nodeType === "TypeAliasStatement") {
-							return resolveTypeAliasStatementSkeleton(
-								node,
-								resolving,
-							)
-						} else if (
-							node.nodeType === "ChoiceDeclarationStatement"
-						) {
-							return resolveChoiceDeclarationStatementType(
-								node,
-								resolving,
-							)
-						} else if (node.nodeType === "FunctionStatement") {
-							return resolveFunctionSignatureType(
-								node.value,
-								scope,
-							)
-						} else if (
-							node.nodeType === "OverloadedFunctionStatement"
-						) {
-							return resolveOverloadedFunctionStatementType(
-								node,
-								scope,
-							)
-						} else if (
-							node.nodeType === "ProtocolDeclarationStatement"
-						) {
-							return resolveProtocolDeclarationStatementType(
-								node,
-								scope,
-								{
-									deferOnPendingProtocols:
-										pendingProtocols.get(scope) ??
-										new Set(),
-									ignoreExtensions: cyclicProtocols.has(node),
-								},
-							)
-						} else {
-							return resolveNamespaceDefinitionStatementType(
-								node,
-								scope,
-								{
-									deferOnPendingConformance:
-										pendingProtocols.get(scope) ??
-										new Set(),
-								},
-							)
-						}
-					},
-				)
+				result = hoistedTypeOf(node, trial, resolving, {
+					pending: pendingProtocols.get(scope) ?? new Set(),
+					cyclic: cyclicProtocols,
+				})
 			} catch (error) {
 				// Only `NotHoistedYet` is retried. Any other throw is a
 				// compiler bug, reported against the declaration.
 				if (error instanceof NotHoistedYet) {
 					remainingNodes.push(pending)
 				} else {
-					sink(
-						node,
-						collectDiagnostics(() =>
-							reportInternalError(error, node.position),
-						).diagnostics,
-					)
+					let refusal = new Diagnostics()
+
+					refusal.reportInternalError(error, node.position)
+					sink(node, refusal)
 				}
 
 				continue
@@ -1624,11 +1560,11 @@ function hoistInRounds(
 			// Only an Error keeps a declaration back. A kept resolution's
 			// Warnings go to the sink now, since a hoisted Type is not resolved
 			// again.
-			if (!containsErrors(speculation.diagnostics) && taken == null) {
-				sink(node, speculation.diagnostics)
+			if (!trial.diagnostics.containsErrors() && taken == null) {
+				sink(node, trial.diagnostics)
 
 				if (kind === "protocol") {
-					let protocol = speculation.result as common.ProtocolType
+					let protocol = result as common.ProtocolType
 
 					bindProtocol(scope, name, protocol)
 					registerProtocol(scope, protocol)
@@ -1637,17 +1573,13 @@ function hoistInRounds(
 						groups,
 						node as HoistableTypeNode,
 						scope,
-						speculation.result as common.Type,
+						result as common.Type,
 						sink,
 					)
 				} else {
 					// A bodied static Property is enriched during the rounds,
 					// so a hoisted value is counted as a Type is.
-					bindDeclaredValue(
-						scope,
-						node.name,
-						speculation.result as common.Type,
-					)
+					bindDeclaredValue(scope, node.name, result as common.Type)
 					countTypeDeclaration()
 				}
 
@@ -1663,10 +1595,15 @@ function hoistInRounds(
 				// Scope, since a body's calls on `@` may land on it. See
 				// "Predicate aliases" in DEVELOPMENT.md.
 				if (node.nodeType === "NamespaceDefinitionStatement") {
-					let namespaceType =
-						speculation.result as common.NamespaceType
+					let namespaceType = result as common.NamespaceType
 					let reread = (): boolean =>
-						derivePredicateAliases(node, namespaceType, scope)
+						sunk(node, scope, sink, (enrichment) =>
+							derivePredicateAliases(
+								node,
+								namespaceType,
+								enrichment,
+							),
+						)
 
 					hoistGeneration++
 
@@ -1680,12 +1617,14 @@ function hoistInRounds(
 					}
 				} else if (node.nodeType === "ProtocolDeclarationStatement") {
 					// The same for a Protocol's provided Methods.
-					let protocolType = speculation.result as common.ProtocolType
+					let protocolType = result as common.ProtocolType
 					let reread = (): boolean =>
-						deriveProvidedPredicateAliases(
-							node,
-							protocolType,
-							scope,
+						sunk(node, scope, sink, (enrichment) =>
+							deriveProvidedPredicateAliases(
+								node,
+								protocolType,
+								enrichment,
+							),
 						)
 
 					if (!reread()) {
@@ -1703,9 +1642,7 @@ function hoistInRounds(
 				// A refined Alias joins the fill list with the object the fill
 				// writes into, inside the wrapper for a generic Alias.
 				if (node.nodeType === "TypeAliasStatement") {
-					let refinement = pendingRefinementIn(
-						speculation.result as common.Type,
-					)
+					let refinement = pendingRefinementIn(result as common.Type)
 
 					if (refinement !== null) {
 						pendingPredicates.push({
@@ -1716,7 +1653,7 @@ function hoistInRounds(
 					}
 				}
 
-				hoistedTypes.set(node, speculation.result)
+				hoistedTypes.set(node, result)
 			} else {
 				remainingNodes.push(pending)
 			}
@@ -1758,7 +1695,9 @@ function hoistInRounds(
 			if (
 				type?.kind === "Namespace" &&
 				node.nodeType === "NamespaceDefinitionStatement" &&
-				settleConformanceClauses(type, node, unit.scope)
+				sunk(node, unit.scope, sink, (enrichment) =>
+					settleConformanceClauses(type, node, enrichment),
+				)
 			) {
 				settledAny = true
 			}
@@ -1777,21 +1716,19 @@ function hoistInRounds(
 	finishGroups(groups, sink)
 
 	for (let { node, scope } of recursiveNodes) {
-		let { result, diagnostics } = collectDiagnostics((): common.Type => {
+		let result = sunk(node, scope, sink, (enrichment): common.Type => {
 			// A throw here is a compiler bug, reported as one. The seeded
 			// Error stays.
 			try {
 				return node.nodeType === "TypeAliasStatement"
-					? resolveTypeAliasStatementType(node, scope)
-					: resolveChoiceDeclarationStatementType(node, scope)
+					? resolveTypeAliasStatementType(node, enrichment)
+					: resolveChoiceDeclarationStatementType(node, enrichment)
 			} catch (error) {
-				reportInternalError(error, node.position)
+				enrichment.diagnostics.reportInternalError(error, node.position)
 
 				return { kind: "Error" }
 			}
 		})
-
-		sink(node, diagnostics)
 
 		bindType(scope, node.name.content, result)
 		hoistedTypes.set(node, result)
@@ -1835,35 +1772,102 @@ function hoistInRounds(
 	return hoistedTypes
 }
 
+// One round's reading of a declaration. A refined Alias reads only its
+// skeleton, since the fill reads the predicate later. See "Reading a refined
+// Alias" in DEVELOPMENT.md.
+function hoistedTypeOf(
+	node: HoistableStatementNode,
+	enrichment: Enrichment,
+	// Where a Type declaration reads its names: its Scope with the back edges
+	// of its recursive group, if any.
+	resolving: enricher.Scope,
+	// The Protocols still pending in the Scope, and those whose extensions
+	// form a cycle.
+	protocols: {
+		pending: Set<string>
+		cyclic: ReadonlySet<parser.ProtocolDeclarationStatementNode>
+	},
+): common.Type | common.ProtocolType {
+	switch (node.nodeType) {
+		case "TypeAliasStatement":
+			return resolveTypeAliasStatementSkeleton(
+				node,
+				enrichment.within(resolving),
+			)
+		case "ChoiceDeclarationStatement":
+			return resolveChoiceDeclarationStatementType(
+				node,
+				enrichment.within(resolving),
+			)
+		case "FunctionStatement":
+			return resolveFunctionSignatureType(node.value, enrichment)
+		case "OverloadedFunctionStatement":
+			return resolveOverloadedFunctionStatementType(node, enrichment)
+		case "ProtocolDeclarationStatement":
+			return resolveProtocolDeclarationStatementType(node, enrichment, {
+				deferOnPendingProtocols: protocols.pending,
+				ignoreExtensions: protocols.cyclic.has(node),
+			})
+		case "NamespaceDefinitionStatement":
+			return resolveNamespaceDefinitionStatementType(node, enrichment, {
+				deferOnPendingConformance: protocols.pending,
+			})
+	}
+}
+
+// Reads a declaration in a collector of its own, which goes to the sink with
+// the declaration.
+function sunk<Result>(
+	node: parser.ImplementationNode,
+	scope: enricher.Scope,
+	sink: HoistDiagnosticSink,
+	read: (enrichment: Enrichment) => Result,
+): Result {
+	let enrichment = new Enrichment(scope, new Diagnostics())
+	let result = read(enrichment)
+
+	sink(node, enrichment.diagnostics)
+
+	return result
+}
+
+// A lone Program's hoist, or a tests section's. It reports straight into the
+// Program's own collector.
+function hoistAlone(
+	nodes: Array<parser.ImplementationNode>,
+	enrichment: Enrichment,
+): HoistedTypes {
+	return hoistDeclarations(
+		[{ nodes, scope: enrichment.scope }],
+		(_node, diagnostics) => enrichment.diagnostics.keep(diagnostics),
+	)
+}
+
 // A lone Program's hoist, then the capabilities it defines, whose Types the
 // hoist bound.
 function hoistWithDefinedCapabilities(
 	program: parser.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): HoistedTypes {
-	let hoistedTypes = hoistDeclarations([
-		{ nodes: program.implementation.nodes, scope },
-	])
+	let hoistedTypes = hoistAlone(program.implementation.nodes, enrichment)
 
-	bindDefinedCapabilities(program, scope)
-	bindJavaScriptImports(program, scope)
+	bindDefinedCapabilities(program, enrichment)
+	bindJavaScriptImports(program, enrichment)
 
 	return hoistedTypes
 }
 
-// `enrichPrograms` passes `hoistedTypes` from its hoist over the whole group.
-// A lone Program hoists its own.
+// A lone Program's implementation, over what `hoistWithDefinedCapabilities`
+// hoisted.
 const enrichImplementation = (
 	implementation: parser.ImplementationSectionNode,
-	scope: enricher.Scope,
-	hoistedTypes: HoistedTypes = hoistDeclarations([
-		{ nodes: implementation.nodes, scope },
-	]),
+	enrichment: Enrichment,
+	hoistedTypes: HoistedTypes,
 ): common.typed.ImplementationSectionNode => {
 	return {
 		nodeType: "ImplementationSection",
 		nodes: implementation.nodes.flatMap((node) =>
-			enrichTopLevelNode(node, scope, hoistedTypes),
+			enrichTopLevelNode(node, enrichment, hoistedTypes),
 		),
 		position: implementation.position,
 	}
@@ -1873,17 +1877,20 @@ const enrichImplementation = (
 // entry, named `<name>__overload$N` for its slot.
 const enrichTopLevelNode = (
 	node: parser.ImplementationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	hoistedTypes: HoistedTypes,
 ): Array<common.typed.ImplementationNode> =>
-	guarded(node.position, () =>
-		node.nodeType === "OverloadedFunctionStatement"
-			? enrichOverloadedFunctionStatement(
-					node,
-					scope,
-					hoistedTypes.get(node),
-				)
-			: enrichNode(node, scope, hoistedTypes),
+	guarded(
+		node.position,
+		() =>
+			node.nodeType === "OverloadedFunctionStatement"
+				? enrichOverloadedFunctionStatement(
+						node,
+						enrichment,
+						hoistedTypes.get(node),
+					)
+				: enrichNode(node, enrichment, hoistedTypes),
+		enrichment.diagnostics,
 	)
 
 // A throw here is a compiler bug. It is reported as an `internal-error`, so
@@ -1891,11 +1898,12 @@ const enrichTopLevelNode = (
 const guarded = <NodeType>(
 	position: common.Position,
 	enrich: () => Array<NodeType>,
+	diagnostics: Diagnostics,
 ): Array<NodeType> => {
 	try {
 		return enrich()
 	} catch (error) {
-		reportInternalError(error, position)
+		diagnostics.reportInternalError(error, position)
 
 		return []
 	}
@@ -1918,60 +1926,65 @@ type TestsContext = {
 // out of the implementation's reach, and a reused name shadows.
 export const enrichTestsSection = (
 	section: parser.TestsSectionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// See `enrich`'s own `testsPath`.
 	testsPath?: string,
 ): common.typed.TestsSectionNode => {
+	let { scope } = enrichment
+
 	return {
 		nodeType: "TestsSection",
 		// No barrier: the runner awaits each test, so the setup and a plain
 		// test may `complete`. `enrichTest` bars the forms that can not wait.
-		nodes: enrichTestsNodes(section.nodes, childScope(scope), {
-			suitePath: [],
-			covering: noModifiers,
-			modulePath: modulePathOf(scope) ?? testsPath ?? null,
-			terminalHanded: false,
-		}),
+		nodes: enrichTestsNodes(
+			section.nodes,
+			enrichment.within(childScope(scope)),
+			{
+				suitePath: [],
+				covering: noModifiers,
+				modulePath: modulePathOf(scope) ?? testsPath ?? null,
+				terminalHanded: false,
+			},
+		),
 		position: section.position,
 	}
 }
 
 const enrichTestsNodes = (
 	nodes: Array<parser.TestsNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: TestsContext,
 ): Array<common.typed.TestsNode> => {
-	refuseDuplicateNames(nodes)
+	refuseDuplicateNames(nodes, enrichment.diagnostics)
 
 	// Only the ordinary Statements hoist, since a test or a suite declares no
 	// name.
-	let hoistedTypes = hoistDeclarations([
-		{
-			nodes: nodes.filter(isStatementOfTests),
-			scope,
-		},
-	])
+	let hoistedTypes = hoistAlone(nodes.filter(isStatementOfTests), enrichment)
 
 	return nodes.flatMap((node) =>
-		guarded<common.typed.TestsNode>(node.position, () => {
-			if (node.nodeType === "Test") {
-				return [enrichTest(node, scope, context)]
-			}
+		guarded<common.typed.TestsNode>(
+			node.position,
+			() => {
+				if (node.nodeType === "Test") {
+					return [enrichTest(node, enrichment, context)]
+				}
 
-			if (node.nodeType === "Suite") {
-				return [enrichSuite(node, scope, context)]
-			}
+				if (node.nodeType === "Suite") {
+					return [enrichSuite(node, enrichment, context)]
+				}
 
-			if (node.nodeType === "OverloadedFunctionStatement") {
-				return enrichOverloadedFunctionStatement(
-					node,
-					scope,
-					hoistedTypes.get(node),
-				)
-			}
+				if (node.nodeType === "OverloadedFunctionStatement") {
+					return enrichOverloadedFunctionStatement(
+						node,
+						enrichment,
+						hoistedTypes.get(node),
+					)
+				}
 
-			return enrichNode(node, scope, hoistedTypes)
-		}),
+				return enrichNode(node, enrichment, hoistedTypes)
+			},
+			enrichment.diagnostics,
+		),
 	)
 }
 
@@ -2007,11 +2020,13 @@ function nameReadsTheRow(
 
 const enrichTest = (
 	node: parser.TestNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: TestsContext,
 ): common.typed.TestNode => {
+	let { scope } = enrichment
+
 	let modifiers = mergedModifiers(
-		resolveTestModifiers(node.modifiers, "test"),
+		resolveTestModifiers(node.modifiers, "test", enrichment.diagnostics),
 		context.covering,
 	)
 	// A Scope per test, so tests share only the setup. A benchmark or a
@@ -2030,45 +2045,49 @@ const enrichTest = (
 			? null
 			: enrichTestTable(
 					node.table,
-					scope,
+					enrichment,
 					bodyScope,
 					modifiers.skipped !== null,
 					nameReadsTheRow(node.name, node.table),
 				)
 
 	if (node.table !== null) {
-		refuseTableDefaults(node.table)
+		refuseTableDefaults(node.table, enrichment.diagnostics)
 	}
 	// Never together with a table.
 	let properties =
 		node.properties === null
 			? null
-			: enrichTestProperties(node.properties, scope, bodyScope)
+			: enrichTestProperties(node.properties, enrichment, bodyScope)
 
 	if (table !== null && properties !== null) {
-		refuseBothTestForms(node)
+		refuseBothTestForms(node, enrichment.diagnostics)
 	}
 
 	if (node.form === "benchmark" && properties !== null) {
-		refuseGeneratedBenchmark(node)
+		refuseGeneratedBenchmark(node, enrichment.diagnostics)
 	}
 
 	// Read where the test stands, since the host has it before the body runs.
-	let host = enrichTestHost(node.host, scope)
+	let host = enrichTestHost(node.host, enrichment)
 	let printing = printingScope(
 		bodyScope,
 		printedRefusal(node, context.terminalHanded),
 	)
 	let body = node.body.flatMap((child) =>
-		guarded(child.position, () => enrichNode(child, printing)),
+		guarded(
+			child.position,
+			() => enrichNode(child, enrichment.within(printing)),
+			enrichment.diagnostics,
+		),
 	)
 
 	if (table !== null) {
-		refuseSnapshots(body, "table")
+		refuseSnapshots(body, "table", enrichment.diagnostics)
 	}
 
 	if (properties !== null) {
-		refuseSnapshots(body, "property")
+		refuseSnapshots(body, "property", enrichment.diagnostics)
 	}
 
 	return {
@@ -2083,7 +2102,7 @@ const enrichTest = (
 		// every case, so its name can not read it.
 		name: enrichTestName(
 			node.name,
-			nameScope(table === null ? scope : bodyScope),
+			enrichment.within(nameScope(table === null ? scope : bodyScope)),
 		),
 		tags: modifiers.tags,
 		skipped: modifiers.skipped,
@@ -2108,11 +2127,13 @@ const nameScope = (scope: enricher.Scope): enricher.Scope =>
 
 const enrichSuite = (
 	node: parser.SuiteNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: TestsContext,
 ): common.typed.SuiteNode => {
+	let { scope } = enrichment
+
 	let modifiers = mergedModifiers(
-		resolveTestModifiers(node.modifiers, "suite"),
+		resolveTestModifiers(node.modifiers, "suite", enrichment.diagnostics),
 		context.covering,
 	)
 	let name = nameTemplate(node.name)
@@ -2126,13 +2147,13 @@ const enrichSuite = (
 			suitePath: context.suitePath,
 			name,
 		},
-		name: enrichTestName(node.name, nameScope(scope)),
+		name: enrichTestName(node.name, enrichment.within(nameScope(scope))),
 		tags: modifiers.tags,
 		skipped: modifiers.skipped,
 		focused: modifiers.focused,
 		// Read outside the suite, since it covers the suite's own setup.
-		host: enrichTestHost(node.host, scope),
-		nodes: enrichTestsNodes(node.nodes, bodyScope, {
+		host: enrichTestHost(node.host, enrichment),
+		nodes: enrichTestsNodes(node.nodes, enrichment.within(bodyScope), {
 			suitePath: [...context.suitePath, name],
 			covering: modifiers,
 			modulePath: context.modulePath,
@@ -2145,12 +2166,15 @@ const enrichSuite = (
 
 // `across` and `for any` each say what the body runs for, so a test may
 // write only one.
-const refuseBothTestForms = (node: parser.TestNode): void => {
+const refuseBothTestForms = (
+	node: parser.TestNode,
+	diagnostics: Diagnostics,
+): void => {
 	if (node.table === null || node.properties === null) {
 		return
 	}
 
-	reportError(
+	diagnostics.reportError(
 		"A test runs written rows or generated values, not both",
 		node.properties.keywordPosition,
 		{
@@ -2175,12 +2199,15 @@ const refuseBothTestForms = (node: parser.TestNode): void => {
 // A benchmark compares runs that do the same work, which generated values do
 // not. The properties are still enriched, so the tree stays whole for an
 // editor.
-const refuseGeneratedBenchmark = (node: parser.TestNode): void => {
+const refuseGeneratedBenchmark = (
+	node: parser.TestNode,
+	diagnostics: Diagnostics,
+): void => {
 	if (node.properties === null) {
 		return
 	}
 
-	reportError(
+	diagnostics.reportError(
 		"A benchmark times written work, not generated values",
 		node.properties.keywordPosition,
 		{
@@ -2208,6 +2235,7 @@ const refuseGeneratedBenchmark = (node: parser.TestNode): void => {
 const refuseSnapshots = (
 	nodes: Array<common.typed.ImplementationNode>,
 	form: "table" | "property",
+	diagnostics: Diagnostics,
 ): void => {
 	let visit = (node: TypedNode): void => {
 		let snapshot =
@@ -2220,7 +2248,7 @@ const refuseSnapshots = (
 			snapshot !== null &&
 			(form === "property" || snapshot.name === null)
 		) {
-			reportError(
+			diagnostics.reportError(
 				form === "property"
 					? "A property test can not record a snapshot"
 					: "A snapshot in a table test has to be named",
@@ -2271,9 +2299,9 @@ const refuseSnapshots = (
 // enriching either answers a Node of the same kind.
 const enrichTestName = (
 	node: parser.StringValueNode | parser.InterpolatedStringValueNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.typed.StringValueNode | common.typed.InterpolatedStringValueNode => {
-	return enrichExpression(node, scope) as
+	return enrichExpression(node, enrichment) as
 		| common.typed.StringValueNode
 		| common.typed.InterpolatedStringValueNode
 }

@@ -91,6 +91,12 @@ export class Diagnostics {
 		}
 	}
 
+	containsErrors(): boolean {
+		return this.#reported.some(
+			(diagnostic) => diagnostic.severity === "error",
+		)
+	}
+
 	// Everything reported, in the order it was reported.
 	get reported(): ReadonlyArray<common.Diagnostic> {
 		return this.#reported

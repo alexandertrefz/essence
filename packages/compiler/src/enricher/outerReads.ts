@@ -1,6 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
+import { type Enrichment } from "./enrichment"
 
 type OuterRead = {
 	read: common.Position
@@ -56,14 +57,14 @@ export function noteOuterRead(
 // Refuses a declaration of a name its block already read from outside.
 export function refuseShadowingAfterRead(
 	identifier: parser.IdentifierNode | string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	if (typeof identifier === "string") {
 		return
 	}
 
 	let name = identifier.content
-	let earlier = outerReads.get(scope)?.get(name)
+	let earlier = outerReads.get(enrichment.scope)?.get(name)
 
 	if (earlier === undefined) {
 		return
@@ -72,7 +73,7 @@ export function refuseShadowingAfterRead(
 	let use = earlier.assigned ? "assignment" : "read"
 	let verb = earlier.assigned ? "assigned" : "read"
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${name}' is declared after this block ${verb} another '${name}'`,
 		identifier.position,
 		{

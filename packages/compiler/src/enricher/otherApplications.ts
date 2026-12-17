@@ -22,6 +22,7 @@ import {
 	type GenericBindings,
 } from "../types/substitution"
 import { flattenUnionMembers, typeMentionsGeneric } from "../types/walks"
+import { type Enrichment } from "./enrichment"
 import {
 	getAllNamespacesInScope,
 	namespacesTargeting,
@@ -40,10 +41,12 @@ import {
 export function namespacesCovering(
 	named: Map<string, common.NamespaceType> | null,
 	receiver: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Map<string, common.NamespaceType> {
+	let { scope } = enrichment
+
 	let targeting = namespacesTargeting(
-		named ?? getAllNamespacesInScope(scope, null),
+		named ?? getAllNamespacesInScope(enrichment, null),
 		receiver,
 	)
 
@@ -177,9 +180,9 @@ function phantomParameters(
 export function otherApplicationNotes(
 	methodName: string,
 	receivers: Array<common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
-	let namespaces = getAllNamespacesInScope(scope, null)
+	let namespaces = getAllNamespacesInScope(enrichment, null)
 	let targeting = receivers.map((receiver) =>
 		namespacesTargeting(namespaces, receiver),
 	)
@@ -195,7 +198,7 @@ export function otherApplicationNotes(
 				namespace,
 				receiver,
 				targeting[index]!.has(name),
-				scope,
+				enrichment.scope,
 			)
 
 			if (notes.length > 0) {
@@ -226,9 +229,11 @@ export function conformingBindings(
 export function otherConformerNotes(
 	protocolName: string,
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
-	return [...getAllNamespacesInScope(scope, null)].flatMap(
+	let { scope } = enrichment
+
+	return [...getAllNamespacesInScope(enrichment, null)].flatMap(
 		([name, namespace]) =>
 			namespace.conformsTo?.includes(protocolName) === true
 				? turnedAwayNotes(
@@ -248,15 +253,17 @@ export function otherConformerNotes(
 export function otherProtocolApplicationNotes(
 	protocolName: string,
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
+	let { scope } = enrichment
+
 	if (applicationOf(protocolName) === null) {
 		return []
 	}
 
 	let base = unappliedIdentity(protocolName)
 
-	return [...getAllNamespacesInScope(scope, null)].flatMap(
+	return [...getAllNamespacesInScope(enrichment, null)].flatMap(
 		([name, namespace]) => {
 			let declared = (namespace.conformsTo ?? []).filter(
 				(identity) => unappliedIdentity(identity) === base,

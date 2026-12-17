@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportWarning } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { countOf } from "../helpers/describe"
 import { parameterInternalName } from "../helpers/names"
 import { closestMatch } from "../helpers/suggest"
@@ -16,6 +16,7 @@ import { suggestionData } from "./spelling"
 export function reportDocumentationParameters(
 	documentation: common.Documentation | null | undefined,
 	signatures: Array<Array<parser.ParameterNode>>,
+	diagnostics: Diagnostics,
 ): void {
 	let tags = documentation?.parameters ?? []
 
@@ -26,12 +27,12 @@ export function reportDocumentationParameters(
 	}
 
 	if (signatures.length === 1) {
-		reportPositionalDocumentation(tags, signatures[0]!)
+		reportPositionalDocumentation(tags, signatures[0]!, diagnostics)
 
 		return
 	}
 
-	reportUnknownDocumentationNames(tags, signatures)
+	reportUnknownDocumentationNames(tags, signatures, diagnostics)
 }
 
 // How closely `@param` lines are held to the signature. `"strict"` wants one
@@ -145,6 +146,7 @@ function documentationLineData(
 function reportPositionalDocumentation(
 	tags: Array<common.DocumentationParameter>,
 	signature: Array<parser.ParameterNode>,
+	diagnostics: Diagnostics,
 ): void {
 	let parameters = signature.map(documentedParameter)
 	let written = parameters.map(writtenParameterName)
@@ -166,7 +168,7 @@ function reportPositionalDocumentation(
 				(tag) => tag.name === written[problem.index],
 			)
 
-			reportWarning(
+			diagnostics.reportWarning(
 				"This Parameter has no '@param' line",
 				parameter.position,
 				{
@@ -206,7 +208,7 @@ function reportPositionalDocumentation(
 		}
 
 		if (problem.kind === "unknown") {
-			reportWarning(
+			diagnostics.reportWarning(
 				"This '@param' names a Parameter that does not exist",
 				tag.tag.position,
 				{
@@ -247,7 +249,7 @@ function reportPositionalDocumentation(
 			)
 		}
 
-		reportWarning(
+		diagnostics.reportWarning(
 			"This '@param' does not name the Parameter at its position",
 			tag.tag.position,
 			{
@@ -276,6 +278,7 @@ function reportPositionalDocumentation(
 function reportUnknownDocumentationNames(
 	tags: Array<common.DocumentationParameter>,
 	signatures: Array<Array<parser.ParameterNode>>,
+	diagnostics: Diagnostics,
 ): void {
 	let names: Array<string> = []
 
@@ -301,7 +304,7 @@ function reportUnknownDocumentationNames(
 
 		let suggestion = closestMatch(tag.name, names)
 
-		reportWarning(
+		diagnostics.reportWarning(
 			"This '@param' names a Parameter that does not exist",
 			tag.tag.position,
 			{

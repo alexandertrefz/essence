@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { countOf, describeType } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
 import { genericNamesMentioned } from "../types/walks"
@@ -13,6 +13,7 @@ export function refuseAmbiguousOverloadDefaults(
 		position: common.Position
 	}>,
 	signatures: Array<{ parameterTypes: Array<common.Parameter> }>,
+	diagnostics: Diagnostics,
 ): void {
 	// A block without a default has no such clash.
 	if (
@@ -95,7 +96,7 @@ export function refuseAmbiguousOverloadDefaults(
 
 		let position = clash.omitted.defaultValue!.position
 
-		reportError(
+		diagnostics.reportError(
 			"This default makes two Overloads accept the same call",
 			position,
 			{
@@ -129,6 +130,7 @@ export function refuseAmbiguousPartialDefaults(
 		position: common.Position
 	}>,
 	signatures: Array<{ parameterTypes: Array<common.Parameter> }>,
+	diagnostics: Diagnostics,
 ): void {
 	if (
 		entries.length < 2 ||
@@ -163,7 +165,7 @@ export function refuseAmbiguousPartialDefaults(
 			let position = written?.defaultValue?.position ?? entry.position
 			let parameter = signature.parameterTypes[clash.index]!
 
-			reportError(
+			diagnostics.reportError(
 				"This default makes two Overloads accept the same Record",
 				position,
 				{

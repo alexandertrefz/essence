@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
+import { Diagnostics, primary } from "../diagnostics/index"
 import { choiceIdentity, describeType } from "../helpers/describe"
 import { typeWalkFinds } from "../types/walks"
 import type { HoistableTypeNode, HoistDiagnosticSink } from "./enrich"
@@ -285,13 +285,13 @@ function refuseIllFormedRecursion(
 	}
 
 	for (let { node, definition, refusal } of refused) {
-		let { diagnostics } = collectDiagnostics((): void => {
-			reportError(refusal.message, node.name.position, {
-				code: refusal.code,
-				labels: [primary(node.name.position, refusal.label)],
-				notes: refusal.notes,
-				helps: [refusal.help],
-			})
+		let diagnostics = new Diagnostics()
+
+		diagnostics.reportError(refusal.message, node.name.position, {
+			code: refusal.code,
+			labels: [primary(node.name.position, refusal.label)],
+			notes: refusal.notes,
+			helps: [refusal.help],
 		})
 
 		sink(node, diagnostics)

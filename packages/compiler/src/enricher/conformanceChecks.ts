@@ -1,11 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	type Reporting,
-	reportError,
-} from "../diagnostics/index"
+import { type Diagnostics, primary, type Reporting } from "../diagnostics/index"
 import {
 	protocolMentionsGeneric,
 	substituteProtocolIdentity,
@@ -52,6 +47,7 @@ import {
 	withoutRepeatedHead,
 } from "./conformanceSolving"
 import { choiceCasesArePayloadFree } from "./derivedConformances"
+import type { Enrichment } from "./enrichment"
 import { NotHoistedYet } from "./hoisting"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { conformanceElsewhere } from "./orphanConformances"
@@ -60,13 +56,13 @@ import {
 	otherProtocolApplicationNotes,
 } from "./otherApplications"
 import { resolveClauseProtocol } from "./protocolArguments"
+import { identityModulePath, restatementEcho } from "./protocolDeclarations"
 import { conformanceProvidersIn } from "./providedBodies"
 import {
 	choiceTypeOf,
 	declaredChoiceGenerics,
 	describeProtocol,
 	foreignChoiceTypeOf,
-	identityModulePath,
 	knownProtocol,
 	type MismatchedFix,
 	protocolNamed,
@@ -74,7 +70,6 @@ import {
 	protocolOf,
 	protocolSpelling,
 	resolveWrittenProtocol,
-	restatementEcho,
 	scopeWithGenerics,
 } from "./resolvers"
 import {
@@ -119,17 +114,17 @@ type ConformanceRemedy = {
 export function missingConformance(
 	culprit: common.Type,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Read only by the bare-Case branch, for its own conformance question.
 	position: common.Position,
 	asker: "bound" | "condition",
 ): ConformanceRemedy {
-	let remedy = conformanceRemedy(culprit, protocolName, scope, position)
+	let remedy = conformanceRemedy(culprit, protocolName, enrichment, position)
 	let leading = [
-		...homonymNotes(protocolName, scope, asker),
-		...homonymConformerNotes(protocolName, culprit, scope),
-		...otherConformerNotes(protocolName, culprit, scope),
-		...otherProtocolApplicationNotes(protocolName, culprit, scope),
+		...homonymNotes(protocolName, enrichment.scope, asker),
+		...homonymConformerNotes(protocolName, culprit, enrichment),
+		...otherConformerNotes(protocolName, culprit, enrichment),
+		...otherProtocolApplicationNotes(protocolName, culprit, enrichment),
 	]
 
 	return leading.length === 0
@@ -140,9 +135,11 @@ export function missingConformance(
 function conformanceRemedy(
 	culprit: common.Type,
 	protocolName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): ConformanceRemedy {
+	let { scope } = enrichment
+
 	let spelling = protocolSpelling(protocolName, scope)
 	let protocol = describeProtocol(protocolName, scope)
 
@@ -156,15 +153,14 @@ function conformanceRemedy(
 			foreignChoiceTypeOf(culprit, unbound, scope)
 		let conforms =
 			choice !== null &&
-			collectDiagnostics(() =>
-				solveConformance(choice, protocolName, scope, position),
-			).result.ok
+			solveConformance(choice, protocolName, enrichment.trial(), position)
+				.ok
 
 		if (choice === null || conforms) {
 			return { notes: [], ...annotateAtChoiceRemedy(culprit, scope) }
 		}
 
-		return conformanceRemedy(choice, protocolName, scope, position)
+		return conformanceRemedy(choice, protocolName, enrichment, position)
 	}
 
 	let unwaited = unwaitedWorkReport(
@@ -346,8 +342,10 @@ function bindingKindNamed(name: string, scope: enricher.Scope): string | null {
 function homonymConformerNotes(
 	identity: string,
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
+	let { scope } = enrichment
+
 	let name = displayProtocolName(identity)
 	let local = protocolNamed(name, scope)
 
@@ -355,7 +353,7 @@ function homonymConformerNotes(
 		return []
 	}
 
-	return [...getAllNamespacesInScope(scope, null)]
+	return [...getAllNamespacesInScope(enrichment, null)]
 		.filter(([, namespace]) =>
 			declaresConformanceFor(namespace, local.identity, type),
 		)
@@ -652,13 +650,15 @@ function reportMismatchedFix(
 	binding: common.Type,
 	bound: string,
 	mismatch: MismatchedFix,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): void {
+	let { scope } = enrichment
+
 	let { member, fixed, wanted } = mismatch
 	let fixedAs = fixed === null ? "nothing" : describeType(fixed)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`${describeType(binding)} fixes '${member}' as ${fixedAs}, not ${describeType(wanted)}`,
 		position,
 		{
@@ -699,12 +699,14 @@ function enclosingMethodName(scope: enricher.Scope): string | null {
 export function resolveConformances(
 	generics: Array<common.GenericDeclaration>,
 	bindings: GenericBindings,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	// Whether the call is a terminal's `print`, which earns the
 	// `Terminal.inspect` Help.
 	atPrintingCall = false,
 ): Array<common.Conformance> {
+	let { scope } = enrichment
+
 	if (!generics.some((generic) => generic.constraint != null)) {
 		return []
 	}
@@ -792,7 +794,7 @@ export function resolveConformances(
 					imported,
 				)
 
-				reportError(
+				enrichment.diagnostics.reportError(
 					`Type Parameter '${shown}' does not conform to '${wanted}'`,
 					position,
 					{
@@ -871,7 +873,7 @@ export function resolveConformances(
 		let result = solveConformance(
 			binding,
 			constraint,
-			scope,
+			enrichment,
 			position,
 			generic.witnessFrom,
 		)
@@ -896,7 +898,7 @@ export function resolveConformances(
 				binding,
 				constraint,
 				result.mismatchedFix,
-				scope,
+				enrichment,
 				position,
 			)
 
@@ -912,7 +914,7 @@ export function resolveConformances(
 		let missing = missingConformance(
 			culprit,
 			culpritProtocol,
-			scope,
+			enrichment,
 			position,
 			result.chain.length === 1 ? "bound" : "condition",
 		)
@@ -922,7 +924,7 @@ export function resolveConformances(
 		// One link is `unsatisfied-bound`. More are a failed `where`, reported
 		// as `unsatisfied-conformance-condition` with the chain as Notes.
 		if (result.chain.length === 1) {
-			reportError(message, position, {
+			enrichment.diagnostics.reportError(message, position, {
 				code: "unsatisfied-bound",
 				labels: [
 					primary(
@@ -946,7 +948,7 @@ export function resolveConformances(
 		} else {
 			let own = result.helps
 
-			reportError(message, position, {
+			enrichment.diagnostics.reportError(message, position, {
 				code: "unsatisfied-conformance-condition",
 				labels: [
 					primary(
@@ -999,26 +1001,32 @@ function unansweredBound(
 
 export function reportUnknownProtocol(
 	identifier: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let name = identifier.content
 
-	reportError(`Protocol '${name}' is not declared`, identifier.position, {
-		code: "unknown-protocol",
-		labels: [primary(identifier.position, "no such Protocol")],
-		helps: [
-			...protocolDeclarationsOf(scope, name).map((declaration) =>
-				declaredInHelp(
-					name,
-					declaration,
-					moduleBindsName(scope, declaration.exportedAs ?? name),
-					"write that name here",
+	enrichment.diagnostics.reportError(
+		`Protocol '${name}' is not declared`,
+		identifier.position,
+		{
+			code: "unknown-protocol",
+			labels: [primary(identifier.position, "no such Protocol")],
+			helps: [
+				...protocolDeclarationsOf(scope, name).map((declaration) =>
+					declaredInHelp(
+						name,
+						declaration,
+						moduleBindsName(scope, declaration.exportedAs ?? name),
+						"write that name here",
+					),
 				),
-			),
-			...suggestionHelps(name, scope, "protocols"),
-		],
-		...suggestionData(suggestionInScope(name, scope, "protocols")),
-	})
+				...suggestionHelps(name, scope, "protocols"),
+			],
+			...suggestionData(suggestionInScope(name, scope, "protocols")),
+		},
+	)
 }
 
 // The import that would name a Protocol this file binds no name for, with
@@ -1129,14 +1137,15 @@ function reportWhereConditionRejection(
 	condition: parser.WhereConditionNode,
 	clause: parser.ConformanceClauseNode,
 	node: parser.NamespaceDefinitionStatementNode,
+	diagnostics: Diagnostics,
 ): void {
 	if (rejection.kind === "unknown-generic") {
-		reportUnknownWhereGeneric(condition, clause, node)
+		reportUnknownWhereGeneric(condition, clause, node, diagnostics)
 
 		return
 	}
 
-	reportError(
+	diagnostics.reportError(
 		`'${condition.generic.content}' does not appear in this Namespace's target Type`,
 		condition.generic.position,
 		{
@@ -1166,7 +1175,7 @@ function whereAssumptions(
 	clause: parser.ConformanceClauseNode,
 	targetType: common.Type,
 	declaredGenerics: ReadonlySet<string>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	reporting: Reporting,
 ): Map<string, string> {
 	let accepted = clause.conditions.filter((condition) => {
@@ -1177,16 +1186,26 @@ function whereAssumptions(
 		)
 
 		if (rejection !== null && reporting === "report") {
-			reportWhereConditionRejection(rejection, condition, clause, node)
+			reportWhereConditionRejection(
+				rejection,
+				condition,
+				clause,
+				node,
+				enrichment.diagnostics,
+			)
 		}
 
 		return rejection === null
 	})
-	let argumentScope = scopeWithGenerics(node.generics, scope)
+	let argumentScope = scopeWithGenerics(node.generics, enrichment)
 	let assumptions = new Map<string, string>()
 
 	for (let [name, bounds] of whereBoundsByGeneric(accepted)) {
-		let bound = resolveWrittenBounds(bounds, argumentScope, reporting)
+		let bound = resolveWrittenBounds(
+			bounds,
+			enrichment.within(argumentScope),
+			reporting,
+		)
 
 		if (bound !== null && bound !== refusedBound) {
 			assumptions.set(name, bound)
@@ -1201,10 +1220,10 @@ function whereAssumptions(
 function clauseBodyWriter(
 	node: parser.NamespaceDefinitionStatementNode,
 	methodName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): string | null {
 	for (let clause of node.conformsTo) {
-		let protocol = resolveClauseProtocol(node, clause, scope)
+		let protocol = resolveClauseProtocol(node, clause, enrichment)
 		let writer =
 			protocol === null
 				? null
@@ -1226,11 +1245,11 @@ function clauseRefusingRequirement(
 	solving: common.ProtocolType,
 	owed: ReadonlyArray<string>,
 	target: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): { methodName: string; protocol: string } | null {
 	for (let methodName of owed) {
 		for (let clause of node.conformsTo) {
-			let protocol = resolveClauseProtocol(node, clause, scope)
+			let protocol = resolveClauseProtocol(node, clause, enrichment)
 
 			if (
 				protocol !== null &&
@@ -1256,17 +1275,17 @@ function clauseProvidersIn(
 	node: parser.NamespaceDefinitionStatementNode,
 	solving: common.ProtocolType,
 	target: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): (methodName: string) => string | null {
 	return conformanceProvidersIn(
 		node.conformsTo.flatMap((clause) => {
-			let protocol = resolveClauseProtocol(node, clause, scope)
+			let protocol = resolveClauseProtocol(node, clause, enrichment)
 
 			return protocol === null ? [] : [protocol.identity]
 		}),
 		solving,
 		target,
-		scope,
+		enrichment.scope,
 	)
 }
 
@@ -1276,8 +1295,10 @@ function clauseProvidersIn(
 function reportSplitProvidedBodies(
 	node: parser.NamespaceDefinitionStatementNode,
 	namespaceType: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let target = namespaceType.targetType
 	let identities = namespaceType.conformsTo ?? []
 
@@ -1383,7 +1404,7 @@ function reportSplitProvidedBodies(
 						describeProtocol(protocol.identity, scope),
 					)
 
-				reportError(
+				enrichment.diagnostics.reportError(
 					`Namespace '${namespaceType.name}' does not conform to '${describeProtocol(clause?.protocol.identity ?? extending, scope)}'`,
 					position,
 					{
@@ -1423,11 +1444,13 @@ function reportSplitProvidedBodies(
 export function silentCheckedConformances(
 	node: parser.NamespaceDefinitionStatementNode,
 	namespaceType: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// The Protocols still to hoist. A clause naming one throws
 	// `NotHoistedYet` rather than drop its bounds.
 	pendingProtocols: ReadonlySet<string>,
 ): Array<CheckedConformance> {
+	let { scope } = enrichment
+
 	let checked: Array<CheckedConformance> = []
 	let declaredGenerics = new Set(
 		node.generics.map((generic) => generic.name.content),
@@ -1449,7 +1472,7 @@ export function silentCheckedConformances(
 	}
 
 	for (let clause of node.conformsTo) {
-		let protocol = resolveClauseProtocol(node, clause, scope)
+		let protocol = resolveClauseProtocol(node, clause, enrichment)
 
 		if (protocol === null || namespaceType.targetType === null) {
 			continue
@@ -1460,7 +1483,7 @@ export function silentCheckedConformances(
 			clause,
 			namespaceType.targetType,
 			declaredGenerics,
-			scope,
+			enrichment,
 			"silent",
 		)
 
@@ -1480,7 +1503,7 @@ export function silentCheckedConformances(
 					node,
 					protocol,
 					namespaceType.targetType,
-					scope,
+					enrichment,
 				),
 			},
 		)
@@ -1504,22 +1527,24 @@ export function silentCheckedConformances(
 export function checkProtocolConformance(
 	node: parser.NamespaceDefinitionStatementNode,
 	namespaceType: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<CheckedConformance> {
+	let { scope } = enrichment
+
 	let checked: Array<CheckedConformance> = []
 	let declaredGenerics = new Set(
 		node.generics.map((generic) => generic.name.content),
 	)
 	for (let clause of node.conformsTo) {
 		let identifier = clause.protocol
-		let protocol = resolveClauseProtocol(node, clause, scope, "report")
+		let protocol = resolveClauseProtocol(node, clause, enrichment, "report")
 
 		if (protocol === null) {
 			continue
 		}
 
 		if (namespaceType.targetType === null) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				"Only a Namespace with a target Type can conform to a Protocol",
 				identifier.position,
 				{
@@ -1548,7 +1573,7 @@ export function checkProtocolConformance(
 			clause,
 			namespaceType.targetType,
 			declaredGenerics,
-			scope,
+			enrichment,
 			"report",
 		)
 
@@ -1560,7 +1585,7 @@ export function checkProtocolConformance(
 			node,
 			protocol,
 			namespaceType.targetType,
-			scope,
+			enrichment,
 		)
 		let result = computeConformanceMethodMap(
 			protocol,
@@ -1581,7 +1606,7 @@ export function checkProtocolConformance(
 				namespaceType.targetType,
 				protocol.identity,
 				namespaceType,
-				scope,
+				enrichment,
 				identifier.position,
 			) !== null
 		) {
@@ -1611,7 +1636,7 @@ export function checkProtocolConformance(
 			let existing = assumptions.get(result.genericName)
 			let needed = `${result.genericName} is ${describeProtocol(result.protocolName, scope)}`
 
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Namespace '${namespaceType.name}' does not conform to '${spelled}'`,
 				identifier.position,
 				{
@@ -1631,19 +1656,23 @@ export function checkProtocolConformance(
 				},
 			)
 		} else if (result.kind === "missing") {
-			let unfulfilling = clauseBodyWriter(node, result.methodName, scope)
+			let unfulfilling = clauseBodyWriter(
+				node,
+				result.methodName,
+				enrichment,
+			)
 			let owed = missingRequirements(protocol, namespaceType, providers)
 			let refusing = clauseRefusingRequirement(
 				node,
 				protocol,
 				owed,
 				namespaceType.targetType,
-				scope,
+				enrichment,
 			)
 			let declared = (methodNames: Array<string>): string =>
 				`${methodNames.map((methodName) => `'${methodName}'`).join(", ")} as '${spelled}' declares ${methodNames.length === 1 ? "it" : "them"}`
 
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Namespace '${namespaceType.name}' does not conform to '${spelled}'`,
 				identifier.position,
 				{
@@ -1695,7 +1724,7 @@ export function checkProtocolConformance(
 				},
 			)
 		} else if (result.kind === "mismatched") {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Namespace '${namespaceType.name}' does not conform to '${spelled}'`,
 				identifier.position,
 				{
@@ -1722,8 +1751,8 @@ export function checkProtocolConformance(
 		}
 	}
 
-	reportSplitProvidedBodies(node, namespaceType, scope)
-	reportUndeclaredDerivedConformance(node, namespaceType, scope)
+	reportSplitProvidedBodies(node, namespaceType, enrichment)
+	reportUndeclaredDerivedConformance(node, namespaceType, enrichment)
 
 	return checked
 }
@@ -1740,8 +1769,10 @@ const undeclaredDerivedProtocolNames: ReadonlyArray<string> = [
 function reportUndeclaredDerivedConformance(
 	node: parser.NamespaceDefinitionStatementNode,
 	namespaceType: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let targetType = namespaceType.targetType
 
 	if (targetType === null) {
@@ -1750,7 +1781,8 @@ function reportUndeclaredDerivedConformance(
 
 	let declared = new Set(
 		node.conformsTo.map(
-			(clause) => resolveClauseProtocol(node, clause, scope)?.identity,
+			(clause) =>
+				resolveClauseProtocol(node, clause, enrichment)?.identity,
 		),
 	)
 
@@ -1781,22 +1813,20 @@ function reportUndeclaredDerivedConformance(
 		}
 
 		if (
-			collectDiagnostics(() =>
-				derivedConformanceSource(
-					targetType,
-					protocolName,
-					null,
-					scope,
-					node.name.position,
-				),
-			).result === null
+			derivedConformanceSource(
+				targetType,
+				protocolName,
+				null,
+				enrichment.trial(),
+				node.name.position,
+			) === null
 		) {
 			continue
 		}
 
 		let first = node.methods[written[0]]!
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`Namespace '${namespaceType.name}' writes '${written[0]}' without declaring 'is ${spelled}'`,
 			first.name.position,
 			{

@@ -1,4 +1,4 @@
-import type { common, enricher } from "@essence-lang/interfaces"
+import type { common } from "@essence-lang/interfaces"
 
 import { dispatchedLazyIndices } from "../helpers/lazyParameters"
 import { fitsWritten } from "../helpers/predicateEval"
@@ -16,6 +16,7 @@ import { genericNamesMentioned, returnedTypeOf } from "../types/walks"
 import { isIntegerKind, widenedIntegerType } from "../types/widening"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 import { findDeclaringScope } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { boxedValue, boxWitness } from "./existentials"
 
 // A value admitted at a Type it is not is converted where it is admitted. An
@@ -26,17 +27,21 @@ import { boxedValue, boxWitness } from "./existentials"
 // "Existentials" in DEVELOPMENT.md.
 export function convertAdmittedValues(
 	program: common.typed.Program,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
-	let member = findDeclaringScope("Integer", scope)?.members.Integer
+	let member = findDeclaringScope("Integer", enrichment.scope)?.members
+		.Integer
 	let integers = member?.kind === "Namespace" ? member : null
 	let convert: Converter = {
 		integers,
-		box: (value, existential) => boxedValue(value, existential, scope),
+		box: (value, existential) => boxedValue(value, existential, enrichment),
 		boxEach: (value, items, type) =>
-			boxedValue(value, items.existential, scope, { ...items, type }),
+			boxedValue(value, items.existential, enrichment, {
+				...items,
+				type,
+			}),
 		witness: (type, existential, position) =>
-			boxWitness(type, existential, scope, position),
+			boxWitness(type, existential, enrichment, position),
 	}
 
 	// A Type Parameter left in the expected Type is skipped where it stands,

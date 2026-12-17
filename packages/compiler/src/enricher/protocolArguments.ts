@@ -1,10 +1,11 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, type Reporting, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary, type Reporting } from "../diagnostics/index"
 import { appliedIdentity, applicationOf } from "../helpers/appliedProtocols"
 import { applyProtocolType } from "../helpers/describe"
 import { spellWrittenBound } from "../helpers/spellWritten"
 import { reportUnknownProtocol } from "./conformanceChecks"
+import { type Enrichment } from "./enrichment"
 import {
 	knownProtocol,
 	referencedTypeNames,
@@ -24,15 +25,19 @@ import { childScope, protocolRegistryOf } from "./scope"
 export function resolveClauseProtocol(
 	node: parser.NamespaceDefinitionStatementNode,
 	clause: parser.ConformanceClauseNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	reporting: Reporting = "silent",
 ): common.ProtocolType | null {
 	let argumentScope =
 		clause.arguments.length === 0
-			? scope
-			: scopeWithGenerics(node.generics, scope)
+			? enrichment.scope
+			: scopeWithGenerics(node.generics, enrichment)
 
-	return resolveAppliedProtocol(clause, argumentScope, reporting)
+	return resolveAppliedProtocol(
+		clause,
+		enrichment.within(argumentScope),
+		reporting,
+	)
 }
 
 // The names a written conformance or bound mentions: its Protocol's, and those
@@ -54,7 +59,7 @@ export function writtenProtocolNames(
 // infers a Protocol's Type Parameters.
 export function protocolParameterScope(
 	node: parser.ProtocolDeclarationStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	reporting: Reporting,
 ): { generics: Array<string>; scope: enricher.Scope } {
 	let generics = node.generics.map((generic) => generic.name.content)
@@ -62,24 +67,32 @@ export function protocolParameterScope(
 	if (reporting === "report") {
 		for (let generic of node.generics) {
 			if (generic.name.content === "Self") {
-				reportReservedTypeName(generic.name.position)
+				reportReservedTypeName(
+					generic.name.position,
+					enrichment.diagnostics,
+				)
 			}
 
 			let refused = generic.bounds[0] ?? generic.defaultType
 
 			if (refused !== null) {
-				reportUnsupportedParameter(node, generic, refused.position)
+				reportUnsupportedParameter(
+					node,
+					generic,
+					refused.position,
+					enrichment.diagnostics,
+				)
 			}
 		}
 	}
 
 	if (generics.length === 0) {
-		return { generics, scope }
+		return { generics, scope: enrichment.scope }
 	}
 
 	return {
 		generics,
-		scope: childScope(scope, { types: parameterUses(generics) }),
+		scope: childScope(enrichment.scope, { types: parameterUses(generics) }),
 	}
 }
 
@@ -96,32 +109,39 @@ function reportUnsupportedParameter(
 	node: parser.ProtocolDeclarationStatementNode,
 	generic: parser.GenericDeclarationNode,
 	position: common.Position,
+	diagnostics: Diagnostics,
 ): void {
 	let name = generic.name.content
 	let what = generic.bounds.length > 0 ? "a bound" : "a default"
 
-	reportError(`A Protocol's Type Parameter can not carry ${what}`, position, {
-		code: "unsupported-protocol-parameter",
-		labels: [primary(position, `${what} is not supported here`)],
-		notes: [
-			`Each conformance to '${node.name.content}' writes its own Type Argument for '${name}', so nothing is left for ${what} to say.`,
-		],
-		helps: [`Write '${name}' on its own.`],
-	})
+	diagnostics.reportError(
+		`A Protocol's Type Parameter can not carry ${what}`,
+		position,
+		{
+			code: "unsupported-protocol-parameter",
+			labels: [primary(position, `${what} is not supported here`)],
+			notes: [
+				`Each conformance to '${node.name.content}' writes its own Type Argument for '${name}', so nothing is left for ${what} to say.`,
+			],
+			helps: [`Write '${name}' on its own.`],
+		},
+	)
 }
 
 // The Protocol a written conformance or bound names, applied to its Type
 // Arguments. Null where it names no Protocol or its Arguments do not fit.
 export function resolveAppliedProtocol(
 	written: parser.BoundNode | parser.ConformanceClauseNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	reporting: Reporting,
 ): common.ProtocolType | null {
+	let { scope } = enrichment
+
 	let base = resolveWrittenProtocol(written.protocol, scope)
 
 	if (base === null) {
 		if (reporting === "report") {
-			reportUnknownProtocol(written.protocol, scope)
+			reportUnknownProtocol(written.protocol, enrichment)
 		}
 
 		return null
@@ -131,7 +151,7 @@ export function resolveAppliedProtocol(
 
 	if (written.arguments.length !== expected) {
 		if (reporting === "report") {
-			reportArgumentCount(written, base, expected)
+			reportArgumentCount(written, base, expected, enrichment.diagnostics)
 		}
 
 		return null
@@ -144,7 +164,7 @@ export function resolveAppliedProtocol(
 		let known = base.associatedTypes?.[fix.name.content] !== undefined
 
 		if (!known && reporting === "report") {
-			reportUnknownFix(fix, base)
+			reportUnknownFix(fix, base, enrichment.diagnostics)
 		}
 
 		return known
@@ -155,12 +175,12 @@ export function resolveAppliedProtocol(
 	}
 
 	let typeArguments = written.arguments.map((argument) =>
-		resolveType(argument, scope),
+		resolveType(argument, enrichment),
 	)
 	let fixes: Record<string, common.Type> = {}
 
 	for (let fix of writtenFixes) {
-		fixes[fix.name.content] = resolveType(fix.type, scope)
+		fixes[fix.name.content] = resolveType(fix.type, enrichment)
 	}
 
 	return appliedProtocol(base, typeArguments, scope, fixes)
@@ -170,11 +190,12 @@ export function resolveAppliedProtocol(
 function reportUnknownFix(
 	fix: parser.AssociatedTypeDefinitionNode,
 	base: common.ProtocolType,
+	diagnostics: Diagnostics,
 ): void {
 	let declared = Object.keys(base.associatedTypes ?? {})
 	let member = fix.name.content
 
-	reportError(
+	diagnostics.reportError(
 		`'${base.name}' declares no associated Type '${member}'`,
 		fix.name.position,
 		{
@@ -193,6 +214,7 @@ function reportArgumentCount(
 	written: parser.BoundNode | parser.ConformanceClauseNode,
 	base: common.ProtocolType,
 	expected: number,
+	diagnostics: Diagnostics,
 ): void {
 	let position =
 		written.arguments.length === 0
@@ -207,7 +229,7 @@ function reportArgumentCount(
 			? `'${base.name}' takes no Type Arguments`
 			: `'${base.name}' takes ${expected} Type Argument${expected === 1 ? "" : "s"}, for ${parameters.map((name) => `'${name}'`).join(" and ")}`
 
-	reportError(
+	diagnostics.reportError(
 		`'${spellWrittenBound(written)}' was given the wrong number of Type Arguments`,
 		position,
 		{

@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, reportInformation } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	booleanQuestionFor,
 	choiceIdentity,
@@ -11,13 +11,11 @@ import { canonicalPredicateConjuncts } from "../types/predicates"
 import { typeContainsError } from "../types/walks"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { silentCheckedConformances } from "./conformanceChecks"
-import {
-	declareVariableInScope,
-	enrichExpression,
-	weaveMethodBounds,
-} from "./enrichers"
+import { declareVariableInScope, enrichExpression } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { isConjunction } from "./flowNarrowing"
 import { inferAssociatedTypes } from "./inferredAssociatedTypes"
+import { weaveMethodBounds } from "./methodBounds"
 import { orphanedProtocol } from "./orphanConformances"
 import { isOpaquePredicate, resolvedConjunct } from "./predicateAliases"
 import { resolveAppliedProtocol } from "./protocolArguments"
@@ -41,9 +39,9 @@ import { whereBoundsByGeneric } from "./whereGenerics"
 
 export function resolveTypeAliasStatementType(
 	node: parser.TypeAliasStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
-	let type = resolveTypeAliasStatementSkeleton(node, scope)
+	let type = resolveTypeAliasStatementSkeleton(node, enrichment)
 	let refinement = pendingRefinementIn(type)
 
 	if (refinement === null || node.predicate === null) {
@@ -53,7 +51,7 @@ export function resolveTypeAliasStatementType(
 	let conjuncts = resolveRefinementConjuncts(
 		node.predicate,
 		refinement.base,
-		refinementPredicateScope(node, scope),
+		enrichment.within(refinementPredicateScope(node, enrichment)),
 	)
 
 	// A refused clause leaves the Alias meaning what it would without one. A
@@ -97,11 +95,11 @@ export function pendingRefinementIn(
 
 export function refinementPredicateScope(
 	node: parser.TypeAliasStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): enricher.Scope {
 	return node.generics.length === 0
-		? scope
-		: scopeWithGenerics(node.generics, scope)
+		? enrichment.scope
+		: scopeWithGenerics(node.generics, enrichment)
 }
 
 // The Alias' Type without its predicate, the half hoisting can always resolve.
@@ -109,9 +107,9 @@ export function refinementPredicateScope(
 
 export function resolveTypeAliasStatementSkeleton(
 	node: parser.TypeAliasStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
-	let aliasedType = resolveAliasedType(node, scope)
+	let aliasedType = resolveAliasedType(node, enrichment)
 
 	if (node.predicate === null && node.distinct !== true) {
 		return aliasedType
@@ -123,7 +121,8 @@ export function resolveTypeAliasStatementSkeleton(
 			: aliasedType
 
 	let refined =
-		node.predicate !== null && refinementSkeletonAdmissible(node, base)
+		node.predicate !== null &&
+		refinementSkeletonAdmissible(node, base, enrichment.diagnostics)
 
 	if (node.distinct !== true && !refined) {
 		return aliasedType
@@ -135,7 +134,7 @@ export function resolveTypeAliasStatementSkeleton(
 		base: node.distinct === true ? withoutAliasName(base, node) : base,
 		conjuncts: refined ? null : [],
 		...(node.distinct === true
-			? distinctFields(node, scope, aliasedType)
+			? distinctFields(node, enrichment.scope, aliasedType)
 			: {}),
 	}
 
@@ -198,12 +197,14 @@ function withoutAliasName(
 // child Scope.
 export function scopeWithRefinedSelf(
 	base: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): enricher.Scope {
 	return declareVariableInScope(
 		"@",
 		base,
-		childScope(scope, { isRefinementPredicate: true }),
+		enrichment.within(
+			childScope(enrichment.scope, { isRefinementPredicate: true }),
+		),
 		"constant",
 	)
 }
@@ -212,6 +213,7 @@ export function scopeWithRefinedSelf(
 function refinementSkeletonAdmissible(
 	node: parser.TypeAliasStatementNode,
 	aliasedType: common.Type,
+	diagnostics: Diagnostics,
 ): boolean {
 	// A poisoned base was already reported, so it is refused silently.
 	if (typeContainsError(aliasedType)) {
@@ -221,7 +223,7 @@ function refinementSkeletonAdmissible(
 	if (!isRefinableBase(aliasedType)) {
 		let described = describeRefinementBase(aliasedType)
 
-		reportError(
+		diagnostics.reportError(
 			`A 'where' clause can not refine ${described}`,
 			node.type.position,
 			{
@@ -252,17 +254,17 @@ function refinementSkeletonAdmissible(
 export function resolveRefinementConjuncts(
 	predicateNode: parser.ExpressionNode,
 	base: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.PredicateConjunct> | null {
 	let predicate = enrichExpression(
 		predicateNode,
-		scopeWithRefinedSelf(base, scope),
+		enrichment.within(scopeWithRefinedSelf(base, enrichment)),
 	)
 
 	// As `validateCondition` asks of an `if`. An Error was already reported.
 	if (predicate.type.kind !== "Boolean") {
 		if (predicate.type.kind !== "Error") {
-			reportError(
+			enrichment.diagnostics.reportError(
 				"This predicate is not a Boolean",
 				predicateNode.position,
 				{
@@ -288,7 +290,7 @@ export function resolveRefinementConjuncts(
 		return null
 	}
 
-	let conjuncts = extractPredicateConjuncts(predicate, scope)
+	let conjuncts = extractPredicateConjuncts(predicate, enrichment)
 
 	if (conjuncts === null) {
 		return null
@@ -321,23 +323,24 @@ function describeRefinementBase(type: common.Type): string {
 // "Reading a refined Alias" in DEVELOPMENT.md.
 function extractPredicateConjuncts(
 	predicate: common.typed.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.PredicateConjunct> | null {
 	if (predicate.nodeType !== "MethodInvocation") {
 		reportInvalidPredicateLeaf(
 			predicate.position,
 			"this is not a Method call on '@'",
 			"Write a Method call on '@' — '@::isNot(0)' — optionally joined with '::and(…)'.",
+			enrichment.diagnostics,
 		)
 
 		return null
 	}
 
 	if (isConjunction(predicate)) {
-		let left = extractPredicateConjuncts(predicate.base, scope)
+		let left = extractPredicateConjuncts(predicate.base, enrichment)
 		let right = extractPredicateConjuncts(
 			predicate.arguments[0].value,
-			scope,
+			enrichment,
 		)
 
 		return left === null || right === null ? null : [...left, ...right]
@@ -348,6 +351,7 @@ function extractPredicateConjuncts(
 			predicate.base.position,
 			"this is not '@'",
 			"Call the Method on '@' directly.",
+			enrichment.diagnostics,
 		)
 
 		return null
@@ -363,6 +367,7 @@ function extractPredicateConjuncts(
 				argument.value.position,
 				"this is not a literal value",
 				"Pass a written Integer, Rational, String or Boolean.",
+				enrichment.diagnostics,
 			)
 
 			return null
@@ -371,10 +376,10 @@ function extractPredicateConjuncts(
 		args.push(literal)
 	}
 
-	let conjunct = resolvedConjunct(predicate, args, scope)
+	let conjunct = resolvedConjunct(predicate, args, enrichment.scope)
 
 	if (isOpaquePredicate(predicate, conjunct)) {
-		reportOpaquePredicate(predicate)
+		reportOpaquePredicate(predicate, enrichment.diagnostics)
 	}
 
 	return [conjunct]
@@ -385,30 +390,39 @@ function extractPredicateConjuncts(
 // predicates" in DEVELOPMENT.md.
 function reportOpaquePredicate(
 	predicate: common.typed.MethodInvocationNode,
+	diagnostics: Diagnostics,
 ): void {
 	let name = predicate.member.name
 	let position = predicate.member.position
 
-	reportInformation(`'${name}' is related to no other question`, position, {
-		code: "opaque-predicate",
-		labels: [
-			primary(position, `only a call of '${name}' itself proves this`),
-		],
-		notes: [
-			`Only a body written '<- @::other(…)', maybe ending in '::negate()', is read. '${name}' is written another way, so an 'if' asking any other question proves nothing about it.`,
-		],
-		helps: [
-			`Write '${name}' as one call on '@' where it asks what another predicate asks.`,
-		],
-	})
+	diagnostics.reportInformation(
+		`'${name}' is related to no other question`,
+		position,
+		{
+			code: "opaque-predicate",
+			labels: [
+				primary(
+					position,
+					`only a call of '${name}' itself proves this`,
+				),
+			],
+			notes: [
+				`Only a body written '<- @::other(…)', maybe ending in '::negate()', is read. '${name}' is written another way, so an 'if' asking any other question proves nothing about it.`,
+			],
+			helps: [
+				`Write '${name}' as one call on '@' where it asks what another predicate asks.`,
+			],
+		},
+	)
 }
 
 function reportInvalidPredicateLeaf(
 	position: common.Position,
 	label: string,
 	help: string,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		"This is not a predicate a refinement can be checked by",
 		position,
 		{
@@ -463,19 +477,21 @@ export function scopeWithNamespaceSelf(
 
 export function resolveNamespaceDefinitionStatementType(
 	node: parser.NamespaceDefinitionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Set only by hoisting, to the Protocols not hoisted yet. It turns on the
 	// silent bound weave, so earlier use sites see the bounds. A clause naming
 	// a pending Protocol throws, for a later round.
 	options: { deferOnPendingConformance?: ReadonlySet<string> } = {},
 ): common.NamespaceType {
+	let { scope } = enrichment
+
 	// Namespace Type Parameters are visible in the target Type and every
 	// signature, with any bound the target Type implies; see
 	// `impliedTargetBounds`.
-	let impliedBounds = impliedTargetBounds(node, scope)
+	let impliedBounds = impliedTargetBounds(node, enrichment)
 	let typeParameterScope = scopeWithGenerics(
 		node.generics,
-		scope,
+		enrichment,
 		impliedBounds,
 	)
 	// `type Item = Integer` reads as `Item` in every signature of the body.
@@ -484,7 +500,7 @@ export function resolveNamespaceDefinitionStatementType(
 	for (let associated of node.associatedTypes) {
 		associatedTypes[associated.name.content] = resolveType(
 			associated.type,
-			typeParameterScope,
+			enrichment.within(typeParameterScope),
 		)
 	}
 
@@ -493,7 +509,7 @@ export function resolveNamespaceDefinitionStatementType(
 			? typeParameterScope
 			: childScope(typeParameterScope, { types: associatedTypes })
 
-	let clauses = resolveConformanceClauses(node, scope)
+	let clauses = resolveConformanceClauses(node, enrichment)
 
 	// The maps the Type carries are filled in place, so the Namespace seen
 	// inside its own body has every member resolved so far.
@@ -505,10 +521,10 @@ export function resolveNamespaceDefinitionStatementType(
 		targetType:
 			node.targetType === null
 				? null
-				: resolveType(node.targetType, genericScope),
+				: resolveType(node.targetType, enrichment.within(genericScope)),
 		name: node.name.content,
 		generics: boundNamespaceGenerics(
-			resolveGenericDeclarations(node.generics, scope),
+			resolveGenericDeclarations(node.generics, enrichment),
 			impliedBounds,
 		),
 		properties,
@@ -538,7 +554,7 @@ export function resolveNamespaceDefinitionStatementType(
 		// `static Pi: Transcendental`. One with neither a value nor an
 		// annotation is reported, rather than shipping a Property of no Type.
 		if (memberValue.type === null) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Native Property '${memberKey}' declares no Type`,
 				memberValue.name.position,
 				{
@@ -554,7 +570,10 @@ export function resolveNamespaceDefinitionStatementType(
 			)
 		}
 
-		properties[memberKey] = resolveDeclaredType(memberValue.type, scope)
+		properties[memberKey] = resolveDeclaredType(
+			memberValue.type,
+			enrichment,
+		)
 	}
 
 	// Methods resolve before the Property values, since a Method is installed
@@ -562,7 +581,9 @@ export function resolveNamespaceDefinitionStatementType(
 	for (let [methodName, methodValue] of Object.entries(node.methods)) {
 		methods[methodName] = resolveMethodType(
 			methodValue,
-			scopeWithNamespaceSelf(node, resultType, genericScope),
+			enrichment.within(
+				scopeWithNamespaceSelf(node, resultType, genericScope),
+			),
 			resultType.targetType,
 			resultType.generics,
 		)
@@ -576,7 +597,7 @@ export function resolveNamespaceDefinitionStatementType(
 		node,
 		properties,
 		scopeWithNamespaceSelf(node, resultType, scope),
-		scope,
+		enrichment,
 		options.deferOnPendingConformance !== undefined,
 	)
 
@@ -587,10 +608,10 @@ export function resolveNamespaceDefinitionStatementType(
 			silentCheckedConformances(
 				node,
 				resultType,
-				scope,
+				enrichment,
 				options.deferOnPendingConformance,
 			),
-			scope,
+			enrichment,
 			"silent",
 		)
 	}
@@ -606,7 +627,7 @@ let unsettledNamespaces = new WeakSet<common.NamespaceType>()
 // the answer `unsettled`; `checkProtocolConformance` is what reports it.
 function resolveConformanceClauses(
 	node: parser.NamespaceDefinitionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): {
 	conformsTo: Array<string>
 	conformanceConditions: Record<
@@ -628,7 +649,7 @@ function resolveConformanceClauses(
 	let unsettled = false
 	// A clause's Type Arguments may name the Namespace's Type Parameters, as in
 	// `is Wrapping<Item>`.
-	let argumentScope = scopeWithGenerics(node.generics, scope)
+	let argumentScope = scopeWithGenerics(node.generics, enrichment)
 
 	for (let clause of node.conformsTo) {
 		let conditions =
@@ -638,7 +659,7 @@ function resolveConformanceClauses(
 						([generic, bounds]) => {
 							let bound = resolveWrittenBounds(
 								bounds,
-								argumentScope,
+								enrichment.within(argumentScope),
 								"silent",
 							)
 
@@ -652,7 +673,11 @@ function resolveConformanceClauses(
 						},
 					)
 
-		let protocol = resolveAppliedProtocol(clause, argumentScope, "silent")
+		let protocol = resolveAppliedProtocol(
+			clause,
+			enrichment.within(argumentScope),
+			"silent",
+		)
 
 		if (protocol === null) {
 			unsettled = true
@@ -661,7 +686,7 @@ function resolveConformanceClauses(
 		}
 
 		// An orphan clause is reported where the Namespace is, and grants nothing.
-		if (orphanedProtocol(node, protocol, scope) !== undefined) {
+		if (orphanedProtocol(node, protocol, enrichment) !== undefined) {
 			continue
 		}
 
@@ -698,7 +723,7 @@ function resolveConformanceClauses(
 export function settleConformanceClauses(
 	type: common.NamespaceType,
 	node: parser.NamespaceDefinitionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	if (!unsettledNamespaces.has(type)) {
 		return false
@@ -706,7 +731,7 @@ export function settleConformanceClauses(
 
 	unsettledNamespaces.delete(type)
 
-	let settled = resolveConformanceClauses(node, scope)
+	let settled = resolveConformanceClauses(node, enrichment)
 	let conformsTo = type.conformsTo ?? []
 	let conditions = type.conformanceConditions ?? {}
 
@@ -717,7 +742,7 @@ export function settleConformanceClauses(
 	}
 
 	Object.assign(conditions, settled.conformanceConditions)
-	inferAssociatedTypes(type, scope)
+	inferAssociatedTypes(type, enrichment.scope)
 
 	return true
 }

@@ -1,6 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportedOnLine, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { displayChoiceName } from "../helpers/describe"
 import {
 	compoundAssignmentHelps,
@@ -11,6 +11,7 @@ import {
 	semicolonAccount,
 } from "../helpers/foreign"
 import { isCapabilityName } from "./capabilities"
+import { type Enrichment } from "./enrichment"
 import { printedName } from "./printed"
 import { findCaseTypesInScope, memberSpelling } from "./resolvers"
 
@@ -22,31 +23,37 @@ import { findCaseTypesInScope, memberSpelling } from "./resolvers"
 // Asked only of a name nothing declares, so a Program may declare `print`.
 export function reportForeignName(
 	node: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: NameContext,
 ): boolean {
 	let name = node.content
 
 	// The word table goes first, for `println!`, which the postfix rule would
 	// otherwise take apart.
-	if (reportForeignWord(node, foreignWord(name))) {
+	if (reportForeignWord(node, foreignWord(name), enrichment.diagnostics)) {
 		return true
 	}
 
 	if (isCapabilityName(name)) {
-		reportUnimportedCapability(node)
+		reportUnimportedCapability(node, enrichment.diagnostics)
 
 		return true
 	}
 
 	if (name === printedName) {
-		reportError(`'${name}' is not declared`, node.position, {
-			code: "unknown-name",
-			labels: [primary(node.position, "no such Variable or Constant")],
-			notes: [
-				"'printed' is what a test has printed so far, and only a test's body reads it.",
-			],
-		})
+		enrichment.diagnostics.reportError(
+			`'${name}' is not declared`,
+			node.position,
+			{
+				code: "unknown-name",
+				labels: [
+					primary(node.position, "no such Variable or Constant"),
+				],
+				notes: [
+					"'printed' is what a test has printed so far, and only a test's body reads it.",
+				],
+			},
+		)
 
 		return true
 	}
@@ -54,7 +61,7 @@ export function reportForeignName(
 	// The rest of a String in the other quotes, already reported on this
 	// line. See `reportForeignString`.
 	if (
-		reportedOnLine(
+		enrichment.diagnostics.reportedOnLine(
 			"foreign-syntax",
 			node.position.start.line,
 			foreignStringMessage,
@@ -64,7 +71,7 @@ export function reportForeignName(
 	}
 
 	if (name.startsWith("'") || name.startsWith("`")) {
-		reportForeignString(node, name)
+		reportForeignString(node, name, enrichment.diagnostics)
 
 		return true
 	}
@@ -80,17 +87,21 @@ export function reportForeignName(
 			end: node.position.end,
 		}
 
-		reportError(semicolonAccount.message, semicolon, {
-			code: semicolonAccount.code,
-			labels: [primary(semicolon, semicolonAccount.label)],
-			notes: [...semicolonAccount.notes],
-			helps: [...semicolonAccount.helps],
-			data: {
-				kind: "essence-spelling",
-				position: semicolon,
-				spelling: "",
+		enrichment.diagnostics.reportError(
+			semicolonAccount.message,
+			semicolon,
+			{
+				code: semicolonAccount.code,
+				labels: [primary(semicolon, semicolonAccount.label)],
+				notes: [...semicolonAccount.notes],
+				helps: [...semicolonAccount.helps],
+				data: {
+					kind: "essence-spelling",
+					position: semicolon,
+					spelling: "",
+				},
 			},
-		})
+		)
 
 		return true
 	}
@@ -103,7 +114,7 @@ export function reportForeignName(
 		// `user?.name`, whose Help writes `map(.name)`.
 		let reached = context.readMember ?? null
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`Essence has no '${name.slice(-1)}' after a value`,
 			node.position,
 			{
@@ -143,6 +154,7 @@ export function reportForeignName(
 		reportOperatorNotSupported(
 			operator,
 			node.position,
+			enrichment.diagnostics,
 			counted !== null
 				? [...counted]
 				: operator === "!" && name.startsWith("!") && name.length > 1
@@ -153,7 +165,7 @@ export function reportForeignName(
 		return true
 	}
 
-	return reportBareCaseName(node, scope, context)
+	return reportBareCaseName(node, enrichment, context)
 }
 
 // Shared by the report and the rule that silences the rest of its line.
@@ -161,11 +173,15 @@ const foreignStringMessage = "A String is written in double quotes"
 // `'hi'` and `` `hi` `` are one Identifier each, so the Help can respell the
 // String. A `{` ends a name, so `` `Hello ${name}` `` arrives in pieces. It is
 // reported once, at its opening quote, and only a whole String gets a fix.
-function reportForeignString(node: parser.IdentifierNode, name: string): void {
+function reportForeignString(
+	node: parser.IdentifierNode,
+	name: string,
+	diagnostics: Diagnostics,
+): void {
 	let quote = name[0] as string
 	let closed = name.length >= 2 && name.endsWith(quote)
 
-	reportError(foreignStringMessage, node.position, {
+	diagnostics.reportError(foreignStringMessage, node.position, {
 		code: "foreign-syntax",
 		labels: [
 			primary(node.position, "this is read as a name, not a String"),
@@ -197,18 +213,25 @@ function reportForeignString(node: parser.IdentifierNode, name: string): void {
 
 // `terminal::print(…)` in a Module that never named the terminal. A
 // capability is only in scope where the import block names it.
-function reportUnimportedCapability(node: parser.IdentifierNode): void {
-	reportError(`'${node.content}' is not declared`, node.position, {
-		code: "unknown-name",
-		labels: [primary(node.position, "no such Variable or Constant")],
-		notes: [
-			`'${node.content}' is a capability the host hands in, and a Module reaches one only by naming it.`,
-		],
-		helps: [
-			`Name it in the import block: 'from host { ${node.content} }'.`,
-		],
-		data: { kind: "capability", name: node.content },
-	})
+function reportUnimportedCapability(
+	node: parser.IdentifierNode,
+	diagnostics: Diagnostics,
+): void {
+	diagnostics.reportError(
+		`'${node.content}' is not declared`,
+		node.position,
+		{
+			code: "unknown-name",
+			labels: [primary(node.position, "no such Variable or Constant")],
+			notes: [
+				`'${node.content}' is a capability the host hands in, and a Module reaches one only by naming it.`,
+			],
+			helps: [
+				`Name it in the import block: 'from host { ${node.content} }'.`,
+			],
+			data: { kind: "capability", name: node.content },
+		},
+	)
 }
 
 // One word of another language, answered where it stands. Answers whether
@@ -216,26 +239,31 @@ function reportUnimportedCapability(node: parser.IdentifierNode): void {
 function reportForeignWord(
 	node: parser.IdentifierNode,
 	word: ForeignWord | null,
+	diagnostics: Diagnostics,
 ): boolean {
 	if (word === null) {
 		return false
 	}
 
-	reportError(`'${node.content}' names nothing in Essence`, node.position, {
-		code: "foreign-syntax",
-		labels: [primary(node.position, "no such Variable or Constant")],
-		notes: [word.note],
-		helps: [...word.helps],
-		...(word.spelling === null
-			? {}
-			: {
-					data: {
-						kind: "essence-spelling" as const,
-						position: node.position,
-						spelling: word.spelling,
-					},
-				}),
-	})
+	diagnostics.reportError(
+		`'${node.content}' names nothing in Essence`,
+		node.position,
+		{
+			code: "foreign-syntax",
+			labels: [primary(node.position, "no such Variable or Constant")],
+			notes: [word.note],
+			helps: [...word.helps],
+			...(word.spelling === null
+				? {}
+				: {
+						data: {
+							kind: "essence-spelling" as const,
+							position: node.position,
+							spelling: word.spelling,
+						},
+					}),
+		},
+	)
 
 	return true
 }
@@ -247,18 +275,21 @@ function reportForeignWord(
 // unapplied name whose Cases all need a payload.
 function reportBareCaseName(
 	node: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: NameContext,
 ): boolean {
 	let applied = context.applied === true
 
-	let declaring = findCaseTypesInScope(scope).filter(
+	let declaring = findCaseTypesInScope(enrichment.scope).filter(
 		(candidate) => candidate.name === node.content,
 	)
 
 	if (
 		declaring.length === 0 ||
-		reportedOnLine("foreign-syntax", node.position.start.line)
+		enrichment.diagnostics.reportedOnLine(
+			"foreign-syntax",
+			node.position.start.line,
+		)
 	) {
 		return false
 	}
@@ -287,31 +318,35 @@ function reportBareCaseName(
 		context,
 	)
 
-	reportError(`'${node.content}' is not declared`, node.position, {
-		code: "unknown-name",
-		labels: [primary(node.position, "no such Variable or Constant")],
-		notes: [
-			...choiceNames.map(
-				(choiceName) =>
-					`'${choiceName}' declares a Case '#${node.content}'.`,
-			),
-			"A Case is written with a '#' in front of it, which is what tells one from a name.",
-		],
-		helps: [
-			payloadWanted
-				? `Write '${written}' — the Case carries a payload.`
-				: `Write '${written}'.`,
-		],
-		...(payloadWanted
-			? {}
-			: {
-					data: {
-						kind: "essence-spelling" as const,
-						position: node.position,
-						spelling: written,
-					},
-				}),
-	})
+	enrichment.diagnostics.reportError(
+		`'${node.content}' is not declared`,
+		node.position,
+		{
+			code: "unknown-name",
+			labels: [primary(node.position, "no such Variable or Constant")],
+			notes: [
+				...choiceNames.map(
+					(choiceName) =>
+						`'${choiceName}' declares a Case '#${node.content}'.`,
+				),
+				"A Case is written with a '#' in front of it, which is what tells one from a name.",
+			],
+			helps: [
+				payloadWanted
+					? `Write '${written}' — the Case carries a payload.`
+					: `Write '${written}'.`,
+			],
+			...(payloadWanted
+				? {}
+				: {
+						data: {
+							kind: "essence-spelling" as const,
+							position: node.position,
+							spelling: written,
+						},
+					}),
+		},
+	)
 
 	return true
 }
@@ -322,6 +357,7 @@ function reportBareCaseName(
 export function reportOperatorNotSupported(
 	operator: string,
 	position: common.Position,
+	diagnostics: Diagnostics,
 	// Helps naming a prefix operator's operand, which replace the table's
 	// Help with its placeholder.
 	leadingHelps: Array<string> = [],
@@ -332,7 +368,7 @@ export function reportOperatorNotSupported(
 		return
 	}
 
-	reportError(account.message, position, {
+	diagnostics.reportError(account.message, position, {
 		code: account.code,
 		labels: [primary(position, account.label)],
 		notes: account.notes,

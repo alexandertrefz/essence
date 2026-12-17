@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import { mentionsUnsolvedTypeParameter } from "../types/inference"
+import { type Enrichment } from "./enrichment"
 import { insideRefusedCall } from "./refusedCalls"
 
 // A Type Parameter no Scope here declares. It comes from a callee's signature:
@@ -38,17 +39,17 @@ export function answersStepOffTypeParameter(
 	path: parser.MemberPathNode,
 	step: parser.IdentifierNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	if (insideRefusedCall()) {
 		return true
 	}
 
-	if (!isUnwrittenTypeParameter(baseType, scope)) {
+	if (!isUnwrittenTypeParameter(baseType, enrichment.scope)) {
 		return false
 	}
 
-	reportUndecidedPathStep(path, step, baseType)
+	reportUndecidedPathStep(path, step, baseType, enrichment.diagnostics)
 
 	return true
 }
@@ -77,11 +78,12 @@ function reportUndecidedPathStep(
 	path: parser.MemberPathNode,
 	step: parser.IdentifierNode,
 	baseType: common.Type,
+	diagnostics: Diagnostics,
 ): void {
 	let parameter = describeType(baseType)
 	let spelling = path.steps.map((each) => `.${each.content}`).join("")
 
-	reportError(
+	diagnostics.reportError(
 		"Nothing decides the Type this member path reads off",
 		step.position,
 		{

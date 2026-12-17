@@ -1,8 +1,9 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned } from "../types/walks"
+import { type Enrichment } from "./enrichment"
 import { resolveType } from "./resolvers"
 
 // The callee of `emptied<String>()` with the written Type Arguments put in. See
@@ -11,7 +12,7 @@ import { resolveType } from "./resolvers"
 export function withWrittenTypeArguments(
 	calleeType: common.Type,
 	node: parser.FunctionInvocationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
 	let written = node.typeArguments ?? []
 
@@ -19,7 +20,9 @@ export function withWrittenTypeArguments(
 		return calleeType
 	}
 
-	let typeArguments = written.map((argument) => resolveType(argument, scope))
+	let typeArguments = written.map((argument) =>
+		resolveType(argument, enrichment),
+	)
 
 	switch (calleeType.kind) {
 		case "Function":
@@ -28,7 +31,12 @@ export function withWrittenTypeArguments(
 			let specialized = specialize(calleeType, typeArguments)
 
 			if (specialized === null) {
-				reportCount(node, [calleeType], typeArguments.length)
+				reportCount(
+					node,
+					[calleeType],
+					typeArguments.length,
+					enrichment.diagnostics,
+				)
 
 				return calleeType
 			}
@@ -44,7 +52,12 @@ export function withWrittenTypeArguments(
 			)
 
 			if (specialized.every((overload) => overload === null)) {
-				reportCount(node, calleeType.overloads, typeArguments.length)
+				reportCount(
+					node,
+					calleeType.overloads,
+					typeArguments.length,
+					enrichment.diagnostics,
+				)
 
 				return calleeType
 			}
@@ -136,6 +149,7 @@ function reportCount(
 	node: parser.FunctionInvocationNode,
 	signatures: Array<common.BaseFunction>,
 	written: number,
+	diagnostics: Diagnostics,
 ): void {
 	let typeArguments = node.typeArguments!
 	let position = {
@@ -157,7 +171,7 @@ function reportCount(
 				? `'${node.name.member.content}'`
 				: "The callee"
 
-	reportError(
+	diagnostics.reportError(
 		"This call was given the wrong number of Type Arguments",
 		position,
 		{

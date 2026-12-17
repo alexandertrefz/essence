@@ -1,6 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { primary, report, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
@@ -29,6 +29,7 @@ import {
 	providerConformanceHolds,
 	routedMemberGenericName,
 } from "./conformanceSolving"
+import { type Enrichment } from "./enrichment"
 import { conformanceProvidersIn } from "./providedBodies"
 import {
 	choiceAliasCases,
@@ -106,6 +107,7 @@ type Description = {
 function describeMember(
 	type: common.Type,
 	description: Description,
+	diagnostics: Diagnostics,
 ): common.DescriptorNode {
 	let { generics, route } = description
 
@@ -137,32 +139,32 @@ function describeMember(
 		case "List":
 			return {
 				k: "list",
-				of: describeMember(type.itemType, description),
+				of: describeMember(type.itemType, description, diagnostics),
 			}
 		// Keys and values are described apart: a `Dictionary<T, Integer>`
 		// routes its keys through `T` and compares its values structurally.
 		case "Dictionary":
 			return {
 				k: "dictionary",
-				key: describeMember(type.keyType, description),
-				value: describeMember(type.valueType, description),
+				key: describeMember(type.keyType, description, diagnostics),
+				value: describeMember(type.valueType, description, diagnostics),
 			}
 		case "Record":
 			return {
 				k: "record",
-				m: describeMembers(type.members, description),
+				m: describeMembers(type.members, description, diagnostics),
 			}
 		case "Case":
 			return {
 				k: "case",
-				m: describeMembers(type.members, description),
+				m: describeMembers(type.members, description, diagnostics),
 			}
 		case "Union":
-			return describeUnion(type, description)
+			return describeUnion(type, description, diagnostics)
 		// A refinement compares as its base does, here one naming a Type
 		// Parameter, as in `Full { value: NonEmptyList<Item> }`.
 		case "Refinement":
-			return describeMember(type.base, description)
+			return describeMember(type.base, description, diagnostics)
 		// A back edge to another recursive Type unfolds once under a `fix`
 		// node, and a back edge inside the unfolding names it again.
 		case "Recursive": {
@@ -175,10 +177,14 @@ function describeMember(
 			return {
 				k: "fix",
 				n: key,
-				of: describeMember(exposed(type), {
-					...description,
-					open: new Set(description.open).add(key),
-				}),
+				of: describeMember(
+					exposed(type),
+					{
+						...description,
+						open: new Set(description.open).add(key),
+					},
+					diagnostics,
+				),
 			}
 		}
 		default:
@@ -222,6 +228,7 @@ function reachesRecursion(
 export function recursiveRecordDescriptor(
 	binding: common.RecordType,
 	route: MemberRouter,
+	diagnostics: Diagnostics,
 ): common.DerivedEquatableDescriptor | null {
 	let own = foldedEdge(binding)?.definition.identity ?? null
 
@@ -235,15 +242,19 @@ export function recursiveRecordDescriptor(
 	}
 
 	return {
-		Record: describeMembers(binding.members, {
-			constrainedOrder: [],
-			generics: new Set(),
-			bindings: new Map(),
-			position: null,
-			route,
-			own,
-			open: new Set(),
-		}),
+		Record: describeMembers(
+			binding.members,
+			{
+				constrainedOrder: [],
+				generics: new Set(),
+				bindings: new Map(),
+				position: null,
+				route,
+				own,
+				open: new Set(),
+			},
+			diagnostics,
+		),
 	}
 }
 
@@ -266,6 +277,7 @@ type UnionArm = {
 function describeUnion(
 	type: common.UnionType,
 	description: Description,
+	diagnostics: Diagnostics,
 ): common.DescriptorNode {
 	let { generics, bindings, position } = description
 	let arms: Array<UnionArm> = flattenUnionMembers(type).map((armType) => ({
@@ -287,7 +299,7 @@ function describeUnion(
 		parameterArms.length > 1 &&
 		parameterArms.some((arm) => arm.applied === null)
 	) {
-		reportError(
+		diagnostics.reportError(
 			"This Choice's payload can not be compared here",
 			position,
 			{
@@ -322,7 +334,7 @@ function describeUnion(
 	)
 
 	for (let arm of arms) {
-		let node = describeMember(arm.type, description)
+		let node = describeMember(arm.type, description, diagnostics)
 
 		// A Type Parameter arm claims no tag. Where there are several, each
 		// one the receiver applies claims its Argument's shape.
@@ -506,11 +518,12 @@ function runtimeShapeOf(type: common.Type): common.Type {
 function describeMembers(
 	members: Record<string, common.Type>,
 	description: Description,
+	diagnostics: Diagnostics,
 ): Record<string, common.DescriptorNode> {
 	let described: Record<string, common.DescriptorNode> = {}
 
 	for (let [name, memberType] of Object.entries(members)) {
-		described[name] = describeMember(memberType, description)
+		described[name] = describeMember(memberType, description, diagnostics)
 	}
 
 	return described
@@ -526,7 +539,7 @@ type ChoiceMemberRouting = {
 
 function choiceMemberRouting(
 	base: number,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): ChoiceMemberRouting {
 	let types: Array<common.Type> = []
@@ -537,7 +550,7 @@ function choiceMemberRouting(
 			let asked = memberConformance(
 				type,
 				equatableProtocolName,
-				scope,
+				enrichment,
 				position,
 			)
 			let solved = asked.result
@@ -545,7 +558,7 @@ function choiceMemberRouting(
 			// An ambiguity is forwarded, as `recordMemberRouting` forwards it,
 			// but without the member's name, which the router does not have.
 			for (let ambiguity of asked.ambiguities) {
-				report(ambiguity)
+				enrichment.diagnostics.report(ambiguity)
 			}
 
 			// A member with no conformance takes a slot, and the call reports
@@ -560,7 +573,11 @@ function choiceMemberRouting(
 
 			if (
 				solved.ok &&
-				structuralIn(scope, solved.source, equatableProtocolName)
+				structuralIn(
+					enrichment.scope,
+					solved.source,
+					equatableProtocolName,
+				)
 			) {
 				return null
 			}
@@ -579,6 +596,7 @@ function derivedEquatableDescriptor(
 	alias: common.GenericAliasType,
 	typeArguments: Array<common.Type>,
 	position: common.Position | null,
+	diagnostics: Diagnostics,
 	route: MemberRouter = () => null,
 ): common.DerivedEquatableDescriptor {
 	let bindings: GenericBindings = new Map()
@@ -591,25 +609,29 @@ function derivedEquatableDescriptor(
 		}
 	}
 
-	return descriptorForCases(choiceAliasCases(alias), {
-		constrainedOrder: constrainedGenericOrder(alias),
-		generics: new Set(alias.generics.map((generic) => generic.name)),
-		bindings,
-		position,
-		route,
-		own: null,
-		open: new Set(),
-	})
+	return descriptorForCases(
+		choiceAliasCases(alias),
+		{
+			constrainedOrder: constrainedGenericOrder(alias),
+			generics: new Set(alias.generics.map((generic) => generic.name)),
+			bindings,
+			position,
+			route,
+			own: null,
+			open: new Set(),
+		},
+		diagnostics,
+	)
 }
 
 // The descriptor for a receiver's Choice, or null where it has no plan.
 
 export function derivedEquatableDescriptorFor(
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.DerivedEquatableDescriptor | null {
-	return choiceRouting(baseType, scope, position)?.descriptor ?? null
+	return choiceRouting(baseType, enrichment, position)?.descriptor ?? null
 }
 
 // A Choice's whole plan: the descriptor and the Types whose witnesses fill
@@ -618,7 +640,7 @@ export function derivedEquatableDescriptorFor(
 
 export function choiceRouting(
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	// Null builds the descriptor silently, for a speculative solve.
 	descriptorPosition: common.Position | null = position,
@@ -628,21 +650,25 @@ export function choiceRouting(
 	descriptor: common.DerivedEquatableDescriptor
 	routedTypes: Array<common.Type>
 } | null {
+	let { scope } = enrichment
+
 	let alias = declaredChoiceAliasOf(baseType, scope)
 	let parameterSlots =
 		alias === null ? 0 : constrainedGenericOrder(alias).length
-	let routing = choiceMemberRouting(parameterSlots, scope, position)
+	let routing = choiceMemberRouting(parameterSlots, enrichment, position)
 
 	let descriptor =
 		alias === null
 			? derivedEquatableDescriptorForCases(
 					choiceCasesOf(baseType, scope),
 					routing.route,
+					enrichment.diagnostics,
 				)
 			: derivedEquatableDescriptor(
 					alias,
 					choiceTypeArgumentsOf(baseType),
 					descriptorPosition,
+					enrichment.diagnostics,
 					routing.route,
 				)
 
@@ -675,16 +701,21 @@ function choiceCasesOf(
 function derivedEquatableDescriptorForCases(
 	cases: Array<common.Type>,
 	route: MemberRouter,
+	diagnostics: Diagnostics,
 ): common.DerivedEquatableDescriptor {
-	return descriptorForCases(cases, {
-		constrainedOrder: [],
-		generics: new Set(),
-		bindings: new Map(),
-		position: null,
-		route,
-		own: null,
-		open: new Set(),
-	})
+	return descriptorForCases(
+		cases,
+		{
+			constrainedOrder: [],
+			generics: new Set(),
+			bindings: new Map(),
+			position: null,
+			route,
+			own: null,
+			open: new Set(),
+		},
+		diagnostics,
+	)
 }
 
 // Each Case's members under its tag. The Cases name the Choice they belong
@@ -692,6 +723,7 @@ function derivedEquatableDescriptorForCases(
 function descriptorForCases(
 	cases: Array<common.Type>,
 	description: Description,
+	diagnostics: Diagnostics,
 ): common.DerivedEquatableDescriptor {
 	let descriptor: common.DerivedEquatableDescriptor = {}
 
@@ -703,6 +735,7 @@ function descriptorForCases(
 		descriptor[`${caseType.choice}#${caseType.name}`] = describeMembers(
 			caseType.members,
 			{ ...description, own: caseType.choice },
+			diagnostics,
 		)
 	}
 
@@ -714,11 +747,13 @@ function descriptorForCases(
 
 export function derivedEquatableNamespace(
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Where routing is asked, silently. Completion and Hover come through
 	// the same funnel, `namespacesDeclaringMethod`. Null routes nothing.
 	position: common.Position | null = null,
 ): common.NamespaceType | null {
+	let { scope } = enrichment
+
 	let choiceType = choiceTypeOf(baseType, scope)
 
 	if (choiceType === null) {
@@ -731,7 +766,7 @@ export function derivedEquatableNamespace(
 		routedTypes:
 			position === null
 				? []
-				: (choiceRouting(baseType, scope, position, null)
+				: (choiceRouting(baseType, enrichment, position, null)
 						?.routedTypes ?? []),
 	})
 }
@@ -986,8 +1021,10 @@ export function derivedEnumerableNamespaceFor(
 export function derivedPrintableNamespace(
 	baseType: common.Type,
 	namespaces: Iterable<common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.NamespaceType | null {
+	let { scope } = enrichment
+
 	let choiceType = choiceTypeOf(baseType, scope)
 
 	if (choiceType === null) {
@@ -1026,7 +1063,7 @@ export function derivedPrintableNamespace(
 				bindings,
 				provider,
 				baseType,
-				scope,
+				enrichment,
 			)
 		) {
 			return null

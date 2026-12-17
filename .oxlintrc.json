@@ -89,21 +89,12 @@
 			"rules": { "max-params": ["error", { "max": 9 }] }
 		},
 		{
-			"files": ["packages/compiler/src/enricher/enrich.ts"],
-			"rules": {
-				"max-lines-per-function": [
-					"error",
-					{ "max": 328, "skipComments": true, "skipBlankLines": true }
-				]
-			}
-		},
-		{
 			"files": ["packages/compiler/src/enricher/enrichers.ts"],
 			"rules": {
 				"max-lines": [
 					"error",
 					{
-						"max": 5227,
+						"max": 5125,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -116,7 +107,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 3335,
+						"max": 3132,
 						"skipComments": true,
 						"skipBlankLines": true
 					}

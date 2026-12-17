@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
 import { signaturesOf } from "../printType"
+import { type Enrichment } from "./enrichment"
 import { isPreludeName } from "./namespaceValues"
 
 // The Method exists but is static, so the fix rewrites the call, not the name.
@@ -12,8 +13,10 @@ export function reportStaticMethodOnValue(
 	baseType: common.Type,
 	memberType: common.Type | null,
 	staticNamespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let namespaceNames = [...staticNamespaces.keys()]
 	let owner = staticNamespaces.get(namespaceNames[0])
 	let accepted = staticCallArities(
@@ -31,7 +34,7 @@ export function reportStaticMethodOnValue(
 	}
 	let declaration = declarationOf(namespaceNames[0])
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		memberType === null
 			? `'${node.member.content}' is a static Method`
 			: `'${node.member.content}' is a static Method for ${describeType(memberType)}`,

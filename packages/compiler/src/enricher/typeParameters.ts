@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { joinBoundNames } from "../helpers/describe"
 import { spellWrittenBound } from "../helpers/spellWritten"
 
@@ -42,6 +42,7 @@ export function conformanceBoundHelps(
 // still handles the file. A Method's list is checked as written.
 export function refuseDuplicateTypeParameters(
 	generics: Array<parser.GenericDeclarationNode>,
+	diagnostics: Diagnostics,
 ): void {
 	if (generics.length < 2) {
 		return
@@ -64,7 +65,7 @@ export function refuseDuplicateTypeParameters(
 		let wanted = boundsOf(entry)
 		let bothBounded = carried !== null && wanted !== null
 
-		reportError(
+		diagnostics.reportError(
 			`Type Parameter '${name}' is declared twice`,
 			entry.position,
 			{

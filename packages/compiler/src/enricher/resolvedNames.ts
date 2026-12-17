@@ -1,11 +1,11 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics } from "../diagnostics/index"
 import {
 	derivedPrintableNamespaceName,
 	printableProtocolName,
 } from "../helpers/conformance"
 import { declaredCasesOf } from "../types/walks"
+import type { Enrichment } from "./enrichment"
 import type { ResolvedMethodInvocation } from "./invocations"
 import {
 	findTypeInScope,
@@ -22,10 +22,12 @@ export function noteCallNamespaces(
 	node: parser.MethodInvocationNode,
 	resolved: ResolvedMethodInvocation,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	if (resolved.failed === true) {
-		noteRefusedCallNamespaces(node, baseType, scope)
+		noteRefusedCallNamespaces(node, baseType, enrichment)
 
 		return
 	}
@@ -120,25 +122,24 @@ function notePrintingNamespaces(
 function noteRefusedCallNamespaces(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
-	let { result } = collectDiagnostics(() =>
-		namespacesDeclaringMethod(
-			node.member.content,
-			resolveMethodLookupNamespacesForReceiverType(
-				baseType,
-				node.namespaceSpecifier,
-				scope,
-			),
+	let trial = enrichment.trial()
+	let declaring = namespacesDeclaringMethod(
+		node.member.content,
+		resolveMethodLookupNamespacesForReceiverType(
 			baseType,
-			scope,
-			node.position,
 			node.namespaceSpecifier,
+			trial,
 		),
+		baseType,
+		trial,
+		node.position,
+		node.namespaceSpecifier,
 	)
 
-	for (let name of result.keys()) {
-		noteResolvedName(scope, name)
+	for (let name of declaring.keys()) {
+		noteResolvedName(enrichment.scope, name)
 	}
 }
 

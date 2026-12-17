@@ -1,6 +1,7 @@
 import type { enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
+import { type Enrichment } from "./enrichment"
 import { nearestEntry } from "./specifiers"
 
 // Whether the last step of a bare path key names a binding in scope, which is
@@ -24,11 +25,11 @@ export function bindsLastStep(
 // Scope holds one.
 export function reportBarePathKeys(
 	record: parser.RecordValueNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	for (let member of Object.values(record.members)) {
 		if (member.group !== undefined) {
-			reportBarePathKeys(member.group, scope)
+			reportBarePathKeys(member.group, enrichment)
 		}
 
 		if (member.steps === undefined || member.shorthand !== true) {
@@ -43,18 +44,22 @@ export function reportBarePathKeys(
 		}
 		let spelling = steps.map((step) => step.content).join(".")
 
-		reportError("A path key names no binding", position, {
-			code: "shorthand-on-path-key",
-			labels: [primary(position, "this reaches into a value to set")],
-			notes: [
-				"A bare name is a member and its own value; a path is neither, because the value it would set is not the name it reaches through.",
-			],
-			helps: [
-				bindsLastStep(member, scope)
-					? `Write '${spelling} = ${last.content}'.`
-					: `Write the value it sets in place of '…': '${spelling} = …'.`,
-			],
-		})
+		enrichment.diagnostics.reportError(
+			"A path key names no binding",
+			position,
+			{
+				code: "shorthand-on-path-key",
+				labels: [primary(position, "this reaches into a value to set")],
+				notes: [
+					"A bare name is a member and its own value; a path is neither, because the value it would set is not the name it reaches through.",
+				],
+				helps: [
+					bindsLastStep(member, enrichment.scope)
+						? `Write '${spelling} = ${last.content}'.`
+						: `Write the value it sets in place of '…': '${spelling} = …'.`,
+				],
+			},
+		)
 	}
 }
 
@@ -66,7 +71,7 @@ export function reportBarePathKeys(
 export function refuseBareNames(
 	base: parser.ExpressionNode,
 	keys: parser.RecordValueNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): parser.RecordValueNode {
 	let bare = Object.values(keys.members).filter(
 		(member) => member.shorthand === true && member.steps === undefined,
@@ -78,7 +83,7 @@ export function refuseBareNames(
 
 	let bound = (member: parser.RecordValueMemberNode) =>
 		nearestEntry(
-			scope,
+			enrichment.scope,
 			(current) => current.members,
 			member.name.content,
 		) !== null
@@ -92,7 +97,7 @@ export function refuseBareNames(
 
 		let name = member.name.content
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			"A bare member name is not a key in an update",
 			member.name.position,
 			{

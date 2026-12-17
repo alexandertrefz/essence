@@ -1,6 +1,5 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, containsErrors } from "../diagnostics/index"
 import {
 	derivedEquatableNamespaceName,
 	providedMethodProtocol,
@@ -19,9 +18,10 @@ import {
 	enrichExpression,
 	findDeclaringScope,
 } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import { NotHoistedYet } from "./hoisting"
 import { parameterUses } from "./protocolArguments"
-import { protocolMethodBody } from "./resolvers"
+import { protocolMethodBody } from "./protocolDeclarations"
 import { childScope } from "./scope"
 import { literalPredicateArgument } from "./typeDeclarations"
 
@@ -350,7 +350,7 @@ const UNRESOLVED_ALIAS: AliasReading = { kind: "Unresolved" }
 export function derivePredicateAliases(
 	node: parser.NamespaceDefinitionStatementNode,
 	namespaceType: common.NamespaceType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	let targetType = namespaceType.targetType
 
@@ -365,7 +365,7 @@ export function derivePredicateAliases(
 	let complete = true
 	// The standard library's own questions of their own are primitives the
 	// literal evaluator knows, so only a Program's are opaque.
-	let program = declaredInProgram(scope)
+	let program = declaredInProgram(enrichment.scope)
 
 	for (let [methodName, method] of Object.entries(node.methods)) {
 		for (let [index, value] of methodEntries(method).entries()) {
@@ -401,7 +401,7 @@ export function derivePredicateAliases(
 				value.value,
 				entry,
 				methodName,
-				scope,
+				enrichment,
 				container,
 			)
 
@@ -443,7 +443,7 @@ function declaredInProgram(scope: enricher.Scope): boolean {
 export function deriveProvidedPredicateAliases(
 	node: parser.ProtocolDeclarationStatementNode,
 	protocolType: common.ProtocolType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	let selfType: common.GenericUse = {
 		kind: "GenericUse",
@@ -483,7 +483,7 @@ export function deriveProvidedPredicateAliases(
 			continue
 		}
 
-		bodyScope ??= childScope(scope, {
+		bodyScope ??= childScope(enrichment.scope, {
 			types: {
 				Self: selfType,
 				...parameterUses(protocolType.generics),
@@ -497,7 +497,7 @@ export function deriveProvidedPredicateAliases(
 			body.value,
 			entry,
 			methodName,
-			bodyScope,
+			enrichment.within(bodyScope),
 			container,
 		)
 
@@ -607,7 +607,7 @@ function aliasCandidateOf(
 	definition: parser.FunctionDefinitionNode,
 	entry: common.BaseFunction,
 	methodName: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	container: AliasContainer,
 ): AliasReading {
 	// A Parameter list the signature disagrees with was never resolved.
@@ -625,18 +625,14 @@ function aliasCandidateOf(
 		return NO_ALIAS
 	}
 
-	let reading: {
-		result: common.typed.ExpressionNode
-		diagnostics: Array<common.Diagnostic>
-	}
+	let trial = enrichment.trial()
+	let result: common.typed.ExpressionNode
 
 	// A body checking against a pending refinement is offered again later.
 	try {
-		reading = collectDiagnostics(() =>
-			enrichExpression(
-				body.expression,
-				aliasBodyScope(definition, entry, scope, container),
-			),
+		result = enrichExpression(
+			body.expression,
+			trial.within(aliasBodyScope(definition, entry, trial, container)),
 		)
 	} catch (error) {
 		if (error instanceof NotHoistedYet) {
@@ -646,17 +642,15 @@ function aliasCandidateOf(
 		throw error
 	}
 
-	let { result, diagnostics } = reading
-
 	// An unresolved call names a Namespace not hoisted yet, so the reading is
 	// offered again.
-	if (containsErrors(diagnostics)) {
+	if (trial.diagnostics.containsErrors()) {
 		return UNRESOLVED_ALIAS
 	}
 
 	// The trailing `::negate()` comes off only if it resolved to `Boolean`'s
 	// own.
-	let call = body.peeled ? peeledNegationOf(result, scope) : result
+	let call = body.peeled ? peeledNegationOf(result, enrichment.scope) : result
 
 	if (
 		call === null ||
@@ -731,7 +725,7 @@ function peeledNegationOf(
 function aliasBodyScope(
 	definition: parser.FunctionDefinitionNode,
 	entry: common.BaseFunction,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	container: AliasContainer,
 ): enricher.Scope {
 	let types: Record<string, common.Type> = {}
@@ -756,12 +750,12 @@ function aliasBodyScope(
 		bindings.set("Self", container.selfType)
 	}
 
-	let bodyScope = childScope(scope, { types })
+	let bodyScope = childScope(enrichment.scope, { types })
 
 	declareVariableInScope(
 		"@",
 		aliasBodyType(entry.parameterTypes[0]?.type, bindings),
-		bodyScope,
+		enrichment.within(bodyScope),
 		"constant",
 	)
 
@@ -775,7 +769,7 @@ function aliasBodyScope(
 			declareVariableInScope(
 				name,
 				aliasBodyType(type, bindings),
-				bodyScope,
+				enrichment.within(bodyScope),
 				"constant",
 			)
 		}

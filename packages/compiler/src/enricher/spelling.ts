@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
 import {
 	ambiguousCaseWording,
 	bindsDeclaration,
@@ -18,6 +18,7 @@ import { loadStdlib } from "../stdlib/load"
 import { matchesTypeWithBindings } from "../types/algebra"
 import { type GenericBindings } from "../types/substitution"
 import { flattenUnionMembers } from "../types/walks"
+import { type Enrichment } from "./enrichment"
 import { inLibraryLoad, modulePathOf } from "./scope"
 
 // The name this Scope binds a declaration under. That is its declared name
@@ -630,8 +631,10 @@ export function reportAmbiguousCase(
 	caseName: parser.IdentifierNode,
 	candidates: Array<common.CaseType>,
 	where: BareCasePosition,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let spell = spellingIn(scope)
 	// A Choice no name here binds is written through a generic Alias of its
 	// application. A Matcher writes no Type Arguments, and a construction writes
@@ -671,7 +674,7 @@ export function reportAmbiguousCase(
 		spell,
 	)
 
-	reportError(wording.message, caseName.position, {
+	enrichment.diagnostics.reportError(wording.message, caseName.position, {
 		code: "ambiguous-case",
 		labels: [primary(caseName.position, wording.label)],
 		notes: wording.notes,

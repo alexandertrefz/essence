@@ -1,12 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	containsErrors,
-	primary,
-	reportError,
-	secondary,
-} from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import { flattenUnionMembers } from "../types/walks"
 import {
@@ -15,6 +9,7 @@ import {
 	protocolGrants,
 	providedMethodNamespaceFor,
 } from "./conformanceSolving"
+import type { Enrichment } from "./enrichment"
 import { type ArgumentTyper, resolveMethodInvocation } from "./invocations"
 import { discardingRecordings } from "./probes"
 import { conformanceProvidersIn } from "./providedBodies"
@@ -35,16 +30,20 @@ import { namespaceNamesIn, nearestEntry } from "./specifiers"
 export function answeringNamespaces(
 	methodName: string,
 	type: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): Map<string, common.NamespaceType> {
 	return partitionInstanceMethodNamespaces(
 		methodName,
 		namespacesDeclaringMethod(
 			methodName,
-			resolveMethodLookupNamespacesForReceiverType(type, null, scope),
+			resolveMethodLookupNamespacesForReceiverType(
+				type,
+				null,
+				enrichment,
+			),
 			type,
-			scope,
+			enrichment,
 			position,
 		),
 	).instanceNamespaces
@@ -58,9 +57,11 @@ export function providedMethodNamespacesNamed(
 	specifier: parser.IdentifierNode,
 	methodName: string,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): Map<string, common.NamespaceType> {
+	let { scope } = enrichment
+
 	let named = new Map<string, common.NamespaceType>()
 	let protocol = resolveWrittenProtocol(specifier, scope)
 
@@ -72,14 +73,18 @@ export function providedMethodNamespacesNamed(
 	}
 
 	let namespaces = [
-		...resolveMethodLookupNamespacesForReceiverType(baseType, null, scope),
+		...resolveMethodLookupNamespacesForReceiverType(
+			baseType,
+			null,
+			enrichment,
+		),
 	]
 
 	for (let source of conformanceSourcesFor(
 		protocol,
 		baseType,
 		namespaces.map(([, namespace]) => namespace),
-		scope,
+		enrichment,
 		position,
 	)) {
 		let [key, conformer] = namespaces.find(
@@ -162,10 +167,12 @@ function conformanceAnswer(
 export function reportPickedRequirement(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	helps: () => Array<string>,
 ): boolean {
+	let { scope } = enrichment
+
 	let specifier = node.namespaceSpecifier
 	let methodName = node.member.content
 
@@ -195,7 +202,7 @@ export function reportPickedRequirement(
 	let answering = answeringNamespaces(
 		methodName,
 		baseType,
-		scope,
+		enrichment,
 		node.position,
 	)
 	// The Namespaces that write the name, apart from a Protocol's bodies.
@@ -210,22 +217,26 @@ export function reportPickedRequirement(
 		baseType.kind === "Union" &&
 		flattenUnionMembers(baseType).every(
 			(member) =>
-				answeringNamespaces(methodName, member, scope, node.position)
-					.size > 0,
+				answeringNamespaces(
+					methodName,
+					member,
+					enrichment,
+					node.position,
+				).size > 0,
 		)
 	let call = node.arguments.length === 0 ? "()" : "(…)"
 	let drops =
 		(answering.size > 0 || dispatched) &&
-		compilesWithoutPick(node, baseType, scope, typer)
+		compilesWithoutPick(node, baseType, enrichment, typer)
 	let body =
 		drops ||
 		[...answering.values()].every(
 			(namespace) => namespace.providedBy === undefined,
 		)
 			? null
-			: bodyPickFor(node, protocol, baseType, scope, typer)
+			: bodyPickFor(node, protocol, baseType, enrichment, typer)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${picked}' has no body for '${methodName}'`,
 		specifier.position,
 		{
@@ -311,15 +322,17 @@ function bodyPickFor(
 	node: parser.MethodInvocationNode,
 	protocol: common.ProtocolType,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): { name: string; compiles: boolean } | null {
+	let { scope } = enrichment
+
 	let methodName = node.member.content
 
 	for (let [, namespace] of resolveMethodLookupNamespacesForReceiverType(
 		baseType,
 		null,
-		scope,
+		enrichment,
 	)) {
 		let body =
 			namespace.conformsTo?.includes(protocol.identity) !== true ||
@@ -344,7 +357,7 @@ function bodyPickFor(
 						position: node.member.position,
 					},
 					baseType,
-					scope,
+					enrichment,
 					typer,
 				),
 			}
@@ -358,10 +371,10 @@ function bodyPickFor(
 export function compilesWithoutPick(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): boolean {
-	return compilesWithSpecifier(node, null, baseType, scope, typer)
+	return compilesWithSpecifier(node, null, baseType, enrichment, typer)
 }
 
 // Whether the call compiles with `specifier` written in place of its own,
@@ -371,26 +384,27 @@ export function compilesWithSpecifier(
 	node: parser.MethodInvocationNode,
 	specifier: parser.IdentifierNode | null,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): boolean {
 	underRefusedCall(() =>
-		node.arguments.map((argument) => typer.enrichArgumentNode(argument)),
+		node.arguments.map((argument) =>
+			typer.enrichArgumentNode(argument, enrichment),
+		),
 	)
 
+	let trial = enrichment.trial()
 	let result = discardingRecordings(() =>
-		collectDiagnostics(() =>
-			resolveMethodInvocation(
-				{ ...node, namespaceSpecifier: specifier },
-				baseType,
-				scope,
-				typer,
-			),
+		resolveMethodInvocation(
+			{ ...node, namespaceSpecifier: specifier },
+			baseType,
+			trial,
+			typer,
 		),
 	)
 
 	// A call a hole decided answers an Error, yet resolved.
-	return result.result.failed !== true && !containsErrors(result.diagnostics)
+	return result.failed !== true && !trial.diagnostics.containsErrors()
 }
 
 // The Protocol among those a pick reaches that declares the requirement

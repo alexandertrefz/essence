@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics } from "../diagnostics/index"
+import { type Diagnostics } from "../diagnostics/index"
 import { buildUnion } from "../types/algebra"
 import { joinAlternativeBindings, readsAlike } from "./alternatives"
 import {
@@ -12,6 +12,7 @@ import {
 	scopeLendingBindings,
 } from "./caseValues"
 import { enrichExpression } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import { namedValueConjunct, refinedSelfType } from "./flowNarrowing"
 import type { ResolvedMatcher, ResolvedTest } from "./matchers"
 
@@ -76,10 +77,11 @@ export function namedValuesOf(
 export function handlerBindings(
 	written: parser.MatcherNode,
 	resolved: ResolvedMatcher,
+	diagnostics: Diagnostics,
 ): Array<MatcherBinding> {
 	return resolved.alternatives === null
-		? resolveMatcherBindings(written, resolved.matcher)
-		: joinAlternativeBindings(resolved.alternatives)
+		? resolveMatcherBindings(written, resolved.matcher, diagnostics)
+		: joinAlternativeBindings(resolved.alternatives, diagnostics)
 }
 
 // The Scope a Handler's Guard is read in: the body Scope, lending it the names
@@ -88,7 +90,7 @@ export function handlerBindings(
 export function guardScopeOf(
 	bindings: Array<MatcherBinding>,
 	resolved: ResolvedMatcher,
-	bodyScope: enricher.Scope,
+	enrichment: Enrichment,
 ): enricher.Scope {
 	let alternatives = resolved.alternatives
 	let lending =
@@ -97,8 +99,8 @@ export function guardScopeOf(
 			: alternatives[0]!.matcher
 
 	return bindings.length === 0
-		? bodyScope
-		: scopeLendingBindings(bindings, lending, bodyScope)
+		? enrichment.scope
+		: scopeLendingBindings(bindings, lending, enrichment)
 }
 
 // The Guard each alternative holds. Where they read a name off different
@@ -108,25 +110,29 @@ export function alternativeGuards(
 	guard: parser.ExpressionNode,
 	first: common.typed.ExpressionNode,
 	resolved: ResolvedMatcher,
-	bodyScope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.ExpressionNode> {
 	let alternatives = resolved.alternatives ?? []
 	let apart = !readsAlike(alternatives)
 
-	return alternatives.map((alternative, index) =>
-		index === 0 || !apart
-			? first
-			: collectDiagnostics(() =>
-					enrichExpression(
-						guard,
-						scopeLendingBindings(
-							alternative.bindings,
-							alternative.matcher,
-							bodyScope,
-						),
-					),
-				).result,
-	)
+	return alternatives.map((alternative, index) => {
+		if (index === 0 || !apart) {
+			return first
+		}
+
+		let trial = enrichment.trial()
+
+		return enrichExpression(
+			guard,
+			trial.within(
+				scopeLendingBindings(
+					alternative.bindings,
+					alternative.matcher,
+					trial,
+				),
+			),
+		)
+	})
 }
 
 // Declares the names the Handler binds in its body Scope. One Matcher's
@@ -135,19 +141,19 @@ export function alternativeGuards(
 export function declareHandlerBindings(
 	bindings: Array<MatcherBinding>,
 	resolved: ResolvedMatcher,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	narrowings: Map<string, common.Type>,
 ): Array<common.typed.ImplementationNode> {
 	if (resolved.alternatives === null) {
 		return declareMatcherBindings(
 			bindings,
 			resolved.matcher,
-			scope,
+			enrichment,
 			narrowings,
 		)
 	}
 
-	declareBindingNames(bindings, scope, narrowings)
+	declareBindingNames(bindings, enrichment, narrowings)
 
 	return []
 }

@@ -1,6 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { distinctRecordOf, isOpaque, opaqueOwnerOf } from "../types/distinct"
 import { flattenUnionMembers } from "../types/walks"
 import { opaqueForeignChoice } from "./spelling"
@@ -26,6 +26,7 @@ export function refusedOpaqueReach(
 	position: common.Position,
 	reach: OpaqueReach,
 	scope: enricher.Scope | null,
+	diagnostics: Diagnostics,
 ): boolean {
 	let owner = hiddenOwnerOf(type, scope)
 
@@ -33,7 +34,7 @@ export function refusedOpaqueReach(
 		return false
 	}
 
-	reportError(
+	diagnostics.reportError(
 		`'${owner.name}' is opaque outside ${owner.fileName}`,
 		position,
 		{
@@ -87,8 +88,9 @@ export function distinctCombination(
 	lhsType: common.Type,
 	lhsPosition: common.Position,
 	combine: (record: common.RecordType) => common.Type,
+	diagnostics: Diagnostics,
 ): common.Type | null {
-	if (refusedOpaqueReach(lhsType, lhsPosition, "update", null)) {
+	if (refusedOpaqueReach(lhsType, lhsPosition, "update", null, diagnostics)) {
 		return { kind: "Error" }
 	}
 

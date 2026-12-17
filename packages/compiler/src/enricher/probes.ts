@@ -1,8 +1,8 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics } from "../diagnostics/index"
 import { type GenericBindings } from "../types/substitution"
 import type { HeldLiteralReports } from "./contextualParameters"
+import type { Enrichment } from "./enrichment"
 
 // What an Invocation's candidate decided about the Nodes that read their
 // position, held until the call keeps that candidate. See "Probe recordings" in
@@ -128,8 +128,11 @@ export function discardingRecordings<Result>(work: () => Result): Result {
 
 // Runs `work` as a question only: what it recorded and what it reported are
 // both dropped.
-export function silently<Result>(work: () => Result): Result {
-	return discardingRecordings(() => collectDiagnostics(work)).result
+export function silently<Result>(
+	enrichment: Enrichment,
+	work: (trial: Enrichment) => Result,
+): Result {
+	return discardingRecordings(() => work(enrichment.trial()))
 }
 
 // Keeps what a probe recorded. Nothing for an undefined recording.

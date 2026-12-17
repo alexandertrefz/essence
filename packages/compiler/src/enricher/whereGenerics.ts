@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { spellWrittenBound } from "../helpers/spellWritten"
 import { closestMatch } from "../helpers/suggest"
 import { findParserChild, type ParserNode } from "../visitor/index"
@@ -13,6 +13,7 @@ export function reportUnknownWhereGeneric(
 	condition: parser.WhereConditionNode,
 	clause: parser.ConformanceClauseNode,
 	namespace: parser.NamespaceDefinitionStatementNode,
+	diagnostics: Diagnostics,
 ): void {
 	let name = condition.generic.content
 	let target = namespace.targetType
@@ -32,7 +33,7 @@ export function reportUnknownWhereGeneric(
 					),
 			)
 
-	reportError(
+	diagnostics.reportError(
 		`'${name}' is not a Type Parameter of this Namespace`,
 		condition.generic.position,
 		{
@@ -97,13 +98,14 @@ export function whereBoundsByGeneric(
 export function reportListedMethodBound(
 	entry: parser.GenericDeclarationNode,
 	methodName: string,
+	diagnostics: Diagnostics,
 ): void {
 	let parameter = entry.name.content
 	let conditions = entry.bounds
 		.map((bound) => `${parameter} is ${spellWrittenBound(bound)}`)
 		.join(", ")
 
-	reportError(
+	diagnostics.reportError(
 		`A bound on the Namespace's '${parameter}' is written after the return Type`,
 		entry.position,
 		{
@@ -130,6 +132,7 @@ export function reportUnknownMethodWhereGeneric(
 	entry: parser.GenericDeclarationNode,
 	form: Array<parser.GenericDeclarationNode>,
 	type: common.NamespaceType,
+	diagnostics: Diagnostics,
 ): void {
 	let name = entry.name.content
 	let suggestion = closestMatch(
@@ -146,7 +149,7 @@ export function reportUnknownMethodWhereGeneric(
 			),
 	)
 
-	reportError(
+	diagnostics.reportError(
 		`'${name}' is not a Type Parameter of this Namespace`,
 		entry.name.position,
 		{

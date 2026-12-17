@@ -1,7 +1,8 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary } from "../diagnostics/index"
 import { genericNamesMentioned } from "../types/walks"
+import { type Enrichment } from "./enrichment"
 import { findTypeInScope, resolveType } from "./resolvers"
 
 // What a Match answers: the Type its arrow writes, or else the one expected
@@ -9,33 +10,37 @@ import { findTypeInScope, resolveType } from "./resolvers"
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export function matchAnswerType(
 	node: parser.MatchNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedType: common.Type | null,
 ): common.Type {
 	if (node.returnType !== null) {
-		return resolveType(node.returnType, scope)
+		return resolveType(node.returnType, enrichment)
 	}
 
 	if (
 		expectedType !== null &&
 		expectedType.kind !== "Unknown" &&
-		decidedHere(expectedType, scope)
+		decidedHere(expectedType, enrichment.scope)
 	) {
 		return expectedType
 	}
 
 	let head = { start: node.position.start, end: node.value.position.end }
 
-	reportError("This 'match' does not say what it answers", head, {
-		code: "match-without-type",
-		labels: [primary(head, "nothing here expects a Type of it")],
-		notes: [
-			"A 'match' answers with the Type its arrow writes, or else with the Type expected where it stands: a declared return Type, an annotation or a Parameter.",
-		],
-		helps: [
-			"Write the Type after the value: 'match <value> -> <Type> { … }'.",
-		],
-	})
+	enrichment.diagnostics.reportError(
+		"This 'match' does not say what it answers",
+		head,
+		{
+			code: "match-without-type",
+			labels: [primary(head, "nothing here expects a Type of it")],
+			notes: [
+				"A 'match' answers with the Type its arrow writes, or else with the Type expected where it stands: a declared return Type, an annotation or a Parameter.",
+			],
+			helps: [
+				"Write the Type after the value: 'match <value> -> <Type> { … }'.",
+			],
+		},
+	)
 
 	return { kind: "Error" }
 }

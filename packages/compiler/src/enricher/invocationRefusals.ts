@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	derivedEquatableNamespaceName,
 	derivedPrintableNamespaceName,
@@ -37,6 +37,7 @@ import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
 } from "./derivedConformances"
+import { type Enrichment } from "./enrichment"
 import {
 	ArgumentTyper,
 	methodArgumentPositions,
@@ -165,13 +166,13 @@ function payloadsOf(caseType: common.CaseType): Array<HeldValue> {
 export function methodAnswersFor(
 	methodName: string,
 	receiverType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): boolean {
 	let namespaces = resolveMethodLookupNamespacesForReceiverType(
 		receiverType,
 		null,
-		scope,
+		enrichment,
 	)
 
 	return (
@@ -181,7 +182,7 @@ export function methodAnswersFor(
 				methodName,
 				namespaces,
 				receiverType,
-				scope,
+				enrichment,
 				position,
 			),
 		).instanceNamespaces.size > 0
@@ -278,11 +279,11 @@ export function heldValueEvidence(
 	node: parser.MethodInvocationNode,
 	receiverType: common.Type,
 	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): { notes: Array<string>; helps: Array<string> } | null {
 	let methodName = node.member.content
 	let held = heldValuesOf(receiverType).find((candidate) =>
-		methodAnswersFor(methodName, candidate.type, scope, node.position),
+		methodAnswersFor(methodName, candidate.type, enrichment, node.position),
 	)
 
 	if (held === undefined) {
@@ -300,7 +301,7 @@ export function heldValueEvidence(
 		: null
 
 	if (held.kind === "future" || held.kind === "started") {
-		return asynchronyEvidence(node, receiverType, held, scope, {
+		return asynchronyEvidence(node, receiverType, held, enrichment.scope, {
 			inner,
 			call,
 			through,
@@ -416,17 +417,19 @@ export function reportUnknownMethod(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
 	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Said after the Namespaces searched, such as a Union's turned-away ones.
 	furtherNotes: Array<string> = [],
 ): void {
+	let { scope } = enrichment
+
 	// A Method the Parser dropped from its Namespace is declared, so a call of
 	// it is no misspelling; see `memberDeclarationWasAbandoned`.
 	if (memberDeclarationWasAbandoned(scope, node.member.content)) {
 		return
 	}
 
-	let held = heldValueEvidence(node, baseType, namespaces, scope)
+	let held = heldValueEvidence(node, baseType, namespaces, enrichment)
 	// The near miss is tried last, and not where the value holds the answer.
 	// Its Quick Fix would rewrite the name rather than the call.
 	let suggestion = held === null ? closestMethodName(node, namespaces) : null
@@ -447,7 +450,7 @@ export function reportUnknownMethod(
 		).sort()
 		let bound = describeProtocol(baseType.constraint, scope)
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`'${bound}' has no Method named '${node.member.content}'`,
 			node.member.position,
 			{
@@ -486,7 +489,7 @@ export function reportUnknownMethod(
 		return
 	}
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`No Method named '${node.member.content}' for this value`,
 		node.member.position,
 		{
@@ -687,12 +690,13 @@ function describeCandidateParameter(
 // DEVELOPMENT.md.
 export function refusedCandidates(
 	candidates: Array<OverloadCandidate>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 ): Array<CandidateRefusal> {
-	return silently(() =>
+	return silently(enrichment, (trial) =>
 		candidates.map((candidate) => ({
 			candidate,
-			detail: candidateRefusal(candidate, matchableArguments),
+			detail: candidateRefusal(candidate, matchableArguments, trial),
 		})),
 	)
 }
@@ -702,19 +706,25 @@ export function refusedCandidates(
 // `inferInvocation` matches it.
 function candidateRefusal(
 	candidate: OverloadCandidate,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 ): ArgumentMismatchDetail | null {
 	let explain: Array<ArgumentMismatchDetail> = []
 	let { signature } = candidate
 
 	if (signature.generics.length === 0) {
-		matchArguments(signature.parameterTypes, matchableArguments, {
-			explain,
-		})
+		matchArguments(
+			signature.parameterTypes,
+			matchableArguments,
+			enrichment,
+			{
+				explain,
+			},
+		)
 	} else {
 		let { parameterTypes, context } = createFreshenedInference(signature)
 
-		matchArguments(parameterTypes, matchableArguments, {
+		matchArguments(parameterTypes, matchableArguments, enrichment, {
 			explain,
 			inference: context,
 		})
@@ -728,22 +738,26 @@ function candidateRefusal(
 // does.
 export function candidateAccepts(
 	candidate: OverloadCandidate,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 ): boolean {
-	return silently(() => {
+	return silently(enrichment, (trial) => {
 		let { signature } = candidate
 
 		if (signature.generics.length === 0) {
 			return (
-				matchArguments(signature.parameterTypes, matchableArguments)
-					.type === "Match"
+				matchArguments(
+					signature.parameterTypes,
+					matchableArguments,
+					trial,
+				).type === "Match"
 			)
 		}
 
 		let { parameterTypes, context } = createFreshenedInference(signature)
 
 		return (
-			matchArguments(parameterTypes, matchableArguments, {
+			matchArguments(parameterTypes, matchableArguments, trial, {
 				inference: context,
 			}).type === "Match"
 		)
@@ -754,33 +768,33 @@ export function candidateAccepts(
 // the label its new Parameter declares, as a reader would write it.
 function rearrangedArguments(
 	candidate: OverloadCandidate,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	first: number,
 	second: number,
 	swap: boolean,
-): Array<MatchableArgument> {
+): Array<MatchableArgument<Enrichment>> {
 	let rearranged = [...matchableArguments]
-	let labelled = (argument: MatchableArgument, at: number) => ({
+	let labelled = (argument: MatchableArgument<Enrichment>, at: number) => ({
 		...argument,
 		name: candidate.signature.parameterTypes[at]?.name ?? null,
 	})
 
 	if (swap) {
 		rearranged[first] = labelled(
-			matchableArguments[second] as MatchableArgument,
+			matchableArguments[second] as MatchableArgument<Enrichment>,
 			first,
 		)
 		rearranged[second] = labelled(
-			matchableArguments[first] as MatchableArgument,
+			matchableArguments[first] as MatchableArgument<Enrichment>,
 			second,
 		)
 	} else {
 		rearranged[first] = labelled(
-			matchableArguments[first] as MatchableArgument,
+			matchableArguments[first] as MatchableArgument<Enrichment>,
 			first,
 		)
 		rearranged[second] = labelled(
-			matchableArguments[second] as MatchableArgument,
+			matchableArguments[second] as MatchableArgument<Enrichment>,
 			second,
 		)
 	}
@@ -793,7 +807,8 @@ function rearrangedArguments(
 // no-matching-overload report" in DEVELOPMENT.md.
 function argumentsInOtherOrder(
 	candidate: OverloadCandidate,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 ): { first: number; second: number } | null {
 	let found: { first: number; second: number } | null = null
 
@@ -817,6 +832,7 @@ function argumentsInOtherOrder(
 						second,
 						true,
 					),
+					enrichment,
 				) ||
 				candidateAccepts(
 					candidate,
@@ -827,6 +843,7 @@ function argumentsInOtherOrder(
 						second,
 						false,
 					),
+					enrichment,
 				)
 			) {
 				continue
@@ -950,7 +967,7 @@ function cappedNotes(notes: Array<string>, closest: number): Array<string> {
 // where the labels do not already say so.
 function candidateNote(
 	{ candidate, detail }: CandidateRefusal,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	lead: ArgumentMismatchDetail | null,
 ): string {
 	let written = candidate.signature.parameterTypes.slice(
@@ -984,7 +1001,7 @@ function refusedAlike(
 function refusalClause(
 	candidate: OverloadCandidate,
 	detail: ArgumentMismatchDetail,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 ): string {
 	let parameter = candidate.signature.parameterTypes[detail.parameterIndex]
 	let name = describeCandidateParameter(candidate, detail.parameterIndex)
@@ -1027,7 +1044,7 @@ export function joinedWithAnd(described: Array<string>): string {
 // wrong: `numbers::slice(at 1)`.
 function unknownLabelEvidence(
 	refusals: Array<CandidateRefusal>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	callee: string,
 ): { notes: Array<string>; helps: Array<string> } {
 	let declared = new Set<string>()
@@ -1074,7 +1091,7 @@ function passedArgumentsLabel(passed: Array<common.Type>): string {
 // no-matching-overload report" in DEVELOPMENT.md.
 export function overloadRefusalReport(
 	refusals: Array<CandidateRefusal>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	// Where each matchable Argument is written, receiver included, parallel to
 	// `matchableArguments`.
 	positions: Array<common.Position>,
@@ -1098,6 +1115,7 @@ export function overloadRefusalReport(
 		// stands, so the Type is described.
 		holesOnly?: (argumentIndex: number) => boolean
 	},
+	enrichment: Enrichment,
 ): {
 	labels: [common.DiagnosticLabel, ...Array<common.DiagnosticLabel>]
 	notes: Array<string>
@@ -1137,7 +1155,11 @@ export function overloadRefusalReport(
 	let { candidate, detail } = closest
 
 	// Asked first, since a swap is a mistake about two Arguments, not one.
-	let swapped = argumentsInOtherOrder(candidate, matchableArguments)
+	let swapped = argumentsInOtherOrder(
+		candidate,
+		matchableArguments,
+		enrichment,
+	)
 
 	if (swapped !== null) {
 		return swappedOrderReport(candidate, swapped, positions, call, notes)
@@ -1188,6 +1210,7 @@ export function overloadRefusalReport(
 		notes,
 		matchableArguments[detail.argumentIndex]?.mergedValue?.(
 			detail.expectedType,
+			enrichment,
 		),
 	)
 }
@@ -1216,18 +1239,18 @@ function replacedFallbackNotes(
 	methodName: string,
 	answered: Map<string, common.NamespaceType>,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
 	let namespaces = resolveMethodLookupNamespacesForReceiverType(
 		baseType,
 		null,
-		scope,
+		enrichment,
 	)
-	let derived = derivedEquatableNamespace(baseType, scope)
+	let derived = derivedEquatableNamespace(baseType, enrichment)
 	let printable = derivedPrintableNamespace(
 		baseType,
 		namespaces.values(),
-		scope,
+		enrichment,
 	)
 
 	if (
@@ -1251,17 +1274,23 @@ export function reportNoMatchingOverload(
 	node: parser.MethodInvocationNode,
 	namespaces: Map<string, common.NamespaceType>,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	memberType: common.Type | null = null,
 ): void {
+	let { scope } = enrichment
+
 	let receiverType = memberType ?? baseType
 
 	if (holdsFunctionRefusedAsValue(receiverType)) {
 		return
 	}
 
-	let measured = typerAroundRefusedFunctions(node.arguments, typer)
+	let measured = typerAroundRefusedFunctions(
+		node.arguments,
+		typer,
+		enrichment,
+	)
 	let matchableArguments = methodMatchableArguments(
 		node,
 		baseType,
@@ -1274,7 +1303,7 @@ export function reportNoMatchingOverload(
 	if (
 		measured !== null &&
 		candidates.some((candidate) =>
-			candidateAccepts(candidate, matchableArguments),
+			candidateAccepts(candidate, matchableArguments, enrichment),
 		)
 	) {
 		return
@@ -1283,10 +1312,11 @@ export function reportNoMatchingOverload(
 	readLiteralsByPlace(
 		candidates.map((candidate) => candidate.signature),
 		matchableArguments,
+		enrichment,
 	)
 
 	let { labels, notes, helps, data } = overloadRefusalReport(
-		refusedCandidates(candidates, matchableArguments),
+		refusedCandidates(candidates, matchableArguments, enrichment),
 		matchableArguments,
 		methodArgumentPositions(node),
 		{
@@ -1294,16 +1324,21 @@ export function reportNoMatchingOverload(
 			callee: node.member.position,
 			name: `'${node.member.content}'`,
 			passed: () =>
-				writtenArgumentTypes(node.arguments, measured ?? typer),
+				writtenArgumentTypes(
+					node.arguments,
+					measured ?? typer,
+					enrichment,
+				),
 			canWait: bodyCanWait(scope),
 			barrier: completionBarrierIn(scope),
 			// The receiver stands first among the matched Arguments.
 			holesOnly: (index) =>
-				holdsOnlyHoles(node.arguments[index - 1], typer),
+				holdsOnlyHoles(node.arguments[index - 1], typer, enrichment),
 		},
+		enrichment,
 	)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		memberType === null
 			? `No overload of '${node.member.content}' accepts these Arguments`
 			: `No overload of '${node.member.content}' accepts these Arguments for ${describeType(memberType)}`,
@@ -1326,7 +1361,7 @@ export function reportNoMatchingOverload(
 					node.member.content,
 					namespaces,
 					receiverType,
-					scope,
+					enrichment,
 				),
 			],
 			helps,
@@ -1343,10 +1378,11 @@ export function reportUndecidedReceiverType(
 	baseType: common.Type,
 	memberType: common.Type | null,
 	namespaceNames: Array<string>,
+	diagnostics: Diagnostics,
 ): void {
 	let undecidedType = memberType ?? baseType
 
-	reportError(
+	diagnostics.reportError(
 		`'${node.member.content}' is called on a value whose Type is not fully known here`,
 		node.base.position,
 		{

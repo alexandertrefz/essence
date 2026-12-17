@@ -3020,7 +3020,7 @@ function validateDefiniteReturn(
 // one. A committed Overload that fails to match is an internal error here.
 function matchableArgumentsFromTypedNodes(
 	argumentNodes: Array<common.typed.ArgumentNode>,
-): Array<MatchableArgument> {
+): Array<MatchableArgument<null>> {
 	return argumentNodes.map((argumentNode) => ({
 		name: argumentNode.name,
 		mergedValue: (into) => admittedMergeValue(into, argumentNode.value),
@@ -3044,9 +3044,11 @@ function matchCommittedArguments(
 	signature: common.BaseFunction,
 	argumentNodes: Array<common.typed.ArgumentNode>,
 ): ArgumentMatchResult {
+	// A typed Node reports nothing, so its reading needs no Enrichment.
 	return matchFreshened(
 		createFreshenedInference(signature),
 		matchableArgumentsFromTypedNodes(argumentNodes),
+		null,
 		false,
 	)
 }

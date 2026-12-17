@@ -1,12 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	report,
-	reportError,
-	secondary,
-} from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { countOf, describeType, withArticle } from "../helpers/describe"
 import {
 	flattenUnionMembers,
@@ -16,6 +10,7 @@ import {
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import { discardingLiteralReports, needsContext } from "./contextualParameters"
 import { branchNamespaces } from "./dispatchReceivers"
+import type { Enrichment } from "./enrichment"
 import {
 	candidateNamespaceName,
 	joinedWithAnd,
@@ -60,6 +55,7 @@ type RefusedCombination = {
 export function splitArgumentsOf(
 	node: parser.MethodInvocationNode,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): Array<SplitArgument> {
 	let split: Array<SplitArgument> = []
 
@@ -77,7 +73,7 @@ export function splitArgumentsOf(
 			continue
 		}
 
-		let type = typer.enrichedArgumentValue(value).type
+		let type = typer.enrichedArgumentValue(value, enrichment).type
 
 		if (type.kind === "Union" && !typeContainsError(type)) {
 			split.push({
@@ -96,7 +92,7 @@ export function splitArgumentsOf(
 				value.nodeType === "FunctionValue" &&
 				!needsContext(value.value)
 			) {
-				typer.enrichedArgumentValue(value)
+				typer.enrichedArgumentValue(value, enrichment)
 			}
 		}
 	}
@@ -165,7 +161,7 @@ type CombinationProbe = {
 	combination: ArgumentCombination
 	typer: ArgumentTyper
 	resolvedMethods: Array<ResolvedBranch>
-	diagnostics: Array<common.Diagnostic>
+	diagnostics: Diagnostics
 }
 
 // Resolves the call once per combination of its Union-typed Arguments'
@@ -175,7 +171,7 @@ export function resolveArgumentDispatch(
 	node: parser.MethodInvocationNode,
 	receiver: SplitReceiver,
 	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	split: Array<SplitArgument>,
 ): ArgumentDispatch {
@@ -194,20 +190,40 @@ export function resolveArgumentDispatch(
 		// A call no combination could resolve is refused for its Arguments,
 		// not for their count.
 		if (
-			!eachArgumentFits(node, receiver, namespaces, scope, typer, split)
+			!eachArgumentFits(
+				node,
+				receiver,
+				namespaces,
+				enrichment,
+				typer,
+				split,
+			)
 		) {
 			return { kind: "none" }
 		}
 
 		return refusal(receiver, () =>
-			reportTooManyDispatchCases(node, receiver.union, split, count),
+			reportTooManyDispatchCases(
+				node,
+				receiver.union,
+				split,
+				count,
+				enrichment.diagnostics,
+			),
 		)
 	}
 
 	// Every combination is probed before any commits, since one that no
 	// candidate takes refuses the call.
 	let probes = argumentCombinations(split).map((combination) =>
-		probeCombination(node, receiver, namespaces, scope, typer, combination),
+		probeCombination(
+			node,
+			receiver,
+			namespaces,
+			enrichment,
+			typer,
+			combination,
+		),
 	)
 
 	// Splitting answers nothing, so the call's refusal of the whole Union is
@@ -223,13 +239,11 @@ export function resolveArgumentDispatch(
 			kind: "resolved",
 			cases: probes.map((probe) => {
 				// What the probe reported, now that its combination stands.
-				for (let diagnostic of probe.diagnostics) {
-					report(diagnostic)
-				}
+				enrichment.diagnostics.keep(probe.diagnostics)
 
 				return settledCase(
 					node,
-					scope,
+					enrichment,
 					probe.typer,
 					probe.resolvedMethods[0]!,
 					{
@@ -249,7 +263,7 @@ export function resolveArgumentDispatch(
 				receiver,
 				unsettled,
 				split,
-				scope,
+				enrichment,
 				typer,
 			),
 		)
@@ -280,12 +294,13 @@ export function resolveArgumentDispatch(
 						node,
 						receiver,
 						member,
-						scope,
+						enrichment,
 						typer,
 						split,
 					),
 				),
 			],
+			enrichment.diagnostics,
 		),
 	)
 }
@@ -312,20 +327,25 @@ function probeCombination(
 	node: parser.MethodInvocationNode,
 	receiver: SplitReceiver,
 	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	combination: ArgumentCombination,
 ): CombinationProbe {
 	let combinationTyper = typerSplittingArguments(node, typer, combination)
-	let { result: resolvedMethods, diagnostics } = collectDiagnostics(() =>
-		resolvedBranches(node, receiver, namespaces, scope, combinationTyper),
+	let trial = enrichment.trial()
+	let resolvedMethods = resolvedBranches(
+		node,
+		receiver,
+		namespaces,
+		trial,
+		combinationTyper,
 	)
 
 	return {
 		combination,
 		typer: combinationTyper,
 		resolvedMethods,
-		diagnostics,
+		diagnostics: trial.diagnostics,
 	}
 }
 
@@ -336,13 +356,13 @@ function refusedCombinationsFor(
 	node: parser.MethodInvocationNode,
 	receiver: SplitReceiver,
 	member: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	split: Array<SplitArgument>,
 ): Array<RefusedCombination> {
 	let { instanceNamespaces } = partitionInstanceMethodNamespaces(
 		node.member.content,
-		branchNamespaces(node, member, scope),
+		branchNamespaces(node, member, enrichment),
 	)
 
 	// A member without the Method is refused for that, not for an overload.
@@ -350,21 +370,26 @@ function refusedCombinationsFor(
 		return []
 	}
 
-	let refuses = (combinationTyper: ArgumentTyper) =>
+	let refuses = (combinationTyper: ArgumentTyper, trial: Enrichment) =>
 		resolvedBranches(
 			node,
 			{ baseType: receiver.baseType, member },
 			instanceNamespaces,
-			scope,
+			trial,
 			combinationTyper,
 		).length === 0
 
-	let refused = silentlyWithoutLiterals(() =>
-		refuses(typer)
-			? argumentCombinations(split).filter((combination) =>
-					refuses(typerSplittingArguments(node, typer, combination)),
-				)
-			: [],
+	let refused = silentlyWithoutLiterals(
+		(trial) =>
+			refuses(typer, trial)
+				? argumentCombinations(split).filter((combination) =>
+						refuses(
+							typerSplittingArguments(node, typer, combination),
+							trial,
+						),
+					)
+				: [],
+		enrichment,
 	)
 
 	return refused.map((combination) => ({ member, combination }))
@@ -378,7 +403,7 @@ function eachArgumentFits(
 	node: parser.MethodInvocationNode,
 	receiver: SplitReceiver,
 	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	split: Array<SplitArgument>,
 ): boolean {
@@ -387,32 +412,44 @@ function eachArgumentFits(
 	// The Errors stand in for other Arguments only here, so the call keeps no
 	// Error Argument from them.
 	return typer.probeErrorArguments(() =>
-		silentlyWithoutLiterals(() =>
-			split.every((argument) =>
-				argument.members.some((memberType) => {
-					let combination = split.map((other) => ({
-						index: other.index,
-						memberType: other === argument ? memberType : anything,
-					}))
+		silentlyWithoutLiterals(
+			(trial) =>
+				split.every((argument) =>
+					argument.members.some((memberType) => {
+						let combination = split.map((other) => ({
+							index: other.index,
+							memberType:
+								other === argument ? memberType : anything,
+						}))
 
-					return (
-						resolvedBranches(
-							node,
-							receiver,
-							namespaces,
-							scope,
-							typerSplittingArguments(node, typer, combination),
-						).length > 0
-					)
-				}),
-			),
+						return (
+							resolvedBranches(
+								node,
+								receiver,
+								namespaces,
+								trial,
+								typerSplittingArguments(
+									node,
+									typer,
+									combination,
+								),
+							).length > 0
+						)
+					}),
+				),
+			enrichment,
 		),
 	).result
 }
 
 // Runs probes as questions only, their literal reports dropped too.
-function silentlyWithoutLiterals<Result>(probe: () => Result): Result {
-	return silently(() => discardingLiteralReports(probe))
+function silentlyWithoutLiterals<Result>(
+	probe: (trial: Enrichment) => Result,
+	enrichment: Enrichment,
+): Result {
+	return silently(enrichment, (trial) =>
+		discardingLiteralReports(() => probe(trial), trial.diagnostics),
+	)
 }
 
 // A combination more Namespaces than one answer, refused as a call with those
@@ -423,7 +460,7 @@ function reportUnsettledCombination(
 	receiver: SplitReceiver,
 	probe: CombinationProbe,
 	split: Array<SplitArgument>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): void {
 	if (typeContainsUnknown(receiver.member ?? receiver.baseType)) {
@@ -437,6 +474,7 @@ function reportUnsettledCombination(
 					method.namespaceType,
 				),
 			),
+			enrichment.diagnostics,
 		)
 
 		return
@@ -448,7 +486,7 @@ function reportUnsettledCombination(
 			key: method.namespaceName,
 			namespaceType: method.namespaceType,
 		})),
-		scope,
+		enrichment,
 		{
 			type: receiver.baseType,
 			member: receiver.member,
@@ -467,10 +505,11 @@ function reportTooManyDispatchCases(
 	receiverUnion: common.UnionType | null,
 	split: Array<SplitArgument>,
 	count: number,
+	diagnostics: Diagnostics,
 ): void {
 	let methodName = node.member.content
 
-	reportError(
+	diagnostics.reportError(
 		`'${methodName}' would be dispatched over ${count} combinations of member Types`,
 		node.position,
 		{
@@ -516,6 +555,7 @@ function reportRefusedCombination(
 	resolving: Array<ArgumentCombination>,
 	// Every other combination of the call that no overload takes.
 	others: Array<RefusedCombination>,
+	diagnostics: Diagnostics,
 ): void {
 	let methodName = node.member.content
 	let blamed = blamedArgument(refused, resolving)
@@ -528,7 +568,7 @@ function reportRefusedCombination(
 			? ""
 			: ` on ${withArticle(describeType(receiver.member))}`
 
-	reportError(
+	diagnostics.reportError(
 		`No overload of '${methodName}' accepts ${describeArguments(refused)}${receiver.member === null ? "" : ` for ${describeType(receiver.member)}`}`,
 		node.position,
 		{

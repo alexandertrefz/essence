@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { protocolSelfBindings } from "../helpers/conformance"
 import { describeType } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
@@ -8,6 +8,7 @@ import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned } from "../types/walks"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
+import type { Enrichment } from "./enrichment"
 import { resolveAppliedProtocol } from "./protocolArguments"
 import { protocolOf } from "./resolvers"
 
@@ -25,9 +26,9 @@ type Refusal =
 // own. Together they make one composed Protocol, as several bounds do.
 export function resolveExistentialTypeDeclarationType(
 	node: parser.ExistentialTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
-	let constraint = resolveWrittenBounds(node.protocols, scope, "report")
+	let constraint = resolveWrittenBounds(node.protocols, enrichment, "report")
 
 	if (constraint === null || constraint === refusedBound) {
 		return { kind: "Error" }
@@ -36,11 +37,17 @@ export function resolveExistentialTypeDeclarationType(
 	let refused = false
 
 	for (let bound of node.protocols) {
-		let protocol = resolveAppliedProtocol(bound, scope, "silent")
+		let protocol = resolveAppliedProtocol(bound, enrichment, "silent")
 		let refusal = protocol === null ? null : existentialRefusal(protocol)
 
 		if (protocol !== null && refusal !== null) {
-			reportUnboxable(node, bound, protocol, refusal)
+			reportUnboxable(
+				node,
+				bound,
+				protocol,
+				refusal,
+				enrichment.diagnostics,
+			)
 			refused = true
 		}
 	}
@@ -121,6 +128,7 @@ function reportUnboxable(
 	bound: parser.BoundNode,
 	protocol: common.ProtocolType,
 	refusal: Refusal,
+	diagnostics: Diagnostics,
 ): void {
 	let name = bound.protocol.content
 	let bounded = `Take a Type Parameter bounded by '${name}' instead, as in '<T is ${name}>'.`
@@ -153,12 +161,16 @@ function reportUnboxable(
 		}
 	})()
 
-	reportError(`'${name}' can not be boxed as 'any ${name}'`, node.position, {
-		code: "unboxable-protocol",
-		labels: [primary(bound.position, label)],
-		notes: [note],
-		helps: [help],
-	})
+	diagnostics.reportError(
+		`'${name}' can not be boxed as 'any ${name}'`,
+		node.position,
+		{
+			code: "unboxable-protocol",
+			labels: [primary(bound.position, label)],
+			notes: [note],
+			helps: [help],
+		},
+	)
 }
 
 // What `protocol-as-type` suggests. A Protocol in a Type position usually
@@ -261,12 +273,10 @@ export function existentialSource(
 // enrichment of a Module hands it to the Type algebra, so an `any P` admits
 // a conforming value. See "Existentials" in DEVELOPMENT.md.
 export function conformanceOracle(
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): (type: common.Type, protocol: string) => boolean {
 	return (type, protocol) =>
-		collectDiagnostics(() =>
-			solveConformance(type, protocol, scope, nowhere),
-		).result.ok
+		solveConformance(type, protocol, enrichment.trial(), nowhere).ok
 }
 
 const nowhere: common.Position = {
@@ -281,12 +291,15 @@ const nowhere: common.Position = {
 export function boxWitness(
 	type: common.Type,
 	existential: common.ExistentialType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.Conformance | null {
-	let solved = collectDiagnostics(() =>
-		solveConformance(type, existential.constraint, scope, position),
-	).result
+	let solved = solveConformance(
+		type,
+		existential.constraint,
+		enrichment.trial(),
+		position,
+	)
 
 	return solved.ok
 		? {
@@ -300,7 +313,7 @@ export function boxWitness(
 export function boxedValue(
 	value: common.typed.ExpressionNode,
 	existential: common.ExistentialType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Where a whole List or Dictionary is admitted: the levels down to its
 	// parts, their Type, and the Type the whole is admitted at.
 	parts?: {
@@ -312,7 +325,7 @@ export function boxedValue(
 	let conformance = boxWitness(
 		parts?.itemType ?? value.type,
 		existential,
-		scope,
+		enrichment,
 		value.position,
 	)
 

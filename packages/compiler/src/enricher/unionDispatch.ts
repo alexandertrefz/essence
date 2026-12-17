@@ -1,6 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, report, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { derivedEquatableNamespaceName } from "../helpers/conformance"
 import {
 	countOf,
@@ -27,6 +27,7 @@ import {
 	unboundGenericsOf,
 	unboundToReport,
 } from "./dispatchReceivers"
+import { type Enrichment } from "./enrichment"
 import {
 	candidateNamespaceName,
 	closestMethodName,
@@ -70,13 +71,13 @@ import { reportStaticMethodOnValue } from "./staticMethods"
 export function dividedUnionNotes(
 	node: parser.MethodInvocationNode,
 	unionType: common.UnionType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<string> {
 	let providing: Array<string> = []
 	let lacking: Array<common.Type> = []
 
 	for (let member of flattenUnionMembers(unionType)) {
-		if (answersFor(node, member, scope)) {
+		if (answersFor(node, member, enrichment)) {
 			providing.push(describeType(member))
 		} else {
 			lacking.push(member)
@@ -89,7 +90,7 @@ export function dividedUnionNotes(
 			: [
 					`'${node.member.content}' answers for ${joinedWithAnd(providing)}, and not for ${joinedWithAnd(lacking.map((member) => describeType(member)))}.`,
 				]),
-		...otherApplicationNotes(node.member.content, lacking, scope),
+		...otherApplicationNotes(node.member.content, lacking, enrichment),
 	]
 }
 
@@ -100,7 +101,7 @@ export function reportNarrowedUnionMember(
 	node: parser.MethodInvocationNode,
 	unionType: common.UnionType,
 	memberType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): void {
 	let methodName = node.member.content
@@ -108,10 +109,10 @@ export function reportNarrowedUnionMember(
 	reportEmptyLookup(
 		node,
 		unionType,
-		scope,
+		enrichment,
 		new Map(),
 		[
-			compilesWithoutPick(node, unionType, scope, typer)
+			compilesWithoutPick(node, unionType, enrichment, typer)
 				? "Drop the Namespace specifier."
 				: `Match on the value, and call '${methodName}' on '@' in each arm, with Arguments of that arm's Type.`,
 		],
@@ -127,7 +128,7 @@ export function reportNarrowedUnionMember(
 export function resolveUnionMethodDispatch(
 	node: parser.MethodInvocationNode,
 	unionType: common.UnionType,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	// The Namespaces covering the whole Union that declare the Method, when
 	// dispatch is a second chance after their Overloads refused. With them, a
@@ -144,7 +145,7 @@ export function resolveUnionMethodDispatch(
 		let { instanceNamespaces: matchingNamespaces, staticNamespaces } =
 			partitionInstanceMethodNamespaces(
 				node.member.content,
-				branchNamespaces(node, memberType, scope),
+				branchNamespaces(node, memberType, enrichment),
 			)
 
 		if (matchingNamespaces.size === 0) {
@@ -156,7 +157,7 @@ export function resolveUnionMethodDispatch(
 					unionType,
 					memberType,
 					staticNamespaces,
-					scope,
+					enrichment,
 				)
 
 				return failedMethodInvocation()
@@ -168,7 +169,7 @@ export function resolveUnionMethodDispatch(
 					node,
 					unionType,
 					memberType,
-					scope,
+					enrichment,
 					typer,
 				)
 
@@ -182,7 +183,7 @@ export function resolveUnionMethodDispatch(
 					node,
 					coveringNamespaces,
 					unionType,
-					scope,
+					enrichment,
 					typer,
 				)
 
@@ -193,25 +194,32 @@ export function resolveUnionMethodDispatch(
 			// whole Union, the likeliest meaning: `firstItem()::hasValu()`.
 			// Silent for a Method the Parser dropped, as in
 			// `reportUnknownMethod`.
-			if (memberDeclarationWasAbandoned(scope, node.member.content)) {
+			if (
+				memberDeclarationWasAbandoned(
+					enrichment.scope,
+					node.member.content,
+				)
+			) {
 				return failedMethodInvocation()
 			}
 
 			let coveringLookup = resolveMethodLookupNamespacesForReceiverType(
 				unionType,
 				node.namespaceSpecifier,
-				scope,
+				enrichment,
 			)
 
 			// No member answers the name, so naming one member would mislead:
 			// the Union as written is told, as a plain receiver would be.
-			if (members.every((member) => !answersFor(node, member, scope))) {
+			if (
+				members.every((member) => !answersFor(node, member, enrichment))
+			) {
 				reportUnknownMethod(
 					node,
 					unionType,
 					coveringLookup,
-					scope,
-					dividedUnionNotes(node, unionType, scope),
+					enrichment,
+					dividedUnionNotes(node, unionType, enrichment),
 				)
 
 				return failedMethodInvocation()
@@ -219,11 +227,16 @@ export function resolveUnionMethodDispatch(
 
 			// What the reader holds is the whole Union, such as an Optional, so
 			// the evidence is read off it.
-			let held = heldValueEvidence(node, unionType, coveringLookup, scope)
+			let held = heldValueEvidence(
+				node,
+				unionType,
+				coveringLookup,
+				enrichment,
+			)
 			let suggestion =
 				held === null ? closestMethodName(node, coveringLookup) : null
 
-			reportError(
+			enrichment.diagnostics.reportError(
 				`No Method named '${node.member.content}' for ${describeType(memberType)}`,
 				node.member.position,
 				{
@@ -241,7 +254,7 @@ export function resolveUnionMethodDispatch(
 					notes: [
 						...(held?.notes ?? []),
 						`Every member of the Union must provide '${node.member.content}' — the receiver's Type is only known at runtime.`,
-						...dividedUnionNotes(node, unionType, scope),
+						...dividedUnionNotes(node, unionType, enrichment),
 					],
 					helps: [
 						...(held?.helps ?? []),
@@ -268,7 +281,7 @@ export function resolveUnionMethodDispatch(
 					node,
 					namespaceType,
 					unionType,
-					scope,
+					enrichment,
 					typer,
 					memberType,
 				),
@@ -300,13 +313,14 @@ export function resolveUnionMethodDispatch(
 							method.namespaceType,
 						),
 					),
+					enrichment.diagnostics,
 				)
 
 				return failedMethodInvocation()
 			}
 
 			resolvedMethods = filterMostSpecificByTarget(
-				keepingExact(node, resolvedMethods, typer),
+				keepingExact(node, resolvedMethods, typer, enrichment),
 				(candidate) => candidate.namespaceType,
 			)
 		}
@@ -314,7 +328,7 @@ export function resolveUnionMethodDispatch(
 		if (resolvedMethods.length === 0) {
 			// No candidate takes a Union-typed Argument whole, so this member
 			// may dispatch on the Arguments' members too.
-			split ??= splitArgumentsOf(node, typer)
+			split ??= splitArgumentsOf(node, typer, enrichment)
 
 			let dispatched = resolveArgumentDispatch(
 				node,
@@ -326,7 +340,7 @@ export function resolveUnionMethodDispatch(
 					later: members.slice(members.indexOf(memberType) + 1),
 				},
 				matchingNamespaces,
-				scope,
+				enrichment,
 				typer,
 				split,
 			)
@@ -351,7 +365,7 @@ export function resolveUnionMethodDispatch(
 					? coveringNamespaces
 					: matchingNamespaces,
 				unionType,
-				scope,
+				enrichment,
 				typer,
 				coveringNamespaces.size > 0 ? null : memberType,
 			)
@@ -368,7 +382,7 @@ export function resolveUnionMethodDispatch(
 					key: method.namespaceName,
 					namespaceType: method.namespaceType,
 				})),
-				scope,
+				enrichment,
 				{ type: unionType, member: memberType, arguments: [], typer },
 			)
 
@@ -376,7 +390,7 @@ export function resolveUnionMethodDispatch(
 		}
 
 		settledCases.push(
-			settledCase(node, scope, typer, resolvedMethods[0], {
+			settledCase(node, enrichment, typer, resolvedMethods[0], {
 				memberType,
 				argumentMembers: [],
 				receiverType: memberType,
@@ -389,7 +403,7 @@ export function resolveUnionMethodDispatch(
 		settledCases,
 		unionType,
 		split ?? [],
-		scope,
+		enrichment,
 	)
 }
 
@@ -420,7 +434,7 @@ export function resolvedBranches(
 	node: parser.MethodInvocationNode,
 	receiver: { baseType: common.Type; member: common.Type | null },
 	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): Array<ResolvedBranch> {
 	let resolvedMethods: Array<ResolvedBranch> = []
@@ -431,7 +445,7 @@ export function resolvedBranches(
 				node,
 				namespaceType,
 				receiver.baseType,
-				scope,
+				enrichment,
 				typer,
 				receiver.member,
 			),
@@ -447,7 +461,7 @@ export function resolvedBranches(
 		}
 	}
 
-	resolvedMethods = keepingExact(node, resolvedMethods, typer)
+	resolvedMethods = keepingExact(node, resolvedMethods, typer, enrichment)
 
 	// As in `resolveMethodInvocation`, an undecided receiver does not let the
 	// order pick its Namespace.
@@ -476,6 +490,7 @@ function keepingExact<
 	node: parser.MethodInvocationNode,
 	candidates: Array<Candidate>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): Array<Candidate> {
 	if (candidates.length < 2) {
 		return candidates
@@ -489,6 +504,7 @@ function keepingExact<
 				candidate.overloadedMethodIndex,
 				candidate.omittedParameterIndices,
 				typer,
+				enrichment,
 			),
 	)
 
@@ -501,7 +517,7 @@ function keepingExact<
 // See "Union receivers" in DEVELOPMENT.md.
 export function settledCase(
 	node: parser.MethodInvocationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	resolvedMethod: ResolvedBranch,
 	branch: {
@@ -517,7 +533,7 @@ export function settledCase(
 	// The branch's selection Diagnostics, replayed now that its Namespace is
 	// settled. A failure every branch shares deduplicates.
 	for (let diagnostic of resolvedMethod.selectionDiagnostics) {
-		report(diagnostic)
+		enrichment.diagnostics.report(diagnostic)
 	}
 
 	// A branch resolving to the Record Namespace's `is` or `toString` routes
@@ -528,7 +544,7 @@ export function settledCase(
 		resolvedMethod.namespaceType,
 		node.member.content,
 		branch.receiverType,
-		scope,
+		enrichment,
 		node.position,
 	)
 
@@ -557,7 +573,7 @@ export function settledCase(
 				: { bindings: Object.fromEntries(resolvedMethod.bindings) }),
 			contextualArguments: contextualArgumentsForBranch(
 				node,
-				scope,
+				enrichment,
 				resolvedMethod.recording,
 			),
 			// A branch resolving to a generic Choice's derived `is` or `isNot`
@@ -567,7 +583,7 @@ export function settledCase(
 				(resolvedMethod.namespaceName === derivedEquatableNamespaceName
 					? (derivedEquatableDescriptorFor(
 							branch.receiverType,
-							scope,
+							enrichment,
 							node.position,
 						) ?? undefined)
 					: undefined),
@@ -586,7 +602,7 @@ export function dispatchedInvocation(
 	settledCases: Array<SettledCase>,
 	receiverUnion: common.UnionType | null,
 	split: Array<SplitArgument>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): ResolvedMethodInvocation {
 	let dispatchCases = settledCases.map((settled) => settled.dispatchCase)
 
@@ -599,6 +615,7 @@ export function dispatchedInvocation(
 			settled.returnType,
 			node.position,
 			settled.typer,
+			enrichment.diagnostics,
 			{ receiver: node.base, writtenArguments: node.arguments },
 		)
 	}
@@ -609,7 +626,7 @@ export function dispatchedInvocation(
 			dispatchCases,
 			receiverUnion,
 			split,
-			scope,
+			enrichment,
 		)
 	) {
 		return failedMethodInvocation()
@@ -637,7 +654,7 @@ function refusesIndistinguishableMembers(
 	dispatchCases: Array<common.DispatchCase>,
 	receiverUnion: common.UnionType | null,
 	split: Array<SplitArgument>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	let receiverCatchAlls = distinctCatchAlls(
 		dispatchCases.map((dispatchCase) => dispatchCase.memberType),
@@ -649,7 +666,7 @@ function refusesIndistinguishableMembers(
 			node.base,
 			receiverUnion,
 			receiverCatchAlls,
-			scope,
+			enrichment,
 		)
 
 		return true
@@ -670,7 +687,7 @@ function refusesIndistinguishableMembers(
 				node.arguments[argument.index]!.value,
 				argument.unionType,
 				catchAlls,
-				scope,
+				enrichment,
 			)
 
 			return true
@@ -707,9 +724,9 @@ function reportUndispatchable(
 	value: parser.ExpressionNode,
 	unionType: common.UnionType,
 	catchAlls: Array<common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
-	reportError(
+	enrichment.diagnostics.reportError(
 		value === node.base
 			? `'${node.member.content}' can not be dispatched on this value`
 			: `'${node.member.content}' can not be dispatched on this Argument`,
@@ -737,7 +754,10 @@ function reportUndispatchable(
 								? value.content
 								: null,
 							(parameter) =>
-								describeProtocol(parameter.constraint, scope),
+								describeProtocol(
+									parameter.constraint,
+									enrichment.scope,
+								),
 						)
 					: [
 							`Pass '${node.member.content}' a value of one member Type, since Types erase before a Match runs, and a Match is the only thing that narrows.`,

@@ -1,6 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	describeType,
 	recordMismatchEvidence,
@@ -21,6 +21,7 @@ import {
 	declareVariableInScope,
 	recordConstantValue,
 } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { reportNotAList } from "./listPatterns"
 import { lookupTypeOf, resolveType } from "./resolvers"
 
@@ -30,11 +31,11 @@ export function declarePatternBindings(
 	pattern: parser.PatternNode | parser.ListPatternNode,
 	baseName: string,
 	subjectType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.ImplementationNode> {
 	let base = patternBase(baseName, pattern.position, subjectType)
 
-	return typePatternBindings(pattern, base, scope, "constant").map(
+	return typePatternBindings(pattern, base, enrichment, "constant").map(
 		(binding) => bindingDeclaration(base, binding, "constant"),
 	)
 }
@@ -44,7 +45,7 @@ export function declarePatternBindings(
 export function typePatternBindings(
 	pattern: parser.PatternNode | parser.ListPatternNode,
 	base: common.typed.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	kind: BindingKind,
 ): Array<common.typed.PatternBinding> {
 	let refused = new Set<string>()
@@ -53,15 +54,20 @@ export function typePatternBindings(
 		let type = memberTypeInIrrefutablePosition(
 			binding,
 			base.type,
-			scope,
+			enrichment,
 			refused,
 		)
 		// Carried as a written annotation, so a mismatch is the validator's
 		// `assignment-type-mismatch` at the member's span.
 		let declaredType =
-			binding.type === null ? null : resolveType(binding.type, scope)
+			binding.type === null ? null : resolveType(binding.type, enrichment)
 
-		declareVariableInScope(binding.name, declaredType ?? type, scope, kind)
+		declareVariableInScope(
+			binding.name,
+			declaredType ?? type,
+			enrichment,
+			kind,
+		)
 
 		let typed: common.typed.PatternBinding = {
 			name: {
@@ -81,7 +87,7 @@ export function typePatternBindings(
 			recordConstantValue(
 				binding.name.content,
 				bindingLookup(base, typed),
-				scope,
+				enrichment.scope,
 			)
 		}
 
@@ -122,7 +128,7 @@ function typedPatternSteps(
 function memberTypeInIrrefutablePosition(
 	binding: PatternBinding,
 	subjectType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	refused: Set<string>,
 ): common.Type {
 	let type = subjectType
@@ -136,7 +142,7 @@ function memberTypeInIrrefutablePosition(
 
 			if (read === null && !refused.has(place)) {
 				refused.add(place)
-				reportNotAList(step.name.position, type)
+				reportNotAList(step.name.position, type, enrichment.diagnostics)
 			}
 
 			type = read ?? { kind: "Error" }
@@ -151,8 +157,9 @@ function memberTypeInIrrefutablePosition(
 				member: step.name.position,
 				base: step.name.position,
 			},
+			enrichment,
 			null,
-			scope,
+			enrichment.scope,
 		)
 
 		// An annotation on an intermediate step constrains that step only, so
@@ -161,10 +168,15 @@ function memberTypeInIrrefutablePosition(
 		let annotation = step.type
 
 		if (annotation !== null && step !== binding.steps.at(-1)) {
-			let declared = resolveType(annotation, scope)
+			let declared = resolveType(annotation, enrichment)
 
 			if (!matchesType(declared, type)) {
-				reportPatternMemberMismatch(step.name, declared, type)
+				reportPatternMemberMismatch(
+					step.name,
+					declared,
+					type,
+					enrichment.diagnostics,
+				)
 			}
 
 			type = declared
@@ -190,12 +202,13 @@ function reportPatternMemberMismatch(
 	name: parser.IdentifierNode,
 	declared: common.Type,
 	actual: common.Type,
+	diagnostics: Diagnostics,
 ): void {
 	// Notes and no labels: the step is a member read off the subject, with no
 	// Literal to point into.
 	let record = recordMismatchEvidence(declared, actual, null)
 
-	reportError(
+	diagnostics.reportError(
 		`This value does not fit the declared Type of member '${name.content}'`,
 		name.position,
 		{

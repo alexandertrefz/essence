@@ -5,8 +5,9 @@ import { join } from "node:path"
 
 import type { common } from "@essence-lang/interfaces"
 
-import { containsErrors } from "../diagnostics/index"
+import { containsErrors, Diagnostics } from "../diagnostics/index"
 import { solveConformance } from "../enricher/conformanceSolving"
+import { Enrichment } from "../enricher/enrichment"
 import { enrich, topLevelScope } from "../enricher/index"
 import { namespacesTargeting } from "../enricher/namespacesInScope"
 import { optimise } from "../optimiser/index"
@@ -1593,7 +1594,7 @@ implementation {
 			let solved = solveConformance(
 				nonZeroInteger,
 				"Comparable",
-				topLevelScope(),
+				new Enrichment(topLevelScope(), new Diagnostics()),
 				position,
 			)
 

@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { synthesizedName } from "../helpers/names"
@@ -8,6 +8,7 @@ import { fitsWritten } from "../helpers/predicateEval"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { typeContainsError } from "../types/walks"
 import { declareVariableInScope, enrichExpression } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { declarePatternBindings } from "./patternBindings"
 import { listItemTypeOf, resolveType } from "./resolvers"
 import { reportRowTypeMismatch } from "./tests"
@@ -64,7 +65,7 @@ function rowParameterSpelling(
 
 export function enrichTestTable(
 	node: parser.TestTableNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	bodyScope: enricher.Scope,
 	// Whether the test is skipped. An empty table is reported unless `skipped
 	// "…"` already says why.
@@ -82,11 +83,11 @@ export function enrichTestTable(
 		parameter?.type === undefined ||
 		parameter.type === null
 			? null
-			: resolveType(parameter.type, scope)
+			: resolveType(parameter.type, enrichment)
 	let rows = enrichTableRows(
 		node.value,
 		declaredType,
-		scope,
+		enrichment,
 		skipped,
 		nameReadsTheRow,
 		rowParameterSpelling(node, declaredType),
@@ -95,7 +96,7 @@ export function enrichTestTable(
 	// Reported after the rows are read, because the Help spells the row's Type
 	// from them.
 	if (node.parameters.length !== 1) {
-		reportError(
+		enrichment.diagnostics.reportError(
 			node.parameters.length === 0
 				? "A table test has to name its row"
 				: "A table test takes one row at a time",
@@ -140,7 +141,7 @@ export function enrichTestTable(
 			position: parameter?.position ?? node.parameterListPosition,
 		},
 		type,
-		bodyScope,
+		enrichment.within(bodyScope),
 		"constant",
 	)
 
@@ -151,7 +152,7 @@ export function enrichTestTable(
 			declareVariableInScope(
 				extra.internalName,
 				type,
-				bodyScope,
+				enrichment.within(bodyScope),
 				"constant",
 			)
 		}
@@ -165,7 +166,12 @@ export function enrichTestTable(
 		bindings:
 			pattern === null
 				? []
-				: declarePatternBindings(pattern, binding, type, bodyScope),
+				: declarePatternBindings(
+						pattern,
+						binding,
+						type,
+						enrichment.within(bodyScope),
+					),
 		position: node.position,
 	}
 }
@@ -176,7 +182,7 @@ export function enrichTestTable(
 function enrichTableRows(
 	node: parser.ExpressionNode,
 	declaredType: common.Type | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	skipped: boolean,
 	nameReadsTheRow: boolean,
 	// The Parameter list written after the rows; see `rowParameterSpelling`.
@@ -186,7 +192,7 @@ function enrichTableRows(
 		// No rows is no tests, and nothing in a report would show it. A skipped
 		// test is left alone, since its reason is what the report shows.
 		if (node.values.length === 0 && !skipped) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				"A table test with no rows in it runs no test",
 				node.position,
 				{
@@ -203,7 +209,7 @@ function enrichTableRows(
 		}
 
 		return node.values.map((value) => {
-			let row = enrichExpression(value, scope, declaredType)
+			let row = enrichExpression(value, enrichment, declaredType)
 
 			// The one place a row is checked. The declared Type only hints to
 			// `enrichExpression`, which refuses nothing. `fitsWritten` reads a
@@ -216,14 +222,19 @@ function enrichTableRows(
 				(!fitsWritten(declaredType, row) ||
 					undeclaredMembers(declaredType, row).length > 0)
 			) {
-				reportRowTypeMismatch(row, declaredType, nameReadsTheRow)
+				reportRowTypeMismatch(
+					row,
+					declaredType,
+					nameReadsTheRow,
+					enrichment.diagnostics,
+				)
 			}
 
 			return row
 		})
 	}
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		"The rows of a table test have to be written here",
 		node.position,
 		{

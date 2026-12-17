@@ -2,12 +2,7 @@ import { isDeepStrictEqual } from "node:util"
 
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	reportError,
-	secondary,
-} from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { substituteProtocolIdentity } from "../helpers/appliedProtocols"
 import {
 	derivedEquatableNamespaceName,
@@ -16,7 +11,6 @@ import {
 	enumerableProtocolName,
 	protocolSelfBindings,
 	providedMethodProtocol,
-	restatementAccepts,
 } from "../helpers/conformance"
 import { recordDefaultMembers, recordDefaultNesting } from "../helpers/defaults"
 import {
@@ -28,7 +22,6 @@ import {
 	displayChoiceName,
 	displayProtocolName,
 	joinBoundNames,
-	protocolIdentity,
 	undecidedSlotEvidence,
 	withArticle,
 } from "../helpers/describe"
@@ -48,7 +41,6 @@ import {
 import {
 	choiceArgumentBounds,
 	flattenUnionMembers,
-	typeContainsError,
 	typeMentionsGeneric,
 } from "../types/walks"
 import { recordAnnotation } from "./annotations"
@@ -56,9 +48,7 @@ import {
 	associatedTypeGenerics,
 	associatedTypeScopeEntries,
 	bindAliasProjections,
-	resolveAssociatedTypeBound,
 	resolveMemberTypeDeclarationType,
-	selfProjections,
 } from "./associatedTypes"
 import {
 	boundArgumentScope,
@@ -73,12 +63,12 @@ import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
 } from "./derivedConformances"
+import type { Enrichment } from "./enrichment"
 import {
 	withBoxNamespace,
 	protocolAsTypeRemedy,
 	resolveExistentialTypeDeclarationType,
 } from "./existentials"
-import { NotHoistedYet } from "./hoisting"
 import { reportTypeWithoutMembers } from "./memberHelps"
 import {
 	getAllNamespacesInScope,
@@ -96,15 +86,9 @@ import {
 	parameterDocumentation,
 } from "./parameterDocumentation"
 import { appliedContainer } from "./primitives"
-import {
-	boundTypes,
-	knownAppliedProtocol,
-	protocolParameterScope,
-	resolveAppliedProtocol,
-} from "./protocolArguments"
+import { boundTypes, knownAppliedProtocol } from "./protocolArguments"
 import { providedMethodNamespacesNamed } from "./protocolPicks"
 import type { NamespaceReach } from "./providedReach"
-import { providedBodyReads } from "./providedReads"
 import { resolveWrittenTypeName } from "./resolvedNames"
 import {
 	childScope,
@@ -149,41 +133,41 @@ import { updateRefusal } from "./writtenPartials"
 // `Item` inside `List<Item>` is recorded too.
 export function resolveType(
 	node: parser.TypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
-	let type = resolveTypeDeclaration(node, scope)
+	let type = resolveTypeDeclaration(node, enrichment)
 
-	recordAnnotation(node, type, scope)
-	refuseStoredCapabilityType(node, type, scope)
+	recordAnnotation(node, type, enrichment.scope)
+	refuseStoredCapabilityType(node, type, enrichment)
 
 	return type
 }
 
 function resolveTypeDeclaration(
 	node: parser.TypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
 	switch (node.nodeType) {
 		case "IdentifierTypeDeclaration":
-			return resolveIdentifierTypeDeclarationType(node, scope)
+			return resolveIdentifierTypeDeclarationType(node, enrichment)
 		case "MemberTypeDeclaration":
-			return resolveMemberTypeDeclarationType(node, scope)
+			return resolveMemberTypeDeclarationType(node, enrichment)
 		case "UnionTypeDeclaration":
-			return resolveUnionTypeDeclarationType(node, scope)
+			return resolveUnionTypeDeclarationType(node, enrichment)
 		case "RecordTypeDeclaration":
-			return resolveRecordTypeDeclarationType(node, scope)
+			return resolveRecordTypeDeclarationType(node, enrichment)
 		case "GenericTypeDeclaration":
-			return resolveGenericTypeDeclarationType(node, scope)
+			return resolveGenericTypeDeclarationType(node, enrichment)
 		case "FunctionTypeDeclaration":
-			return resolveFunctionTypeDeclarationType(node, scope)
+			return resolveFunctionTypeDeclarationType(node, enrichment)
 		case "ExistentialTypeDeclaration":
-			return resolveExistentialTypeDeclarationType(node, scope)
+			return resolveExistentialTypeDeclarationType(node, enrichment)
 	}
 }
 
 function resolveFunctionTypeDeclarationType(
 	node: parser.FunctionTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.FunctionType {
 	return {
 		kind: "Function",
@@ -192,9 +176,9 @@ function resolveFunctionTypeDeclarationType(
 		// through a value passes its Arguments by position.
 		parameterTypes: node.parameterTypes.map((parameter) => ({
 			name: null,
-			type: resolveDeclaredType(parameter.type, scope),
+			type: resolveDeclaredType(parameter.type, enrichment),
 		})),
-		returnType: resolveType(node.returnType, scope),
+		returnType: resolveType(node.returnType, enrichment),
 	}
 }
 
@@ -264,14 +248,26 @@ export function combinationTypeOf(
 	rhsType: common.Type,
 	lhsPosition: common.Position,
 	rhsPosition: common.Position,
+	diagnostics: Diagnostics,
 	rhs?: common.typed.ExpressionNode,
 ): common.Type {
 	if (lhsType.kind === "Error" || rhsType.kind === "Error") {
 		return { kind: "Error" }
 	}
 
-	let distinct = distinctCombination(lhsType, lhsPosition, (record) =>
-		combinationTypeOf(record, rhsType, lhsPosition, rhsPosition, rhs),
+	let distinct = distinctCombination(
+		lhsType,
+		lhsPosition,
+		(record) =>
+			combinationTypeOf(
+				record,
+				rhsType,
+				lhsPosition,
+				rhsPosition,
+				diagnostics,
+				rhs,
+			),
+		diagnostics,
 	)
 
 	if (distinct !== null) {
@@ -279,7 +275,7 @@ export function combinationTypeOf(
 	}
 
 	if (lhsType.kind !== "Record") {
-		reportError(
+		diagnostics.reportError(
 			`${describeTypesForCombination(lhsType)} can not be combined`,
 			lhsPosition,
 			{
@@ -300,7 +296,7 @@ export function combinationTypeOf(
 	}
 
 	if (rhsType.kind !== "Record") {
-		reportError(
+		diagnostics.reportError(
 			`${describeTypesForCombination(rhsType)} can not be combined`,
 			rhsPosition,
 			{
@@ -344,7 +340,7 @@ export function combinationTypeOf(
 	// `items` from `[]`, is explained as a Variable's assignment would be.
 	let undecided = undecidedSlotEvidence(combined, written, null)
 
-	reportError(
+	diagnostics.reportError(
 		"This is not a Partial of the value it updates",
 		record.lead?.position ?? rhsPosition,
 		{
@@ -420,7 +416,7 @@ export function referencedTypeNames(
 // "Recursive declarations" in DEVELOPMENT.md.
 function resolveGenericCaseMembers(
 	payload: parser.RecordTypeDeclarationNode | null,
-	genericScope: enricher.Scope,
+	enrichment: Enrichment,
 ): Record<string, common.Type> {
 	if (payload === null) {
 		return {}
@@ -429,7 +425,7 @@ function resolveGenericCaseMembers(
 	let members: Record<string, common.Type> = {}
 
 	for (let [name, member] of Object.entries(payload.members)) {
-		members[name] = resolveType(member.type, genericScope)
+		members[name] = resolveType(member.type, enrichment)
 	}
 
 	return members
@@ -441,30 +437,36 @@ function resolveGenericCaseMembers(
 // Each Case records the Choice's Type Parameters for that substitution.
 export function resolveChoiceDeclarationStatementType(
 	node: parser.ChoiceDeclarationStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.UnionType | common.GenericAliasType {
+	let { scope } = enrichment
+
 	// Checked here as well as in `declareTypeInScope`, which the hoist never
 	// reaches.
 	if (node.name.content === "Self") {
-		reportReservedTypeName(node.name.position)
+		reportReservedTypeName(node.name.position, enrichment.diagnostics)
 	}
 
 	if (node.cases.length === 0) {
-		reportError("A Choice must declare at least one Case", node.position, {
-			code: "empty-choice",
-			labels: [primary(node.position, "this Choice declares none")],
-			helps: [
-				`Write a Case — 'choice ${node.name.content} { First }' — or drop the declaration.`,
-			],
-		})
+		enrichment.diagnostics.reportError(
+			"A Choice must declare at least one Case",
+			node.position,
+			{
+				code: "empty-choice",
+				labels: [primary(node.position, "this Choice declares none")],
+				helps: [
+					`Write a Case — 'choice ${node.name.content} { First }' — or drop the declaration.`,
+				],
+			},
+		)
 	}
 
 	let isGeneric = node.generics.length > 0
 	let genericScope = isGeneric
-		? scopeWithGenerics(node.generics, scope)
+		? scopeWithGenerics(node.generics, enrichment)
 		: scope
 	let generics = isGeneric
-		? resolveGenericDeclarations(node.generics, scope)
+		? resolveGenericDeclarations(node.generics, enrichment)
 		: []
 	// The Cases are identified by their Module. The Union and the Generic
 	// Alias keep the written name, which is a Scope key and not an identity.
@@ -478,7 +480,7 @@ export function resolveChoiceDeclarationStatementType(
 				(existing) => existing.name === choiceCase.name.content,
 			)
 		) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Case '#${choiceCase.name.content}' is declared more than once`,
 				choiceCase.name.position,
 				{
@@ -501,7 +503,7 @@ export function resolveChoiceDeclarationStatementType(
 
 		if (isGeneric) {
 			if (choiceCase.defaultValue !== null) {
-				reportError(
+				enrichment.diagnostics.reportError(
 					"A generic Choice can not default a payload",
 					choiceCase.defaultValue.position,
 					{
@@ -526,10 +528,14 @@ export function resolveChoiceDeclarationStatementType(
 
 			let members = resolveGenericCaseMembers(
 				choiceCase.type,
-				genericScope,
+				enrichment.within(genericScope),
 			)
 
-			refuseStoredCasePayload(choiceCase, members, genericScope)
+			refuseStoredCasePayload(
+				choiceCase,
+				members,
+				enrichment.within(genericScope),
+			)
 			caseTypes.push({
 				kind: "Case",
 				choice: identity,
@@ -541,10 +547,12 @@ export function resolveChoiceDeclarationStatementType(
 			let members =
 				choiceCase.type === null
 					? {}
-					: resolveRecordTypeDeclarationType(choiceCase.type, scope)
-							.members
+					: resolveRecordTypeDeclarationType(
+							choiceCase.type,
+							enrichment,
+						).members
 
-			refuseStoredCasePayload(choiceCase, members, scope)
+			refuseStoredCasePayload(choiceCase, members, enrichment)
 
 			caseTypes.push({
 				kind: "Case",
@@ -621,6 +629,7 @@ export function recordValueTypeOf(
 	resolvedAnnotation: common.Type | null,
 	memberTypes: Record<string, common.Type>,
 	annotationPosition: common.Position | null,
+	diagnostics: Diagnostics,
 ): common.RecordType {
 	if (resolvedAnnotation !== null) {
 		if (resolvedAnnotation.kind === "Record") {
@@ -631,7 +640,7 @@ export function recordValueTypeOf(
 			resolvedAnnotation.kind !== "Error" &&
 			annotationPosition !== null
 		) {
-			reportError(
+			diagnostics.reportError(
 				"A Record Literal must be annotated with a Record Type",
 				annotationPosition,
 				{
@@ -699,6 +708,7 @@ export function lookupTypeOf(
 	baseType: common.Type,
 	memberName: string,
 	positions: { member: common.Position; base: common.Position },
+	enrichment: Enrichment,
 	access: MemberAccessContext | null = null,
 	scope: enricher.Scope | null = null,
 ): common.Type {
@@ -707,14 +717,28 @@ export function lookupTypeOf(
 	}
 
 	// A distinct Record's members are its Record's. An opaque view shows none.
-	if (refusedOpaqueReach(baseType, positions.member, "read", scope)) {
+	if (
+		refusedOpaqueReach(
+			baseType,
+			positions.member,
+			"read",
+			scope,
+			enrichment.diagnostics,
+		)
+	) {
 		return { kind: "Error" }
 	}
 
 	baseType = memberView(exposed(baseType))
 
 	if (baseType.kind === "Namespace") {
-		let member = namespaceMemberType(baseType, memberName, positions, scope)
+		let member = namespaceMemberType(
+			baseType,
+			memberName,
+			positions,
+			scope,
+			enrichment,
+		)
 
 		if (member !== null) {
 			return member
@@ -735,6 +759,7 @@ export function lookupTypeOf(
 					...Object.keys(baseType.properties),
 					...Object.keys(baseType.methods),
 				],
+				enrichment.diagnostics,
 			)
 
 			return { kind: "Error" }
@@ -749,6 +774,7 @@ export function lookupTypeOf(
 					memberName,
 					positions,
 					access,
+					enrichment.diagnostics,
 				)
 			) {
 				return { kind: "Error" }
@@ -759,6 +785,7 @@ export function lookupTypeOf(
 				positions.member,
 				describeType(baseType),
 				Object.keys(baseType.members),
+				enrichment.diagnostics,
 				access,
 			)
 
@@ -775,6 +802,7 @@ export function lookupTypeOf(
 					memberName,
 					positions,
 					access,
+					enrichment.diagnostics,
 				)
 			) {
 				return { kind: "Error" }
@@ -785,6 +813,7 @@ export function lookupTypeOf(
 				positions.member,
 				`Case '${displayChoiceName(baseType.choice)}#${baseType.name}'`,
 				Object.keys(baseType.members),
+				enrichment.diagnostics,
 				access,
 			)
 
@@ -792,16 +821,28 @@ export function lookupTypeOf(
 		}
 	} else {
 		if (
-			reportMethodCalledWithDot(baseType, memberName, positions, access)
+			reportMethodCalledWithDot(
+				baseType,
+				memberName,
+				positions,
+				access,
+				enrichment.diagnostics,
+			)
 		) {
 			return { kind: "Error" }
 		}
 
-		reportTypeWithoutMembers(baseType, memberName, positions.base, {
-			access,
-			scope,
-			lookup: resolveMethodLookupNamespacesForReceiverType,
-		})
+		reportTypeWithoutMembers(
+			baseType,
+			memberName,
+			positions.base,
+			{
+				access,
+				scope,
+				lookup: resolveMethodLookupNamespacesForReceiverType,
+			},
+			enrichment.diagnostics,
+		)
 
 		return { kind: "Error" }
 	}
@@ -831,6 +872,7 @@ function reportMethodCalledWithDot(
 	memberName: string,
 	positions: { member: common.Position; base: common.Position },
 	access: MemberAccessContext | null,
+	diagnostics: Diagnostics,
 ): boolean {
 	let method = access?.methodNamed(memberName) ?? null
 
@@ -850,33 +892,37 @@ function reportMethodCalledWithDot(
 		? `'::${memberName}'`
 		: `'::${memberName}${answersAlone ? "()" : "(…)"}'`
 
-	reportError(`'${memberName}' is a Method, not a member`, positions.member, {
-		code: "method-called-with-dot",
-		labels: [
-			primary(positions.member, "a Method is reached with '::'"),
-			secondary(
-				positions.base,
-				`this is ${withArticle(describeType(baseType))}`,
-			),
-		],
-		notes: [
-			"Methods live in Namespaces rather than in the values they work on, so '::' reaches one and '.' reads a member a Record or a Case declares.",
-		],
-		helps: [
-			access.isCalled
-				? `Write ${spelling} in place of '.${memberName}'.`
-				: `Write ${spelling} in place of '.${memberName}' — a Method is called, never read.`,
-		],
-		...(fixable
-			? {
-					data: {
-						kind: "method-with-dot" as const,
-						separator: access.separator,
-						call,
-					},
-				}
-			: {}),
-	})
+	diagnostics.reportError(
+		`'${memberName}' is a Method, not a member`,
+		positions.member,
+		{
+			code: "method-called-with-dot",
+			labels: [
+				primary(positions.member, "a Method is reached with '::'"),
+				secondary(
+					positions.base,
+					`this is ${withArticle(describeType(baseType))}`,
+				),
+			],
+			notes: [
+				"Methods live in Namespaces rather than in the values they work on, so '::' reaches one and '.' reads a member a Record or a Case declares.",
+			],
+			helps: [
+				access.isCalled
+					? `Write ${spelling} in place of '.${memberName}'.`
+					: `Write ${spelling} in place of '.${memberName}' — a Method is called, never read.`,
+			],
+			...(fixable
+				? {
+						data: {
+							kind: "method-with-dot" as const,
+							separator: access.separator,
+							call,
+						},
+					}
+				: {}),
+		},
+	)
 
 	return true
 }
@@ -916,11 +962,12 @@ function reportBarredDefaultName(
 	// Whether the name is also bound outside the Parameter list, without
 	// which renaming the Parameter would leave the default reading nothing.
 	boundOutside: boolean,
+	diagnostics: Diagnostics,
 ): void {
 	let name = node.content
 
 	if (barred.reads === "later") {
-		reportError(
+		diagnostics.reportError(
 			`'${name}' is declared after the Parameter whose default reads it`,
 			node.position,
 			{
@@ -942,7 +989,7 @@ function reportBarredDefaultName(
 	}
 
 	if (barred.reads === "own") {
-		reportError(
+		diagnostics.reportError(
 			`'${name}' is the Parameter its own default is written on`,
 			node.position,
 			{
@@ -965,7 +1012,7 @@ function reportBarredDefaultName(
 		return
 	}
 
-	reportError(
+	diagnostics.reportError(
 		`'${name}' is bound by a Pattern and can not be read by a default`,
 		node.position,
 		{
@@ -1060,8 +1107,10 @@ function findVariableOrBarredName(
 // standard library's own load, where everything is in reach.
 function reportProvidedMethodOutOfReach(
 	node: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let name = node.content
 	let protocolName: string | null = null
 	let declaringScope: enricher.Scope | null = null
@@ -1108,7 +1157,7 @@ function reportProvidedMethodOutOfReach(
 	let declaration = declaringScope.declarations[name]
 	let protocol = describeProtocol(protocolName, scope)
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`'${name}' can not be read from a provided Method`,
 		node.position,
 		{
@@ -1135,8 +1184,10 @@ function reportProvidedMethodOutOfReach(
 export function reportProvidedBodyReaches(
 	reaches: Array<NamespaceReach>,
 	protocolIdentity: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	// One report for each call, naming every Namespace a Union receiver
 	// may run it off.
 	let groups = new Map<
@@ -1188,7 +1239,7 @@ export function reportProvidedBodyReaches(
 					? `${names[0]} declares`
 					: `${names.slice(0, -1).join(", ")} and ${names.at(-1)} declare`
 
-			reportError(
+			enrichment.diagnostics.reportError(
 				`'${reach.member}' can not be called from a provided Method`,
 				reach.position,
 				{
@@ -1207,7 +1258,7 @@ export function reportProvidedBodyReaches(
 				},
 			)
 		} else {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`'${reach.namespace}' can not be reached from a provided Method`,
 				reach.position,
 				{
@@ -1326,9 +1377,11 @@ function givesWay(
 
 export function resolveIdentifierType(
 	node: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: NameContext = {},
 ): common.Type {
+	let { scope } = enrichment
+
 	let name = node.content
 	let resolved = findVariableOrBarredName(name, scope)
 
@@ -1341,6 +1394,7 @@ export function resolveIdentifierType(
 			node,
 			resolved.barred,
 			boundOutsideTheParameterList(name, scope),
+			enrichment.diagnostics,
 		)
 
 		return { kind: "Error" }
@@ -1355,7 +1409,7 @@ export function resolveIdentifierType(
 		}
 
 		if (resolveWrittenProtocol(node, scope) !== null) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Protocol '${name}' can not be used as a value`,
 				node.position,
 				{
@@ -1371,12 +1425,12 @@ export function resolveIdentifierType(
 					],
 				},
 			)
-		} else if (!reportForeignName(node, scope, context)) {
+		} else if (!reportForeignName(node, enrichment, context)) {
 			// A member of the enclosing Namespace, or of one in scope, written
 			// without its Namespace. For a Namespace merely in scope, a near miss
 			// leads, since `seeded` under `constant seeder` is likelier a
 			// misspelling than `Randomness.seeded`.
-			let reached = namespaceReach(node, scope, context)
+			let reached = namespaceReach(node, enrichment, context)
 			let suggestion =
 				reached === null || reached.inScope === true
 					? suggestionInScope(name, scope, "members")
@@ -1385,55 +1439,59 @@ export function resolveIdentifierType(
 				suggestion === null ? [] : [`Did you mean '${suggestion}'?`]
 			let leads = suggestion !== null && reached !== null
 
-			reportError(`'${name}' is not declared`, node.position, {
-				code: "unknown-name",
-				labels: [
-					primary(node.position, "no such Variable or Constant"),
-				],
-				notes: [
-					...(context.shorthandMember
-						? [
-								`A bare member name in a Record Literal is the member AND its value, so '${name}' is read here as well as written.`,
-							]
-						: []),
-					// See `inStringHole`.
-					...(context.inStringHole === true
-						? [
-								`A '{' inside a String opens a hole, which holds an Expression — so '${name}' is read as a name rather than printed.`,
-							]
-						: []),
-					...(reached?.notes ?? []),
-				],
-				// The braces' Help comes last: a name near a declared one is
-				// likelier a mistyped hole than prose.
-				helps: [
-					...(leads
-						? [
-								...nearMiss,
-								...(reached?.helps ?? []).map(following),
-							]
-						: [...(reached?.helps ?? []), ...nearMiss]),
-					...(context.inStringHole === true
-						? [
-								"Write '\\{' and '\\}' where the braces stand for themselves.",
-							]
-						: []),
-				],
-				...(reached?.spelling === undefined || leads
-					? suggestionData(suggestion)
-					: {
-							data: {
-								kind: "essence-spelling" as const,
-								position: node.position,
-								spelling: reached.spelling,
-							},
-						}),
-			})
+			enrichment.diagnostics.reportError(
+				`'${name}' is not declared`,
+				node.position,
+				{
+					code: "unknown-name",
+					labels: [
+						primary(node.position, "no such Variable or Constant"),
+					],
+					notes: [
+						...(context.shorthandMember
+							? [
+									`A bare member name in a Record Literal is the member AND its value, so '${name}' is read here as well as written.`,
+								]
+							: []),
+						// See `inStringHole`.
+						...(context.inStringHole === true
+							? [
+									`A '{' inside a String opens a hole, which holds an Expression — so '${name}' is read as a name rather than printed.`,
+								]
+							: []),
+						...(reached?.notes ?? []),
+					],
+					// The braces' Help comes last: a name near a declared one is
+					// likelier a mistyped hole than prose.
+					helps: [
+						...(leads
+							? [
+									...nearMiss,
+									...(reached?.helps ?? []).map(following),
+								]
+							: [...(reached?.helps ?? []), ...nearMiss]),
+						...(context.inStringHole === true
+							? [
+									"Write '\\{' and '\\}' where the braces stand for themselves.",
+								]
+							: []),
+					],
+					...(reached?.spelling === undefined || leads
+						? suggestionData(suggestion)
+						: {
+								data: {
+									kind: "essence-spelling" as const,
+									position: node.position,
+									spelling: reached.spelling,
+								},
+							}),
+				},
+			)
 		}
 
 		return { kind: "Error" }
 	} else {
-		reportProvidedMethodOutOfReach(node, scope)
+		reportProvidedMethodOutOfReach(node, enrichment)
 
 		return result
 	}
@@ -1446,7 +1504,7 @@ export function resolveIdentifierType(
 // choose between several Namespaces.
 function namespaceReach(
 	node: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	context: NameContext,
 ): {
 	notes: Array<string>
@@ -1454,6 +1512,8 @@ function namespaceReach(
 	spelling?: string
 	inScope?: boolean
 } | null {
+	let { scope } = enrichment
+
 	let name = node.content
 	let enclosing = enclosingNamespaceOf(scope)
 	let enclosingMethod = enclosing?.type.methods[name]
@@ -1485,7 +1545,7 @@ function namespaceReach(
 		let answering = methodReachedThroughSelf(
 			name,
 			self.type,
-			scope,
+			enrichment,
 			node.position,
 		)
 
@@ -1546,13 +1606,14 @@ function namespaceReach(
 	// A static value or Method named outside its Namespace, as `Pi` for
 	// `Irrational.Pi`. Several declaring Namespaces are listed without a fix.
 	// A travelling conformance has no name to write in front of it.
-	let declaring = [...getAllNamespacesInScope(scope, null).entries()].flatMap(
-		([namespaceName, namespaceType]) =>
-			namespaceType.travelsFrom === undefined &&
-			(Object.hasOwn(namespaceType.properties, name) ||
-				isStaticMethod(namespaceType.methods[name]))
-				? [namespaceName]
-				: [],
+	let declaring = [
+		...getAllNamespacesInScope(enrichment, null).entries(),
+	].flatMap(([namespaceName, namespaceType]) =>
+		namespaceType.travelsFrom === undefined &&
+		(Object.hasOwn(namespaceType.properties, name) ||
+			isStaticMethod(namespaceType.methods[name]))
+			? [namespaceName]
+			: [],
 	)
 
 	if (declaring.length === 1) {
@@ -1605,16 +1666,20 @@ export function memberSpelling(
 function methodReachedThroughSelf(
 	name: string,
 	selfType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.MethodType | null {
 	let { instanceNamespaces } = partitionInstanceMethodNamespaces(
 		name,
 		namespacesDeclaringMethod(
 			name,
-			resolveMethodLookupNamespacesForReceiverType(selfType, null, scope),
+			resolveMethodLookupNamespacesForReceiverType(
+				selfType,
+				null,
+				enrichment,
+			),
 			selfType,
-			scope,
+			enrichment,
 			position,
 		),
 	)
@@ -1705,28 +1770,32 @@ function findSelfBinding(
 
 export function resolveSelfType(
 	node: parser.SelfNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
-	let binding = findSelfBinding(scope)
+	let binding = findSelfBinding(enrichment.scope)
 
 	if (binding === "static") {
-		reportError("There is no '@' in a static Method", node.position, {
-			code: "at-in-static-method",
-			labels: [
-				primary(
-					node.position,
-					"this Method is called on the Namespace",
-				),
-			],
-			notes: [
-				"'@' is the receiver of an instance Method, and a static Method is called without one.",
-			],
-			// Dropping 'static' changes every call site, so taking the value
-			// as a Parameter comes first.
-			helps: [
-				"Take the value as a Parameter, or drop 'static' to make this an instance Method — then every call writes its receiver, 'value::name(…)' rather than 'Namespace.name(…)'.",
-			],
-		})
+		enrichment.diagnostics.reportError(
+			"There is no '@' in a static Method",
+			node.position,
+			{
+				code: "at-in-static-method",
+				labels: [
+					primary(
+						node.position,
+						"this Method is called on the Namespace",
+					),
+				],
+				notes: [
+					"'@' is the receiver of an instance Method, and a static Method is called without one.",
+				],
+				// Dropping 'static' changes every call site, so taking the value
+				// as a Parameter comes first.
+				helps: [
+					"Take the value as a Parameter, or drop 'static' to make this an instance Method — then every call writes its receiver, 'value::name(…)' rather than 'Namespace.name(…)'.",
+				],
+			},
+		)
 
 		return { kind: "Error" }
 	}
@@ -1734,15 +1803,22 @@ export function resolveSelfType(
 	let result = binding === null ? null : binding.type
 
 	if (result === null) {
-		reportError("There is no '@' here to refer to", node.position, {
-			code: "at-outside-method",
-			labels: [
-				primary(node.position, "this is outside any Method or Handler"),
-			],
-			notes: [
-				"'@' is the receiver of a Method or the value a Match Handler matched.",
-			],
-		})
+		enrichment.diagnostics.reportError(
+			"There is no '@' here to refer to",
+			node.position,
+			{
+				code: "at-outside-method",
+				labels: [
+					primary(
+						node.position,
+						"this is outside any Method or Handler",
+					),
+				],
+				notes: [
+					"'@' is the receiver of a Method or the value a Match Handler matched.",
+				],
+			},
+		)
 
 		return { kind: "Error" }
 	} else {
@@ -1752,23 +1828,32 @@ export function resolveSelfType(
 
 export function resolveGenericDeclarations(
 	generics: Array<parser.GenericDeclarationNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.GenericDeclaration> {
+	let { scope } = enrichment
+
 	let boundScope = boundArgumentScope(generics, scope)
 	let declared = generics.map((generic) => {
 		let defaultType = null
 
 		if (generic.name.content === "Self") {
-			reportReservedTypeName(generic.name.position)
+			reportReservedTypeName(
+				generic.name.position,
+				enrichment.diagnostics,
+			)
 		}
 
 		if (generic.defaultType) {
-			defaultType = resolveType(generic.defaultType, scope)
+			defaultType = resolveType(generic.defaultType, enrichment)
 		}
 
 		// A refused bound is not carried, so that no call is refused over it
 		// a second time.
-		let bound = resolveWrittenBounds(generic.bounds, boundScope, "report")
+		let bound = resolveWrittenBounds(
+			generic.bounds,
+			enrichment.within(boundScope),
+			"report",
+		)
 
 		return {
 			name: generic.name.content,
@@ -1786,11 +1871,13 @@ export function resolveGenericDeclarations(
 // signature to name. Each use site binds them.
 export function scopeWithGenerics(
 	generics: Array<parser.GenericDeclarationNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	// Bounds that hold without being written, from a bounded generic Choice a
 	// Namespace targets. A written bound wins.
 	implied: Map<string, string> = new Map(),
 ): enricher.Scope {
+	let { scope } = enrichment
+
 	let types: Record<string, common.Type> = {}
 	let bounds = new Map<string, string>()
 	let boundScope = boundArgumentScope(generics, scope)
@@ -1800,7 +1887,11 @@ export function scopeWithGenerics(
 
 		// `resolveGenericDeclarations` reports a bound naming no Protocol;
 		// marking it keeps it from being asked again.
-		let bound = resolveWrittenBounds(generic.bounds, boundScope, "silent")
+		let bound = resolveWrittenBounds(
+			generic.bounds,
+			enrichment.within(boundScope),
+			"silent",
+		)
 
 		if (bound !== null && bound !== refusedBound) {
 			bounds.set(name, bound)
@@ -1850,7 +1941,7 @@ export function declaredChoiceGenerics(
 // silently with unbounded Parameters to find them.
 export function impliedTargetBounds(
 	node: parser.NamespaceDefinitionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Map<string, string> {
 	let bounds = new Map<string, string>()
 
@@ -1866,12 +1957,14 @@ export function impliedTargetBounds(
 	}
 
 	let declared = new Set(node.generics.map((generic) => generic.name.content))
-	let target = collectDiagnostics(() =>
-		resolveType(node.targetType!, scopeWithGenerics(node.generics, scope)),
-	).result
+	let trial = enrichment.trial()
+	let target = resolveType(
+		node.targetType!,
+		trial.within(scopeWithGenerics(node.generics, trial)),
+	)
 
 	return choiceArgumentBounds(target, declared, (choice) =>
-		declaredChoiceGenerics(choice, scope),
+		declaredChoiceGenerics(choice, enrichment.scope),
 	)
 }
 
@@ -1879,28 +1972,34 @@ export function impliedTargetBounds(
 // omits one, and it resolves contextually.
 export function resolveDeclaredType(
 	node: parser.TypeDeclarationNode | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
 	if (node === null) {
 		return { kind: "Error" }
 	}
 
-	return resolveType(node, scope)
+	return resolveType(node, enrichment)
 }
 
 // A fully annotated Function signature. A literal that omits an annotation
 // is resolved by the enricher, which can read its body.
 export function resolveFunctionSignatureType(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.FunctionType {
-	let functionScope = scopeWithGenerics(node.generics, scope)
+	let functionScope = scopeWithGenerics(node.generics, enrichment)
 
 	return {
 		kind: "Function",
-		generics: resolveGenericDeclarations(node.generics, scope),
-		parameterTypes: resolveParameterTypes(node, functionScope),
-		returnType: resolveDeclaredType(node.returnType, functionScope),
+		generics: resolveGenericDeclarations(node.generics, enrichment),
+		parameterTypes: resolveParameterTypes(
+			node,
+			enrichment.within(functionScope),
+		),
+		returnType: resolveDeclaredType(
+			node.returnType,
+			enrichment.within(functionScope),
+		),
 		documentation: resolvedDocumentation(
 			node.documentation,
 			node.parameters,
@@ -1912,15 +2011,21 @@ export function resolveFunctionSignatureType(
 // `methodSignatureEntry` a Namespace Method uses, without a receiver.
 function resolveFreeFunctionEntry(
 	entry: parser.FunctionValueNode | parser.NativeMethodSignatureNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.BaseFunction {
 	let signature = methodSignatureEntry(entry)
-	let functionScope = scopeWithGenerics(signature.generics, scope)
+	let functionScope = scopeWithGenerics(signature.generics, enrichment)
 
 	return {
-		generics: resolveGenericDeclarations(signature.generics, scope),
-		parameterTypes: resolveParameterTypes(signature, functionScope),
-		returnType: resolveDeclaredType(signature.returnType, functionScope),
+		generics: resolveGenericDeclarations(signature.generics, enrichment),
+		parameterTypes: resolveParameterTypes(
+			signature,
+			enrichment.within(functionScope),
+		),
+		returnType: resolveDeclaredType(
+			signature.returnType,
+			enrichment.within(functionScope),
+		),
 		documentation: resolvedDocumentation(
 			signature.documentation,
 			signature.parameters,
@@ -1932,491 +2037,26 @@ function resolveFreeFunctionEntry(
 // receiver. Its entries keep their written order, the `__overload$N` index.
 export function resolveOverloadedFunctionStatementType(
 	node: parser.OverloadedFunctionStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.OverloadedStaticMethodType {
 	let entries = node.methods.map((entry) => methodSignatureEntry(entry))
 
 	reportDocumentationParameters(
 		node.documentation,
 		entries.map((entry) => entry.parameters),
+		enrichment.diagnostics,
 	)
 	let overloads = node.methods.map((entry) =>
-		resolveFreeFunctionEntry(entry, scope),
+		resolveFreeFunctionEntry(entry, enrichment),
 	)
 
-	refuseAmbiguousOverloadDefaults(entries, overloads)
-	refuseAmbiguousPartialDefaults(entries, overloads)
+	refuseAmbiguousOverloadDefaults(entries, overloads, enrichment.diagnostics)
+	refuseAmbiguousPartialDefaults(entries, overloads, enrichment.diagnostics)
 
 	return {
 		kind: "OverloadedStaticMethod",
 		overloads,
 		documentation: node.documentation ?? undefined,
-	}
-}
-
-export function resolveProtocolDeclarationStatementType(
-	node: parser.ProtocolDeclarationStatementNode,
-	scope: enricher.Scope,
-	options: {
-		// The Protocols still to hoist. Extending one throws `NotHoistedYet`,
-		// since its Methods are part of this surface.
-		deferOnPendingProtocols?: ReadonlySet<string>
-		// Set for a Protocol in an extension cycle, which resolves to its own
-		// surface.
-		ignoreExtensions?: boolean
-	} = {},
-): common.ProtocolType {
-	// `Self` names the conforming Type inside a Protocol. Checked here because
-	// the hoist skips the declaration check.
-	if (node.name.content === "Self") {
-		reportReservedTypeName(node.name.position)
-	}
-
-	// `Self` is a GenericUse in the signatures, substituted per conformer.
-	let selfType: common.GenericUse = { kind: "GenericUse", name: "Self" }
-
-	let methods: Record<string, common.MethodType> = {}
-	let identity = protocolIdentity(
-		modulePathOf(scope),
-		node.name.content,
-		scope.programTop === true ? null : node.name.position,
-	)
-	let associatedTypes: Record<string, string> = {}
-	let associatedTypeBounds: Record<string, string> = {}
-	// Which Methods carry a body, and which Protocol wrote it, so a provided
-	// Method is emitted once, under its writer.
-	let providedMethods: Record<string, string> = {}
-	let conformsTo: Array<string> = []
-	let ancestors: Array<DeclaredAncestor> = []
-	let inherited = new Map<string, Array<common.MethodType>>()
-	let parameters = protocolParameterScope(node, scope, "report")
-
-	// The ancestors first, so the Protocol's own entries replace inherited
-	// ones of the same name.
-	if (options.ignoreExtensions !== true) {
-		for (let clause of node.conformsTo) {
-			let ancestor = resolveExtendedProtocol(
-				clause,
-				parameters.scope,
-				options,
-			)
-
-			if (ancestor === null) {
-				continue
-			}
-
-			ancestors.push({ clause, ancestor })
-
-			for (let ancestorIdentity of [
-				ancestor.identity,
-				...(ancestor.conformsTo ?? []),
-			]) {
-				if (!conformsTo.includes(ancestorIdentity)) {
-					conformsTo.push(ancestorIdentity)
-				}
-			}
-
-			for (let [methodName, method] of Object.entries(ancestor.methods)) {
-				inherited.set(methodName, [
-					...(inherited.get(methodName) ?? []),
-					method,
-				])
-			}
-
-			Object.assign(providedMethods, ancestor.providedMethods ?? {})
-			Object.assign(associatedTypes, ancestor.associatedTypes ?? {})
-			Object.assign(
-				associatedTypeBounds,
-				ancestor.associatedTypeBounds ?? {},
-			)
-		}
-	}
-
-	for (let associated of node.associatedTypes) {
-		associatedTypes[associated.name.content] = identity
-
-		let bound = resolveAssociatedTypeBound(
-			associated,
-			parameters.scope,
-			options,
-		)
-
-		if (bound !== null) {
-			associatedTypeBounds[associated.name.content] = bound
-		}
-	}
-
-	// An associated Type reads as `Self.Item`, which each conformer binds.
-	let signatureScope = childScope(parameters.scope, {
-		types: { Self: selfType, ...selfProjections(associatedTypes) },
-	})
-
-	for (let [methodName, entries] of inherited) {
-		let entry = inheritedEntry(methodName, entries)
-		let writer = inheritedBodyWriter(methodName, entry, ancestors)
-
-		methods[methodName] = entry
-
-		if (writer !== null) {
-			providedMethods[methodName] = writer
-		}
-	}
-
-	for (let [methodName, methodValue] of Object.entries(node.methods)) {
-		methods[methodName] = resolveProtocolMethodType(
-			methodValue,
-			signatureScope,
-			selfType,
-		)
-
-		if (protocolMethodBody(methodValue) === null) {
-			// A requirement of this Protocol's own replaces an ancestor's
-			// body, so conformers owe the Method again.
-			delete providedMethods[methodName]
-		} else {
-			providedMethods[methodName] = identity
-		}
-	}
-
-	let providedReads: Record<string, Array<string>> = {}
-
-	for (let [methodName, methodValue] of Object.entries(node.methods)) {
-		let body = protocolMethodBody(methodValue)
-
-		if (body !== null) {
-			providedReads[methodName] = providedBodyReads(
-				body.value,
-				methods[methodName]!,
-				methods,
-			)
-		}
-	}
-
-	let protocol: common.ProtocolType = {
-		kind: "Protocol",
-		name: node.name.content,
-		identity,
-		methods,
-		...(Object.keys(providedMethods).length === 0
-			? {}
-			: { providedMethods }),
-		...(Object.keys(providedReads).length === 0 ? {} : { providedReads }),
-		...(conformsTo.length === 0 ? {} : { conformsTo }),
-		...(Object.keys(associatedTypes).length === 0
-			? {}
-			: { associatedTypes }),
-		...(Object.keys(associatedTypeBounds).length === 0
-			? {}
-			: { associatedTypeBounds }),
-		...(parameters.generics.length === 0
-			? {}
-			: { generics: parameters.generics }),
-		documentation: node.documentation ?? undefined,
-	}
-
-	declaredAncestors.set(protocol, ancestors)
-
-	return protocol
-}
-
-type DeclaredAncestor = {
-	clause: parser.ConformanceClauseNode
-	ancestor: common.ProtocolType
-}
-
-// The Protocol each clause of a declaration extends, read where the clause
-// is written. Later, the name may bind the declaration itself.
-let declaredAncestors = new WeakMap<
-	common.ProtocolType,
-	Array<DeclaredAncestor>
->()
-
-export type IncompatibleRestatement = {
-	methodName: string
-	// The clause whose Protocol declares the Method in a way the entry
-	// does not accept.
-	refused: DeclaredAncestor
-	// The clause the entry came from, or null where the Protocol writes it.
-	source: DeclaredAncestor | null
-}
-
-// Of the extensions' entries under one name, the last that every other one
-// accepts in its place. Where none does, the last entry, which is refused.
-function inheritedEntry(
-	methodName: string,
-	entries: Array<common.MethodType>,
-): common.MethodType {
-	return (
-		entries.findLast((entry) =>
-			entries.every(
-				(other) =>
-					other === entry ||
-					typeContainsError(other) ||
-					typeContainsError(entry) ||
-					restatementAccepts(methodName, other, entry),
-			),
-		) ?? entries.at(-1)!
-	)
-}
-
-// The Protocol whose body goes with an inherited entry: the extension it came
-// from, else the last whose body fulfils it. Null where none does.
-function inheritedBodyWriter(
-	methodName: string,
-	entry: common.MethodType,
-	ancestors: Array<DeclaredAncestor>,
-): string | null {
-	let writing = ancestors.filter(
-		({ ancestor }) => providedMethodProtocol(ancestor, methodName) !== null,
-	)
-	let carrying =
-		writing.findLast(
-			({ ancestor }) => ancestor.methods[methodName] === entry,
-		) ??
-		writing.findLast(({ ancestor }) => {
-			let inherited = ancestor.methods[methodName]
-
-			return (
-				inherited !== undefined &&
-				restatementAccepts(methodName, entry, inherited)
-			)
-		})
-
-	return carrying === undefined
-		? null
-		: providedMethodProtocol(carrying.ancestor, methodName)
-}
-
-let restatementsOf = new WeakMap<
-	common.ProtocolType,
-	Array<IncompatibleRestatement>
->()
-
-// The entries a Protocol holds under an inherited name that do not take every
-// call the ancestor's entry takes. Each is refused where it is declared, unless
-// the extension refuses it itself.
-export function incompatibleRestatements(
-	protocol: common.ProtocolType,
-): Array<IncompatibleRestatement> {
-	let known = restatementsOf.get(protocol)
-
-	if (known !== undefined) {
-		return known
-	}
-
-	let ancestors = declaredAncestors.get(protocol) ?? []
-	let found: Array<IncompatibleRestatement> = []
-	let refusesItself = (ancestor: common.ProtocolType, methodName: string) =>
-		incompatibleRestatements(ancestor).some(
-			(restatement) => restatement.methodName === methodName,
-		)
-
-	for (let [methodName, entry] of Object.entries(protocol.methods)) {
-		let refused = ancestors.find(({ ancestor }) => {
-			if (!Object.hasOwn(ancestor.methods, methodName)) {
-				return false
-			}
-
-			let inherited = ancestor.methods[methodName]
-
-			return (
-				inherited !== entry &&
-				!typeContainsError(inherited) &&
-				!typeContainsError(entry) &&
-				!restatementAccepts(methodName, inherited, entry)
-			)
-		})
-		let source =
-			ancestors.findLast(
-				({ ancestor }) => ancestor.methods[methodName] === entry,
-			) ?? null
-
-		if (
-			refused !== undefined &&
-			(source === null ||
-				(!refusesItself(source.ancestor, methodName) &&
-					!refusesItself(refused.ancestor, methodName)))
-		) {
-			found.push({ methodName, refused, source })
-		}
-	}
-
-	restatementsOf.set(protocol, found)
-
-	return found
-}
-
-// A Namespace's mismatch of a Method that a Protocol it conforms to is
-// refused for restating repeats that refusal. It is silent where this Module
-// reports it, and names it in a Note where another Module does.
-export function restatementEcho(
-	namespace: common.NamespaceType,
-	methodNames: ReadonlyArray<string>,
-	scope: enricher.Scope,
-): { silent: boolean; notes: Array<string> } {
-	for (let identity of namespace.conformsTo ?? []) {
-		let protocol = protocolOf(identity, scope)
-		let restatement = incompatibleRestatements(protocol).find(
-			({ methodName }) => methodNames.includes(methodName),
-		)
-
-		if (restatement === undefined) {
-			continue
-		}
-
-		let modulePath = identityModulePath(protocol.identity)
-		let reader = modulePathOf(scope)
-
-		if (modulePath === reader) {
-			return { silent: true, notes: [] }
-		}
-
-		let restates = restatement.source === null ? "restates" : "inherits"
-		let declared =
-			modulePath === null || reader === null
-				? "where it is declared"
-				: `where ${modulePath.slice(modulePath.lastIndexOf("/") + 1)} declares it`
-
-		return {
-			silent: false,
-			notes: [
-				`'${describeProtocol(protocol.identity, scope)}' ${restates} '${restatement.methodName}' with a signature '${describeProtocol(restatement.refused.ancestor.identity, scope)}' does not accept, and is refused ${declared}.`,
-			],
-		}
-	}
-
-	return { silent: false, notes: [] }
-}
-
-export function identityModulePath(identity: string): string | null {
-	let separator = identity.lastIndexOf("#")
-
-	return separator === -1 ? null : identity.slice(0, separator)
-}
-
-// One `is X` of a Protocol's extension list, or null where it names nothing.
-// A `where` clause is refused, since a Protocol has no Type Parameters for it
-// to bound.
-function resolveExtendedProtocol(
-	clause: parser.ConformanceClauseNode,
-	scope: enricher.Scope,
-	options: { deferOnPendingProtocols?: ReadonlySet<string> },
-): common.ProtocolType | null {
-	let identifier = clause.protocol
-
-	if (
-		resolveWrittenProtocol(identifier, scope) === null &&
-		options.deferOnPendingProtocols?.has(identifier.content) === true
-	) {
-		throw new NotHoistedYet(
-			`Protocol '${identifier.content}' has not been hoisted yet`,
-		)
-	}
-
-	let ancestor = resolveAppliedProtocol(clause, scope, "report")
-
-	if (ancestor === null) {
-		return null
-	}
-
-	for (let condition of clause.conditions) {
-		reportError(
-			"A Protocol extension can not carry a 'where' clause",
-			condition.position,
-			{
-				code: "where-on-protocol-extension",
-				labels: [
-					primary(
-						condition.position,
-						"this condition has nothing to bound",
-					),
-				],
-				notes: [
-					"A 'where' condition bounds one of the declaring Namespace's Type Parameters, and a Protocol declares none.",
-				],
-				helps: [
-					`Write 'is ${identifier.content}' on its own, and bound the Type Parameter where the conforming Namespace is declared.`,
-				],
-			},
-		)
-	}
-
-	return ancestor
-}
-
-// The body a Protocol Method carries, or null for a requirement. A static or
-// overloaded entry is refused at the declaration and read as a requirement.
-export function protocolMethodBody(
-	method: parser.ProtocolMethods[string],
-): parser.FunctionValueNode | null {
-	return method.nodeType === "SimpleProtocolMethod"
-		? method.signature.body
-		: null
-}
-
-function resolveProtocolSignature(
-	signature: parser.ProtocolMethodSignatureNode,
-	scope: enricher.Scope,
-	selfType: common.GenericUse | null,
-): common.BaseFunction {
-	let parameterTypes = resolveParameterTypes(signature, scope)
-
-	if (selfType !== null) {
-		parameterTypes = [{ name: null, type: selfType }, ...parameterTypes]
-	}
-
-	return {
-		generics: [],
-		parameterTypes,
-		returnType: resolveType(signature.returnType, scope),
-		documentation: resolvedDocumentation(
-			signature.documentation,
-			signature.parameters,
-		),
-	}
-}
-
-function resolveProtocolMethodType(
-	node: parser.ProtocolMethods[string],
-	scope: enricher.Scope,
-	selfType: common.GenericUse,
-): common.MethodType {
-	if (node.nodeType === "SimpleProtocolMethod") {
-		return {
-			kind: "SimpleMethod",
-			...resolveProtocolSignature(node.signature, scope, selfType),
-		}
-	} else if (node.nodeType === "StaticProtocolMethod") {
-		return {
-			kind: "StaticMethod",
-			...resolveProtocolSignature(node.signature, scope, null),
-		}
-	} else if (node.nodeType === "OverloadedProtocolMethod") {
-		reportDocumentationParameters(
-			node.documentation,
-			node.signatures.map((signature) => signature.parameters),
-		)
-
-		return {
-			kind: "OverloadedMethod",
-			overloads: node.signatures.map((signature) =>
-				resolveProtocolSignature(signature, scope, selfType),
-			),
-			documentation: node.documentation ?? undefined,
-		}
-	} else {
-		reportDocumentationParameters(
-			node.documentation,
-			node.signatures.map((signature) => signature.parameters),
-		)
-
-		return {
-			kind: "OverloadedStaticMethod",
-			overloads: node.signatures.map((signature) =>
-				resolveProtocolSignature(signature, scope, null),
-			),
-			documentation: node.documentation ?? undefined,
-		}
 	}
 }
 
@@ -2881,16 +2521,16 @@ export function constrainedGenericOrder(
 // clause, which needs Expressions enriched.
 export function resolveAliasedType(
 	node: parser.TypeAliasStatementNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
 	// Checked here as well as in `declareTypeInScope`, which the hoist never
 	// reaches.
 	if (node.name.content === "Self") {
-		reportReservedTypeName(node.name.position)
+		reportReservedTypeName(node.name.position, enrichment.diagnostics)
 	}
 
 	if (node.generics.length === 0) {
-		let resolvedType = resolveType(node.type, scope)
+		let resolvedType = resolveType(node.type, enrichment)
 
 		// An anonymous Union or Record takes the Alias's name for display, on
 		// a copy. A named one keeps its name, so `type Sure = Number` prints
@@ -2908,13 +2548,13 @@ export function resolveAliasedType(
 
 	// A generic Alias keeps its body unapplied until a use site substitutes
 	// its Type Arguments.
-	let genericScope = scopeWithGenerics(node.generics, scope)
+	let genericScope = scopeWithGenerics(node.generics, enrichment)
 
 	return {
 		kind: "GenericAlias",
 		name: node.name.content,
-		generics: resolveGenericDeclarations(node.generics, scope),
-		aliasedType: resolveType(node.type, genericScope),
+		generics: resolveGenericDeclarations(node.generics, enrichment),
+		aliasedType: resolveType(node.type, enrichment.within(genericScope)),
 	}
 }
 
@@ -2923,7 +2563,7 @@ export function resolveAliasedType(
 function applyGenericAlias(
 	aliasType: common.GenericAliasType,
 	typeArguments: Array<common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.Type {
 	let generics = aliasType.generics
@@ -2935,7 +2575,7 @@ function applyGenericAlias(
 		typeArguments.length > generics.length ||
 		typeArguments.length < requiredCount
 	) {
-		reportError(
+		enrichment.diagnostics.reportError(
 			`Type '${aliasType.name}' was given the wrong number of Type Arguments`,
 			position,
 			{
@@ -2969,8 +2609,8 @@ function applyGenericAlias(
 
 	// The application must keep the bounds, so `Box<Function>` is refused
 	// here. Solved for the Diagnostic alone; a call solves its own witnesses.
-	resolveConformances(aliasType.generics, bindings, scope, position)
-	bindAliasProjections(aliasType.generics, bindings, scope, position)
+	resolveConformances(aliasType.generics, bindings, enrichment, position)
+	bindAliasProjections(aliasType.generics, bindings, enrichment, position)
 
 	let appliedType = applyGenericBindings(aliasType.aliasedType, bindings)
 
@@ -3015,8 +2655,10 @@ function applyGenericAlias(
 
 function resolveIdentifierTypeDeclarationType(
 	node: parser.IdentifierTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
+	let { scope } = enrichment
+
 	let name = node.type.content
 	let result = resolveWrittenTypeName(name, scope)
 
@@ -3030,7 +2672,7 @@ function resolveIdentifierTypeDeclarationType(
 		let protocol = resolveWrittenProtocol(node.type, scope)
 
 		if (protocol !== null) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Protocol '${name}' can not be used as a Type`,
 				node.position,
 				{
@@ -3040,11 +2682,15 @@ function resolveIdentifierTypeDeclarationType(
 				},
 			)
 		} else {
-			reportError(`Type '${name}' is not declared`, node.position, {
-				code: "unknown-type",
-				labels: [primary(node.position, "no such Type")],
-				...unknownTypeRemedy(name, scope),
-			})
+			enrichment.diagnostics.reportError(
+				`Type '${name}' is not declared`,
+				node.position,
+				{
+					code: "unknown-type",
+					labels: [primary(node.position, "no such Type")],
+					...unknownTypeRemedy(name, scope),
+				},
+			)
 		}
 
 		return { kind: "Error" }
@@ -3053,7 +2699,7 @@ function resolveIdentifierTypeDeclarationType(
 	// A bare Generic Alias applies its defaults; lacking some, it is missing
 	// Type Arguments.
 	if (result.kind === "GenericAlias") {
-		return applyGenericAlias(result, [], scope, node.position)
+		return applyGenericAlias(result, [], enrichment, node.position)
 	}
 
 	let recovered = appliedContainer(result)
@@ -3065,7 +2711,7 @@ function resolveIdentifierTypeDeclarationType(
 	if (recovered !== null) {
 		let count = result.kind === "GenericDictionary" ? 2 : 1
 
-		reportError(
+		enrichment.diagnostics.reportError(
 			`Type '${name}' was given the wrong number of Type Arguments`,
 			node.position,
 			{
@@ -3091,20 +2737,22 @@ function resolveIdentifierTypeDeclarationType(
 // flatten in; a named one keeps its name. See `buildWrittenUnion`.
 function resolveUnionTypeDeclarationType(
 	node: parser.UnionTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
-	return buildWrittenUnion(node.types.map((type) => resolveType(type, scope)))
+	return buildWrittenUnion(
+		node.types.map((type) => resolveType(type, enrichment)),
+	)
 }
 
 function resolveRecordTypeDeclarationType(
 	node: parser.RecordTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.RecordType {
 	return {
 		kind: "Record",
 		members: Object.fromEntries(
 			Object.entries(node.members).map(([key, value]) => {
-				return [key, resolveType(value.type, scope)]
+				return [key, resolveType(value.type, enrichment)]
 			}),
 		),
 	}
@@ -3112,8 +2760,10 @@ function resolveRecordTypeDeclarationType(
 
 export function resolveGenericTypeDeclarationType(
 	node: parser.GenericTypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
+	let { scope } = enrichment
+
 	let baseType: common.Type
 
 	// Looked up raw, since `resolveIdentifierTypeDeclarationType` would apply
@@ -3125,7 +2775,7 @@ export function resolveGenericTypeDeclarationType(
 		if (result === null) {
 			// Silent where the parser dropped the Declaration.
 			if (!declarationWasAbandoned(scope, name, node.baseType.position)) {
-				reportError(
+				enrichment.diagnostics.reportError(
 					`Type '${name}' is not declared`,
 					node.baseType.position,
 					{
@@ -3143,10 +2793,15 @@ export function resolveGenericTypeDeclarationType(
 
 		baseType = result
 	} else {
-		baseType = resolveType(node.baseType, scope)
+		baseType = resolveType(node.baseType, enrichment)
 	}
 
-	return applyTypeArguments(baseType, node.generics, scope, node.position)
+	return applyTypeArguments(
+		baseType,
+		node.generics,
+		enrichment,
+		node.position,
+	)
 }
 
 // Applies Type Arguments to a base Type: the arity, the bounds, the builtin
@@ -3155,7 +2810,7 @@ export function resolveGenericTypeDeclarationType(
 export function applyTypeArguments(
 	baseType: common.Type,
 	typeArguments: Array<parser.TypeDeclarationNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 ): common.Type {
 	if (baseType.kind === "Error") {
@@ -3165,29 +2820,33 @@ export function applyTypeArguments(
 	// An applied List becomes a plain List Type, as an inferred one is.
 	if (baseType.kind === "GenericList") {
 		if (typeArguments.length !== 1) {
-			reportError("List takes exactly 1 Type Argument", position, {
-				code: "wrong-type-argument-count",
-				labels: [
-					primary(
-						position,
-						`${countOf(typeArguments.length, "Type Argument")} given`,
-					),
-				],
-				helps: [typeApplicationHelp("List", 1)],
-			})
+			enrichment.diagnostics.reportError(
+				"List takes exactly 1 Type Argument",
+				position,
+				{
+					code: "wrong-type-argument-count",
+					labels: [
+						primary(
+							position,
+							`${countOf(typeArguments.length, "Type Argument")} given`,
+						),
+					],
+					helps: [typeApplicationHelp("List", 1)],
+				},
+			)
 
 			return {
 				kind: "List",
 				itemType:
 					typeArguments.length > 0
-						? resolveType(typeArguments[0], scope)
+						? resolveType(typeArguments[0], enrichment)
 						: { kind: "Error" },
 			}
 		}
 
 		return {
 			kind: "List",
-			itemType: resolveType(typeArguments[0], scope),
+			itemType: resolveType(typeArguments[0], enrichment),
 		}
 	}
 
@@ -3197,21 +2856,25 @@ export function applyTypeArguments(
 		let name = baseType.kind
 
 		if (typeArguments.length !== 1) {
-			reportError(`${name} takes exactly 1 Type Argument`, position, {
-				code: "wrong-type-argument-count",
-				labels: [
-					primary(
-						position,
-						`${countOf(typeArguments.length, "Type Argument")} given`,
-					),
-				],
-				helps: [typeApplicationHelp(name, 1)],
-			})
+			enrichment.diagnostics.reportError(
+				`${name} takes exactly 1 Type Argument`,
+				position,
+				{
+					code: "wrong-type-argument-count",
+					labels: [
+						primary(
+							position,
+							`${countOf(typeArguments.length, "Type Argument")} given`,
+						),
+					],
+					helps: [typeApplicationHelp(name, 1)],
+				},
+			)
 		}
 
 		let valueType =
 			typeArguments.length === 1
-				? resolveType(typeArguments[0], scope)
+				? resolveType(typeArguments[0], enrichment)
 				: { kind: "Error" as const }
 
 		return name === "Future"
@@ -3223,54 +2886,64 @@ export function applyTypeArguments(
 	// recovers apart: `Dictionary<String>` keeps its key and an Error value.
 	if (baseType.kind === "GenericDictionary") {
 		if (typeArguments.length !== 2) {
-			reportError("Dictionary takes exactly 2 Type Arguments", position, {
-				code: "wrong-type-argument-count",
-				labels: [
-					primary(
-						position,
-						`${countOf(typeArguments.length, "Type Argument")} given`,
-					),
-				],
-				helps: [typeApplicationHelp("Dictionary", 2)],
-			})
+			enrichment.diagnostics.reportError(
+				"Dictionary takes exactly 2 Type Arguments",
+				position,
+				{
+					code: "wrong-type-argument-count",
+					labels: [
+						primary(
+							position,
+							`${countOf(typeArguments.length, "Type Argument")} given`,
+						),
+					],
+					helps: [typeApplicationHelp("Dictionary", 2)],
+				},
+			)
 
 			return {
 				kind: "Dictionary",
 				keyType:
 					typeArguments.length > 0
-						? resolveType(typeArguments[0], scope)
+						? resolveType(typeArguments[0], enrichment)
 						: { kind: "Error" },
 				valueType:
 					typeArguments.length > 1
-						? resolveType(typeArguments[1], scope)
+						? resolveType(typeArguments[1], enrichment)
 						: { kind: "Error" },
 			}
 		}
 
 		return {
 			kind: "Dictionary",
-			keyType: resolveType(typeArguments[0], scope),
-			valueType: resolveType(typeArguments[1], scope),
+			keyType: resolveType(typeArguments[0], enrichment),
+			valueType: resolveType(typeArguments[1], enrichment),
 		}
 	}
 
 	if (baseType.kind === "GenericAlias") {
 		return applyGenericAlias(
 			baseType,
-			typeArguments.map((argument) => resolveType(argument, scope)),
-			scope,
+			typeArguments.map((argument) => resolveType(argument, enrichment)),
+			enrichment,
 			position,
 		)
 	}
 
-	reportError("This Type takes no Type Arguments", position, {
-		code: "type-not-generic",
-		labels: [primary(position, "the Type Arguments have nowhere to go")],
-		// The edit removes the brackets.
-		helps: [
-			`Remove the Type Arguments — '${describeType(baseType)}' stands on its own.`,
-		],
-	})
+	enrichment.diagnostics.reportError(
+		"This Type takes no Type Arguments",
+		position,
+		{
+			code: "type-not-generic",
+			labels: [
+				primary(position, "the Type Arguments have nowhere to go"),
+			],
+			// The edit removes the brackets.
+			helps: [
+				`Remove the Type Arguments — '${describeType(baseType)}' stands on its own.`,
+			],
+		},
+	)
 
 	return { kind: "Error" }
 }
@@ -3280,7 +2953,10 @@ export function applyTypeArguments(
 /***********/
 
 // `Self` names a Protocol's conforming Type, so no Type may take the name.
-export function reportReservedTypeName(position: common.Position | null): void {
+export function reportReservedTypeName(
+	position: common.Position | null,
+	diagnostics: Diagnostics,
+): void {
 	// Only a Type may not be named `Self`; a Constant or a Case may.
 	let notes = [
 		"'Self' is what a Protocol calls the Type conforming to it, so no Type may be declared under it.",
@@ -3289,7 +2965,7 @@ export function reportReservedTypeName(position: common.Position | null): void {
 	let helps = ["Choose another name."]
 
 	if (position === null) {
-		reportError("'Self' is a reserved Type name", null, {
+		diagnostics.reportError("'Self' is a reserved Type name", null, {
 			code: "reserved-type-name",
 			labels: [],
 			notes,
@@ -3299,7 +2975,7 @@ export function reportReservedTypeName(position: common.Position | null): void {
 		return
 	}
 
-	reportError("'Self' is a reserved Type name", position, {
+	diagnostics.reportError("'Self' is a reserved Type name", position, {
 		code: "reserved-type-name",
 		labels: [primary(position, "this name is taken")],
 		notes,
@@ -3314,17 +2990,26 @@ function reportUnknownMember(
 	memberPosition: common.Position,
 	baseDescription: string,
 	memberNames: Array<string>,
+	diagnostics: Diagnostics,
 	access: MemberAccessContext | null = null,
 ): void {
 	// `box.hits++` reads the member `hits++`, since a `+` ends no name. It
 	// is answered as the operator, as a bare `hits++` is.
-	if (reportMemberOperator(memberName, memberPosition, memberNames, access)) {
+	if (
+		reportMemberOperator(
+			memberName,
+			memberPosition,
+			memberNames,
+			access,
+			diagnostics,
+		)
+	) {
 		return
 	}
 
 	let suggestion = closestMatch(memberName, memberNames)
 
-	reportError(
+	diagnostics.reportError(
 		`${baseDescription} has no member '${memberName}'`,
 		memberPosition,
 		{
@@ -3356,6 +3041,7 @@ function reportMemberOperator(
 	memberPosition: common.Position,
 	memberNames: Array<string>,
 	access: MemberAccessContext | null,
+	diagnostics: Diagnostics,
 ): boolean {
 	let operator = foreignOperatorIn(memberName)
 
@@ -3378,7 +3064,7 @@ function reportMemberOperator(
 	let base = access?.spelledBase ?? null
 
 	if (base === null || base.includes(".")) {
-		reportOperatorNotSupported(operator, memberPosition, [])
+		reportOperatorNotSupported(operator, memberPosition, diagnostics, [])
 
 		return true
 	}
@@ -3391,6 +3077,7 @@ function reportMemberOperator(
 	reportOperatorNotSupported(
 		operator,
 		memberPosition,
+		diagnostics,
 		written === null
 			? []
 			: [
@@ -3659,8 +3346,10 @@ export function conformanceNamespaceFor(
 // for a member it offers, so `Colour.spelledWrong` stays `unknown-name`.
 export function namespaceNamedByType(
 	node: parser.LookupNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.NamespaceType | null {
+	let { scope } = enrichment
+
 	if (
 		node.base.nodeType !== "Identifier" ||
 		findVariableOrBarredName(node.base.content, scope) !== null
@@ -3677,7 +3366,7 @@ export function namespaceNamedByType(
 	let namespace =
 		declared.kind === "GenericUse"
 			? conformanceNamespaceFor(declared, scope)
-			: derivedEnumerableNamespaceForNamedChoice(declared, scope)
+			: derivedEnumerableNamespaceForNamedChoice(declared, enrichment)
 
 	return namespace !== null &&
 		Object.hasOwn(namespace.methods, node.member.content)
@@ -3690,16 +3379,16 @@ export function namespaceNamedByType(
 // carries no Type Arguments.
 function derivedEnumerableNamespaceForNamedChoice(
 	declared: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.NamespaceType | null {
-	let protocol = knownProtocol(enumerableProtocolName, scope)
+	let protocol = knownProtocol(enumerableProtocolName, enrichment.scope)
 
 	if (protocol === null || choiceIdentityOf(declared) === null) {
 		return null
 	}
 
 	return (
-		namespaceWritingCasesFor(declared, scope) ??
+		namespaceWritingCasesFor(declared, enrichment) ??
 		derivedEnumerableNamespaceForChoice(declared, protocol)
 	)
 }
@@ -3707,10 +3396,10 @@ function derivedEnumerableNamespaceForNamedChoice(
 // The Namespace over a Choice that writes `cases`, narrowed to that Method.
 function namespaceWritingCasesFor(
 	declared: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.NamespaceType | null {
 	for (let namespace of namespacesTargeting(
-		getAllNamespacesInScope(scope, null),
+		getAllNamespacesInScope(enrichment, null),
 		declared,
 	).values()) {
 		let written = namespace.methods[enumerableMethodName]
@@ -3726,8 +3415,10 @@ function namespaceWritingCasesFor(
 export function resolveMethodLookupNamespacesForReceiverType(
 	baseType: common.Type,
 	namespaceSpecifier: parser.MethodInvocationNode["namespaceSpecifier"],
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Map<string, common.NamespaceType> {
+	let { scope } = enrichment
+
 	let matchingNamespaces: Map<string, common.NamespaceType> = new Map()
 
 	// A Union holding a hole is called by its known members.
@@ -3738,7 +3429,7 @@ export function resolveMethodLookupNamespacesForReceiverType(
 	let named =
 		namespaceSpecifier === null
 			? null
-			: getAllNamespacesInScope(scope, namespaceSpecifier)
+			: getAllNamespacesInScope(enrichment, namespaceSpecifier)
 
 	if (namespaceSpecifier !== null) {
 		noteResolvedName(scope, namespaceSpecifier.content)
@@ -3771,7 +3462,7 @@ export function resolveMethodLookupNamespacesForReceiverType(
 	return withBoxNamespace(
 		baseType,
 		named,
-		namespacesCovering(named, baseType, scope),
+		namespacesCovering(named, baseType, enrichment),
 		scope,
 	)
 }
@@ -3807,7 +3498,7 @@ export function namespacesDeclaringMethod(
 	methodName: string,
 	namespaces: Map<string, common.NamespaceType>,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	position: common.Position,
 	// The `<Name>` a call wrote, read only for a Protocol's provided Methods.
 	specifier: parser.IdentifierNode | null = null,
@@ -3817,7 +3508,7 @@ export function namespacesDeclaringMethod(
 			specifier,
 			methodName,
 			baseType,
-			scope,
+			enrichment,
 			position,
 		)
 	}
@@ -3833,7 +3524,7 @@ export function namespacesDeclaringMethod(
 	// A derive that answers answers alone, ahead of the provided Methods: it
 	// takes the whole Choice, so `Ordering#Less::isNot(#Equal)` resolves.
 	if (matchingNamespaces.size === 0) {
-		let derived = derivedEquatableNamespace(baseType, scope, position)
+		let derived = derivedEquatableNamespace(baseType, enrichment, position)
 
 		if (derived !== null && Object.hasOwn(derived.methods, methodName)) {
 			matchingNamespaces.set(derivedEquatableNamespaceName, derived)
@@ -3843,7 +3534,7 @@ export function namespacesDeclaringMethod(
 		let printable = derivedPrintableNamespace(
 			baseType,
 			namespaces.values(),
-			scope,
+			enrichment,
 		)
 
 		if (
@@ -3864,7 +3555,7 @@ export function namespacesDeclaringMethod(
 		methodName,
 		baseType,
 		namespaces.values(),
-		scope,
+		enrichment,
 		position,
 	)) {
 		matchingNamespaces.set(name, namespace)
@@ -3875,22 +3566,27 @@ export function namespacesDeclaringMethod(
 
 // The Parameter Types of a signature, each with its documentation: a `///`
 // block of its own, or the `@param` line at its position.
-function resolveParameterTypes(
+export function resolveParameterTypes(
 	definition: {
 		parameters: Array<parser.ParameterNode>
 		documentation: common.Documentation | null
 	},
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.Parameter> {
-	reportDocumentationParameters(definition.documentation, [
+	reportDocumentationParameters(
+		definition.documentation,
+		[definition.parameters],
+		enrichment.diagnostics,
+	)
+	refuseIndistinguishableDefaults(
 		definition.parameters,
-	])
-	refuseIndistinguishableDefaults(definition.parameters)
+		enrichment.diagnostics,
+	)
 
 	// Every `common.Parameter` is built here, so `lazy`, `hasDefault` and
 	// `defaultMembers` are set here alone. The default itself stays on the Node.
 	return definition.parameters.map((parameter, index) => {
-		let type = resolveDeclaredType(parameter.type, scope)
+		let type = resolveDeclaredType(parameter.type, enrichment)
 		let defaultMembers = recordDefaultMembers(type, parameter.defaultValue)
 		// Absent where nothing nests.
 		let defaultNesting = recordDefaultNesting(type, parameter.defaultValue)
@@ -3929,6 +3625,7 @@ function resolveParameterTypes(
 // DEVELOPMENT.md.
 function refuseIndistinguishableDefaults(
 	parameters: Array<parser.ParameterNode>,
+	diagnostics: Diagnostics,
 ): void {
 	for (let [index, parameter] of parameters.entries()) {
 		if (parameter.defaultValue === null) {
@@ -3944,7 +3641,7 @@ function refuseIndistinguishableDefaults(
 			continue
 		}
 
-		reportError(
+		diagnostics.reportError(
 			"This default could not be told apart from the Parameter after it",
 			parameter.defaultValue.position,
 			{
@@ -3980,7 +3677,7 @@ export type MethodGenericSplit = {
 export function splitMethodGenerics(
 	generics: Array<parser.GenericDeclarationNode>,
 	namespaceGenerics: Array<common.GenericDeclaration>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): MethodGenericSplit {
 	if (namespaceGenerics.length === 0) {
 		return { own: generics, bounds: new Map() }
@@ -3998,7 +3695,7 @@ export function splitMethodGenerics(
 		}
 
 		// Refused and not carried, as a Method's own bound is.
-		let bound = resolveWrittenBounds(generic.bounds, scope, "report")
+		let bound = resolveWrittenBounds(generic.bounds, enrichment, "report")
 
 		if (bound !== null && bound !== refusedBound) {
 			bounds.set(generic.name.content, bound)
@@ -4150,10 +3847,10 @@ function normalizeMethod(
 export function methodGenericSplits(
 	node: parser.NamespaceMethods[string],
 	namespaceGenerics: Array<common.GenericDeclaration>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<MethodGenericSplit> {
 	return normalizeMethod(node).entries.map((entry) =>
-		splitMethodGenerics(entry.generics, namespaceGenerics, scope),
+		splitMethodGenerics(entry.generics, namespaceGenerics, enrichment),
 	)
 }
 
@@ -4167,7 +3864,7 @@ export function nativeMethodEntries(
 
 export function resolveMethodType(
 	node: parser.NamespaceMethods[string],
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	selfType: common.Type | null,
 	namespaceGenerics: Array<common.GenericDeclaration> = [],
 ): common.MethodType {
@@ -4183,7 +3880,7 @@ export function resolveMethodType(
 		if (normalized.kind === "SimpleMethod") {
 			let position = normalized.entries[0]!.position
 
-			reportError(message, position, {
+			enrichment.diagnostics.reportError(message, position, {
 				code: "untyped-namespace-method",
 				labels: [primary(position, "this Method is not static")],
 				helps: [
@@ -4197,22 +3894,26 @@ export function resolveMethodType(
 			let firstEntry = normalized.entries[0]
 
 			if (firstEntry === undefined) {
-				reportError(message, null, {
+				enrichment.diagnostics.reportError(message, null, {
 					code: "untyped-namespace-method",
 					labels: [],
 					helps,
 				})
 			} else {
-				reportError(message, firstEntry.position, {
-					code: "untyped-namespace-method",
-					labels: [
-						primary(
-							firstEntry.position,
-							"these overloads are not static",
-						),
-					],
-					helps,
-				})
+				enrichment.diagnostics.reportError(
+					message,
+					firstEntry.position,
+					{
+						code: "untyped-namespace-method",
+						labels: [
+							primary(
+								firstEntry.position,
+								"these overloads are not static",
+							),
+						],
+						helps,
+					},
+				)
 			}
 		}
 
@@ -4231,19 +3932,22 @@ export function resolveMethodType(
 		let split = splitMethodGenerics(
 			entry.generics,
 			namespaceGenerics,
-			scope,
+			enrichment,
 		)
-		let methodScope = scopeWithGenerics(split.own, scope)
-		let entryGenerics = resolveGenericDeclarations(split.own, scope)
+		let methodScope = scopeWithGenerics(split.own, enrichment)
+		let entryGenerics = resolveGenericDeclarations(split.own, enrichment)
 
 		let signature = {
 			parameterTypes: [
 				...(receiverType === null
 					? []
 					: [{ name: null, type: receiverType }]),
-				...resolveParameterTypes(entry, methodScope),
+				...resolveParameterTypes(entry, enrichment.within(methodScope)),
 			],
-			returnType: resolveDeclaredType(entry.returnType, methodScope),
+			returnType: resolveDeclaredType(
+				entry.returnType,
+				enrichment.within(methodScope),
+			),
 		}
 
 		return {
@@ -4272,11 +3976,20 @@ export function resolveMethodType(
 	reportDocumentationParameters(
 		normalized.documentation,
 		normalized.entries.map((entry) => entry.parameters),
+		enrichment.diagnostics,
 	)
 	let overloads = normalized.entries.map(resolveEntry)
 
-	refuseAmbiguousOverloadDefaults(normalized.entries, overloads)
-	refuseAmbiguousPartialDefaults(normalized.entries, overloads)
+	refuseAmbiguousOverloadDefaults(
+		normalized.entries,
+		overloads,
+		enrichment.diagnostics,
+	)
+	refuseAmbiguousPartialDefaults(
+		normalized.entries,
+		overloads,
+		enrichment.diagnostics,
+	)
 
 	return {
 		kind: normalized.kind,

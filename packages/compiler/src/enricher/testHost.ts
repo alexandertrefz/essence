@@ -1,10 +1,11 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { spellType } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
 import { capabilityOf, reportUnknownCapability } from "./capabilities"
 import { enrichExpression } from "./enrichers"
+import { type Enrichment } from "./enrichment"
 import { childScope } from "./scope"
 import { spellingIn } from "./spelling"
 
@@ -16,8 +17,10 @@ import { spellingIn } from "./spelling"
 // Module it imports may read it.
 export function enrichTestHost(
 	node: parser.TestHostNode | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<common.typed.TestHostBinding> {
+	let { scope } = enrichment
+
 	if (node === null) {
 		return []
 	}
@@ -33,7 +36,11 @@ export function enrichTestHost(
 		let capability = capabilityOf(name, scope)
 
 		if (capability === null) {
-			reportUnknownCapability(binding.name, "test")
+			reportUnknownCapability(
+				binding.name,
+				enrichment.diagnostics,
+				"test",
+			)
 
 			return []
 		}
@@ -41,7 +48,7 @@ export function enrichTestHost(
 		let first = seen.get(name)
 
 		if (first !== undefined) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				`Member '${name}' is already defined`,
 				binding.name.position,
 				{
@@ -62,12 +69,16 @@ export function enrichTestHost(
 
 		seen.set(name, binding.name.position)
 
-		let value = enrichExpression(binding.value, valueScope, capability.type)
+		let value = enrichExpression(
+			binding.value,
+			enrichment.within(valueScope),
+			capability.type,
+		)
 
 		if (!matchesType(capability.type, value.type)) {
 			let reader = spellingIn(scope)
 
-			reportError(
+			enrichment.diagnostics.reportError(
 				`This value does not fit '${name}'`,
 				binding.value.position,
 				{

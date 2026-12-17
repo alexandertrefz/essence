@@ -1,11 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	primary,
-	report,
-	reportError,
-} from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	alternativeLimit,
 	expandAlternatives,
@@ -29,6 +24,7 @@ import {
 	refuseRefinementMatcher,
 	resolveWildcardMatcherType,
 } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import { resolveListPattern } from "./listPatterns"
 import { resolveWrittenTypeName } from "./resolvedNames"
 import { resolveType } from "./resolvers"
@@ -66,7 +62,7 @@ export function resolveMatcher(
 	node: parser.MatcherNode,
 	valueType: common.Type,
 	handledMatchers: Array<common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	held = { reported: false },
 	oneShape = false,
 ): ResolvedMatcher {
@@ -78,7 +74,7 @@ export function resolveMatcher(
 				expanded.alternatives[0]!,
 				valueType,
 				handledMatchers,
-				scope,
+				enrichment,
 				held,
 				oneShape,
 			),
@@ -87,31 +83,33 @@ export function resolveMatcher(
 	}
 
 	if (expanded.truncated) {
-		reportTooManyAlternatives(node.position)
+		reportTooManyAlternatives(node.position, enrichment.diagnostics)
 	}
 
 	// Each alternative reads the parts it shares with the others again, so a
 	// Diagnostic about a shared part is passed on once.
 	let reported = new Set<string>()
 	let alternatives = expanded.alternatives.map((alternative) => {
-		let resolved = collectDiagnostics(() => {
-			let test = resolveTest(
+		let trial = enrichment.trial()
+		let test = resolveTest(
+			alternative,
+			valueType,
+			handledMatchers,
+			trial,
+			held,
+			oneShape,
+		)
+		let resolved = {
+			...test,
+			position: alternative.position,
+			bindings: resolveMatcherBindings(
 				alternative,
-				valueType,
-				handledMatchers,
-				scope,
-				held,
-				oneShape,
-			)
+				test.matcher,
+				trial.diagnostics,
+			),
+		}
 
-			return {
-				...test,
-				position: alternative.position,
-				bindings: resolveMatcherBindings(alternative, test.matcher),
-			}
-		})
-
-		for (let diagnostic of resolved.diagnostics) {
+		for (let diagnostic of trial.diagnostics.reported) {
 			let key = JSON.stringify([
 				diagnostic.code,
 				diagnostic.message,
@@ -120,11 +118,11 @@ export function resolveMatcher(
 
 			if (!reported.has(key)) {
 				reported.add(key)
-				report(diagnostic)
+				enrichment.diagnostics.report(diagnostic)
 			}
 		}
 
-		return resolved.result
+		return resolved
 	})
 
 	return {
@@ -145,7 +143,7 @@ function resolveTest(
 	node: SingleMatcher,
 	valueType: common.Type,
 	handledMatchers: Array<common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	held: { reported: boolean },
 	oneShape: boolean,
 ): ResolvedTest {
@@ -158,7 +156,7 @@ function resolveTest(
 
 	if (node.nodeType === "LiteralMatcher") {
 		// A literal Matcher types `@` as the literal's Type.
-		let literal = enrichExpression(node.value, scope)
+		let literal = enrichExpression(node.value, enrichment)
 
 		return {
 			...plain,
@@ -178,7 +176,7 @@ function resolveTest(
 
 	if (node.nodeType === "CaseMatcher") {
 		let tests = emptyPatternTests()
-		let matcher = resolveCaseMatcherType(node, valueType, scope, held)
+		let matcher = resolveCaseMatcherType(node, valueType, enrichment, held)
 
 		if (matcher.kind !== "Case") {
 			return {
@@ -190,7 +188,7 @@ function resolveTest(
 
 		// The payload's requirements stand beside the Matcher, so the Case
 		// stays the arm and only the Handler becomes conditional.
-		let payload = readCasePayload(node, matcher, scope, tests)
+		let payload = readCasePayload(node, matcher, enrichment, tests)
 
 		return {
 			matcher,
@@ -207,7 +205,7 @@ function resolveTest(
 				? resolvePatternMatcherType(
 						node,
 						valueType,
-						scope,
+						enrichment,
 						tests,
 						[],
 						oneShape,
@@ -215,7 +213,7 @@ function resolveTest(
 				: resolveListPattern(
 						node,
 						valueType,
-						scope,
+						enrichment,
 						tests,
 						[],
 						oneShape,
@@ -230,8 +228,9 @@ function resolveTest(
 	}
 
 	let matcher = refuseRefinementMatcher(
-		resolveMatcherType(node, valueType, scope),
+		resolveMatcherType(node, valueType, enrichment),
 		node.position,
+		enrichment.diagnostics,
 	)
 
 	return { ...plain, matcher, pattern: { kind: "type", type: matcher } }
@@ -260,22 +259,29 @@ function orNull<Value>(
 
 // Each alternative is emitted as a Handler of its own, so the nested ones
 // multiplying out past the limit would multiply the body as well.
-function reportTooManyAlternatives(position: common.Position): void {
-	reportError("This Matcher stands for too many alternatives", position, {
-		code: "too-many-alternatives",
-		labels: [
-			primary(
-				position,
-				`these alternatives multiply out to more than ${alternativeLimit}`,
-			),
-		],
-		notes: [
-			"Alternatives below the top multiply: '{ a = 1 | 2, b = 3 | 4 }' stands for four Matchers, and each is tested apart.",
-		],
-		helps: [
-			"Split the Case into several, or match the members one at a time with a nested 'match'.",
-		],
-	})
+function reportTooManyAlternatives(
+	position: common.Position,
+	diagnostics: Diagnostics,
+): void {
+	diagnostics.reportError(
+		"This Matcher stands for too many alternatives",
+		position,
+		{
+			code: "too-many-alternatives",
+			labels: [
+				primary(
+					position,
+					`these alternatives multiply out to more than ${alternativeLimit}`,
+				),
+			],
+			notes: [
+				"Alternatives below the top multiply: '{ a = 1 | 2, b = 3 | 4 }' stands for four Matchers, and each is tested apart.",
+			],
+			helps: [
+				"Split the Case into several, or match the members one at a time with a nested 'match'.",
+			],
+		},
+	)
 }
 
 // `case List` tests the kind alone, so a Matcher keeps the bare container an
@@ -284,8 +290,10 @@ function reportTooManyAlternatives(position: common.Position): void {
 function resolveMatcherType(
 	node: parser.TypeDeclarationNode,
 	valueType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type {
+	let { scope } = enrichment
+
 	if (node.nodeType === "IdentifierTypeDeclaration") {
 		let bare = resolveWrittenTypeName(node.type.content, scope)
 
@@ -305,7 +313,7 @@ function resolveMatcherType(
 		}
 	}
 
-	return resolveType(node, scope)
+	return resolveType(node, enrichment)
 }
 
 // "List" or "Dictionary" for a container, a refined one included.

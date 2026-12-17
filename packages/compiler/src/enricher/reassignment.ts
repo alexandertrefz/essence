@@ -1,7 +1,8 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { choiceCarried } from "../helpers/describe"
+import { type Enrichment } from "./enrichment"
 import { findTypeInScope, resolveWrittenProtocol } from "./resolvers"
 
 // Called where a `constant` Declaration binds a name, so a refused assignment
@@ -20,40 +21,46 @@ export function recordWrittenConstant(
 // name of its own, and the answer says so.
 function reportConstantReassignment(
 	name: parser.IdentifierNode,
-	declaringScope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
+	let declaringScope = enrichment.scope
+
 	let declarationPosition = declaringScope.declarations[name.content] ?? null
 	let written = declaringScope.writtenConstants?.has(name.content) === true
 	let isNamespace = declaringScope.members[name.content]?.kind === "Namespace"
 
-	reportError(`'${name.content}' can not be reassigned`, name.position, {
-		code: "constant-reassignment",
-		labels: [
-			primary(name.position, "assigned to here"),
-			...(declarationPosition === null
+	enrichment.diagnostics.reportError(
+		`'${name.content}' can not be reassigned`,
+		name.position,
+		{
+			code: "constant-reassignment",
+			labels: [
+				primary(name.position, "assigned to here"),
+				...(declarationPosition === null
+					? []
+					: [
+							secondary(
+								declarationPosition,
+								written
+									? "declared as a Constant here"
+									: "declared here",
+							),
+						]),
+			],
+			notes: written
 				? []
 				: [
-						secondary(
-							declarationPosition,
-							written
-								? "declared as a Constant here"
-								: "declared here",
-						),
-					]),
-		],
-		notes: written
-			? []
-			: [
-					isNamespace
-						? `'${name.content}' is a Namespace, which holds Methods and statics and is no value of its own.`
-						: "Only a name declared with 'variable' can be given a new value.",
-				],
-		helps: [
-			written
-				? "Declare it with 'variable' instead of 'constant' if it needs to change."
-				: "Declare the new value under a name of its own, with 'constant' or 'variable'.",
-		],
-	})
+						isNamespace
+							? `'${name.content}' is a Namespace, which holds Methods and statics and is no value of its own.`
+							: "Only a name declared with 'variable' can be given a new value.",
+					],
+			helps: [
+				written
+					? "Declare it with 'variable' instead of 'constant' if it needs to change."
+					: "Declare the new value under a name of its own, with 'constant' or 'variable'.",
+			],
+		},
+	)
 
 	return !written
 }
@@ -64,13 +71,18 @@ function reportConstantReassignment(
 export function refuseReassignment(
 	name: parser.IdentifierNode,
 	declaringScope: enricher.Scope | null,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): { refused: boolean; type?: common.Type } {
+	let { scope } = enrichment
+
 	if (declaringScope !== null) {
 		return {
 			refused:
 				declaringScope.constants.has(name.content) &&
-				reportConstantReassignment(name, declaringScope),
+				reportConstantReassignment(
+					name,
+					enrichment.within(declaringScope),
+				),
 		}
 	}
 
@@ -88,14 +100,20 @@ export function refuseReassignment(
 		return { refused: false }
 	}
 
-	reportError(`'${name.content}' can not be reassigned`, name.position, {
-		code: "constant-reassignment",
-		labels: [primary(name.position, "assigned to here")],
-		notes: [`'${name.content}' is ${kind}, which is no value of its own.`],
-		helps: [
-			"Declare the new value under a name of its own, with 'constant' or 'variable'.",
-		],
-	})
+	enrichment.diagnostics.reportError(
+		`'${name.content}' can not be reassigned`,
+		name.position,
+		{
+			code: "constant-reassignment",
+			labels: [primary(name.position, "assigned to here")],
+			notes: [
+				`'${name.content}' is ${kind}, which is no value of its own.`,
+			],
+			helps: [
+				"Declare the new value under a name of its own, with 'constant' or 'variable'.",
+			],
+		},
+	)
 
 	return { refused: true, type: { kind: "Error" } }
 }

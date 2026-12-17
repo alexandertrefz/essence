@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { childScope } from "./scope"
 
 // `printed` in a test's body: what the test has printed so far, as a String.
@@ -61,6 +61,7 @@ export function handsTerminal(host: parser.TestHostNode | null): boolean {
 export function printedRead(
 	node: parser.IdentifierNode,
 	declaringScope: enricher.Scope | null,
+	diagnostics: Diagnostics,
 ): { printed?: true } {
 	let printed = declaringScope?.printed
 
@@ -69,7 +70,7 @@ export function printedRead(
 	}
 
 	if (printed.refused !== null) {
-		reportMisplacedPrinted(node.position, printed.refused)
+		reportMisplacedPrinted(node.position, printed.refused, diagnostics)
 	}
 
 	return { printed: true }
@@ -78,9 +79,10 @@ export function printedRead(
 function reportMisplacedPrinted(
 	position: common.Position,
 	refused: "benchmark" | "terminal",
+	diagnostics: Diagnostics,
 ): void {
 	if (refused === "benchmark") {
-		reportError("A benchmark has no 'printed'", position, {
+		diagnostics.reportError("A benchmark has no 'printed'", position, {
 			code: "misplaced-printed",
 			labels: [primary(position, "nothing is recorded for this")],
 			notes: [
@@ -92,7 +94,7 @@ function reportMisplacedPrinted(
 		return
 	}
 
-	reportError(
+	diagnostics.reportError(
 		"This test hands in its own terminal, so 'printed' reads nothing",
 		position,
 		{

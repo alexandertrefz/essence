@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
+import { type Enrichment } from "./enrichment"
 import { otherApplicationNotes } from "./otherApplications"
 import { declarationWasAbandoned, unimportedNamespacesOf } from "./scope"
 
@@ -24,7 +25,7 @@ export function specifierWasRefused(
 export function reportEmptyLookup(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	writers: Map<string, common.NamespaceType>,
 	helps: Array<string>,
 	{
@@ -40,7 +41,7 @@ export function reportEmptyLookup(
 		.filter(([, namespace]) => Object.hasOwn(namespace.methods, methodName))
 		.map(([name]) => name)
 
-	let wording = namespaceLookupWording(node, member, scope, written)
+	let wording = namespaceLookupWording(node, member, enrichment, written)
 
 	// Dropping the specifier is offered only where the call then compiles.
 	// Otherwise its Arguments do not fit the Method a Namespace writes.
@@ -50,7 +51,7 @@ export function reportEmptyLookup(
 		]
 	}
 
-	reportError(
+	enrichment.diagnostics.reportError(
 		`No Namespace provides Methods for this value`,
 		node.base.position,
 		{
@@ -77,7 +78,7 @@ export function reportEmptyLookup(
 function namespaceLookupWording(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	written: Array<string>,
 ): { notes: Array<string>; helps: Array<string> } {
 	let specifier = node.namespaceSpecifier
@@ -89,7 +90,7 @@ function namespaceLookupWording(
 				...otherApplicationNotes(
 					node.member.content,
 					[baseType],
-					scope,
+					enrichment,
 				),
 			],
 			helps: [],
@@ -97,7 +98,7 @@ function namespaceLookupWording(
 	}
 
 	let named = nearestEntry(
-		scope,
+		enrichment.scope,
 		(current) => current.members,
 		specifier.content,
 	)
@@ -124,10 +125,11 @@ export function reportSpecifierIsNotANamespace(
 	identifier: parser.IdentifierNode,
 	value: common.Type,
 	declarationPosition: common.Position | null,
+	diagnostics: Diagnostics,
 ): void {
 	refusedSpecifiers.add(identifier)
 
-	reportError(
+	diagnostics.reportError(
 		`'${identifier.content}' is not a Namespace`,
 		identifier.position,
 		{
@@ -156,8 +158,10 @@ export function reportSpecifierIsNotANamespace(
 // Namespace, and a name nothing declares gets the near miss among Namespaces.
 export function reportSpecifierNamesNoValue(
 	identifier: parser.IdentifierNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
+	let { scope } = enrichment
+
 	let name = identifier.content
 
 	if (declaresAnywhere(scope, "protocols", name)) {
@@ -171,14 +175,18 @@ export function reportSpecifierNamesNoValue(
 	}
 
 	if (declaresAnywhere(scope, "types", name)) {
-		reportError(`'${name}' is not a Namespace`, identifier.position, {
-			code: "not-a-namespace",
-			labels: [primary(identifier.position, "this names a Type")],
-			notes: [
-				`A Method can only be looked up in a Namespace, and '${name}' names a Type here.`,
-			],
-			helps: ["Drop the Namespace specifier."],
-		})
+		enrichment.diagnostics.reportError(
+			`'${name}' is not a Namespace`,
+			identifier.position,
+			{
+				code: "not-a-namespace",
+				labels: [primary(identifier.position, "this names a Type")],
+				notes: [
+					`A Method can only be looked up in a Namespace, and '${name}' names a Type here.`,
+				],
+				helps: ["Drop the Namespace specifier."],
+			},
+		)
 
 		return
 	}
@@ -199,17 +207,21 @@ export function reportSpecifierNamesNoValue(
 				? null
 				: `Did you mean '${suggestion}'?`
 
-	reportError(`'${name}' is not declared`, identifier.position, {
-		code: "unknown-name",
-		labels: [primary(identifier.position, "no such Namespace")],
-		helps:
-			lead === null
-				? ["Drop the Namespace specifier."]
-				: [lead, "Or drop the Namespace specifier."],
-		...(suggestion === null
-			? {}
-			: { data: { kind: "suggestion", suggestion } }),
-	})
+	enrichment.diagnostics.reportError(
+		`'${name}' is not declared`,
+		identifier.position,
+		{
+			code: "unknown-name",
+			labels: [primary(identifier.position, "no such Namespace")],
+			helps:
+				lead === null
+					? ["Drop the Namespace specifier."]
+					: [lead, "Or drop the Namespace specifier."],
+			...(suggestion === null
+				? {}
+				: { data: { kind: "suggestion", suggestion } }),
+		},
+	)
 }
 
 function declaresAnywhere(

@@ -1,6 +1,6 @@
-import type { common, enricher, parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, containsErrors } from "../diagnostics/index"
+import type { Enrichment } from "../enricher/enrichment"
 import type { HoistPass } from "../enricher/index"
 import {
 	findTypeInScope,
@@ -34,7 +34,7 @@ export function constantStatementAt(
 // See "Constants across a cycle" in DEVELOPMENT.md.
 export function readWrittenConstantTypes(
 	statements: Iterable<parser.ConstantDeclarationStatementNode>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	into: Map<string, common.Type>,
 	pass: HoistPass,
 ): boolean {
@@ -51,7 +51,7 @@ export function readWrittenConstantTypes(
 			continue
 		}
 
-		let type = writtenType(annotation, scope)
+		let type = writtenType(annotation, enrichment)
 
 		if (type === "throws" || (type === null && pass === "round")) {
 			continue
@@ -70,22 +70,21 @@ export function readWrittenConstantTypes(
 // Statement.
 function writtenType(
 	annotation: parser.TypeDeclarationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.Type | null | "throws" {
 	if (
 		referencedTypeNames(annotation).some(
-			(name) => findTypeInScope(name.content, scope) === null,
+			(name) => findTypeInScope(name.content, enrichment.scope) === null,
 		)
 	) {
 		return null
 	}
 
 	try {
-		let { result, diagnostics } = collectDiagnostics(() =>
-			resolveType(annotation, scope),
-		)
+		let trial = enrichment.trial()
+		let result = resolveType(annotation, trial)
 
-		return containsErrors(diagnostics) || typeContainsError(result)
+		return trial.diagnostics.containsErrors() || typeContainsError(result)
 			? null
 			: result
 	} catch {

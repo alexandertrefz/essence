@@ -147,15 +147,18 @@ export function createFreshenedInference(signature: common.BaseFunction): {
 // `matchArguments` over a freshened signature. A refusal carries what the
 // inference bound, under the signature's own names. A report then judges a
 // refused Argument against the Type Parameters the others decided.
-export function matchFreshened(
+export function matchFreshened<Reading>(
 	inference: ReturnType<typeof createFreshenedInference>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Reading>>,
+	reading: Reading,
 	collectAllMismatches: boolean,
 ): ArgumentMatchResult {
-	let result = matchArguments(inference.parameterTypes, matchableArguments, {
-		collectAllMismatches,
-		inference: inference.context,
-	})
+	let result = matchArguments(
+		inference.parameterTypes,
+		matchableArguments,
+		reading,
+		{ collectAllMismatches, inference: inference.context },
+	)
 
 	if (result.type !== "ArgumentMismatch") {
 		return result
@@ -1146,13 +1149,17 @@ export function findFulfillingMethod(
 }
 
 // An Argument as `matchArguments` reads it. `getType` is asked only after the
-// label matched, since enriching can report. `bindings` is the Map still being
-// filled, for an Argument matched before its Type Parameters were decided.
-export type MatchableArgument = {
+// label matched, since enriching can report. A reading reports into the
+// caller's `Reading`, which `matchArguments` hands on unread. A function that
+// asks no reading takes `MatchableArgument` alone, which accepts any.
+// `bindings` is the Map still being filled, for an Argument matched before its
+// Type Parameters were decided.
+export type MatchableArgument<Reading = never> = {
 	name: string | null
 	getType: (
 		expectedType: common.Type,
 		bindings: GenericBindings | null,
+		reading: Reading,
 		// The Parameter's Type as declared, its Type Parameters left open.
 		declaredType?: common.Type,
 	) => common.Type
@@ -1163,6 +1170,7 @@ export type MatchableArgument = {
 	// path key is measured by its merge. Asked lazily, since it enriches.
 	mergedValue?: (
 		into: common.Type | common.GenericUse,
+		reading: Reading,
 	) => common.typed.ExpressionNode | null | undefined
 	// Fills the Argument's own `Unknown` slots from the Type the finished call
 	// decided. Absent where there is no Node to write onto.
@@ -1175,7 +1183,7 @@ export type MatchableArgument = {
 	writtenLiteral?: boolean
 	// Enriches the Argument once, outside any probe, so what it reports stands
 	// whichever candidate wins. Absent where the Argument reads its position.
-	enrichAhead?: () => void
+	enrichAhead?: (reading: Reading) => void
 }
 
 // Which Argument each Parameter was given, or null for a default, and the
@@ -1373,20 +1381,23 @@ function deferredArgumentOrder(
 
 // Whether one Argument answers one Parameter: assignable, or a partial Record
 // the default completes. See "Partial Record Arguments" in DEVELOPMENT.md.
-function argumentFits(
+function argumentFits<Reading>(
 	parameter: common.Parameter,
 	expectedType: common.Type | common.GenericUse,
-	argument: MatchableArgument,
+	argument: MatchableArgument<Reading>,
 	argumentType: common.Type,
 	inferenceContext: GenericInferenceContext | null,
+	reading: Reading,
 ): boolean {
 	// A Literal names only members its Parameter declares.
 	// See "Undeclared members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 	if (
 		argument.writtenLiteral === true &&
 		declaresMembers(expectedType) &&
-		undeclaredMembers(expectedType, argument.mergedValue?.(expectedType))
-			.length > 0
+		undeclaredMembers(
+			expectedType,
+			argument.mergedValue?.(expectedType, reading),
+		).length > 0
 	) {
 		return false
 	}
@@ -1399,7 +1410,7 @@ function argumentFits(
 			? mergedRecordType(
 					expectedType,
 					parameter.defaultNesting,
-					argument.mergedValue?.(expectedType),
+					argument.mergedValue?.(expectedType, reading),
 					inferenceContext,
 				)
 			: null) ?? argumentType
@@ -1422,7 +1433,8 @@ function argumentFits(
 	// typed as it is admitted.
 	let partial =
 		effectiveType === argumentType
-			? (argument.mergedValue?.(expectedType)?.type ?? argumentType)
+			? (argument.mergedValue?.(expectedType, reading)?.type ??
+				argumentType)
 			: effectiveType
 
 	return (
@@ -1435,9 +1447,10 @@ function argumentFits(
 
 // Whether Arguments match a parameter list: arity, labels, then Types. See
 // "Matching Arguments" in DEVELOPMENT.md.
-export function matchArguments(
+export function matchArguments<Reading>(
 	parameters: common.BaseFunction["parameterTypes"],
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Reading>>,
+	reading: Reading,
 	options: {
 		collectAllMismatches?: boolean
 		inference?: GenericInferenceContext
@@ -1510,6 +1523,7 @@ export function matchArguments(
 			let argumentType = argument.getType(
 				expectedType,
 				inferenceContext?.bindings ?? null,
+				reading,
 				parameter.type,
 			)
 
@@ -1520,6 +1534,7 @@ export function matchArguments(
 					argument,
 					argumentType,
 					inferenceContext,
+					reading,
 				)
 			) {
 				continue

@@ -1,12 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
-	collectDiagnostics,
 	containsErrors,
+	type Diagnostics,
 	primary,
-	report,
-	reportError,
-	reportWarning,
 	secondary,
 } from "../diagnostics/index"
 import { derivedEquatableNamespaceName } from "../helpers/conformance"
@@ -105,6 +102,7 @@ import {
 	memberPathStepTypes,
 	PayloadReadings,
 } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import {
 	decidedInstantiation,
 	instantiatingLiteral,
@@ -213,21 +211,26 @@ function decidedLiteralNode(
 // Enriches each Argument value at most once per Invocation, reusing the typed
 // Node for every overload probe and the final Node. A Function literal without
 // annotations is re-resolved per probe and built from the winner's recording.
+// A reading reports into the Enrichment it is handed, since a probe reads in a
+// trial of its own.
 
 export type ArgumentTyper = {
 	getType: (
 		value: parser.ExpressionNode,
 		expectedType: common.Type,
+		enrichment: Enrichment,
 		bindings?: GenericBindings | null,
 		declaredType?: common.Type,
 	) => common.Type
 	enrichArgumentNode: (
 		argument: parser.ArgumentNode,
+		enrichment: Enrichment,
 	) => common.typed.ArgumentNode
 	// The enriched value of one Argument, from the same cache. A candidate may
 	// need to see what was written, such as a Record Literal with path keys.
 	enrichedArgumentValue: (
 		value: parser.ExpressionNode,
+		enrichment: Enrichment,
 	) => common.typed.ExpressionNode
 	// Whether any Argument typed as Error. An Error matches anything and leaves
 	// a Type Parameter unbound, so this is asked before reporting one as
@@ -327,16 +330,17 @@ export function makeArgumentTyper(
 	}
 
 	// A Record Literal Argument merges into the Parameter's default, so it may
-	// carry path keys.
+	// carry path keys. `enrichment` reads in the typer's Scope.
 	function enrichOnce(
 		value: parser.ExpressionNode,
+		enrichment: Enrichment,
 	): common.typed.ExpressionNode {
 		// A generic Function's name the committed candidate read as a literal.
 		// Its plain reading may be cached already, from before the probes.
 		let instantiation = decidedInstantiation(value)
 
 		if (instantiation !== null) {
-			return enrichOnce(instantiation)
+			return enrichOnce(instantiation, enrichment)
 		}
 
 		let cached = cache.get(value)
@@ -356,16 +360,14 @@ export function makeArgumentTyper(
 					: probedContainers.get(recorded)
 
 			if (probed !== undefined) {
-				for (let diagnostic of probed.diagnostics) {
-					report(diagnostic)
-				}
+				enrichment.diagnostics.keep(probed.diagnostics)
 			}
 
 			let enriched =
 				probed?.node ??
 				enrichedContainer(
 					value,
-					scope,
+					enrichment,
 					recorded === undefined ? null : decidedContext(recorded),
 				)
 
@@ -377,15 +379,22 @@ export function makeArgumentTyper(
 		}
 
 		if (value.nodeType === "MethodInvocation") {
-			return enrichedCall(value, scope, pickers, cache)
+			return enrichedCall(value, enrichment, pickers, cache)
 		}
 
 		cached =
 			value.nodeType === "RecordValue"
-				? enrichRecordValue(value, scope, null, { mergeable: true })
+				? enrichRecordValue(value, enrichment, null, {
+						mergeable: true,
+					})
 				: value.nodeType === "CaseValue"
-					? enrichCaseValue(value, scope, null, payloadOf(value))
-					: enrichExpression(value, scope)
+					? enrichCaseValue(
+							value,
+							enrichment,
+							null,
+							payloadOf(value, enrichment),
+						)
+					: enrichExpression(value, enrichment)
 		cache.set(value, cached)
 
 		return cached
@@ -399,17 +408,17 @@ export function makeArgumentTyper(
 		value: parser.ExpressionNode,
 		expectedType: common.Type,
 		bindings: GenericBindings | null,
+		enrichment: Enrichment,
 	): common.Type {
 		let decided =
 			bindings === null
 				? expectedType
 				: applyGenericBindings(expectedType, bindings)
 		let context = mentionsUnsolvedTypeParameter(decided) ? null : decided
-		let { result: node, diagnostics } = collectDiagnostics(() =>
-			pickers.has(value)
-				? enrichExpression(value, scope, context)
-				: enrichedContainer(value, scope, context),
-		)
+		let trial = enrichment.trial()
+		let node = pickers.has(value)
+			? enrichExpression(value, trial, context)
+			: enrichedContainer(value, trial, context)
 
 		// The reading is kept with the recording, so the committed candidate's
 		// is not read again. A nested literal's body would otherwise be read
@@ -418,7 +427,10 @@ export function makeArgumentTyper(
 			let recorded = { expectedType, bindings }
 
 			contextualContainerTypes.record(value, recorded)
-			probedContainers.set(recorded, { node, diagnostics })
+			probedContainers.set(recorded, {
+				node,
+				diagnostics: trial.diagnostics,
+			})
 		}
 
 		return node.type
@@ -427,10 +439,13 @@ export function makeArgumentTyper(
 	// A construction's payload readings, shared by the probes and the
 	// enrichment that run at one depth of probe recordings. A held probe reads
 	// apart, since what it decides is committed only if its candidate wins.
-	function payloadOf(node: parser.CaseValueNode): PayloadReadings {
+	function payloadOf(
+		node: parser.CaseValueNode,
+		enrichment: Enrichment,
+	): PayloadReadings {
 		let byDepth = payloads.get(node) ?? new Map<number, PayloadReadings>()
 		let readings =
-			byDepth.get(probeDepth()) ?? makePayloadReadings(node, scope)
+			byDepth.get(probeDepth()) ?? makePayloadReadings(node, enrichment)
 
 		payloads.set(node, byDepth.set(probeDepth(), readings))
 
@@ -444,10 +459,14 @@ export function makeArgumentTyper(
 		node: parser.CaseValueNode,
 		expectedType: common.Type,
 		bindings: GenericBindings | null,
+		enrichment: Enrichment,
 	): common.Type {
-		let payload = payloadOf(node)
-		let { result } = collectDiagnostics(() =>
-			resolveCaseValueType(node, scope, expectedType, payload.valueUnder),
+		let payload = payloadOf(node, enrichment)
+		let result = resolveCaseValueType(
+			node,
+			enrichment.trial(),
+			expectedType,
+			payload.valueUnder,
 		)
 		let payloadDecides = node.choice === null && node.value !== null
 
@@ -459,7 +478,7 @@ export function makeArgumentTyper(
 				result.choiceGenerics !== undefined
 			) {
 				return payloadDecides
-					? payloadDecidedCaseType(node, payload)
+					? payloadDecidedCaseType(node, payload, enrichment)
 					: { kind: "Error" }
 			}
 
@@ -486,87 +505,28 @@ export function makeArgumentTyper(
 		}
 
 		if (payloadDecides) {
-			return payloadDecidedCaseType(node, payload)
+			return payloadDecidedCaseType(node, payload, enrichment)
 		}
 
-		let { result: declared } = collectDiagnostics(() =>
-			node.choice === null
-				? resolveBareCaseReference(node.caseName, scope)
-				: resolveCaseReference(node.choice, node.caseName, scope),
-		)
+		let trial = enrichment.trial()
 
-		return declared
-	}
-
-	// What one candidate's Parameter Type makes of a member path. See
-	// "Arguments that read their position" in DEVELOPMENT.md.
-	function probedMemberPathType(
-		node: parser.MemberPathNode,
-		expectedType: common.Type,
-		bindings: GenericBindings | null,
-	): common.Type {
-		let rootType = memberPathRootType(expectedType)
-
-		if (rootType === null) {
-			return { kind: "Error" }
-		}
-
-		let { result: stepTypes } = collectDiagnostics(() =>
-			memberPathStepTypes(node, rootType, scope),
-		)
-		let returnType = stepTypes[stepTypes.length - 1] ?? { kind: "Error" }
-
-		// A path stopped by a Type Parameter the call has not decided keeps
-		// that reading, which the Error answered here would otherwise bind.
-		let kept = stopsAtUndecidedStep(rootType, stepTypes) ? null : bindings
-
-		contextualMemberPathTypes.record(node, { expectedType, bindings: kept })
-
-		if (stepTypes.some((stepType) => stepType.kind === "Error")) {
-			return { kind: "Error" }
-		}
-
-		return memberPathSignature(rootType, returnType)
-	}
-
-	// What the payload alone makes of a bare construction, read silently and
-	// kept nowhere, so no probe enriches the committed Node early. A Type
-	// Parameter it leaves open answers an Error.
-	function payloadDecidedCaseType(
-		node: parser.CaseValueNode,
-		payload: PayloadReadings,
-	): common.Type {
-		let { result } = collectDiagnostics(() => {
-			let declared = resolveBareCaseReference(node.caseName, scope)
-
-			if (declared.kind !== "Case") {
-				return declared
-			}
-
-			let value = payload.valueUnder(declared)
-
-			if (value === null) {
-				return declared
-			}
-
-			return instantiateCaseFromPayload(
-				declared,
-				wrapSingleMemberShorthand(declared, value),
-				scope,
-				node.position,
-			)
-		})
-
-		return mentionsUnsolvedTypeParameter(result)
-			? { kind: "Error" }
-			: result
+		return node.choice === null
+			? resolveBareCaseReference(node.caseName, trial)
+			: resolveCaseReference(node.choice, node.caseName, trial)
 	}
 
 	let typer: ArgumentTyper = {
 		expectedType,
 		picksByPosition: { on: true },
 		scope,
-		getType(value, expectedType, bindings = null, declaredType) {
+		getType(
+			value,
+			expectedType,
+			enrichment,
+			bindings = null,
+			declaredType,
+		) {
+			let reading = enrichment.within(scope)
 			// A Function literal without annotations is resolved fresh per
 			// probe. `resolveFunctionDefinitionType` records the resolution and
 			// its position for the final Node.
@@ -575,7 +535,7 @@ export function makeArgumentTyper(
 			if (literal !== null) {
 				return noteErrors(
 					readingArgumentLiteral(literal.value, () =>
-						resolveFunctionDefinitionType(literal.value, scope, {
+						resolveFunctionDefinitionType(literal.value, reading, {
 							expectedType,
 							bindings,
 							declaredType,
@@ -588,7 +548,7 @@ export function makeArgumentTyper(
 			// read their position" in DEVELOPMENT.md.
 			if (value.nodeType === "CaseValue") {
 				return noteErrors(
-					probedCaseValueType(value, expectedType, bindings),
+					probedCaseValueType(value, expectedType, bindings, reading),
 				)
 			}
 
@@ -596,10 +556,15 @@ export function makeArgumentTyper(
 			// call that two Namespaces answer alone.
 			if (
 				holdsPositionReader(value, scope) ||
-				isPicker(value, enrichOnce, pickers, typer.picksByPosition)
+				isPicker(
+					value,
+					(each) => enrichOnce(each, reading),
+					pickers,
+					typer.picksByPosition,
+				)
 			) {
 				return noteErrors(
-					probedContainerType(value, expectedType, bindings),
+					probedContainerType(value, expectedType, bindings, reading),
 				)
 			}
 
@@ -607,11 +572,16 @@ export function makeArgumentTyper(
 			// under the committed candidate.
 			if (value.nodeType === "MemberPath") {
 				return noteErrors(
-					probedMemberPathType(value, expectedType, bindings),
+					probedMemberPathType(
+						value,
+						expectedType,
+						bindings,
+						reading,
+					),
 				)
 			}
 
-			let type = noteErrors(enrichOnce(value).type)
+			let type = noteErrors(enrichOnce(value, reading).type)
 
 			// A dispatch widens an Integer Argument only as a whole.
 			let whole = wholeWidenedIntegerType(expectedType, type)
@@ -630,7 +600,11 @@ export function makeArgumentTyper(
 				)
 			}
 
-			return admitted(admissions, value, expectedType, enrichOnce) ?? type
+			return (
+				admitted(admissions, value, expectedType, (each) =>
+					enrichOnce(each, reading),
+				) ?? type
+			)
 		},
 		hasErrorArgument() {
 			return sawErrorArgument
@@ -649,8 +623,8 @@ export function makeArgumentTyper(
 		noteErrorArgument() {
 			sawErrorArgument = true
 		},
-		enrichedArgumentValue(value) {
-			return enrichOnce(value)
+		enrichedArgumentValue(value, enrichment) {
+			return enrichOnce(value, enrichment.within(scope))
 		},
 		decideArgument(value, decided) {
 			let enriched = cache.get(value)
@@ -682,8 +656,8 @@ export function makeArgumentTyper(
 				cache.set(value, node)
 			})
 		},
-		enrichArgumentNode(argument) {
-			let value = enrichOnce(argument.value)
+		enrichArgumentNode(argument, enrichment) {
+			let value = enrichOnce(argument.value, enrichment.within(scope))
 
 			return {
 				nodeType: "Argument",
@@ -694,7 +668,61 @@ export function makeArgumentTyper(
 		},
 	}
 
-	return typerRefusingErrorPlaces(typerReadingLiteralBodies(scope, typer))
+	return typerRefusingErrorPlaces(typerReadingLiteralBodies(typer))
+}
+
+// What one candidate's Parameter Type makes of a member path. See
+// "Arguments that read their position" in DEVELOPMENT.md.
+function probedMemberPathType(
+	node: parser.MemberPathNode,
+	expectedType: common.Type,
+	bindings: GenericBindings | null,
+	enrichment: Enrichment,
+): common.Type {
+	let rootType = memberPathRootType(expectedType)
+
+	if (rootType === null) {
+		return { kind: "Error" }
+	}
+
+	let stepTypes = memberPathStepTypes(node, rootType, enrichment.trial())
+	let returnType = stepTypes[stepTypes.length - 1] ?? { kind: "Error" }
+
+	// A path stopped by a Type Parameter the call has not decided keeps
+	// that reading, which the Error answered here would otherwise bind.
+	let kept = stopsAtUndecidedStep(rootType, stepTypes) ? null : bindings
+
+	contextualMemberPathTypes.record(node, { expectedType, bindings: kept })
+
+	if (stepTypes.some((stepType) => stepType.kind === "Error")) {
+		return { kind: "Error" }
+	}
+
+	return memberPathSignature(rootType, returnType)
+}
+
+// What the payload alone makes of a bare construction, read silently and
+// kept nowhere, so no probe enriches the committed Node early. A Type
+// Parameter it leaves open answers an Error.
+function payloadDecidedCaseType(
+	node: parser.CaseValueNode,
+	payload: PayloadReadings,
+	enrichment: Enrichment,
+): common.Type {
+	let trial = enrichment.trial()
+	let declared = resolveBareCaseReference(node.caseName, trial)
+	let value = declared.kind === "Case" ? payload.valueUnder(declared) : null
+	let result =
+		declared.kind !== "Case" || value === null
+			? declared
+			: instantiateCaseFromPayload(
+					declared,
+					wrapSingleMemberShorthand(declared, value),
+					trial,
+					node.position,
+				)
+
+	return mentionsUnsolvedTypeParameter(result) ? { kind: "Error" } : result
 }
 
 // The Function literal an Argument is read as at a Parameter Type. That is
@@ -722,7 +750,7 @@ function contextualLiteral(
 // recorded per Node for the enrichment pass to read back.
 function resolveFunctionDefinitionType(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	{
 		expectedType = null,
 		bindings = null,
@@ -735,7 +763,7 @@ function resolveFunctionDefinitionType(
 	} = {},
 ): common.FunctionType {
 	if (!needsContext(node)) {
-		return resolveFunctionSignatureType(node, scope)
+		return resolveFunctionSignatureType(node, enrichment)
 	}
 
 	// A reading where no Function was expected decides nothing, and what it
@@ -744,11 +772,11 @@ function resolveFunctionDefinitionType(
 		let recorded = contextualFunctionTypes.lookup(node)
 
 		if (recorded !== undefined && recorded.expectedType !== null) {
-			return decidedContextualFunctionType(node, scope, recorded)
+			return decidedContextualFunctionType(node, enrichment, recorded)
 		}
 	}
 
-	let functionScope = scopeWithGenerics(node.generics, scope)
+	let functionScope = scopeWithGenerics(node.generics, enrichment)
 	let expectedFunction =
 		expectedType !== null && expectedType.kind === "Function"
 			? expectedType
@@ -756,17 +784,17 @@ function resolveFunctionDefinitionType(
 
 	let parameterTypes = resolveContextualParameterTypes(
 		node,
-		functionScope,
+		enrichment.within(functionScope),
 		expectedFunction,
 	)
 
 	let resolved: common.FunctionType = {
 		kind: "Function",
-		generics: resolveGenericDeclarations(node.generics, scope),
+		generics: resolveGenericDeclarations(node.generics, enrichment),
 		parameterTypes,
 		returnType: resolveContextualReturnType(
 			node,
-			functionScope,
+			enrichment.within(functionScope),
 			parameterTypes,
 			expectedFunction,
 		),
@@ -807,13 +835,15 @@ export type InferredInvocation = {
 // context per call keeps bindings from leaking between candidates.
 function inferInvocation(
 	signature: common.BaseFunction,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): InferredInvocation | undefined {
 	if (signature.generics.length === 0) {
 		let matched = matchArguments(
 			signature.parameterTypes,
 			matchableArguments,
+			enrichment,
 		)
 
 		if (matched.type !== "Match") {
@@ -831,9 +861,14 @@ function inferInvocation(
 	let { parameterTypes, context, freshToOriginal } =
 		createFreshenedInference(signature)
 
-	let matched = matchArguments(parameterTypes, matchableArguments, {
-		inference: context,
-	})
+	let matched = matchArguments(
+		parameterTypes,
+		matchableArguments,
+		enrichment,
+		{
+			inference: context,
+		},
+	)
 
 	// Asked even of a failed match, since an undecided seed can be why it
 	// failed. `[[]]::append([1])` must decide the item Type rather than be
@@ -845,6 +880,7 @@ function inferInvocation(
 		freshToOriginal,
 		matchableArguments,
 		typer,
+		enrichment,
 	)
 
 	if (decided !== undefined) {
@@ -886,8 +922,9 @@ function decidedSeedBindings(
 	parameterTypes: common.BaseFunction["parameterTypes"],
 	context: GenericInferenceContext,
 	freshToOriginal: Map<common.GenericName, common.GenericName>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	expectedType: common.Type | null,
+	enrichment: Enrichment,
 ): GenericBindings | null {
 	let seeded = undecidedBindingNames(context)
 	// A Type Parameter nothing bound at all is decided by the position alone,
@@ -1025,6 +1062,7 @@ function decidedSeedBindings(
 			argument.getType(
 				applyGenericBindings(parameter.type, context.bindings),
 				context.bindings,
+				enrichment,
 			),
 		)
 	}
@@ -1071,11 +1109,10 @@ function decidedSeedBindings(
 
 			// Silent, since the return Type is held open on purpose and no
 			// reading commits to it. The kept readings report for themselves.
-			let { result: answered } = collectDiagnostics(() =>
-				argument.getType(
-					{ ...substituted, returnType: open.returnType },
-					bindings,
-				),
+			let answered = argument.getType(
+				{ ...substituted, returnType: open.returnType },
+				bindings,
+				enrichment.trial(),
 			)
 
 			if (answered.kind === "Function") {
@@ -1104,8 +1141,9 @@ function invocationWithDecidedSeeds(
 	parameterTypes: common.BaseFunction["parameterTypes"],
 	context: GenericInferenceContext,
 	freshToOriginal: Map<common.GenericName, common.GenericName>,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): InferredInvocation | undefined {
 	// An Error Argument seen here belongs to the decision, and counts only if
 	// the second match is kept.
@@ -1120,6 +1158,7 @@ function invocationWithDecidedSeeds(
 				freshToOriginal,
 				matchableArguments,
 				typer.expectedType,
+				enrichment,
 			),
 		)
 
@@ -1137,24 +1176,20 @@ function invocationWithDecidedSeeds(
 			}
 		}
 
+		let trial = enrichment.trial()
 		let { result, recording } = speculatively(() =>
-			collectDiagnostics(() =>
-				matchArguments(second.parameterTypes, matchableArguments, {
-					inference: second.context,
-				}),
-			),
+			matchArguments(second.parameterTypes, matchableArguments, trial, {
+				inference: second.context,
+			}),
 		)
 
 		// A second match that fails leaves the first one's answer standing.
-		if (result.result.type !== "Match") {
+		if (result.type !== "Match") {
 			return undefined
 		}
 
 		commitRecording(recording)
-
-		for (let diagnostic of result.diagnostics) {
-			report(diagnostic)
-		}
+		enrichment.diagnostics.keep(trial.diagnostics)
 
 		decideWrittenArguments(
 			second.parameterTypes,
@@ -1165,7 +1200,7 @@ function invocationWithDecidedSeeds(
 		return substituteInferredReturnType(
 			signature,
 			unfreshenBindings(second.context.bindings, second.freshToOriginal),
-			result.result.omittedParameterIndices,
+			result.omittedParameterIndices,
 		)
 	})
 
@@ -1185,6 +1220,7 @@ export function widensAnArgument(
 	overloadIndex: number | null,
 	omittedParameterIndices: Array<number>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): boolean {
 	let signature =
 		method === undefined
@@ -1217,13 +1253,13 @@ export function widensAnArgument(
 
 		if (currentWideningMode() === "whole") {
 			let exact = withoutWidening(() =>
-				typer.getType(argument.value, parameter),
+				typer.getType(argument.value, parameter, enrichment),
 			)
 
 			return wholeWidenedIntegerType(parameter, exact) !== null
 		}
 
-		let value = typer.enrichedArgumentValue(argument.value)
+		let value = typer.enrichedArgumentValue(argument.value, enrichment)
 
 		return (
 			!withoutWidening(() => fitsWritten(parameter, value)) &&
@@ -1238,7 +1274,7 @@ export function widensAnArgument(
 function decideWrittenArguments(
 	parameterTypes: common.BaseFunction["parameterTypes"],
 	context: GenericInferenceContext,
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 ): void {
 	let argumentFor = argumentsByParameter(parameterTypes, matchableArguments)
 
@@ -1253,8 +1289,8 @@ function decideWrittenArguments(
 // Arguments could not be paired.
 function argumentsByParameter(
 	parameterTypes: common.BaseFunction["parameterTypes"],
-	matchableArguments: Array<MatchableArgument>,
-): (index: number) => MatchableArgument | undefined {
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+): (index: number) => MatchableArgument<Enrichment> | undefined {
 	let pairing = pairArguments(parameterTypes, matchableArguments)
 
 	return (index) => {
@@ -1349,8 +1385,8 @@ type ProbedOverload = {
 
 export function probeOverload(
 	overload: common.BaseFunction,
-	matchableArguments: Array<MatchableArgument>,
-	scope: enricher.Scope,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 	position: common.Position,
 	typer: ArgumentTyper,
 	// Carried for `resolveConformances`, which decides one Help by it; see
@@ -1358,17 +1394,26 @@ export function probeOverload(
 	atPrintingCall = false,
 ): ProbedOverload | undefined {
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
-		let found = inferInvocation(overload, matchableArguments, typer)
+		let found = inferInvocation(
+			overload,
+			matchableArguments,
+			typer,
+			enrichment,
+		)
 
 		if (found === undefined) {
 			return undefined
 		}
 
-		let withArguments = withConformanceArguments(overload, found, scope)
+		let withArguments = withConformanceArguments(
+			overload,
+			found,
+			enrichment,
+		)
 		let inferred = withAssociatedTypes(
 			overload,
 			withArguments,
-			scope,
+			enrichment,
 			position,
 		)
 
@@ -1377,17 +1422,20 @@ export function probeOverload(
 			inferred.unboundGenerics,
 		)
 
-		let { result: conformances, diagnostics } = collectDiagnostics(() =>
-			resolveConformances(
-				overload.generics,
-				inferred.bindings,
-				scope,
-				position,
-				atPrintingCall,
-			),
+		let trial = enrichment.trial()
+		let conformances = resolveConformances(
+			overload.generics,
+			inferred.bindings,
+			trial,
+			position,
+			atPrintingCall,
 		)
 
-		return { inferred, conformances, diagnostics }
+		return {
+			inferred,
+			conformances,
+			diagnostics: [...trial.diagnostics.reported],
+		}
 	})
 
 	if (result === undefined) {
@@ -1423,6 +1471,7 @@ export function reportUnboundGenerics(
 	answer: common.Type,
 	position: common.Position,
 	typer: ArgumentTyper,
+	diagnostics: Diagnostics,
 	{
 		receiver = null,
 		writtenArguments = [],
@@ -1464,7 +1513,7 @@ export function reportUnboundGenerics(
 		receiver?.nodeType === "DictionaryValue" &&
 		receiver.entries.length === 0
 	) {
-		reportError(
+		diagnostics.reportError(
 			`Type Parameters ${unboundGenerics
 				.map((name) => `'${name}'`)
 				.join(" and ")} could not be inferred`,
@@ -1505,12 +1554,12 @@ export function reportUnboundGenerics(
 		let tie = competingConformances(unboundGenerics, name)
 
 		if (tie !== null) {
-			reportTiedConformances(name, tie, position, callee)
+			reportTiedConformances(name, tie, position, callee, diagnostics)
 
 			continue
 		}
 
-		reportError(
+		diagnostics.reportError(
 			`Type Parameter '${name}' could not be inferred`,
 			position,
 			{
@@ -1546,27 +1595,32 @@ function reportTiedConformances(
 	tie: CompetingConformances,
 	position: common.Position,
 	callee: parser.ExpressionNode | null,
+	diagnostics: Diagnostics,
 ): void {
 	let applications = tie.applications.map(
 		(identity) => `'${displayProtocolName(identity)}'`,
 	)
 
-	reportError(`Type Parameter '${name}' could not be inferred`, position, {
-		code: "uninferable-type-parameter",
-		labels: [
-			primary(
-				position,
-				`${applications.length} conformances of ${describeType(tie.binding)} fit here`,
-			),
-		],
-		notes: [
-			`${describeType(tie.binding)} conforms to ${applications.slice(0, -1).join(", ")} and ${applications.at(-1)}.`,
-		],
-		helps: [
-			...typeArgumentHelps(callee),
-			`${callee === null || calleeSpelling(callee) === null ? "Declare" : "Or declare"} the Type the call answers, as a constant's Type, which picks the conformance.`,
-		],
-	})
+	diagnostics.reportError(
+		`Type Parameter '${name}' could not be inferred`,
+		position,
+		{
+			code: "uninferable-type-parameter",
+			labels: [
+				primary(
+					position,
+					`${applications.length} conformances of ${describeType(tie.binding)} fit here`,
+				),
+			],
+			notes: [
+				`${describeType(tie.binding)} conforms to ${applications.slice(0, -1).join(", ")} and ${applications.at(-1)}.`,
+			],
+			helps: [
+				...typeArgumentHelps(callee),
+				`${callee === null || calleeSpelling(callee) === null ? "Declare" : "Or declare"} the Type the call answers, as a constant's Type, which picks the conformance.`,
+			],
+		},
+	)
 }
 
 // `emptied` or `Dictionary.of`: a callee the Help can write Type Arguments on.
@@ -1598,29 +1652,31 @@ function typeArgumentHelps(
 export function argumentMatchables(
 	args: Array<parser.ArgumentNode>,
 	typer: ArgumentTyper,
-): Array<MatchableArgument> {
+): Array<MatchableArgument<Enrichment>> {
 	return args.map((argument) => ({
 		name: argument.name?.content ?? null,
-		getType: (
-			expectedType: common.Type,
-			bindings: GenericBindings | null,
-			declaredType?: common.Type,
-		) =>
-			typer.getType(argument.value, expectedType, bindings, declaredType),
+		getType: (expectedType, bindings, enrichment, declaredType) =>
+			typer.getType(
+				argument.value,
+				expectedType,
+				enrichment,
+				bindings,
+				declaredType,
+			),
 		bindsNothing: bindsNoTypeParameter(argument),
 		decide: (decided: common.Type) =>
 			typer.decideArgument(argument.value, decided),
-		mergedValue: (into) =>
+		mergedValue: (into, enrichment) =>
 			admittedMergeValue(
 				into,
-				typer.enrichedArgumentValue(argument.value),
+				typer.enrichedArgumentValue(argument.value, enrichment),
 			),
 		spellsItsMembers: argument.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argument.value),
 		enrichAhead: readsItsPosition(argument.value, typer.scope)
 			? undefined
-			: () => {
-					typer.enrichedArgumentValue(argument.value)
+			: (enrichment) => {
+					typer.enrichedArgumentValue(argument.value, enrichment)
 				},
 	}))
 }
@@ -1655,10 +1711,10 @@ function isPicker(
 	return pickers.has(value)
 }
 
-// One reading of an Argument, with what it reported.
+// One reading of an Argument, with the collector it reported into.
 type ProbedReading = {
 	node: common.typed.ExpressionNode
-	diagnostics: Array<common.Diagnostic>
+	diagnostics: Diagnostics
 }
 
 // A `::` call Argument, read alone. One that two Namespaces answer then
@@ -1667,35 +1723,31 @@ type ProbedReading = {
 // `Convertible<Kelvin>`. Its reports wait for that reading.
 function enrichedCall(
 	value: parser.MethodInvocationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	pickers: Map<parser.ExpressionNode, ProbedReading>,
 	cache: Map<parser.ExpressionNode, common.typed.ExpressionNode>,
 ): common.typed.ExpressionNode {
 	let alone = pickers.get(value)
 
 	if (alone === undefined) {
-		let { result, diagnostics } = collectDiagnostics(() =>
-			enrichExpression(value, scope),
-		)
+		let trial = enrichment.trial()
+		let result = enrichExpression(value, trial)
 
 		if (
-			!diagnostics.some(
+			!trial.diagnostics.reported.some(
 				(diagnostic) =>
 					diagnostic.code === "ambiguous-namespace" &&
 					diagnostic.position !== null &&
 					samePosition(diagnostic.position, value.position),
 			)
 		) {
-			for (let diagnostic of diagnostics) {
-				report(diagnostic)
-			}
-
+			enrichment.diagnostics.keep(trial.diagnostics)
 			cache.set(value, result)
 
 			return result
 		}
 
-		pickers.set(value, { node: result, diagnostics })
+		pickers.set(value, { node: result, diagnostics: trial.diagnostics })
 
 		return result
 	}
@@ -1706,10 +1758,7 @@ function enrichedCall(
 		alone
 
 	if (probeDepth() === 0) {
-		for (let diagnostic of reading.diagnostics) {
-			report(diagnostic)
-		}
-
+		enrichment.diagnostics.keep(reading.diagnostics)
 		cache.set(value, reading.node)
 	}
 
@@ -1722,14 +1771,14 @@ let probedContainers = new WeakMap<RecordedCaseValueContext, ProbedReading>()
 
 function enrichedContainer(
 	value: parser.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedType: common.Type | null,
 ): common.typed.ExpressionNode {
 	return value.nodeType === "RecordValue"
-		? enrichRecordValue(value, scope, expectedType, {
+		? enrichRecordValue(value, enrichment, expectedType, {
 				mergeable: true,
 			})
-		: enrichExpression(value, scope, expectedType)
+		: enrichExpression(value, enrichment, expectedType)
 }
 
 // Whether a written Record, List or Dictionary holds a member path, a bare
@@ -1782,7 +1831,7 @@ export function methodMatchableArguments(
 	baseType: common.Type,
 	typer: ArgumentTyper,
 	receiverType: common.Type | null = null,
-): Array<MatchableArgument> {
+): Array<MatchableArgument<Enrichment>> {
 	return [
 		{ name: null, getType: () => receiverType ?? baseType },
 		...argumentMatchables(node.arguments, typer),
@@ -1807,9 +1856,10 @@ export function methodArgumentPositions(
 export function writtenArgumentTypes(
 	args: Array<parser.ArgumentNode>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): Array<common.Type> {
 	let typeOf = (argument: parser.ArgumentNode) =>
-		typer.enrichedArgumentValue(argument.value).type
+		typer.enrichedArgumentValue(argument.value, enrichment).type
 
 	return underRefusedCall(() => args.map(typeOf))
 }
@@ -1818,7 +1868,7 @@ export function resolveInvokedMethodInNamespace(
 	node: parser.MethodInvocationNode,
 	resolvedNamespace: common.NamespaceType,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	receiverType: common.Type | null = null,
 ):
@@ -1867,7 +1917,7 @@ export function resolveInvokedMethodInNamespace(
 	let selected = selectOverload(
 		overloads,
 		matchableArguments,
-		scope,
+		enrichment,
 		node.position,
 		typer,
 		1,
@@ -1880,16 +1930,16 @@ export function resolveInvokedMethodInNamespace(
 
 	// Collected, since a Warning about the chosen entry is news only once the
 	// call commits to this Namespace.
-	let { diagnostics: nestingDiagnostics } = collectDiagnostics(() =>
-		reportAmbiguousNestingLevel(
-			node,
-			receiver,
-			overloads,
-			selected,
-			matchableArguments,
-			scope,
-			typer,
-		),
+	let nesting = enrichment.trial()
+
+	reportAmbiguousNestingLevel(
+		node,
+		receiver,
+		overloads,
+		selected,
+		matchableArguments,
+		nesting,
+		typer,
 	)
 
 	return {
@@ -1900,7 +1950,10 @@ export function resolveInvokedMethodInNamespace(
 		conformances: selected.conformances,
 		omittedParameterIndices: selected.inferred.omittedParameterIndices,
 		bindings: selected.inferred.bindings,
-		selectionDiagnostics: [...selected.diagnostics, ...nestingDiagnostics],
+		selectionDiagnostics: [
+			...selected.diagnostics,
+			...nesting.diagnostics.reported,
+		],
 	}
 }
 
@@ -1959,13 +2012,15 @@ export function failedMethodInvocation(): ResolvedMethodInvocation {
 export function resolveMethodInvocation(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): ResolvedMethodInvocation {
+	let { scope } = enrichment
+
 	let namespaces = resolveMethodLookupNamespacesForReceiverType(
 		baseType,
 		node.namespaceSpecifier,
-		scope,
+		enrichment,
 	)
 
 	// A specifier that names no Namespace was already refused, and its empty
@@ -1981,7 +2036,7 @@ export function resolveMethodInvocation(
 				node.member.content,
 				namespaces,
 				baseType,
-				scope,
+				enrichment,
 				node.position,
 				node.namespaceSpecifier,
 			),
@@ -1997,7 +2052,7 @@ export function resolveMethodInvocation(
 		]
 
 		// A pick of a requirement is refused before a Union dispatches it.
-		if (reportPickedRequirement(node, baseType, scope, typer, helps)) {
+		if (reportPickedRequirement(node, baseType, enrichment, typer, helps)) {
 			return failedMethodInvocation()
 		}
 
@@ -2005,7 +2060,7 @@ export function resolveMethodInvocation(
 			// Each branch widens a whole Argument on its own. See "Integers
 			// where a Rational is declared" in DEVELOPMENT.md.
 			return withWholeWidening(() =>
-				resolveUnionMethodDispatch(node, baseType, scope, typer),
+				resolveUnionMethodDispatch(node, baseType, enrichment, typer),
 			)
 		}
 
@@ -2017,7 +2072,7 @@ export function resolveMethodInvocation(
 				baseType,
 				null,
 				staticNamespaces,
-				scope,
+				enrichment,
 			)
 
 			return failedMethodInvocation()
@@ -2033,22 +2088,27 @@ export function resolveMethodInvocation(
 				reportEmptyLookup(
 					node,
 					baseType,
-					scope,
+					enrichment,
 					answeringNamespaces(
 						node.member.content,
 						baseType,
-						scope,
+						enrichment,
 						node.position,
 					),
 					helps(),
 					{
 						compilesWithout: () =>
-							compilesWithoutPick(node, baseType, scope, typer),
+							compilesWithoutPick(
+								node,
+								baseType,
+								enrichment,
+								typer,
+							),
 					},
 				)
 			}
 		} else {
-			reportUnknownMethod(node, baseType, namespaces, scope)
+			reportUnknownMethod(node, baseType, namespaces, enrichment)
 		}
 
 		return failedMethodInvocation()
@@ -2058,7 +2118,7 @@ export function resolveMethodInvocation(
 
 	// Every Namespace is probed, to find an ambiguity. Each probe's recordings
 	// and literal reports are held, and only the selected candidate's stand.
-	let probes = new CandidateProbes(holdLiteralReports())
+	let probes = new CandidateProbes(holdLiteralReports(enrichment.diagnostics))
 
 	for (let [namespaceName, namespaceType] of matchingNamespaces) {
 		let { result: resolvedMethod, recording } = probes.probe(() =>
@@ -2066,7 +2126,7 @@ export function resolveMethodInvocation(
 				node,
 				namespaceType,
 				baseType,
-				scope,
+				enrichment,
 				typer,
 			),
 		)
@@ -2101,6 +2161,7 @@ export function resolveMethodInvocation(
 					method.overloadedMethodIndex,
 					method.omittedParameterIndices,
 					typer,
+					enrichment,
 				),
 		)
 
@@ -2126,6 +2187,7 @@ export function resolveMethodInvocation(
 						method.namespace.type,
 					),
 				),
+				enrichment.diagnostics,
 			)
 
 			return failedMethodInvocation()
@@ -2157,13 +2219,13 @@ export function resolveMethodInvocation(
 	// No candidate takes a Union-typed Argument whole, so the call may
 	// dispatch on its members. Each combination reads the literals again.
 	if (resolvedMethods.length === 0 && baseType.kind !== "Union") {
-		let split = splitArgumentsOf(node, typer)
+		let split = splitArgumentsOf(node, typer, enrichment)
 		let dispatched = withWholeWidening(() =>
 			resolveArgumentDispatch(
 				node,
 				{ baseType, union: null, member: null, later: [] },
 				matchingNamespaces,
-				scope,
+				enrichment,
 				typer,
 				split,
 			),
@@ -2177,7 +2239,7 @@ export function resolveMethodInvocation(
 				dispatched.cases,
 				null,
 				split,
-				scope,
+				enrichment,
 			)
 		}
 
@@ -2197,7 +2259,7 @@ export function resolveMethodInvocation(
 			return resolveUnionMethodDispatch(
 				node,
 				baseType,
-				scope,
+				enrichment,
 				typer,
 				matchingNamespaces,
 			)
@@ -2209,7 +2271,7 @@ export function resolveMethodInvocation(
 			node,
 			matchingNamespaces,
 			baseType,
-			scope,
+			enrichment,
 			typer,
 		)
 
@@ -2226,13 +2288,14 @@ export function resolveMethodInvocation(
 			resolvedMethod.type,
 			node.position,
 			typer,
+			enrichment.diagnostics,
 			{ receiver: node.base, writtenArguments: node.arguments },
 		)
 
 		// What selecting the Overload reported, now that this Namespace is
 		// committed.
 		for (let diagnostic of resolvedMethod.selectionDiagnostics) {
-			report(diagnostic)
+			enrichment.diagnostics.report(diagnostic)
 		}
 
 		if (
@@ -2240,8 +2303,8 @@ export function resolveMethodInvocation(
 				node,
 				baseType,
 				resolvedMethod.namespace.type,
-				() => writtenArgumentTypes(node.arguments, typer),
-				scope,
+				() => writtenArgumentTypes(node.arguments, typer, enrichment),
+				enrichment,
 			)
 		) {
 			return failedMethodInvocation()
@@ -2255,7 +2318,7 @@ export function resolveMethodInvocation(
 			resolvedMethod.namespace.type,
 			node.member.content,
 			baseType,
-			scope,
+			enrichment,
 			node.position,
 		)
 
@@ -2280,7 +2343,7 @@ export function resolveMethodInvocation(
 				(resolvedMethod.namespace.name === derivedEquatableNamespaceName
 					? (derivedEquatableDescriptorFor(
 							baseType,
-							scope,
+							enrichment,
 							node.position,
 						) ?? undefined)
 					: undefined),
@@ -2295,7 +2358,7 @@ export function resolveMethodInvocation(
 				key: namespace.name,
 				namespaceType: namespace.type,
 			})),
-			scope,
+			enrichment,
 		)
 
 		return failedMethodInvocation()
@@ -2318,13 +2381,14 @@ export function typerSplittingArguments(
 
 	return {
 		...typer,
-		getType(value, expectedType, bindings, declaredType) {
+		getType(value, expectedType, enrichment, bindings, declaredType) {
 			let member = members.get(value)
 
 			if (member === undefined) {
 				return typer.getType(
 					value,
 					expectedType,
+					enrichment,
 					bindings,
 					declaredType,
 				)
@@ -2345,7 +2409,7 @@ export function typerSplittingArguments(
 // in DEVELOPMENT.md.
 export function contextualArgumentsForBranch(
 	node: parser.MethodInvocationNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	recording: ProbeRecording,
 ): common.DispatchCase["contextualArguments"] {
 	let contextualArguments: common.DispatchCase["contextualArguments"] = []
@@ -2357,7 +2421,7 @@ export function contextualArgumentsForBranch(
 			argument.value.nodeType === "MemberPath" ||
 			(argument.value.nodeType === "FunctionValue" &&
 				needsContext(argument.value.value)) ||
-			holdsPositionReader(argument.value, scope)
+			holdsPositionReader(argument.value, enrichment.scope)
 
 		if (!readsItsPosition) {
 			continue
@@ -2368,7 +2432,7 @@ export function contextualArgumentsForBranch(
 
 			return enrichExpression(
 				argument.value,
-				scope,
+				enrichment,
 				recorded === undefined ? null : decidedContext(recorded),
 			)
 		})
@@ -2413,7 +2477,7 @@ function isPrintingMethod(
 export function resolveFunctionInvocation(
 	node: parser.FunctionInvocationNode,
 	nameType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): {
 	type: common.Type
@@ -2435,6 +2499,8 @@ export function resolveFunctionInvocation(
 	// Why that lone signature refused the Arguments, for the validator.
 	refusal: common.typed.ArgumentRefusal | null
 } {
+	let { scope } = enrichment
+
 	const type = nameType
 
 	if (
@@ -2449,7 +2515,7 @@ export function resolveFunctionInvocation(
 		let selected = selectOverload(
 			[type],
 			matchableArguments,
-			scope,
+			enrichment,
 			node.position,
 			typer,
 			0,
@@ -2461,6 +2527,7 @@ export function resolveFunctionInvocation(
 				selected.inferred.returnType,
 				node.position,
 				typer,
+				enrichment.diagnostics,
 				{
 					writtenArguments: node.arguments,
 					callee: node.name,
@@ -2470,7 +2537,7 @@ export function resolveFunctionInvocation(
 			// Held until the candidate was selected, and the call's to report
 			// now.
 			for (let diagnostic of selected.diagnostics) {
-				report(diagnostic)
+				enrichment.diagnostics.report(diagnostic)
 			}
 
 			return {
@@ -2497,6 +2564,7 @@ export function resolveFunctionInvocation(
 		withCallRefused(!paired, () =>
 			matchArguments(
 				...pairedByPlace(parameterTypes, matchableArguments),
+				enrichment,
 				{
 					collectAllMismatches: true,
 					inference: context,
@@ -2525,7 +2593,7 @@ export function resolveFunctionInvocation(
 			selected: false,
 			refused: !paired,
 			refusal: paired
-				? signatureRefusal(type, node.arguments, typer)
+				? signatureRefusal(type, node.arguments, typer, enrichment)
 				: { type: "ArityMismatch" },
 		}
 	} else if (
@@ -2537,7 +2605,7 @@ export function resolveFunctionInvocation(
 		let selected = selectOverload(
 			type.overloads,
 			matchableArguments,
-			scope,
+			enrichment,
 			node.position,
 			typer,
 			0,
@@ -2549,6 +2617,7 @@ export function resolveFunctionInvocation(
 				selected.inferred.returnType,
 				node.position,
 				typer,
+				enrichment.diagnostics,
 				{
 					writtenArguments: node.arguments,
 					callee: node.name,
@@ -2558,7 +2627,7 @@ export function resolveFunctionInvocation(
 			// Held until the candidate was selected, and the call's to report
 			// now.
 			for (let diagnostic of selected.diagnostics) {
-				report(diagnostic)
+				enrichment.diagnostics.report(diagnostic)
 			}
 
 			return {
@@ -2592,7 +2661,11 @@ export function resolveFunctionInvocation(
 			signature: overload,
 			receiverParameters: 0,
 		}))
-		let measured = typerAroundRefusedFunctions(node.arguments, typer)
+		let measured = typerAroundRefusedFunctions(
+			node.arguments,
+			typer,
+			enrichment,
+		)
 		let measuredArguments =
 			measured === null
 				? matchableArguments
@@ -2602,14 +2675,14 @@ export function resolveFunctionInvocation(
 		if (
 			measured !== null &&
 			candidates.some((candidate) =>
-				candidateAccepts(candidate, measuredArguments),
+				candidateAccepts(candidate, measuredArguments, enrichment),
 			)
 		) {
 			return failed
 		}
 
 		let { labels, notes, helps, data } = overloadRefusalReport(
-			refusedCandidates(candidates, measuredArguments),
+			refusedCandidates(candidates, measuredArguments, enrichment),
 			measuredArguments,
 			node.arguments.map((argument) => argument.value.position),
 			{
@@ -2617,26 +2690,35 @@ export function resolveFunctionInvocation(
 				callee: node.name.position,
 				name: callee,
 				passed: () =>
-					writtenArgumentTypes(node.arguments, measured ?? typer),
+					writtenArgumentTypes(
+						node.arguments,
+						measured ?? typer,
+						enrichment,
+					),
 				canWait: bodyCanWait(scope),
 				barrier: completionBarrierIn(scope),
 				holesOnly: (index) =>
-					holdsOnlyHoles(node.arguments[index], typer),
+					holdsOnlyHoles(node.arguments[index], typer, enrichment),
 			},
+			enrichment,
 		)
 
-		reportError("No overload accepts these Arguments", node.position, {
-			code: "no-matching-overload",
-			labels,
-			notes,
-			helps,
-			...(data === undefined ? {} : { data }),
-		})
+		enrichment.diagnostics.reportError(
+			"No overload accepts these Arguments",
+			node.position,
+			{
+				code: "no-matching-overload",
+				labels,
+				notes,
+				helps,
+				...(data === undefined ? {} : { data }),
+			},
+		)
 
 		return failed
 	} else {
 		if (!isReportedValue(type)) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				"This Expression is not a Function",
 				node.name.position,
 				{
@@ -2654,11 +2736,15 @@ export function resolveFunctionInvocation(
 							? namespaceCallHelps(
 									node,
 									type,
-									writtenArgumentTypes(node.arguments, typer),
+									writtenArgumentTypes(
+										node.arguments,
+										typer,
+										enrichment,
+									),
 									(receiver) =>
 										namespacesTargeting(
 											getAllNamespacesInScope(
-												scope,
+												enrichment,
 												null,
 											),
 											receiver,
@@ -2691,19 +2777,21 @@ function signatureRefusal(
 	signature: common.BaseFunction,
 	args: Array<parser.ArgumentNode>,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): common.typed.ArgumentRefusal | null {
-	let measured = typerAroundRefusedFunctions(args, typer) ?? typer
+	let measured = typerAroundRefusedFunctions(args, typer, enrichment) ?? typer
 	let matchables = argumentMatchables(args, measured).map(
 		(matchable, index) => ({
 			...matchable,
 			bindsNothing:
 				matchable.bindsNothing ||
-				holdsUndecidedSlot(args[index], typer),
+				holdsUndecidedSlot(args[index], typer, enrichment),
 		}),
 	)
 	let verdict = matchFreshened(
 		createFreshenedInference(signature),
 		matchables,
+		enrichment,
 		true,
 	)
 
@@ -2728,10 +2816,13 @@ function signatureRefusal(
 function holdsUndecidedSlot(
 	argument: parser.ArgumentNode,
 	typer: ArgumentTyper,
+	enrichment: Enrichment,
 ): boolean {
 	return (
 		argument.value.nodeType !== "FunctionValue" &&
-		typeContainsUnknown(typer.enrichedArgumentValue(argument.value).type)
+		typeContainsUnknown(
+			typer.enrichedArgumentValue(argument.value, enrichment).type,
+		)
 	)
 }
 
@@ -2800,7 +2891,8 @@ type ProbedBareAnswer = {
 // null where that says nothing. See "Dead fallbacks" in DEVELOPMENT.md.
 function bareAnswerWithoutFallback(
 	writtenEntry: string,
-	probe: (proof: ProofKept) => ProbedBareAnswer,
+	enrichment: Enrichment,
+	probe: (proof: ProofKept, trial: Enrichment) => ProbedBareAnswer,
 ): common.Type | null {
 	if (probingDeadFallback) {
 		return null
@@ -2808,15 +2900,18 @@ function bareAnswerWithoutFallback(
 
 	function ask(proof: ProofKept): {
 		result: ProbedBareAnswer
-		diagnostics: Array<common.Diagnostic>
+		diagnostics: Diagnostics
 	} {
-		let reprobe = () =>
-			discardingRecordings(() => collectDiagnostics(() => probe(proof)))
+		let trial = enrichment.trial()
+		let reprobe = () => discardingRecordings(() => probe(proof, trial))
 
 		probingDeadFallback = true
 
 		try {
-			return proof === "erased" ? erasingProofs(reprobe) : reprobe()
+			return {
+				result: proof === "erased" ? erasingProofs(reprobe) : reprobe(),
+				diagnostics: trial.diagnostics,
+			}
 		} finally {
 			probingDeadFallback = false
 		}
@@ -2824,11 +2919,11 @@ function bareAnswerWithoutFallback(
 
 	function answersBare(probed: {
 		result: ProbedBareAnswer
-		diagnostics: Array<common.Diagnostic>
+		diagnostics: Diagnostics
 	}): boolean {
 		return (
 			probed.result.selected &&
-			!containsErrors(probed.diagnostics) &&
+			!probed.diagnostics.containsErrors() &&
 			!typeContainsError(probed.result.type) &&
 			!answersOptional(probed.result.type)
 		)
@@ -2852,6 +2947,7 @@ function bareAnswerWithoutFallback(
 function reportDeadFallback(
 	fallback: parser.ArgumentNode,
 	bareType: common.Type,
+	diagnostics: Diagnostics,
 ): void {
 	// The label is part of the span, since the Help drops it too.
 	let position = {
@@ -2860,7 +2956,7 @@ function reportDeadFallback(
 	}
 	let answer = withArticle(describeType(bareType))
 
-	reportWarning(
+	diagnostics.reportWarning(
 		`This '${fallbackArgumentLabel}' Argument can never be read`,
 		position,
 		{
@@ -2882,7 +2978,7 @@ function reportDeadFallback(
 export function reportDeadFallbackOnMethodInvocation(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	written: ResolvedMethodInvocation,
 ): void {
@@ -2894,7 +2990,8 @@ export function reportDeadFallbackOnMethodInvocation(
 
 	let bareType = bareAnswerWithoutFallback(
 		methodInvocationEntry(written),
-		(proof) => {
+		enrichment,
+		(proof, trial) => {
 			let resolved = resolveMethodInvocation(
 				{
 					...node,
@@ -2905,7 +3002,7 @@ export function reportDeadFallbackOnMethodInvocation(
 				// The receiver is the caller's other proof, so the erasing
 				// probe widens it to its base.
 				proof === "erased" ? withoutRefinement(baseType) : baseType,
-				scope,
+				trial,
 				typer,
 			)
 
@@ -2920,7 +3017,7 @@ export function reportDeadFallbackOnMethodInvocation(
 	)
 
 	if (bareType !== null) {
-		reportDeadFallback(fallback, bareType)
+		reportDeadFallback(fallback, bareType, enrichment.diagnostics)
 	}
 }
 
@@ -2940,7 +3037,7 @@ function methodInvocationEntry(resolved: ResolvedMethodInvocation): string {
 export function reportDeadFallbackOnFunctionInvocation(
 	node: parser.FunctionInvocationNode,
 	nameType: common.Type,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 	resolved: {
 		type: common.Type
@@ -2965,7 +3062,8 @@ export function reportDeadFallbackOnFunctionInvocation(
 	// the only proof to erase.
 	let bareType = bareAnswerWithoutFallback(
 		functionInvocationEntry(resolved.overloadedMethodIndex),
-		() => {
+		enrichment,
+		(_proof, trial) => {
 			let probed = resolveFunctionInvocation(
 				{
 					...node,
@@ -2974,7 +3072,7 @@ export function reportDeadFallbackOnFunctionInvocation(
 					),
 				},
 				nameType,
-				scope,
+				trial,
 				typer,
 			)
 
@@ -2987,7 +3085,7 @@ export function reportDeadFallbackOnFunctionInvocation(
 	)
 
 	if (bareType !== null) {
-		reportDeadFallback(fallback, bareType)
+		reportDeadFallback(fallback, bareType, enrichment.diagnostics)
 	}
 }
 
@@ -3003,8 +3101,8 @@ function reportAmbiguousNestingLevel(
 	receiverType: common.Type,
 	overloads: Array<common.BaseFunction>,
 	selected: SelectedOverload,
-	matchableArguments: Array<MatchableArgument>,
-	scope: enricher.Scope,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): void {
 	let argument = node.arguments[0]
@@ -3047,7 +3145,11 @@ function reportAmbiguousNestingLevel(
 	// The written value must read as some Case's payload. What the Program
 	// built is compared, since an Error inside an Argument matches anything.
 	// Asked before the loop, whose probes are the cost.
-	let writtenType = probedArgumentType(matchableArguments, wholeType)
+	let writtenType = probedArgumentType(
+		matchableArguments,
+		wholeType,
+		enrichment,
+	)
 
 	if (
 		writtenType === null ||
@@ -3065,7 +3167,7 @@ function reportAmbiguousNestingLevel(
 		let heldType = probeAcceptedOverload(
 			other,
 			matchableArguments,
-			scope,
+			enrichment,
 			node.position,
 			typer,
 		)
@@ -3094,7 +3196,7 @@ function reportAmbiguousNestingLevel(
 
 		let position = argument.value.position
 
-		reportWarning(
+		enrichment.diagnostics.reportWarning(
 			"This Argument fits the receiver and what it holds",
 			position,
 			{
@@ -3182,17 +3284,16 @@ export const nestingLevelProbes = { count: 0 }
 // recordings never committed.
 function probeAcceptedOverload(
 	overload: common.BaseFunction,
-	matchableArguments: Array<MatchableArgument>,
-	scope: enricher.Scope,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
+	enrichment: Enrichment,
 	position: common.Position,
 	typer: ArgumentTyper,
 ): common.Type | null {
 	nestingLevelProbes.count += 1
 
-	let { result: probed, diagnostics } = discardingRecordings(() =>
-		collectDiagnostics(() =>
-			probeOverload(overload, matchableArguments, scope, position, typer),
-		),
+	let trial = enrichment.trial()
+	let probed = discardingRecordings(() =>
+		probeOverload(overload, matchableArguments, trial, position, typer),
 	)
 
 	// None of these rejections can arise from the shapes that reach here: a
@@ -3202,7 +3303,7 @@ function probeAcceptedOverload(
 	if (
 		probed === undefined ||
 		probed.sawErrorArgument ||
-		containsErrors(diagnostics) ||
+		trial.diagnostics.containsErrors() ||
 		containsErrors(probed.diagnostics)
 	) {
 		return null
@@ -3215,8 +3316,9 @@ function probeAcceptedOverload(
 // settled on. Held aside, so the Invocation's own recording and reports are not
 // repeated.
 function probedArgumentType(
-	matchableArguments: Array<MatchableArgument>,
+	matchableArguments: Array<MatchableArgument<Enrichment>>,
 	expectedType: common.Type,
+	enrichment: Enrichment,
 ): common.Type | null {
 	let argument = matchableArguments[1]
 
@@ -3224,12 +3326,14 @@ function probedArgumentType(
 		return null
 	}
 
-	return silently(() => argument.getType(expectedType, null))
+	return silently(enrichment, (trial) =>
+		argument.getType(expectedType, null, trial),
+	)
 }
 
 export function resolveFunctionValueType(
 	node: parser.FunctionValueNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	{
 		expectedType = null,
 		bindings = null,
@@ -3240,7 +3344,7 @@ export function resolveFunctionValueType(
 		declaredType?: common.Type | null
 	} = {},
 ): common.FunctionType {
-	return resolveFunctionDefinitionType(node.value, scope, {
+	return resolveFunctionDefinitionType(node.value, enrichment, {
 		expectedType,
 		bindings,
 		declaredType,
@@ -3252,11 +3356,11 @@ export function resolveFunctionValueType(
 // is read with none, and reads back what its call resolved it against.
 export function resolveAgainstExpectedFunction(
 	node: parser.FunctionValueNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	expectedType: common.Type | null,
 ): void {
 	if (expectedType?.kind === "Function" && needsContext(node.value)) {
-		resolveFunctionValueType(node, scope, {
+		resolveFunctionValueType(node, enrichment, {
 			expectedType,
 			declaredType: expectedType,
 		})
@@ -3268,19 +3372,19 @@ export function resolveAgainstExpectedFunction(
 // resolved here from its own body.
 export function contextualFunctionTypeOf(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.FunctionType | undefined {
 	let recorded = contextualFunctionTypes.lookup(node)
 
 	if (recorded !== undefined && recorded.expectedType !== null) {
-		return decidedContextualFunctionType(node, scope, recorded)
+		return decidedContextualFunctionType(node, enrichment, recorded)
 	}
 
 	if (!needsContext(node)) {
 		return undefined
 	}
 
-	return resolveFunctionDefinitionType(node, scope)
+	return resolveFunctionDefinitionType(node, enrichment)
 }
 
 // The literal resolved again under the finished call's bindings, where they
@@ -3288,7 +3392,7 @@ export function contextualFunctionTypeOf(
 // reported. See "Probe recordings" in DEVELOPMENT.md.
 function decidedContextualFunctionType(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	recorded: RecordedContextualFunctionType,
 ): common.FunctionType {
 	if (
@@ -3308,21 +3412,17 @@ function decidedContextualFunctionType(
 		return recorded.resolved
 	}
 
-	let { result } = collectDiagnostics(() =>
-		resolveFunctionDefinitionType(node, scope, {
-			expectedType: decided,
-			bindings: recorded.bindings,
-			declaredType:
-				recorded.declaredReturn === null
-					? null
-					: {
-							...expectedFunction,
-							returnType: recorded.declaredReturn,
-						},
-		}),
-	)
-
-	return result
+	return resolveFunctionDefinitionType(node, enrichment.trial(), {
+		expectedType: decided,
+		bindings: recorded.bindings,
+		declaredType:
+			recorded.declaredReturn === null
+				? null
+				: {
+						...expectedFunction,
+						returnType: recorded.declaredReturn,
+					},
+	})
 }
 
 // The member path's recorded position with the call's bindings substituted: the
@@ -3397,11 +3497,11 @@ function endsInAnUnreturnedValue(
 function returnTypeHelp(
 	node: parser.FunctionDefinitionNode,
 	parameterTypes: Array<common.Parameter>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): string {
 	let inferred = inferringReturnType()
 		? null
-		: inferReturnTypeFromBody(node, parameterTypes, scope)
+		: inferReturnTypeFromBody(node, parameterTypes, enrichment)
 	let spelling =
 		inferred === null || isReportedValue(inferred)
 			? null
@@ -3416,12 +3516,14 @@ function returnTypeHelp(
 
 function resolveContextualReturnType(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 	parameterTypes: Array<common.Parameter>,
 	expectedFunction: common.FunctionType | null,
 ): common.Type {
+	let { scope } = enrichment
+
 	if (node.returnType !== null) {
-		return resolveType(node.returnType, scope)
+		return resolveType(node.returnType, enrichment)
 	}
 
 	// A Parameter that could not be inferred was already reported.
@@ -3435,7 +3537,7 @@ function resolveContextualReturnType(
 	// `callRefused`.
 	if (expectedFunction === null) {
 		if (!insideRefusedCall()) {
-			reportError(
+			enrichment.diagnostics.reportError(
 				"This Function must write its return Type",
 				node.parameterListPosition,
 				{
@@ -3452,7 +3554,7 @@ function resolveContextualReturnType(
 					// Read once in the Scope the literal stands in.
 					helps: [
 						returnTypeHelpIn(node, scope.parent ?? scope, () =>
-							returnTypeHelp(node, parameterTypes, scope),
+							returnTypeHelp(node, parameterTypes, enrichment),
 						),
 					],
 				},
@@ -3471,7 +3573,7 @@ function resolveContextualReturnType(
 		let inferred = inferReturnTypeFromBody(
 			node,
 			parameterTypes,
-			scope,
+			enrichment,
 			refused,
 		)
 
@@ -3500,7 +3602,7 @@ function resolveContextualReturnType(
 
 		literalsAnsweringNothing.add(node)
 
-		reportError(message, position, {
+		enrichment.diagnostics.reportError(message, position, {
 			code: "uninferable-return-type",
 			labels: [
 				primary(position, "the body's Type is not determined here"),

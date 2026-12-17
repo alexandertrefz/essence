@@ -3,7 +3,7 @@
 
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { choiceCarried } from "../helpers/describe"
 import { isDistinct } from "../types/distinct"
 import { typeWalkFinds } from "../types/walks"
@@ -27,6 +27,7 @@ export function distinctIdentityOf(type: common.Type): string | null {
 export function refuseMisplacedOpaque(
 	entry: parser.ExportNode,
 	type: common.Type | undefined,
+	diagnostics: Diagnostics,
 ): void {
 	let forwarded = entry.source !== null
 
@@ -40,33 +41,37 @@ export function refuseMisplacedOpaque(
 	let name = entry.name.content
 	let structural = !forwarded && type !== undefined
 
-	reportError(`'${name}' can not be exported opaque`, entry.name.position, {
-		code: "misplaced-opaque",
-		labels: [
-			primary(
-				entry.name.position,
+	diagnostics.reportError(
+		`'${name}' can not be exported opaque`,
+		entry.name.position,
+		{
+			code: "misplaced-opaque",
+			labels: [
+				primary(
+					entry.name.position,
+					forwarded
+						? "this forwards another Module's name"
+						: structural
+							? "this is a structural Type"
+							: "this is no Type",
+				),
+			],
+			notes: [
 				forwarded
-					? "this forwards another Module's name"
+					? "Only the Module that declares a Type exports it opaque, so its own Functions still reach inside."
 					: structural
-						? "this is a structural Type"
-						: "this is no Type",
-			),
-		],
-		notes: [
-			forwarded
-				? "Only the Module that declares a Type exports it opaque, so its own Functions still reach inside."
-				: structural
-					? `A structural Type is the same Type wherever it is written, so '${name}' has nothing of its own to hide.`
-					: "Only a distinct Type, a Choice, or an Alias of one can be opaque.",
-		],
-		helps: [
-			forwarded
-				? `Remove 'opaque', or write it in the Module that declares '${name}'.`
-				: structural
-					? `Declare '${name}' distinct, as in 'type ${name} = distinct …', or remove 'opaque'.`
-					: "Remove 'opaque'.",
-		],
-	})
+						? `A structural Type is the same Type wherever it is written, so '${name}' has nothing of its own to hide.`
+						: "Only a distinct Type, a Choice, or an Alias of one can be opaque.",
+			],
+			helps: [
+				forwarded
+					? `Remove 'opaque', or write it in the Module that declares '${name}'.`
+					: structural
+						? `Declare '${name}' distinct, as in 'type ${name} = distinct …', or remove 'opaque'.`
+						: "Remove 'opaque'.",
+			],
+		},
+	)
 }
 
 // Every distinct Type a surface's Types, values and travelling conformances

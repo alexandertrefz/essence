@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { primary, secondary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
 import { describePredicate } from "../helpers/predicateEval"
 import { matchesType } from "../types/algebra"
@@ -12,6 +12,7 @@ import {
 	isDistinct,
 } from "../types/distinct"
 import { typeContainsError } from "../types/walks"
+import { type Enrichment } from "./enrichment"
 import { refusedOpaqueReach } from "./opaqueTypes"
 import { describeProtocol, findTypeInScope, knownProtocol } from "./resolvers"
 import { noteResolvedName } from "./scope"
@@ -30,8 +31,10 @@ export type DistinctConstructor = {
 // not, since `namespace UserId for UserId` is how a Type's Methods are written.
 export function distinctConstructorOf(
 	callee: parser.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): DistinctConstructor | null {
+	let { scope } = enrichment
+
 	if (callee.nodeType !== "Identifier") {
 		return null
 	}
@@ -59,7 +62,13 @@ export function distinctConstructorOf(
 
 	// An importer may not call an opaque Type's constructor. The call still
 	// types, answering the Type, so nothing cascades.
-	let refused = refusedOpaqueReach(built, callee.position, "build", scope)
+	let refused = refusedOpaqueReach(
+		built,
+		callee.position,
+		"build",
+		scope,
+		enrichment.diagnostics,
+	)
 
 	let declaration = declarationOf(callee.content, scope)
 
@@ -165,13 +174,17 @@ export function refuseForeignSelfArguments(
 	receiver: common.Type,
 	namespace: common.NamespaceType,
 	argumentTypes: () => Array<common.Type>,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): boolean {
 	if (!isDistinct(receiver) || targetsItself(namespace, receiver)) {
 		return false
 	}
 
-	let requirement = selfRequirementOf(namespace, node.member.content, scope)
+	let requirement = selfRequirementOf(
+		namespace,
+		node.member.content,
+		enrichment.scope,
+	)
 
 	if (
 		requirement === null ||
@@ -202,7 +215,7 @@ export function refuseForeignSelfArguments(
 			type,
 			namespace,
 			requirement.protocol,
-			scope,
+			enrichment,
 		)
 
 		return true
@@ -266,33 +279,37 @@ function reportForeignSelfArgument(
 	argumentType: common.Type,
 	namespace: common.NamespaceType,
 	protocol: string,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): void {
 	let name = describeType(receiver)
 	let base = describeType(constructedFrom(receiver))
 	let method = node.member.content
 
-	reportError(`'${method}' takes another '${name}' here`, position, {
-		code: "distinct-self-mismatch",
-		labels: [
-			primary(
-				position,
-				`this is ${withArticle(describeType(argumentType))}`,
-			),
-			secondary(node.base.position, `this is ${withArticle(name)}`),
-		],
-		notes: [
-			`'${name}' is distinct, so it is its own 'Self'. '${describeProtocol(protocol, scope)}' asks '${method}' for another '${name}', though '${namespace.name}' answers it.`,
-		],
-		// A distinct Record never equals a Record of another identity, so only
-		// a scalar is offered its base.
-		helps: [
-			`Build one with its constructor, '${name}(…)'.`,
-			...(distinctRecordOf(receiver) === null
-				? [
-						`Or bind the receiver to a Constant declared '${base}' first, to compare the two as '${base}'.`,
-					]
-				: []),
-		],
-	})
+	enrichment.diagnostics.reportError(
+		`'${method}' takes another '${name}' here`,
+		position,
+		{
+			code: "distinct-self-mismatch",
+			labels: [
+				primary(
+					position,
+					`this is ${withArticle(describeType(argumentType))}`,
+				),
+				secondary(node.base.position, `this is ${withArticle(name)}`),
+			],
+			notes: [
+				`'${name}' is distinct, so it is its own 'Self'. '${describeProtocol(protocol, enrichment.scope)}' asks '${method}' for another '${name}', though '${namespace.name}' answers it.`,
+			],
+			// A distinct Record never equals a Record of another identity, so only
+			// a scalar is offered its base.
+			helps: [
+				`Build one with its constructor, '${name}(…)'.`,
+				...(distinctRecordOf(receiver) === null
+					? [
+							`Or bind the receiver to a Constant declared '${base}' first, to compare the two as '${base}'.`,
+						]
+					: []),
+			],
+		},
+	)
 }
