@@ -614,16 +614,14 @@ export function typerReadingLiteralBodies(typer: ArgumentTyper): ArgumentTyper {
 
 	return {
 		...typer,
-		getType(value, expectedType, enrichment, bindings, declaredType) {
-			let type = typer.getType(
-				value,
-				expectedType,
-				enrichment,
-				bindings,
-				declaredType,
-			)
+		getType(value, position, enrichment) {
+			let type = typer.getType(value, position, enrichment)
 			let held = heldReports.at(-1)
-			let read = decidedReading(type, expectedType, bindings)
+			let read = decidedReading(
+				type,
+				position.expectedType,
+				position.bindings,
+			)
 
 			if (held?.several !== true || read === null) {
 				return type

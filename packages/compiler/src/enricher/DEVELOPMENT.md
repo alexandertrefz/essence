@@ -1188,13 +1188,14 @@ stands in no Argument. A literal with no Parameters is reported at its empty Par
 `makeArgumentTyper` enriches each Argument once per Invocation and reuses the typed Node for every overload probe
 and for the final Node. Some kinds of Argument read the position they stand in, which is the Parameter Type of
 whichever candidate wins. They are re-read against each candidate, silently. The enrichment of the committed call
-then reads each one at the winner's position and reports once. A member path and a Case construction are handed
-that position (see "Argument positions"). The other kinds still read back a recording each probe made (see "Probe
+then reads each one at the winner's position and reports once. Every kind but a Function literal is handed that
+position (see "Argument positions"). A Function literal still reads back a recording each probe made (see "Probe
 recordings").
 
 A reading takes the `Enrichment` it reports into when it is read, not when the typer is made: `getType` and the
 typer's other readings take it as an Argument, since a probe reads in a trial of its own. `matchArguments` in
-`types/inference.ts` hands it on to each reading unread, as its `Reading` Type Parameter.
+`types/inference.ts` hands it on to each reading unread, as its `Reading` Type Parameter. `getType` takes the
+position the match reads the Argument at too.
 
 - A Function literal without annotations is resolved against each candidate's Parameter Type
   (`resolveFunctionValueType`).
@@ -1202,14 +1203,16 @@ typer's other readings take it as an Argument, since a probe reads in a trial of
 - A member path reads its first member off the Parameter of the Function the position expects
   (`probedMemberPathType`).
 - A written Record, List or Dictionary holding either of the two kinds above, at any depth, is read whole against
-  each candidate's Parameter Type (`probedContainerType`). So is a Match without an arrow. The probe keeps its reading beside its recording
-  (`contextualContainerTypes`), so the committed candidate's reading is reused rather than read again. Read again,
-  a literal nested a dozen levels deep would have its body read once per path through the levels.
+  each candidate's Parameter Type (`probedReading`). So is a Match without an arrow. The typer keeps each reading
+  by the position it was read at (`readingsByPosition`), so the committed candidate's reading is reused rather than
+  read again. Read again, a literal nested a dozen levels deep would have its body read once per path through the
+  levels.
 - A `::` call that two Namespaces answer when read alone, as `warm::convert()` where Celsius converts to two Types
   (`enrichedCall`). Read alone first, an unambiguous call is kept and reports at once. An ambiguous one is a
   picker: each candidate reads it under its Parameter Type, as a container is read, and the alone reading's report
-  waits. Only a callee with one signature lets it pick (`picksByPosition`). Among Overloads the first that fits
-  would win silently, so there the call stays `ambiguous-namespace`.
+  waits. Only a callee with one signature lets it pick. Among Overloads the first that fits would win silently, so
+  there the call stays `ambiguous-namespace`. `selectOverload` marks the Arguments it matches among several
+  Overloads (`amongOverloads`), and every position they are read at says so.
 
 A prefixed construction, or a bare one without a payload, takes the position's answer. The position decides it even
 where the payload does not fit, because a Case's members are what an Argument is matched by. That way
@@ -1235,30 +1238,37 @@ by a Type Parameter the call has not decided reads its position without the call
 
 ### Argument positions
 
-`matchArguments` in `types/inference.ts` notes where it read each Argument (`ArgumentPosition`). A position holds
-the Parameter Type with the bindings known then, the call's bindings, and the Parameter's Type as declared. The
-bindings are the Map the match goes on filling, so a position read once the call has finished reads it as the
-call decided. The selected candidate's positions travel back with what the call resolved: the
+`matchArguments` in `types/inference.ts` makes a position for each Argument it reads (`ArgumentPosition`) and
+hands it to `getType`. A position holds the Parameter Type with the bindings known then, the call's bindings, and
+the Parameter's Type as declared. The bindings are the Map the match goes on filling, so a position read once the
+call has finished reads it as the call decided. Each match makes positions of its own, so what was read at one can
+be found by it. The selected candidate's positions travel back with what the call resolved: the
 `InferredInvocation`, the Namespace's resolution, then the `ResolvedMethodInvocation` or what
 `resolveFunctionInvocation` answers. The final pass hands each Argument its own (`enrichArgumentNode`), so nothing
 is recorded per Node. A Method's receiver is matched first, and its position is dropped with it.
 
 A Case construction asks its position once more whether it decides the construction (`caseValueAt`), as its probe
 did, and is read there only where it does (`enrichCaseValueArgument`). An Argument asked about before its final
-reading, as a refusal report asks, answers as a refused call's Argument. A Case construction answers that question
-silently, since the report may ask before the call is known to be refused.
+reading, as a refusal report asks, answers as a refused call's Argument. A Case construction and a written
+container answer that question silently, since the report may ask before the call is known to be refused. A merge
+into a Parameter's default asks at the position its match read the Argument at instead (`mergedValue`).
+
+A written container or a picker reads at its position's Parameter Type, or at no position where that Type still
+mentions the call's own unsolved Type Parameters (`containerContext`). Its final reading reuses the reading its
+match made there, with what that reading reported (`keptReadingAt`). A picker read among several Overloads keeps
+its alone reading instead, which reports the ambiguity (`finalCallReading`).
 
 A lone signature whose Arguments pair passes the positions its mismatch was read at, as its Arguments are read
-there. A call that selected nothing passes none, so its Arguments read as a refused call's. A dispatch branch keeps
-its own positions for its copies of the Arguments, and the last branch's stand for the shared Arguments, as its
-recordings do.
+there. A call that selected nothing passes none, so its Arguments read as a refused call's. A written container is
+read at no position then, and a picker alone. The picker's ambiguity is the refusal's to report, so only the rest
+of what it reported stands. A dispatch branch keeps its own positions for its copies of the Arguments, and the
+last branch's stand for the shared Arguments, as its recordings do.
 
 ### Probe recordings
 
 The Arguments that read their position are read while the call is matched, the only moment the expected Type is
-known. A Function literal and a written container are typed in a later pass without that context, so their reading
-is recorded per Node and read back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`
-and `contextualContainerTypes`.
+known. A Function literal is typed in a later pass without that context, so its reading is recorded per Node and
+read back. The records live in a `ProbeTable` of `probes.ts`, `contextualFunctionTypes`.
 They are keyed by the parser Node, so a re-parse starts empty and nothing needs invalidating.
 
 A record keeps the expected Type together with the call's bindings rather than substituting them at once, as a

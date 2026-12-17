@@ -37,14 +37,8 @@ export function typerAroundRefusedFunctions(
 
 	return {
 		...typer,
-		getType(value, expectedType, enrichment, bindings, declaredType) {
-			let type = typer.getType(
-				value,
-				expectedType,
-				enrichment,
-				bindings,
-				declaredType,
-			)
+		getType(value, position, enrichment) {
+			let type = typer.getType(value, position, enrichment)
 
 			if (
 				value.nodeType === "FunctionValue" ||
@@ -55,16 +49,21 @@ export function typerAroundRefusedFunctions(
 
 			// `[Integer.add]` still proves a `NonEmptyList` has an item.
 			let measured = measuredValue(
-				typer.enrichedArgumentValue(value, enrichment),
+				typer.enrichedArgumentValue(value, enrichment, position),
 			)
 
 			return (
-				admittedTypeOf(expectedType, measured, enrichment.widening) ??
-				refusedFunctionsAsHoles(type)
+				admittedTypeOf(
+					position.expectedType,
+					measured,
+					enrichment.widening,
+				) ?? refusedFunctionsAsHoles(type)
 			)
 		},
-		enrichedArgumentValue: (value, enrichment) =>
-			measuredValue(typer.enrichedArgumentValue(value, enrichment)),
+		enrichedArgumentValue: (value, enrichment, position) =>
+			measuredValue(
+				typer.enrichedArgumentValue(value, enrichment, position),
+			),
 	}
 }
 
@@ -93,28 +92,19 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 
 	return {
 		...typer,
-		getType(value, expectedType, enrichment, bindings, declaredType) {
-			if (expectedType.kind !== "Error" || !readsItsPlace(value)) {
-				return typer.getType(
-					value,
-					expectedType,
-					enrichment,
-					bindings,
-					declaredType,
-				)
+		getType(value, position, enrichment) {
+			if (
+				position.expectedType.kind !== "Error" ||
+				!readsItsPlace(value)
+			) {
+				return typer.getType(value, position, enrichment)
 			}
 
 			// Kept only for the candidate the call commits.
 			recordDecidedArgument(() => refused.add(value))
 
 			return underRefusedCall(() =>
-				typer.getType(
-					value,
-					expectedType,
-					enrichment,
-					bindings,
-					declaredType,
-				),
+				typer.getType(value, position, enrichment),
 			)
 		},
 		enrichArgumentNode(argument, enrichment, position) {

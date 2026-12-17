@@ -3023,15 +3023,15 @@ function matchableArgumentsFromTypedNodes(
 ): Array<MatchableArgument<null>> {
 	return argumentNodes.map((argumentNode) => ({
 		name: argumentNode.name,
-		mergedValue: (into) =>
-			admittedMergeValue(into, argumentNode.value, "all"),
+		mergedValue: ({ expectedType }) =>
+			admittedMergeValue(expectedType, argumentNode.value, "all"),
 		spellsItsMembers: argumentNode.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argumentNode.value),
 		// An Argument with an undecided slot binds nothing and is matched after
 		// the Arguments that decide a Type Parameter.
 		// See "Re-matching a committed Overload" in DEVELOPMENT.md.
 		bindsNothing: typeContainsUnknown(argumentNode.type),
-		getType: (expectedType) => {
+		getType: ({ expectedType }) => {
 			let measured = measuredValue(argumentNode.value)
 
 			return (

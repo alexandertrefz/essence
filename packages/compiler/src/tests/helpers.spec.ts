@@ -2404,7 +2404,7 @@ describe("Helpers", () => {
 							[
 								{
 									name: "transform",
-									getType: (expectedType) => {
+									getType: ({ expectedType }) => {
 										expectedTypes.push(expectedType)
 
 										return expectedType

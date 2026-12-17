@@ -221,19 +221,7 @@ export type RecordedContextualFunctionType = {
 	declaredReturn: common.Type | null
 }
 
-// The Parameter Type a written container was matched against, where a literal
-// inside it reads its position. It is kept with the call's bindings.
-export type RecordedContainerContext = {
-	expectedType: common.Type
-	bindings: GenericBindings | null
-}
-
 export const contextualFunctionTypes = new ProbeTable<
 	parser.FunctionDefinitionNode,
 	RecordedContextualFunctionType
->()
-
-export const contextualContainerTypes = new ProbeTable<
-	parser.ExpressionNode,
-	RecordedContainerContext
 >()

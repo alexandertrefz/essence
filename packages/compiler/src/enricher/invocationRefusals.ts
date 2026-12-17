@@ -1209,7 +1209,7 @@ export function overloadRefusalReport(
 		call,
 		notes,
 		matchableArguments[detail.argumentIndex]?.mergedValue?.(
-			detail.expectedType,
+			{ expectedType: detail.expectedType, bindings: null },
 			enrichment,
 		),
 	)

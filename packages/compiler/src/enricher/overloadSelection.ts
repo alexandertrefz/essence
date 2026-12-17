@@ -59,21 +59,30 @@ function overloadProbeOrder(
 export function selectOverload(
 	...args: Parameters<typeof selectFittingOverload>
 ): SelectedOverload | undefined {
-	let [overloads, matchableArguments, enrichment, , typer] = args
-	let picking = typer.picksByPosition.on
+	let [overloads, written, enrichment, ...rest] = args
+	// Among several Overloads, each position the Arguments are read at says
+	// so. A `::` call Argument that two Namespaces answer picks by its
+	// position only where the call has one candidate.
+	let matchableArguments =
+		overloads.length === 1
+			? written
+			: written.map((argument) => ({
+					...argument,
+					amongOverloads: true as const,
+				}))
 
-	typer.picksByPosition.on = picking && overloads.length === 1
-
-	try {
-		return probingCandidates(
-			() => selectPreferringExact(...args),
-			overloads,
-			matchableArguments,
-			enrichment.diagnostics,
-		)
-	} finally {
-		typer.picksByPosition.on = picking
-	}
+	return probingCandidates(
+		() =>
+			selectPreferringExact(
+				overloads,
+				matchableArguments,
+				enrichment,
+				...rest,
+			),
+		overloads,
+		matchableArguments,
+		enrichment.diagnostics,
+	)
 }
 
 // An Integer widens to a Rational only where no candidate takes the Arguments

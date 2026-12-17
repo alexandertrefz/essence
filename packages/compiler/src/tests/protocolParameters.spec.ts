@@ -629,6 +629,24 @@ describe("A call as an Argument", () => {
 		).toEqual(["ambiguous-namespace"])
 	})
 
+	// A refused call selects no position to pick by, so the ambiguity is the
+	// refusal's to report.
+	it("should leave a refused call's ambiguity to the refusal", () => {
+		expect(
+			codesOf(`
+				${callees}
+				namespace Scale for Integer {
+					kelvins(_ value: Kelvin, _ extra: Rational) -> Rational {
+						<- value.kelvins::add(extra)
+					}
+				}
+
+				constant scaled = 1::kelvins(warm::convert(), "x")
+				constant counted = kelvinsIn(warm::convert(), 2)
+			`),
+		).toEqual(["no-matching-overload", "argument-count-mismatch"])
+	})
+
 	it("should stay ambiguous among Overloads", () => {
 		expect(
 			codesOf(`

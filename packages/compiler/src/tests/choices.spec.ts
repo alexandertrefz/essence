@@ -1115,6 +1115,49 @@ describe("Choices", () => {
 			).toContain("Case '#Go' is declared by more than one Choice")
 		})
 
+		// A refused call selects no position, so a bare Case in a written
+		// container is left undecided there. The refusal is the one report.
+		it("leaves a refused call's container to the refusal", () => {
+			expect(
+				codesOf(`implementation {
+					choice Color { Red, Green }
+					choice Light { Red, Amber }
+
+					namespace Paint for Integer {
+						paint(_ colors: List<Color>, _ count: Integer) -> Integer {
+							<- count
+						}
+					}
+
+					constant painted = 1::paint([#Red, #Green], "x")
+				}`),
+			).toEqual(["no-matching-overload"])
+		})
+
+		// The refusal report reads the container too, before the call is known
+		// to be refused. That reading is a question, and reports nothing.
+		it("asks about a refused call's container silently", () => {
+			expect(
+				codesOf(`implementation {
+					choice Color { Red, Green }
+					choice Light { Red, Amber }
+
+					namespace Paint for Integer {
+						overload paint {
+							(_ colors: List<Color>, _ count: Integer) -> Integer {
+								<- count
+							}
+							(_ lights: List<Light>, _ count: Rational) -> Integer {
+								<- 0
+							}
+						}
+					}
+
+					constant painted = 1::paint({ first = #Red }, 1)
+				}`),
+			).toEqual(["no-matching-overload"])
+		})
+
 		it("resolves bare Ordering Cases", () => {
 			expect(
 				messagesOf(`implementation {

@@ -1152,24 +1152,20 @@ export function findFulfillingMethod(
 // label matched, since enriching can report. A reading reports into the
 // caller's `Reading`, which `matchArguments` hands on unread. A function that
 // asks no reading takes `MatchableArgument` alone, which accepts any.
-// `bindings` is the Map still being filled, for an Argument matched before its
-// Type Parameters were decided.
 export type MatchableArgument<Reading = never> = {
 	name: string | null
-	getType: (
-		expectedType: common.Type,
-		bindings: GenericBindings | null,
-		reading: Reading,
-		// The Parameter's Type as declared, its Type Parameters left open.
-		declaredType?: common.Type,
-	) => common.Type
+	getType: (position: ArgumentPosition, reading: Reading) => common.Type
 	// Set on an Argument that binds no Type Parameter, a prefixed Case construction
 	// with no Type Arguments, which its Parameter decides.
 	bindsNothing?: boolean
-	// The enriched value as a merge into `into` reads it, so a Literal with a
-	// path key is measured by its merge. Asked lazily, since it enriches.
+	// Set while the call chooses among several Overloads. Every position the
+	// Argument is read at then says so.
+	amongOverloads?: true
+	// The enriched value as a merge into the position's Type reads it, so a
+	// Literal with a path key is measured by its merge. Asked lazily, since it
+	// enriches.
 	mergedValue?: (
-		into: common.Type | common.GenericUse,
+		position: ArgumentPosition,
 		reading: Reading,
 	) => common.typed.ExpressionNode | null | undefined
 	// Fills the Argument's own `Unknown` slots from the Type the finished call
@@ -1187,13 +1183,20 @@ export type MatchableArgument<Reading = never> = {
 }
 
 // Where a match read one Argument: its Parameter's Type with the bindings
-// known then, the call's bindings and the Type as declared. The match goes on
-// filling the bindings. See "Argument positions" in
+// known then, and the call's bindings. The match goes on filling them, so an
+// Argument matched before its Type Parameters were decided reads them later.
+// Each reading makes a position of its own, so what was read there can be
+// found by it. See "Argument positions" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export type ArgumentPosition = {
 	expectedType: common.Type
 	bindings: GenericBindings | null
-	declaredType: common.Type
+	// The Parameter's Type as declared, its Type Parameters left open. Absent
+	// where a question reads the Argument away from its Parameter.
+	declaredType?: common.Type
+	// Set where the call chooses among several Overloads, from the Argument's
+	// `amongOverloads`.
+	amongOverloads?: true
 }
 
 // Each Argument's position, in written order, or null for one never read.
@@ -1400,12 +1403,14 @@ function deferredArgumentOrder(
 // the default completes. See "Partial Record Arguments" in DEVELOPMENT.md.
 function argumentFits<Reading>(
 	parameter: common.Parameter,
-	expectedType: common.Type | common.GenericUse,
+	position: ArgumentPosition,
 	argument: MatchableArgument<Reading>,
 	argumentType: common.Type,
 	inferenceContext: GenericInferenceContext | null,
 	reading: Reading,
 ): boolean {
+	let { expectedType } = position
+
 	// A Literal names only members its Parameter declares.
 	// See "Undeclared members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 	if (
@@ -1413,7 +1418,7 @@ function argumentFits<Reading>(
 		declaresMembers(expectedType) &&
 		undeclaredMembers(
 			expectedType,
-			argument.mergedValue?.(expectedType, reading),
+			argument.mergedValue?.(position, reading),
 		).length > 0
 	) {
 		return false
@@ -1427,7 +1432,7 @@ function argumentFits<Reading>(
 			? mergedRecordType(
 					expectedType,
 					parameter.defaultNesting,
-					argument.mergedValue?.(expectedType, reading),
+					argument.mergedValue?.(position, reading),
 					inferenceContext,
 				)
 			: null) ?? argumentType
@@ -1450,8 +1455,7 @@ function argumentFits<Reading>(
 	// typed as it is admitted.
 	let partial =
 		effectiveType === argumentType
-			? (argument.mergedValue?.(expectedType, reading)?.type ??
-				argumentType)
+			? (argument.mergedValue?.(position, reading)?.type ?? argumentType)
 			: effectiveType
 
 	return (
@@ -1538,25 +1542,21 @@ export function matchArguments<Reading>(
 		// The label is compared first, so an Argument at the wrong label is never
 		// typed.
 		if (parameter.name === argument.name) {
-			let bindings = inferenceContext?.bindings ?? null
-
-			positions[argumentIndex] = {
+			let argumentPosition: ArgumentPosition = {
 				expectedType,
-				bindings,
+				bindings: inferenceContext?.bindings ?? null,
 				declaredType: parameter.type,
+				amongOverloads: argument.amongOverloads,
 			}
 
-			let argumentType = argument.getType(
-				expectedType,
-				bindings,
-				reading,
-				parameter.type,
-			)
+			positions[argumentIndex] = argumentPosition
+
+			let argumentType = argument.getType(argumentPosition, reading)
 
 			if (
 				argumentFits(
 					parameter,
-					expectedType,
+					argumentPosition,
 					argument,
 					argumentType,
 					inferenceContext,
