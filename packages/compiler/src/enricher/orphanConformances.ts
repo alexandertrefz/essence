@@ -14,7 +14,7 @@ import {
 import { stdlibIsLoading } from "../stdlib/load"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
-import { resolveWrittenBounds } from "./bounds"
+import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { libraryNames } from "./builtins"
 import { resolveClauseProtocol } from "./protocolArguments"
 import { declaredChoiceGenerics, describeProtocol } from "./resolvers"
@@ -414,7 +414,7 @@ function writtenHome(
 				"silent",
 			)
 
-			return constraint === null || constraint === "refused"
+			return constraint === null || constraint === refusedBound
 				? null
 				: boxHome(constraint, scope)
 		}

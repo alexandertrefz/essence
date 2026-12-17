@@ -41,7 +41,7 @@ import {
 	contextualArgumentsForBranch,
 	placeholderNamespace,
 	reportUnboundGenerics,
-	resolveFailedMethodInvocation,
+	failedMethodInvocation,
 	type ResolvedMethodInvocation,
 	resolveInvokedMethodInNamespace,
 	widensAnArgument,
@@ -159,7 +159,7 @@ export function resolveUnionMethodDispatch(
 					scope,
 				)
 
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			// A specifier narrowed this member's lookup, not its Methods.
@@ -172,7 +172,7 @@ export function resolveUnionMethodDispatch(
 					typer,
 				)
 
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			// A covering Namespace declares the Method, so the Arguments are
@@ -186,7 +186,7 @@ export function resolveUnionMethodDispatch(
 					typer,
 				)
 
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			// The near miss and the evidence come from the Namespaces over the
@@ -194,7 +194,7 @@ export function resolveUnionMethodDispatch(
 			// Silent for a Method the Parser dropped, as in
 			// `reportUnknownMethod`.
 			if (memberDeclarationWasAbandoned(scope, node.member.content)) {
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			let coveringLookup = resolveMethodLookupNamespacesForReceiverType(
@@ -214,7 +214,7 @@ export function resolveUnionMethodDispatch(
 					dividedUnionNotes(node, unionType, scope),
 				)
 
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			// What the reader holds is the whole Union, such as an Optional, so
@@ -253,7 +253,7 @@ export function resolveUnionMethodDispatch(
 				},
 			)
 
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		let resolvedMethods = []
@@ -302,7 +302,7 @@ export function resolveUnionMethodDispatch(
 					),
 				)
 
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			resolvedMethods = filterMostSpecificByTarget(
@@ -340,7 +340,7 @@ export function resolveUnionMethodDispatch(
 			probes.settle(null)
 
 			if (dispatched.kind === "refused") {
-				return resolveFailedMethodInvocation()
+				return failedMethodInvocation()
 			}
 
 			// A covering Namespace's refusal is the one reported, against the
@@ -356,7 +356,7 @@ export function resolveUnionMethodDispatch(
 				coveringNamespaces.size > 0 ? null : memberType,
 			)
 
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		if (resolvedMethods.length > 1) {
@@ -372,7 +372,7 @@ export function resolveUnionMethodDispatch(
 				{ type: unionType, member: memberType, arguments: [], typer },
 			)
 
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		settledCases.push(
@@ -612,7 +612,7 @@ export function dispatchedInvocation(
 			scope,
 		)
 	) {
-		return resolveFailedMethodInvocation()
+		return failedMethodInvocation()
 	}
 
 	return {

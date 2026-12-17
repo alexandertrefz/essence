@@ -40,7 +40,7 @@ import {
 } from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
 import { isReportedValue, typeMentionsGeneric } from "../types/walks"
-import { resolveWrittenBounds } from "./bounds"
+import { refusedBound, resolveWrittenBounds } from "./bounds"
 import {
 	bodyProtocolCheck,
 	ConformanceCandidate,
@@ -1188,7 +1188,7 @@ function whereAssumptions(
 	for (let [name, bounds] of whereBoundsByGeneric(accepted)) {
 		let bound = resolveWrittenBounds(bounds, argumentScope, reporting)
 
-		if (bound !== null && bound !== "refused") {
+		if (bound !== null && bound !== refusedBound) {
 			assumptions.set(name, bound)
 		}
 	}

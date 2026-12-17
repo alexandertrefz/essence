@@ -112,7 +112,7 @@ function evaluateNumeric(
 	}
 
 	if (methodName === "isBetween") {
-		return isBetween(operands)
+		return evaluateIsBetween(operands)
 	}
 
 	let [left, right] = operands
@@ -230,7 +230,7 @@ function evaluateUnary(methodName: string, value: Literal): Literal | null {
 
 // Both bounds included, in either order, as the standard library's body
 // reads.
-function isBetween(operands: ReadonlyArray<Literal>): Literal | null {
+function evaluateIsBetween(operands: ReadonlyArray<Literal>): Literal | null {
 	let [value, first, second] = operands.map(exactOf)
 
 	if (

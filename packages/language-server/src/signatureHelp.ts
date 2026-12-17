@@ -141,7 +141,7 @@ function signatureHelpAt(
 	}
 
 	// `namespace.name` is empty when resolution failed
-	// (`resolveFailedMethodInvocation`), as it does while Arguments are incomplete.
+	// (`failedMethodInvocation`), as it does while Arguments are incomplete.
 	if (invocation.namespace.name !== "") {
 		let methodType =
 			invocation.namespace.type.methods[invocation.member.name]

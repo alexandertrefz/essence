@@ -8,7 +8,7 @@ import {
 	type GenericBindings,
 	matchesType,
 } from "../types/algebra"
-import { resolveWrittenBounds } from "./bounds"
+import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import { NotHoistedYet } from "./hoisting"
 import { disagreeingMethods } from "./inferredAssociatedTypes"
@@ -80,7 +80,7 @@ export function resolveAssociatedTypeBound(
 
 	let bound = resolveWrittenBounds(associated.bounds, scope, "report")
 
-	return bound === "refused" ? null : bound
+	return bound === refusedBound ? null : bound
 }
 
 // The associated Types a bound fixes, as `<C is Container<Item = Integer>>`

@@ -217,7 +217,7 @@ function goalOf(
 	methodName: string,
 	entry: common.BaseFunction,
 	isStatic: boolean,
-	name: string,
+	testName: string,
 	scope: enricher.Scope,
 	position: common.Position,
 	modulePath: string | null,
@@ -293,11 +293,11 @@ function goalOf(
 	return {
 		nodeType: "Test",
 		form: "test",
-		identity: { modulePath, suitePath: [CONTRACT_SUITE], name },
+		identity: { modulePath, suitePath: [CONTRACT_SUITE], name: testName },
 		contract: true,
 		name: {
 			nodeType: "StringValue",
-			value: name,
+			value: testName,
 			position,
 			type: { kind: "String" },
 		},

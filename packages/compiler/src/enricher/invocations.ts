@@ -1942,7 +1942,7 @@ export type ResolvedMethodInvocation = {
 	failed?: true
 }
 
-export function resolveFailedMethodInvocation(): ResolvedMethodInvocation {
+export function failedMethodInvocation(): ResolvedMethodInvocation {
 	return {
 		failed: true,
 		namespace: placeholderNamespace(),
@@ -1969,7 +1969,7 @@ export function resolveMethodInvocation(
 	// A specifier that names no Namespace was already refused, and its empty
 	// lookup is no second mistake.
 	if (specifierWasRefused(node.namespaceSpecifier)) {
-		return resolveFailedMethodInvocation()
+		return failedMethodInvocation()
 	}
 
 	let { instanceNamespaces: matchingNamespaces, staticNamespaces } =
@@ -1996,7 +1996,7 @@ export function resolveMethodInvocation(
 
 		// A pick of a requirement is refused before a Union dispatches it.
 		if (reportPickedRequirement(node, baseType, scope, typer, helps)) {
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		if (baseType.kind === "Union") {
@@ -2018,7 +2018,7 @@ export function resolveMethodInvocation(
 				scope,
 			)
 
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		// No Namespace targets the value, or one does without a Method of this
@@ -2049,7 +2049,7 @@ export function resolveMethodInvocation(
 			reportUnknownMethod(node, baseType, namespaces, scope)
 		}
 
-		return resolveFailedMethodInvocation()
+		return failedMethodInvocation()
 	}
 
 	let resolvedMethods = []
@@ -2126,7 +2126,7 @@ export function resolveMethodInvocation(
 				),
 			)
 
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		// The raw Namespaces, whose generic targets keep their own Type
@@ -2182,7 +2182,7 @@ export function resolveMethodInvocation(
 		if (dispatched.kind === "refused") {
 			probes.settle(null)
 
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 	}
 
@@ -2211,7 +2211,7 @@ export function resolveMethodInvocation(
 			typer,
 		)
 
-		return resolveFailedMethodInvocation()
+		return failedMethodInvocation()
 	} else if (resolvedMethods.length === 1) {
 		let resolvedMethod = resolvedMethods[0]
 
@@ -2242,7 +2242,7 @@ export function resolveMethodInvocation(
 				scope,
 			)
 		) {
-			return resolveFailedMethodInvocation()
+			return failedMethodInvocation()
 		}
 
 		// A direct `is`, `isNot` or `toString` on a Record. The builtin Record
@@ -2296,7 +2296,7 @@ export function resolveMethodInvocation(
 			scope,
 		)
 
-		return resolveFailedMethodInvocation()
+		return failedMethodInvocation()
 	}
 }
 

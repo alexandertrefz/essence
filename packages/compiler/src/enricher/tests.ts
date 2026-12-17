@@ -243,24 +243,18 @@ function resolveSkipReason(
 	}
 
 	if (reason.nodeType !== "StringValue") {
-		refuseArgument(
-			reason,
-			"skipped",
-			"a String saying why",
-			"The reason is what the report repeats on every run, so it is written for whoever reads that report.",
-		)
+		refuseArgument(reason, "skipped", "a String saying why", {
+			note: "The reason is what the report repeats on every run, so it is written for whoever reads that report.",
+		})
 
 		return null
 	}
 
 	for (let extra of rest) {
-		refuseArgument(
-			extra,
-			"skipped",
-			"one reason and nothing else",
-			"A test is skipped for one reason. Two of them is two skips.",
-			"Remove the extra reason — 'skipped' carries one.",
-		)
+		refuseArgument(extra, "skipped", "one reason and nothing else", {
+			note: "A test is skipped for one reason. Two of them is two skips.",
+			help: "Remove the extra reason — 'skipped' carries one.",
+		})
 	}
 
 	return { reason: reason.value, position: modifier.position }
@@ -284,12 +278,9 @@ function resolveTags(modifier: parser.TestModifierNode): Array<string> {
 
 	for (let argument of modifier.arguments) {
 		if (argument.nodeType !== "Identifier") {
-			refuseArgument(
-				argument,
-				"tagged",
-				"a bare name",
-				"A tag is written the way it is typed on a command line — 'essence test --tag slow' — so it is a name rather than a value.",
-			)
+			refuseArgument(argument, "tagged", "a bare name", {
+				note: "A tag is written the way it is typed on a command line — 'essence test --tag slow' — so it is a name rather than a value.",
+			})
 
 			continue
 		}
@@ -351,14 +342,13 @@ function refuseArgument(
 	argument: parser.TestModifierArgumentNode,
 	modifier: string,
 	wanted: string,
-	note: string,
-	help?: string,
+	{ note, help = `Write ${wanted} here.` }: { note: string; help?: string },
 ): void {
 	reportError(`'${modifier}' takes ${wanted}`, argument.position, {
 		code: "malformed-modifier",
 		labels: [primary(argument.position, `this is not ${wanted}`)],
 		notes: [note],
-		helps: [help ?? `Write ${wanted} here.`],
+		helps: [help],
 	})
 }
 
@@ -474,8 +464,7 @@ export function reportPropertyParameters(
 	position: common.Position,
 	message: string,
 	label: string,
-	help: string,
-	note?: string,
+	{ help, note }: { help: string; note?: string },
 ): void {
 	reportError(message, position, {
 		code: "property-parameters",

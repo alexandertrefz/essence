@@ -9,7 +9,7 @@ import {
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { canonicalPredicateConjuncts } from "../types/predicates"
 import { typeContainsError } from "../types/walks"
-import { resolveWrittenBounds } from "./bounds"
+import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { silentCheckedConformances } from "./conformanceChecks"
 import {
 	declareVariableInScope,
@@ -642,7 +642,7 @@ function resolveConformanceClauses(
 								"silent",
 							)
 
-							if (bound === null || bound === "refused") {
+							if (bound === null || bound === refusedBound) {
 								unsettled = true
 
 								return []

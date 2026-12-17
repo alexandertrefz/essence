@@ -45,13 +45,17 @@ export function boundArgumentScope(
 	})
 }
 
+// What `resolveWrittenBounds` answers where a bound names no Protocol or two
+// clash. A symbol, so the type keeps it apart from a Protocol's identity.
+export const refusedBound: unique symbol = Symbol("refused bound")
+
 // The one bound a Type Parameter's written bounds make: `null` for none, and
-// `"refused"` where one names no Protocol or two clash.
+// `refusedBound` where one names no Protocol or two clash.
 export function resolveWrittenBounds(
 	written: Array<parser.BoundNode>,
 	scope: enricher.Scope,
 	reporting: Reporting,
-): string | "refused" | null {
+): string | typeof refusedBound | null {
 	if (written.length === 0) {
 		return null
 	}
@@ -67,7 +71,7 @@ export function resolveWrittenBounds(
 	}
 
 	if (identities.length < written.length) {
-		return "refused"
+		return refusedBound
 	}
 
 	let bound = composeBounds(identities, scope)
@@ -81,7 +85,7 @@ export function resolveWrittenBounds(
 		reportClashingBounds(written, clashes, scope)
 	}
 
-	return "refused"
+	return refusedBound
 }
 
 // Two bounds that each hold a Method of one name, which one witness can not

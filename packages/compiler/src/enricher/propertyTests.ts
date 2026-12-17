@@ -52,7 +52,9 @@ export function enrichTestProperties(
 			node.parameterListPosition,
 			"A property test has to name what it generates",
 			"no Parameter to generate a value for",
-			"Write a Parameter and its Type: 'for any (n: Integer)'.",
+			{
+				help: "Write a Parameter and its Type: 'for any (n: Integer)'.",
+			},
 		)
 	}
 
@@ -97,8 +99,10 @@ function enrichTestProperty(
 			parameter.position,
 			"A generated Parameter has to be a name",
 			"this takes a value apart",
-			`Name the whole value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})' — and take it apart inside the body.`,
-			"A counterexample is reported beside the name it was generated for, and a Pattern names no value.",
+			{
+				help: `Name the whole value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})' — and take it apart inside the body.`,
+				note: "A counterexample is reported beside the name it was generated for, and a Pattern names no value.",
+			},
 		)
 
 		// Its names are still bound at their members' Types, so the body does
@@ -131,8 +135,10 @@ function enrichTestProperty(
 			parameter.position,
 			"A generated Parameter has to be a name",
 			"this binds no name",
-			`Name the value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})'.`,
-			"A counterexample is reported beside the name it was generated for, and '_' names no value.",
+			{
+				help: `Name the value — 'for any (value: ${type.kind === "Error" ? "…" : spellType(type, spellingIn(scope))})'.`,
+				note: "A counterexample is reported beside the name it was generated for, and '_' names no value.",
+			},
 		)
 	}
 
@@ -149,8 +155,10 @@ function enrichTestProperty(
 			parameter.externalName.position,
 			"A generated Parameter takes no label",
 			"nothing calls this test",
-			`Write the name alone: 'for any (${parameter.internalName === null ? "value" : name}: …)'.`,
-			"A label is what a caller writes at a call site, and nothing calls a test.",
+			{
+				help: `Write the name alone: 'for any (${parameter.internalName === null ? "value" : name}: …)'.`,
+				note: "A label is what a caller writes at a call site, and nothing calls a test.",
+			},
 		)
 	}
 
@@ -159,7 +167,9 @@ function enrichTestProperty(
 			parameter.defaultValue.position,
 			"A generated Parameter takes no default",
 			"this value is never used",
-			"Remove the default — every case generates a value of the Type.",
+			{
+				help: "Remove the default — every case generates a value of the Type.",
+			},
 		)
 	}
 
@@ -179,10 +189,12 @@ function enrichTestProperty(
 			parameter.position,
 			"A generated Parameter has to write its Type",
 			"nothing here says what to generate",
-			wroteAType
-				? `Write a name for it: 'for any (value: ${name})'.`
-				: `Write the Type: 'for any (${name}: …)'.`,
-			"The Type is the whole of what a generator is derived from.",
+			{
+				help: wroteAType
+					? `Write a name for it: 'for any (value: ${name})'.`
+					: `Write the Type: 'for any (${name}: …)'.`,
+				note: "The Type is the whole of what a generator is derived from.",
+			},
 		)
 
 		return {

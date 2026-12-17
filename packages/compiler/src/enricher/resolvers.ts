@@ -65,6 +65,7 @@ import {
 import {
 	boundArgumentScope,
 	composedProtocol,
+	refusedBound,
 	resolveWrittenBounds,
 } from "./bounds"
 import { resolveConformances } from "./conformanceChecks"
@@ -1775,7 +1776,7 @@ export function resolveGenericDeclarations(
 			name: generic.name.content,
 			infer: generic.inferred,
 			defaultType,
-			constraint: bound === "refused" ? null : bound,
+			constraint: bound === refusedBound ? null : bound,
 		}
 	})
 
@@ -1803,7 +1804,7 @@ export function scopeWithGenerics(
 		// marking it keeps it from being asked again.
 		let bound = resolveWrittenBounds(generic.bounds, boundScope, "silent")
 
-		if (bound !== null && bound !== "refused") {
+		if (bound !== null && bound !== refusedBound) {
 			bounds.set(name, bound)
 		}
 
@@ -1819,7 +1820,7 @@ export function scopeWithGenerics(
 			types[name] = {
 				kind: "GenericUse",
 				name,
-				...(bound === "refused"
+				...(bound === refusedBound
 					? { refusedBound: true as const }
 					: { constraint: bound }),
 			}
@@ -4001,7 +4002,7 @@ export function splitMethodGenerics(
 		// Refused and not carried, as a Method's own bound is.
 		let bound = resolveWrittenBounds(generic.bounds, scope, "report")
 
-		if (bound !== null && bound !== "refused") {
+		if (bound !== null && bound !== refusedBound) {
 			bounds.set(generic.name.content, bound)
 		}
 	}

@@ -6,7 +6,7 @@ import { describeType } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
 import { applyGenericBindings } from "../types/algebra"
 import { genericNamesMentioned } from "../types/walks"
-import { resolveWrittenBounds } from "./bounds"
+import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import { resolveAppliedProtocol } from "./protocolArguments"
 import { protocolOf } from "./resolvers"
@@ -29,7 +29,7 @@ export function resolveExistentialTypeDeclarationType(
 ): common.Type {
 	let constraint = resolveWrittenBounds(node.protocols, scope, "report")
 
-	if (constraint === null || constraint === "refused") {
+	if (constraint === null || constraint === refusedBound) {
 		return { kind: "Error" }
 	}
 
