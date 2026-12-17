@@ -2132,12 +2132,13 @@ the read. A Constant declared above the read is in it by then. Its record, an `U
 A read where the value still does not resolve, or where its Type holds an undecided slot, answers an Error without a
 report, and the record notes why. Another Module of the same hoist group never types it, since that Module may be
 enriched before the value whichever Module the compile starts from. Its reads fail the same way. A value that fails
-through another untyped Property takes the cause of that read (`nestedCauses`), so a name declared too late two
-Properties away still counts as one. A read in a provided Method notes nothing, since `provided-method-out-of-reach`
+through another untyped Property takes the cause of that read, which the read notes in the `untypedCauses` of the
+Enrichment typing the value. So a name declared too late two Properties away still counts as one. A read in a provided Method notes nothing, since `provided-method-out-of-reach`
 refuses the Namespace's name there.
 
 While hoisting, a Property value that reads such a Property must not take that Error as its Type, or code above its
-Namespace reads an Error nothing reports. So the read throws instead (`UntypedPropertyPending`), and
+Namespace reads an Error nothing reports. So under the `typingHoistedValue` mode the read throws instead
+(`UntypedPropertyPending`), and
 `typeBodiedProperties` counts the value as unresolved, as it does one whose Type holds an Error. Outside the
 settling round its Namespace waits. In the settling round it takes its annotation or is left untyped too.
 

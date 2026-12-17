@@ -1,6 +1,7 @@
 import type { enricher } from "@essence-lang/interfaces"
 
 import { Diagnostics } from "../diagnostics"
+import type { UntypedReadCause } from "../helpers/untypedProperties"
 import type { Widening } from "../types/widening"
 import type { Annotations } from "./annotations"
 
@@ -15,6 +16,8 @@ type ReadingModes = Pick<
 	| "refusedCall"
 	| "whatIf"
 	| "hoisting"
+	| "untypedCauses"
+	| "typingHoistedValue"
 >
 
 const plainReading: ReadingModes = {
@@ -25,6 +28,8 @@ const plainReading: ReadingModes = {
 	refusedCall: false,
 	whatIf: false,
 	hoisting: false,
+	untypedCauses: null,
+	typingHoistedValue: false,
 }
 
 // What the enricher reads a Node in: the Scope its names resolve in, the
@@ -61,6 +66,14 @@ export class Enrichment {
 	// in-order enrichment finds may still be missing. See "Hoisting" in
 	// DEVELOPMENT.md.
 	readonly hoisting: boolean
+	// Where a static Property's value is typed at a read, why each untyped
+	// Property read inside it failed. See "Static Properties while hoisting"
+	// in DEVELOPMENT.md.
+	readonly untypedCauses: Set<UntypedReadCause> | null
+	// Whether this types a static Property's value while the rounds resolve
+	// its Namespace. A read there that can not type an untyped Property
+	// throws, so the Namespace waits.
+	readonly typingHoistedValue: boolean
 
 	constructor(
 		readonly scope: enricher.Scope,
@@ -75,10 +88,14 @@ export class Enrichment {
 		this.refusedCall = modes.refusedCall
 		this.whatIf = modes.whatIf
 		this.hoisting = modes.hoisting
+		this.untypedCauses = modes.untypedCauses
+		this.typingHoistedValue = modes.typingHoistedValue
 	}
 
 	// Whether another Enrichment reads under the same modes, so a reading made
-	// in one reads the same in the other.
+	// in one reads the same in the other. `untypedCauses` only collects, and
+	// under `typingHoistedValue` a read that would differ throws instead, so
+	// neither tells two readings apart.
 	readsLike(other: Enrichment): boolean {
 		return (
 			this.widening === other.widening &&
@@ -153,6 +170,18 @@ export class Enrichment {
 		return this.hoisting ? this : this.reading({ hoisting: true })
 	}
 
+	// Types a Property's value at a read, noting in `causes` why the untyped
+	// Properties it reads failed.
+	notingUntypedCauses(causes: Set<UntypedReadCause>): Enrichment {
+		return this.reading({ untypedCauses: causes })
+	}
+
+	// Types a static Property's value in the hoist's rounds. See
+	// `typingHoistedValue`.
+	forHoistedValue(): Enrichment {
+		return this.reading({ typingHoistedValue: true })
+	}
+
 	private reading(changes: Partial<ReadingModes>): Enrichment {
 		return new Enrichment(this.scope, this.diagnostics, this.annotations, {
 			widening: this.widening,
@@ -162,6 +191,8 @@ export class Enrichment {
 			refusedCall: this.refusedCall,
 			whatIf: this.whatIf,
 			hoisting: this.hoisting,
+			untypedCauses: this.untypedCauses,
+			typingHoistedValue: this.typingHoistedValue,
 			...changes,
 		})
 	}

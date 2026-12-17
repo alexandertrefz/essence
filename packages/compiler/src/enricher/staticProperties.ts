@@ -24,10 +24,6 @@ const settling = new WeakMap<enricher.Scope, ReadonlySet<string | null>>()
 // keyed by the Property map of their Namespace's Type.
 const settled = new WeakMap<Record<string, common.Type>, Set<string>>()
 
-// How many Property values are being typed while hoisting. A read there that
-// can not type an untyped Property throws, so the value waits.
-let hoistingValues = 0
-
 class UntypedPropertyPending extends NotHoistedYet {}
 
 // Whether the hoist stops, after a round that made no progress. The first such
@@ -140,18 +136,14 @@ function enrichValue(
 		return enrichExpression(value, enrichment)
 	}
 
-	hoistingValues += 1
-
 	try {
-		return enrichExpression(value, enrichment)
+		return enrichExpression(value, enrichment.forHoistedValue())
 	} catch (error) {
 		if (error instanceof UntypedPropertyPending) {
 			return null
 		}
 
 		throw error
-	} finally {
-		hoistingValues -= 1
 	}
 }
 
@@ -243,13 +235,13 @@ export function namespaceMemberType(
 		return answer
 	}
 
-	if (hoistingValues > 0) {
+	if (enrichment.typingHoistedValue) {
 		throw new UntypedPropertyPending(
 			`Property '${property.namespaceName}.${memberName}' is not typed yet`,
 		)
 	}
 
-	nestedCauses?.add(answer)
+	enrichment.untypedCauses?.add(answer)
 
 	// `provided-method-out-of-reach` refuses the Namespace's name there.
 	if (!inProvidedMethod(scope)) {
@@ -273,10 +265,6 @@ function inProvidedMethod(scope: enricher.Scope | null): boolean {
 	return provided && program
 }
 
-// The causes of the reads that failed inside the value `typeOnRead` is typing,
-// so a value failing through another Property keeps its root cause.
-let nestedCauses: Set<UntypedReadCause> | null = null
-
 // The value's Type as the Scope it was written in now stands, or why it can
 // not be typed there. A value that reads itself back is not typed.
 function typeOnRead(
@@ -289,13 +277,15 @@ function typeOnRead(
 
 	property.typing = true
 
-	let outer = nestedCauses
+	// Why the untyped Properties the value reads failed, so a value failing
+	// through another Property keeps its root cause.
 	let nested = new Set<UntypedReadCause>()
 
-	nestedCauses = nested
-
 	try {
-		let trial = enrichment.within(property.selfScope).trial()
+		let trial = enrichment
+			.within(property.selfScope)
+			.trial()
+			.notingUntypedCauses(nested)
 		let result = enrichExpression(property.value, trial)
 
 		if (
@@ -316,7 +306,6 @@ function typeOnRead(
 
 		return result.type
 	} finally {
-		nestedCauses = outer
 		property.typing = false
 	}
 }
