@@ -27,7 +27,7 @@ export function resolveExistentialTypeDeclarationType(
 	node: parser.ExistentialTypeDeclarationNode,
 	scope: enricher.Scope,
 ): common.Type {
-	let constraint = resolveWrittenBounds(node.protocols, scope, true)
+	let constraint = resolveWrittenBounds(node.protocols, scope, "report")
 
 	if (constraint === null || constraint === "refused") {
 		return { type: "Error" }
@@ -36,7 +36,7 @@ export function resolveExistentialTypeDeclarationType(
 	let refused = false
 
 	for (let bound of node.protocols) {
-		let protocol = resolveAppliedProtocol(bound, scope, false)
+		let protocol = resolveAppliedProtocol(bound, scope, "silent")
 		let refusal = protocol === null ? null : existentialRefusal(protocol)
 
 		if (protocol !== null && refusal !== null) {

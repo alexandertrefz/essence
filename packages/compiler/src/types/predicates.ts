@@ -124,12 +124,9 @@ function excludedByConjunct(
 		return others === undefined
 			? []
 			: others.map((methodName) =>
-					comparisonLeaf(
-						conjunct,
-						methodName,
-						conjunct.args[0]!,
-						true,
-					),
+					comparisonLeaf(conjunct, methodName, conjunct.args[0]!, {
+						negated: true,
+					}),
 				)
 	}
 
@@ -149,8 +146,10 @@ function excludedByConjunct(
 		let highest = exchanged ? conjunct.args[0]! : conjunct.args[1]!
 
 		return [
-			comparisonLeaf(conjunct, "isLessThan", lowest, true),
-			comparisonLeaf(conjunct, "isGreaterThan", highest, true),
+			comparisonLeaf(conjunct, "isLessThan", lowest, { negated: true }),
+			comparisonLeaf(conjunct, "isGreaterThan", highest, {
+				negated: true,
+			}),
 		]
 	}
 
@@ -185,7 +184,7 @@ function leftByExclusions(
 	)
 
 	return standing.length === 1
-		? [comparisonLeaf(conjunct, standing[0]!, argument, false)]
+		? [comparisonLeaf(conjunct, standing[0]!, argument, { negated: false })]
 		: []
 }
 
@@ -200,7 +199,7 @@ function comparisonLeaf(
 	source: common.PredicateConjunct,
 	methodName: string,
 	argument: string | boolean,
-	negated: boolean,
+	{ negated }: { negated: boolean },
 ): common.PredicateConjunct {
 	return {
 		namespaceName: source.namespaceName,

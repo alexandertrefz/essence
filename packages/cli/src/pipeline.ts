@@ -616,10 +616,10 @@ export async function compileFile(
 	let own: Array<common.Diagnostic> = []
 	let sourceText = ""
 
-	let finish = (
+	let outcome = (
 		ok: boolean,
 		failedStage: StageName | null,
-		extras: Partial<CompileOutcome> = {},
+		extras: Partial<CompileOutcome>,
 	): CompileOutcome => ({
 		inputFileName: request.inputFileName,
 		outputFileName: request.outputFileName,
@@ -639,6 +639,14 @@ export async function compileFile(
 		cached: false,
 		...extras,
 	})
+	let succeeded = (extras: Partial<CompileOutcome> = {}): CompileOutcome =>
+		outcome(true, null, extras)
+	// `failedStage` is null where no stage failed but the compile still did,
+	// such as an error Diagnostic or a throw.
+	let failed = (
+		failedStage: StageName | null,
+		extras: Partial<CompileOutcome> = {},
+	): CompileOutcome => outcome(false, failedStage, extras)
 
 	try {
 		let front = await (isStdlibDocument(request.inputFileName)
@@ -650,7 +658,7 @@ export async function compileFile(
 		sourceText = front.sourceText
 
 		if (front.failedStage !== null || front.programs === null) {
-			return finish(false, front.failedStage)
+			return failed(front.failedStage)
 		}
 
 		let programs = front.programs
@@ -658,12 +666,12 @@ export async function compileFile(
 		// Every stage that reports on the source has run, and any error stops
 		// the emitter. `failedStage` stays null because no stage refused.
 		if (containsErrors(modules.flatMap((module) => module.diagnostics))) {
-			return finish(false, null)
+			return failed(null)
 		}
 
 		// `check` stops here: the rest only produces a file.
 		if (request.outputFileName === null && request.cacheOutput !== true) {
-			return finish(true, null)
+			return succeeded()
 		}
 
 		// The key is taken from the linked graph before emitting, and a mutated
@@ -706,7 +714,7 @@ export async function compileFile(
 				})
 			}
 
-			return finish(true, null, {
+			return succeeded({
 				outputFileName: target ?? cached.path,
 				bytes: cached.contents.byteLength,
 				gzipBytes: gzipBytesOf(request, cached.contents),
@@ -795,7 +803,7 @@ export async function compileFile(
 		own.push(...bundled.diagnostics)
 
 		if (containsErrors(bundled.diagnostics)) {
-			return finish(false, "bundle")
+			return failed("bundle")
 		}
 
 		let emitted: Bundle = {
@@ -829,7 +837,7 @@ export async function compileFile(
 				: request.outputFileName
 		})
 
-		return finish(true, null, {
+		return succeeded({
 			outputFileName,
 			bytes: emitted.contents.byteLength,
 			gzipBytes: gzipBytesOf(request, emitted.contents),
@@ -848,7 +856,7 @@ export async function compileFile(
 			),
 		)
 
-		return finish(false, null, {
+		return failed(null, {
 			stack: error instanceof Error ? (error.stack ?? null) : null,
 		})
 	}

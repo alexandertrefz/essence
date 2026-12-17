@@ -1,6 +1,11 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
+import {
+	collectDiagnostics,
+	primary,
+	type Reporting,
+	reportError,
+} from "../diagnostics/index"
 import {
 	protocolMentionsGeneric,
 	substituteProtocolIdentity,
@@ -1162,7 +1167,7 @@ function whereAssumptions(
 	targetType: common.Type,
 	declaredGenerics: ReadonlySet<string>,
 	scope: enricher.Scope,
-	reporting: boolean,
+	reporting: Reporting,
 ): Map<string, string> {
 	let accepted = clause.conditions.filter((condition) => {
 		let rejection = whereConditionRejection(
@@ -1171,7 +1176,7 @@ function whereAssumptions(
 			declaredGenerics,
 		)
 
-		if (rejection !== null && reporting) {
+		if (rejection !== null && reporting === "report") {
 			reportWhereConditionRejection(rejection, condition, clause, node)
 		}
 
@@ -1456,7 +1461,7 @@ export function silentCheckedConformances(
 			namespaceType.targetType,
 			declaredGenerics,
 			scope,
-			false,
+			"silent",
 		)
 
 		assumeRefusedBounds(namespaceType.generics, assumptions)
@@ -1500,7 +1505,7 @@ export function checkProtocolConformance(
 	)
 	for (let clause of node.conformsTo) {
 		let identifier = clause.protocol
-		let protocol = resolveClauseProtocol(node, clause, scope, true)
+		let protocol = resolveClauseProtocol(node, clause, scope, "report")
 
 		if (protocol === null) {
 			continue
@@ -1537,7 +1542,7 @@ export function checkProtocolConformance(
 			namespaceType.targetType,
 			declaredGenerics,
 			scope,
-			true,
+			"report",
 		)
 
 		assumeRefusedBounds(namespaceType.generics, assumptions)

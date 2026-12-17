@@ -32,7 +32,11 @@ import {
 	reportDocumentationParameters,
 } from "./parameterDocumentation"
 import { pairedByPlace } from "./readerPairing"
-import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
+import {
+	insideRefusedCall,
+	outsideRefusedCall,
+	underRefusedCall,
+} from "./refusedCalls"
 import { resolveDeclaredType, scopeWithGenerics } from "./resolvers"
 import { inferReturnTypeFromBody } from "./returnInference"
 import { firstRead } from "./waitingReads"
@@ -74,7 +78,7 @@ export function enteringCall<T>(work: () => T): T {
 	heldReports.push(null)
 
 	try {
-		return underRefusedCall(false, work)
+		return outsideRefusedCall(work)
 	} finally {
 		heldReports.pop()
 	}
@@ -390,7 +394,7 @@ export function readLiteralsByPlace(
 
 	let { parameterTypes, context } = createFreshenedInference(signatures[0])
 
-	underRefusedCall(true, () =>
+	underRefusedCall(() =>
 		matchArguments(...pairedByPlace(parameterTypes, matchableArguments), {
 			collectAllMismatches: true,
 			inference: context,

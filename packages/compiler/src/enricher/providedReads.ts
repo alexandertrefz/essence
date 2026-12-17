@@ -16,6 +16,13 @@ import {
 // `Self` somewhere inside it.
 type Reach = "none" | "self" | "holds"
 
+// Whether the place a value goes may take a value of `Self`, and so be handed
+// the witness.
+type Destination = "may-take-self" | "takes-no-self"
+
+let destinationFor = (takesSelf: boolean): Destination =>
+	takesSelf ? "may-take-self" : "takes-no-self"
+
 // The entries of its Protocol's witness a provided body reads: the Methods it
 // names after `::` or on `Self`. Where `@` or a value of `Self` may reach
 // anything else, that hands the witness on, and the body reads every entry.
@@ -85,22 +92,6 @@ export function providedBodyReads(
 		}
 	}
 
-	// A call of one of the Protocol's own Methods on a value that is
-	// exactly `Self` dispatches through the witness, and hands it to nobody.
-	let selfCall = (
-		receiver: Reach,
-		name: string,
-		instance: boolean,
-	): common.MethodType | null => {
-		let method = Object.hasOwn(methods, name) ? methods[name]! : null
-
-		return receiver === "self" &&
-			method !== null &&
-			isInstanceMethod(method) === instance
-			? method
-			: null
-	}
-
 	let callOf = (
 		method: common.MethodType,
 		written: Array<parser.ArgumentNode>,
@@ -125,9 +116,11 @@ export function providedBodyReads(
 
 			reachOf(
 				argument.value,
-				expected.length === 0
-					? wantsSelf
-					: expected.some((type) => reachOfType(type) !== "none"),
+				destinationFor(
+					expected.length === 0
+						? wantsSelf
+						: expected.some((type) => reachOfType(type) !== "none"),
+				),
 				expected,
 			)
 		}
@@ -141,16 +134,19 @@ export function providedBodyReads(
 	// So may a call where one is expected, since it may infer its Type
 	// Parameters from that.
 	let otherCall = (
-		wanted: boolean,
+		destination: Destination,
 		callee: Reach,
 		written: Array<parser.ArgumentNode>,
 	): Reach => {
 		let handed = [
 			callee,
-			...written.map((argument) => reachOf(argument.value, false)),
+			...written.map((argument) => reachOf(argument.value)),
 		]
 
-		if (wanted || handed.some((reach) => reach !== "none")) {
+		if (
+			destination === "may-take-self" ||
+			handed.some((reach) => reach !== "none")
+		) {
 			whole = true
 		}
 
@@ -159,34 +155,13 @@ export function providedBodyReads(
 
 	// A Function literal takes each Type it leaves out from the Function Type
 	// it is handed as. So a Parameter at a requirement's `Self` holds `Self`.
-	// Handed as nothing known, a Parameter may hold `Self` where it is wanted.
 	let reachOfLiteral = (
 		literal: parser.FunctionDefinitionNode,
-		wanted: boolean,
+		destination: Destination,
 		expected: Array<common.Type>,
 	): Reach => {
-		let inferred = (
-			pick: (type: common.FunctionType) => common.Type,
-		): Reach =>
-			expected.length === 0
-				? wanted
-					? "holds"
-					: "none"
-				: expected
-						.map((type): Reach => {
-							if (
-								type.type === "Function" &&
-								type.parameterTypes.length ===
-									literal.parameters.length
-							) {
-								return reachOfType(pick(type))
-							}
-
-							return reachOfType(type) === "none"
-								? "none"
-								: "holds"
-						})
-						.reduce(join)
+		let inferred = (pick: (type: common.FunctionType) => common.Type) =>
+			inferredReach(literal, destination, expected, pick)
 
 		for (let [index, parameter] of literal.parameters.entries()) {
 			let reach =
@@ -208,20 +183,22 @@ export function providedBodyReads(
 		return holding([
 			reachOfBody(
 				literal.body,
-				literal.returnType === null &&
-					inferred((type) => type.returnType) !== "none",
+				destinationFor(
+					literal.returnType === null &&
+						inferred((type) => type.returnType) !== "none",
+				),
 			),
 			...literal.parameters.map((parameter) =>
 				parameter.defaultValue === null
 					? "none"
-					: reachOf(parameter.defaultValue, false),
+					: reachOf(parameter.defaultValue),
 			),
 		])
 	}
 
 	let reachOf = (
 		expression: parser.ExpressionNode,
-		wanted: boolean,
+		destination: Destination = "takes-no-self",
 		expected: Array<common.Type> = [],
 	): Reach => {
 		switch (expression.nodeType) {
@@ -239,7 +216,7 @@ export function providedBodyReads(
 				for (let segment of expression.segments) {
 					if (
 						segment.kind === "expression" &&
-						reachOf(segment.expression, false) !== "none"
+						reachOf(segment.expression) !== "none"
 					) {
 						whole = true
 					}
@@ -248,39 +225,41 @@ export function providedBodyReads(
 				return "none"
 			case "ListValue":
 				return holding(
-					expression.values.map((value) => reachOf(value, wanted)),
+					expression.values.map((value) =>
+						reachOf(value, destination),
+					),
 				)
 			case "RecordValue":
 				return holding(
 					Object.values(expression.members).map((member) =>
 						member.value !== null
-							? reachOf(member.value, wanted)
+							? reachOf(member.value, destination)
 							: member.group === undefined
 								? "none"
-								: reachOf(member.group, wanted),
+								: reachOf(member.group, destination),
 					),
 				)
 			case "CaseValue":
 				return expression.value === null
 					? "none"
-					: holding([reachOf(expression.value, wanted)])
+					: holding([reachOf(expression.value, destination)])
 			case "DictionaryValue": {
 				let values: Array<Reach> = []
 
 				for (let entry of expression.entries) {
-					if (reachOf(entry.key, false) !== "none") {
+					if (reachOf(entry.key) !== "none") {
 						whole = true
 					}
 
-					values.push(reachOf(entry.value, wanted))
+					values.push(reachOf(entry.value, destination))
 				}
 
 				return holding(values)
 			}
 			case "Combination": {
 				let parts = [
-					reachOf(expression.lhs, wanted),
-					reachOf(expression.rhs, wanted),
+					reachOf(expression.lhs, destination),
+					reachOf(expression.rhs, destination),
 				]
 
 				if (
@@ -293,41 +272,51 @@ export function providedBodyReads(
 				return holding(parts)
 			}
 			case "FunctionValue":
-				return reachOfLiteral(expression.value, wanted, expected)
+				return reachOfLiteral(expression.value, destination, expected)
 			case "Lookup":
 				if (namesSelf(expression.base)) {
 					return "holds"
 				}
 
-				return holding([reachOf(expression.base, false)])
+				return holding([reachOf(expression.base)])
 			case "MethodInvocation": {
-				let receiver = reachOf(expression.base, false)
+				let receiver = reachOf(expression.base)
 				let method =
 					expression.namespaceSpecifier === null
-						? selfCall(receiver, expression.member.content, true)
+						? selfMethod(
+								methods,
+								receiver,
+								expression.member.content,
+								"instance",
+							)
 						: null
 
 				return method === null
-					? otherCall(wanted, receiver, expression.arguments)
+					? otherCall(destination, receiver, expression.arguments)
 					: callOf(method, expression.arguments)
 			}
 			case "FunctionInvocation": {
 				let callee = expression.name
 				let method =
 					callee.nodeType === "Lookup" && namesSelf(callee.base)
-						? selfCall("self", callee.member.content, false)
+						? selfMethod(
+								methods,
+								"self",
+								callee.member.content,
+								"static",
+							)
 						: null
 
 				return method === null
 					? otherCall(
-							wanted,
-							reachOf(callee, false),
+							destination,
+							reachOf(callee),
 							expression.arguments,
 						)
 					: callOf(method, expression.arguments)
 			}
 			case "Match": {
-				let scrutinee = reachOf(expression.value, false)
+				let scrutinee = reachOf(expression.value)
 
 				if (scrutinee !== "none") {
 					whole = true
@@ -340,10 +329,10 @@ export function providedBodyReads(
 
 				for (let handler of expression.handlers) {
 					if (handler.guard !== null) {
-						reachOf(handler.guard, false)
+						reachOf(handler.guard)
 					}
 
-					answers.push(reachOfBody(handler.body, wanted))
+					answers.push(reachOfBody(handler.body, destination))
 				}
 
 				receiverReach = outer
@@ -352,25 +341,27 @@ export function providedBodyReads(
 			}
 			case "Define":
 				for (let arm of expression.arms) {
-					reachOf(arm.condition, false)
+					reachOf(arm.condition)
 				}
 
 				return [
-					...expression.arms.map((arm) => reachOf(arm.value, wanted)),
-					reachOf(expression.otherwise.value, wanted),
+					...expression.arms.map((arm) =>
+						reachOf(arm.value, destination),
+					),
+					reachOf(expression.otherwise.value, destination),
 				].reduce(join)
 			case "Start":
 			case "Complete":
-				return holding([reachOf(expression.expression, wanted)])
+				return holding([reachOf(expression.expression, destination)])
 			case "RefusedValue":
-				return reachOf(expression.base, wanted)
+				return reachOf(expression.base, destination)
 		}
 	}
 
 	// What the `<-` of a body answers with, joined.
 	let reachOfBody = (
 		statements: Array<parser.ImplementationNode>,
-		wanted: boolean,
+		destination: Destination,
 	): Reach => {
 		let answers: Array<Reach> = []
 
@@ -378,7 +369,7 @@ export function providedBodyReads(
 			switch (statement.nodeType) {
 				case "ConstantDeclarationStatement":
 				case "VariableDeclarationStatement": {
-					let reach = reachOf(statement.value, false)
+					let reach = reachOf(statement.value)
 
 					if (statement.name.nodeType === "Identifier") {
 						hold(statement.name.content, reach)
@@ -391,24 +382,21 @@ export function providedBodyReads(
 					break
 				}
 				case "VariableAssignmentStatement":
-					hold(
-						statement.name.content,
-						reachOf(statement.value, false),
-					)
+					hold(statement.name.content, reachOf(statement.value))
 					break
 				case "IfStatement":
-					reachOf(statement.condition, false)
-					answers.push(reachOfBody(statement.body, wanted))
+					reachOf(statement.condition)
+					answers.push(reachOfBody(statement.body, destination))
 					break
 				case "IfElseStatement":
-					reachOf(statement.condition, false)
+					reachOf(statement.condition)
 					answers.push(
-						reachOfBody(statement.trueBody, wanted),
-						reachOfBody(statement.falseBody, wanted),
+						reachOfBody(statement.trueBody, destination),
+						reachOfBody(statement.falseBody, destination),
 					)
 					break
 				case "ReturnStatement":
-					answers.push(reachOf(statement.expression, wanted))
+					answers.push(reachOf(statement.expression, destination))
 					break
 				case "NamespaceDefinitionStatement":
 				case "ProtocolDeclarationStatement":
@@ -425,7 +413,7 @@ export function providedBodyReads(
 
 					break
 				default:
-					reachOf(statement, false)
+					reachOf(statement)
 			}
 		}
 
@@ -447,11 +435,13 @@ export function providedBodyReads(
 	while (!whole) {
 		reachOfBody(
 			body.body,
-			reachOfType(signaturesOf(signature)[0]?.returnType) !== "none",
+			destinationFor(
+				reachOfType(signaturesOf(signature)[0]?.returnType) !== "none",
+			),
 		)
 
 		for (let defaultValue of defaultsOf(body)) {
-			reachOf(defaultValue, false)
+			reachOf(defaultValue)
 		}
 
 		let now = JSON.stringify([...reaches].sort())
@@ -689,4 +679,48 @@ function defaultsOf(
 
 function namesSelf(expression: parser.ExpressionNode): boolean {
 	return expression.nodeType === "Identifier" && expression.content === "Self"
+}
+
+// A call of one of the Protocol's own Methods on a value that is exactly
+// `Self` dispatches through the witness, and hands it to nobody.
+function selfMethod(
+	methods: Record<string, common.MethodType>,
+	receiver: Reach,
+	name: string,
+	kind: "instance" | "static",
+): common.MethodType | null {
+	let method = Object.hasOwn(methods, name) ? methods[name]! : null
+
+	return receiver === "self" &&
+		method !== null &&
+		isInstanceMethod(method) === (kind === "instance")
+		? method
+		: null
+}
+
+// What a Function literal's left-out Type takes from the Function Types it is
+// handed as, picked by `pick`. Handed as nothing known, it holds `Self` where
+// its place may take one.
+function inferredReach(
+	literal: parser.FunctionDefinitionNode,
+	destination: Destination,
+	expected: Array<common.Type>,
+	pick: (type: common.FunctionType) => common.Type,
+): Reach {
+	if (expected.length === 0) {
+		return destination === "may-take-self" ? "holds" : "none"
+	}
+
+	return expected
+		.map((type): Reach => {
+			if (
+				type.type === "Function" &&
+				type.parameterTypes.length === literal.parameters.length
+			) {
+				return reachOfType(pick(type))
+			}
+
+			return reachOfType(type) === "none" ? "none" : "holds"
+		})
+		.reduce(join)
 }

@@ -639,7 +639,7 @@ function resolveConformanceClauses(
 							let bound = resolveWrittenBounds(
 								bounds,
 								argumentScope,
-								false,
+								"silent",
 							)
 
 							if (bound === null || bound === "refused") {
@@ -652,7 +652,7 @@ function resolveConformanceClauses(
 						},
 					)
 
-		let protocol = resolveAppliedProtocol(clause, argumentScope, false)
+		let protocol = resolveAppliedProtocol(clause, argumentScope, "silent")
 
 		if (protocol === null) {
 			unsettled = true

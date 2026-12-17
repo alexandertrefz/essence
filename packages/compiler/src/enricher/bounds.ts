@@ -1,6 +1,11 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import {
+	primary,
+	type Reporting,
+	reportError,
+	secondary,
+} from "../diagnostics/index"
 import {
 	composedIdentity,
 	composedParts,
@@ -41,12 +46,11 @@ export function boundArgumentScope(
 }
 
 // The one bound a Type Parameter's written bounds make: `null` for none, and
-// `"refused"` where one names no Protocol or two clash. Only a caller that
-// reports passes `reporting`, so each refusal is reported once.
+// `"refused"` where one names no Protocol or two clash.
 export function resolveWrittenBounds(
 	written: Array<parser.BoundNode>,
 	scope: enricher.Scope,
-	reporting: boolean,
+	reporting: Reporting,
 ): string | "refused" | null {
 	if (written.length === 0) {
 		return null
@@ -73,7 +77,7 @@ export function resolveWrittenBounds(
 		return bound
 	}
 
-	if (reporting) {
+	if (reporting === "report") {
 		reportClashingBounds(written, clashes, scope)
 	}
 
@@ -91,7 +95,7 @@ function reportClashingBounds(
 	let writtenIndex = (identity: string): number =>
 		written.findIndex(
 			(bound) =>
-				resolveAppliedProtocol(bound, scope, false)?.identity ===
+				resolveAppliedProtocol(bound, scope, "silent")?.identity ===
 				identity,
 		)
 	// The report reads in written order, the later bound the one in question.

@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary, type Reporting, reportError } from "../diagnostics/index"
 import { appliedIdentity, applicationOf } from "../helpers/appliedProtocols"
 import { applyProtocolType } from "../helpers/describe"
 import { spellWrittenBound } from "../helpers/spellWritten"
@@ -25,7 +25,7 @@ export function resolveClauseProtocol(
 	node: parser.NamespaceDefinitionStatementNode,
 	clause: parser.ConformanceClauseNode,
 	scope: enricher.Scope,
-	reporting = false,
+	reporting: Reporting = "silent",
 ): common.ProtocolType | null {
 	let argumentScope =
 		clause.arguments.length === 0
@@ -55,11 +55,11 @@ export function writtenProtocolNames(
 export function protocolParameterScope(
 	node: parser.ProtocolDeclarationStatementNode,
 	scope: enricher.Scope,
-	reporting: boolean,
+	reporting: Reporting,
 ): { generics: Array<string>; scope: enricher.Scope } {
 	let generics = node.generics.map((generic) => generic.name.content)
 
-	if (reporting) {
+	if (reporting === "report") {
 		for (let generic of node.generics) {
 			if (generic.name.content === "Self") {
 				reportReservedTypeName(generic.name.position)
@@ -111,17 +111,16 @@ function reportUnsupportedParameter(
 }
 
 // The Protocol a written conformance or bound names, applied to its Type
-// Arguments. Null where it names no Protocol or its Arguments do not fit, and
-// only a caller that reports passes `reporting`.
+// Arguments. Null where it names no Protocol or its Arguments do not fit.
 export function resolveAppliedProtocol(
 	written: parser.BoundNode | parser.ConformanceClauseNode,
 	scope: enricher.Scope,
-	reporting: boolean,
+	reporting: Reporting,
 ): common.ProtocolType | null {
 	let base = resolveWrittenProtocol(written.protocol, scope)
 
 	if (base === null) {
-		if (reporting) {
+		if (reporting === "report") {
 			reportUnknownProtocol(written.protocol, scope)
 		}
 
@@ -131,7 +130,7 @@ export function resolveAppliedProtocol(
 	let expected = base.generics?.length ?? 0
 
 	if (written.arguments.length !== expected) {
-		if (reporting) {
+		if (reporting === "report") {
 			reportArgumentCount(written, base, expected)
 		}
 
@@ -144,7 +143,7 @@ export function resolveAppliedProtocol(
 	).filter((fix) => {
 		let known = base.associatedTypes?.[fix.name.content] !== undefined
 
-		if (!known && reporting) {
+		if (!known && reporting === "report") {
 			reportUnknownFix(fix, base)
 		}
 

@@ -78,7 +78,7 @@ export function resolveAssociatedTypeBound(
 		}
 	}
 
-	let bound = resolveWrittenBounds(associated.bounds, scope, true)
+	let bound = resolveWrittenBounds(associated.bounds, scope, "report")
 
 	return bound === "refused" ? null : bound
 }

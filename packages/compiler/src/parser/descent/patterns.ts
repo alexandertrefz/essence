@@ -59,7 +59,9 @@ export class PatternReader {
 	// `allowsWholeValueBinder` is false in a Match Handler, where `@` already
 	// names the narrowed value. Alternatives are separated by `|`, and Types
 	// written next to each other stay one Union Type.
-	parseMatcher(allowsWholeValueBinder = false): parser.MatcherNode {
+	parseMatcher({
+		allowsWholeValueBinder = false,
+	}: { allowsWholeValueBinder?: boolean } = {}): parser.MatcherNode {
 		let alternatives = [
 			this.parseMatcherAlternative(allowsWholeValueBinder),
 		]

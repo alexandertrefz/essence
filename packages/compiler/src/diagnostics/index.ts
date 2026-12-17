@@ -2,6 +2,11 @@ import { isDeepStrictEqual } from "node:util"
 
 import type { common } from "@essence-lang/interfaces"
 
+// Whether a function that may refuse what it reads reports the refusal. A
+// caller that only asks, such as a hoist or a probe, stays silent, so each
+// refusal is reported once.
+export type Reporting = "report" | "silent"
+
 // The open collection, kept in module state so that no stage threads a
 // collector through its functions. Stages run synchronously, so collections
 // only ever nest.

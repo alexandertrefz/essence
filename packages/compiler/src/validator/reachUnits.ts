@@ -424,7 +424,7 @@ function walkDefinition(
 			...definition.body,
 		],
 		walk,
-		body.completing,
+		{ splits: body.completing },
 	)
 }
 
@@ -433,7 +433,7 @@ function walkDefinition(
 function visitStatements(
 	statements: Array<common.typed.ImplementationNode>,
 	walk: Walk,
-	splits: boolean,
+	{ splits }: { splits: boolean },
 ): void {
 	for (let statement of statements) {
 		visitStatement(statement, walk)
@@ -541,13 +541,13 @@ function visitStatement(
 			return
 		case "IfStatement":
 			visitExpression(node.condition, walk, "value")
-			visitStatements(node.body, nested(walk), false)
+			visitStatements(node.body, nested(walk), { splits: false })
 
 			return
 		case "IfElseStatement":
 			visitExpression(node.condition, walk, "value")
-			visitStatements(node.trueBody, nested(walk), false)
-			visitStatements(node.falseBody, nested(walk), false)
+			visitStatements(node.trueBody, nested(walk), { splits: false })
+			visitStatements(node.falseBody, nested(walk), { splits: false })
 
 			return
 		case "ReturnStatement":
@@ -959,7 +959,7 @@ function visitMatch(node: common.typed.MatchNode, walk: Walk): void {
 			visitExpression(handler.guard, inner, "value")
 		}
 
-		visitStatements(handler.body, inner, false)
+		visitStatements(handler.body, inner, { splits: false })
 	}
 }
 

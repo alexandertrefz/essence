@@ -473,7 +473,7 @@ export function signatureMatches(
 	expected: common.BaseFunction,
 	actual: common.BaseFunction,
 	context: GenericInferenceContext | null,
-	compareLabels: boolean = false,
+	{ compareLabels = false }: { compareLabels?: boolean } = {},
 ): boolean {
 	if (expected.parameterTypes.length !== actual.parameterTypes.length) {
 		return false
@@ -1410,7 +1410,7 @@ export function matchTypes(
 					expected.overloads[i],
 					actual.overloads[i],
 					context,
-					true,
+					{ compareLabels: true },
 				)
 			) {
 				return false

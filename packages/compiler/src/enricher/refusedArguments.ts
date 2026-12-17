@@ -98,15 +98,13 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 			// Kept only for the candidate the call commits.
 			recordDecidedArgument(() => refused.add(value))
 
-			return underRefusedCall(true, () =>
+			return underRefusedCall(() =>
 				typer.getType(value, expectedType, bindings, declaredType),
 			)
 		},
 		enrichArgumentNode(argument) {
 			return refused.has(argument.value)
-				? underRefusedCall(true, () =>
-						typer.enrichArgumentNode(argument),
-					)
+				? underRefusedCall(() => typer.enrichArgumentNode(argument))
 				: typer.enrichArgumentNode(argument)
 		},
 	}

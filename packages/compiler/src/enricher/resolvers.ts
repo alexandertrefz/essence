@@ -1769,7 +1769,7 @@ export function resolveGenericDeclarations(
 
 		// A refused bound is not carried, so that no call is refused over it
 		// a second time.
-		let bound = resolveWrittenBounds(generic.bounds, boundScope, true)
+		let bound = resolveWrittenBounds(generic.bounds, boundScope, "report")
 
 		return {
 			name: generic.name.content,
@@ -1801,7 +1801,7 @@ export function scopeWithGenerics(
 
 		// `resolveGenericDeclarations` reports a bound naming no Protocol;
 		// marking it keeps it from being asked again.
-		let bound = resolveWrittenBounds(generic.bounds, boundScope, false)
+		let bound = resolveWrittenBounds(generic.bounds, boundScope, "silent")
 
 		if (bound !== null && bound !== "refused") {
 			bounds.set(name, bound)
@@ -1990,7 +1990,7 @@ export function resolveProtocolDeclarationStatementType(
 	let conformsTo: Array<string> = []
 	let ancestors: Array<DeclaredAncestor> = []
 	let inherited = new Map<string, Array<common.MethodType>>()
-	let parameters = protocolParameterScope(node, scope, true)
+	let parameters = protocolParameterScope(node, scope, "report")
 
 	// The ancestors first, so the Protocol's own entries replace inherited
 	// ones of the same name.
@@ -2314,7 +2314,7 @@ function resolveExtendedProtocol(
 		)
 	}
 
-	let ancestor = resolveAppliedProtocol(clause, scope, true)
+	let ancestor = resolveAppliedProtocol(clause, scope, "report")
 
 	if (ancestor === null) {
 		return null
@@ -3999,7 +3999,7 @@ export function splitMethodGenerics(
 		}
 
 		// Refused and not carried, as a Method's own bound is.
-		let bound = resolveWrittenBounds(generic.bounds, scope, true)
+		let bound = resolveWrittenBounds(generic.bounds, scope, "report")
 
 		if (bound !== null && bound !== "refused") {
 			bounds.set(generic.name.content, bound)

@@ -157,7 +157,11 @@ import {
 	typerAroundRefusedFunctions,
 	typerRefusingErrorPlaces,
 } from "./refusedArguments"
-import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
+import {
+	insideRefusedCall,
+	underRefusedCall,
+	withCallRefused,
+} from "./refusedCalls"
 import {
 	isStaticMethod,
 	namespacesDeclaringMethod,
@@ -376,7 +380,7 @@ export function makeArgumentTyper(
 
 		cached =
 			value.nodeType === "RecordValue"
-				? enrichRecordValue(value, scope, null, true)
+				? enrichRecordValue(value, scope, null, { mergeable: true })
 				: value.nodeType === "CaseValue"
 					? enrichCaseValue(value, scope, null, payloadOf(value))
 					: enrichExpression(value, scope)
@@ -1710,7 +1714,9 @@ function enrichedContainer(
 	expectedType: common.Type | null,
 ): common.typed.ExpressionNode {
 	return value.nodeType === "RecordValue"
-		? enrichRecordValue(value, scope, expectedType, true)
+		? enrichRecordValue(value, scope, expectedType, {
+				mergeable: true,
+			})
 		: enrichExpression(value, scope, expectedType)
 }
 
@@ -1793,7 +1799,7 @@ export function writtenArgumentTypes(
 	let typeOf = (argument: parser.ArgumentNode) =>
 		typer.enrichedArgumentValue(argument.value).type
 
-	return underRefusedCall(true, () => args.map(typeOf))
+	return underRefusedCall(() => args.map(typeOf))
 }
 
 export function resolveInvokedMethodInNamespace(
@@ -2474,7 +2480,7 @@ export function resolveFunctionInvocation(
 			createFreshenedInference(type)
 		let paired = pairArguments(parameterTypes, matchableArguments) !== null
 
-		underRefusedCall(!paired, () =>
+		withCallRefused(!paired, () =>
 			matchArguments(
 				...pairedByPlace(parameterTypes, matchableArguments),
 				{

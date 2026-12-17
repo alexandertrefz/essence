@@ -74,10 +74,10 @@ function listLengthTest(
 
 // How deep a spine reaches. A Type check at a spine comes before the count
 // of its items, and both come before anything read below it.
-function spineRank(spine: string, isCount: boolean): number {
+function spineRank(spine: string, check: "type" | "count"): number {
 	let depth = spine === "" ? 0 : spine.split(".").length
 
-	return depth * 2 + (isCount ? 1 : 0)
+	return depth * 2 + (check === "count" ? 1 : 0)
 }
 
 // A Handler's member requirements and List counts, each where its reads are
@@ -93,7 +93,7 @@ export function requirementChecks(
 
 		for (let path of Object.keys(tests)) {
 			checks.push({
-				rank: spineRank(path, false),
+				rank: spineRank(path, "type"),
 				check: () => rewriteExpression(tests[path]!),
 			})
 		}
@@ -102,7 +102,7 @@ export function requirementChecks(
 
 		for (let path of Object.keys(types)) {
 			checks.push({
-				rank: spineRank(path, false),
+				rank: spineRank(path, "type"),
 				check: () =>
 					callIsValueOfType(spineRead(value, path), types[path]!),
 			})
@@ -111,7 +111,7 @@ export function requirementChecks(
 
 	for (let [path, length] of Object.entries(handler.listLengths ?? {})) {
 		checks.push({
-			rank: spineRank(path, true),
+			rank: spineRank(path, "count"),
 			check: () => listLengthTest(spineRead(value, path), length),
 		})
 	}

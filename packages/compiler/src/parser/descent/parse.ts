@@ -637,13 +637,12 @@ class DescentParser {
 
 		this.mode = header.kind
 
-		let nodes = this.parseStatementList(
-			() => this.parseImplementationNode(),
-			true,
+		let nodes = this.parseStatementLines(() =>
+			this.parseImplementationNode(),
 		)
 		let closingPosition = this.parseClosingBrace(
 			header.leftBrace.position,
-			true,
+			{ section: true },
 		)
 
 		let implementation = generators.implementationSection(nodes, {
@@ -1100,9 +1099,11 @@ class DescentParser {
 		let leftBrace = this.tokens.next()
 
 		let nodes = this.within({ insideTestsSection: true }, () =>
-			this.parseStatementList(() => this.parseTestsNode(), true),
+			this.parseStatementLines(() => this.parseTestsNode()),
 		)
-		let closingPosition = this.parseClosingBrace(leftBrace.position, true)
+		let closingPosition = this.parseClosingBrace(leftBrace.position, {
+			section: true,
+		})
 
 		return generators.testsSection(nodes, {
 			start: keyword.position.start,
@@ -1261,7 +1262,9 @@ class DescentParser {
 
 			this.tokens.expect(TokenType.SymbolEqual)
 
-			let value = this.parseExpression(true)
+			let value = this.parseExpression({
+				endsBeforeBlockParameters: true,
+			})
 
 			bindings.push(
 				generators.testHostBinding(name, value, {
@@ -1305,7 +1308,9 @@ class DescentParser {
 
 		this.tokens.next()
 
-		let parameterList = this.parseParameterList(true)
+		let parameterList = this.parseParameterList({
+			allowsInferredTypes: true,
+		})
 
 		return generators.testProperties(
 			parameterList.parameters,
@@ -1329,8 +1334,10 @@ class DescentParser {
 	// for, and a closure's Parameter list naming one row inside the body.
 	protected parseTestTable(): parser.TestTableNode {
 		let keyword = this.tokens.next()
-		let value = this.parseExpression(true)
-		let parameterList = this.parseParameterList(true)
+		let value = this.parseExpression({ endsBeforeBlockParameters: true })
+		let parameterList = this.parseParameterList({
+			allowsInferredTypes: true,
+		})
 
 		return generators.testTable(
 			value,
@@ -1354,10 +1361,7 @@ class DescentParser {
 		let read = () => {
 			let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
-			let nodes = this.parseStatementList(
-				() => this.parseTestsNode(),
-				true,
-			)
+			let nodes = this.parseStatementLines(() => this.parseTestsNode())
 			let closingPosition = this.parseClosingBrace(leftBrace.position)
 
 			return generators.suite(
@@ -1487,10 +1491,7 @@ class DescentParser {
 	// The Statement loop with no block around it, which reads the whole text
 	// of an `@example`.
 	parseStatements(): Array<parser.ImplementationNode> {
-		return this.parseStatementList(
-			() => this.parseImplementationNode(),
-			true,
-		)
+		return this.parseStatementLines(() => this.parseImplementationNode())
 	}
 
 	// #region Error Recovery
@@ -1606,9 +1607,14 @@ class DescentParser {
 	// DEVELOPMENT.md.
 	// `lineSeparated` holds a body of Statements to one per line. See "Layout
 	// errors" in DEVELOPMENT.md.
+	// Elements one per line, as a section or a test body holds them.
+	protected parseStatementLines<T>(parseElement: () => T): Array<T> {
+		return this.parseStatementList(parseElement, { lineSeparated: true })
+	}
+
 	protected parseStatementList<T>(
 		parseElement: () => T,
-		lineSeparated = false,
+		{ lineSeparated = false }: { lineSeparated?: boolean } = {},
 	): Array<T> {
 		let elements: Array<T> = []
 		// Where the last element read whole ended, for `lineSeparated`.
@@ -1905,7 +1911,7 @@ class DescentParser {
 	// whose own Statements hoist.
 	protected parseClosingBrace(
 		openingPosition: common.Position | null = null,
-		section: boolean = false,
+		{ section = false }: { section?: boolean } = {},
 	): common.Position {
 		let token = this.tokens.peek()
 
@@ -2570,7 +2576,7 @@ class DescentParser {
 		let matcher: parser.MatcherNode | null = null
 		let read = this.speculate(
 			() => {
-				matcher = this.parseMatcher(true)
+				matcher = this.parseMatcher()
 
 				this.tokens.expect(TokenType.SymbolEqual)
 
@@ -3760,7 +3766,7 @@ class DescentParser {
 		}
 
 		return this.speculate(
-			() => this.parseMatcher(true),
+			() => this.parseMatcher(),
 			() => this.tokens.peek()?.type === TokenType.SymbolEqual,
 		)
 	}
@@ -3774,7 +3780,7 @@ class DescentParser {
 	): never {
 		this.tokens.next()
 
-		let matcher = this.parseMatcher(true)
+		let matcher = this.parseMatcher()
 
 		throw refusedMatcherAfterValue(this.sourceLines, keyword, is, {
 			matcher,
@@ -3934,9 +3940,9 @@ class DescentParser {
 	// `endsBeforeBlockParameters` is set for the rows of a table test,
 	// `across [ … ] (row: Row) { … }`, where a `(` opens a Parameter list rather
 	// than a call. See `stopsBeforeParameterList`.
-	protected parseExpression(
+	protected parseExpression({
 		endsBeforeBlockParameters = false,
-	): parser.ExpressionNode {
+	}: { endsBeforeBlockParameters?: boolean } = {}): parser.ExpressionNode {
 		return this.nested(() =>
 			this.parseExpressionLevels(endsBeforeBlockParameters),
 		)
@@ -4998,8 +5004,10 @@ class DescentParser {
 		return this.patternReader
 	}
 
-	protected parseMatcher(allowsWholeValueBinder = false): parser.MatcherNode {
-		return this.patterns.parseMatcher(allowsWholeValueBinder)
+	// Outside a Match Handler, where `@` names nothing yet, a Matcher may bind
+	// the whole value.
+	protected parseMatcher(): parser.MatcherNode {
+		return this.patterns.parseMatcher({ allowsWholeValueBinder: true })
 	}
 
 	protected parsePattern(allowsBinder = true): parser.PatternNode {
@@ -5072,7 +5080,7 @@ class DescentParser {
 			)
 		}
 
-		let keyValuePairList = this.parseKeyValuePairList(true, leftBrace)
+		let keyValuePairList = this.parseKeyValuePairList(leftBrace)
 		let rightBrace = this.tokens.expectClosing(
 			TokenType.SymbolRightBrace,
 			leftBrace,
@@ -5103,7 +5111,7 @@ class DescentParser {
 		}
 
 		let record = this.backtrack(() => {
-			let keyValuePairList = this.parseKeyValuePairList(true, leftBrace)
+			let keyValuePairList = this.parseKeyValuePairList(leftBrace)
 			let rightBrace = this.tokens.expectClosing(
 				TokenType.SymbolRightBrace,
 				leftBrace,
@@ -5153,8 +5161,8 @@ class DescentParser {
 
 				return this.within({ updatedValue }, () => {
 					let keyValuePairList = this.parseKeyValuePairList(
-						allowShorthand,
 						leftBrace,
+						{ allowShorthand },
 					)
 					let rightBrace = this.tokens.expectClosing(
 						TokenType.SymbolRightBrace,
@@ -5252,8 +5260,8 @@ class DescentParser {
 	// an update's key list does not. `opening` is the `{` the list stands in.
 	// See "Record literals and updates" in DEVELOPMENT.md.
 	protected parseKeyValuePairList(
-		allowShorthand: boolean,
 		opening: Token,
+		{ allowShorthand = true }: { allowShorthand?: boolean } = {},
 	): ReturnType<typeof generators.buildKeyValuePairList> {
 		let pairs = [this.parseKeyValuePair(allowShorthand)]
 
@@ -5424,7 +5432,7 @@ class DescentParser {
 			)
 		}
 
-		let keyValuePairList = this.parseKeyValuePairList(true, leftBrace)
+		let keyValuePairList = this.parseKeyValuePairList(leftBrace)
 		let rightBrace = this.tokens.expectClosing(
 			TokenType.SymbolRightBrace,
 			leftBrace,
@@ -6182,10 +6190,12 @@ class DescentParser {
 	protected parseFunctionLiteral(
 		place: "declaration" | "expression" | "method" = "declaration",
 	): parser.FunctionValueNode {
-		let inferred = place === "expression"
-		let documentation = inferred ? null : this.documentationHere()
-		let parameterList = this.parseParameterList(inferred)
-		let returnType = this.parseOptionalReturnType(inferred)
+		let allowsInferredTypes = place === "expression"
+		let documentation = allowsInferredTypes
+			? null
+			: this.documentationHere()
+		let parameterList = this.parseParameterList({ allowsInferredTypes })
+		let returnType = this.parseOptionalReturnType(allowsInferredTypes)
 		let bounds = place === "method" ? this.parseMethodWhere(returnType) : []
 		let { result: block, completes } = this.parseFunctionBody(
 			parameterList.parameters,
@@ -6423,7 +6433,9 @@ class DescentParser {
 		)
 	}
 
-	protected parseParameterList(allowsInferredTypes = false): {
+	protected parseParameterList({
+		allowsInferredTypes = false,
+	}: { allowsInferredTypes?: boolean } = {}): {
 		parameters: Array<parser.ParameterNode>
 		position: common.Position
 	} {
@@ -7243,9 +7255,8 @@ class DescentParser {
 
 			let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
-			let body = this.parseStatementList(
-				() => this.parseImplementationNode(),
-				true,
+			let body = this.parseStatementLines(() =>
+				this.parseImplementationNode(),
 			)
 			let closingPosition = this.parseClosingBrace(leftBrace.position)
 

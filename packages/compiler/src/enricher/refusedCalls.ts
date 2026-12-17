@@ -7,7 +7,15 @@ let callRefused = false
 
 // Every call sets it for its own Arguments, and a Function literal's body
 // clears it. What a nested call or a body holds then reports as anywhere else.
-export function underRefusedCall<T>(refused: boolean, work: () => T): T {
+export function underRefusedCall<T>(work: () => T): T {
+	return withCallRefused(true, work)
+}
+
+export function outsideRefusedCall<T>(work: () => T): T {
+	return withCallRefused(false, work)
+}
+
+export function withCallRefused<T>(refused: boolean, work: () => T): T {
 	let outer = callRefused
 
 	callRefused = refused

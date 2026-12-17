@@ -12,6 +12,7 @@ import { bindHostImports, hostNamespacesOf } from "../enricher/capabilities"
 import { exposedMethods } from "../enricher/exposedMethods"
 import {
 	enrichPrograms,
+	type HoistPass,
 	type LateNames,
 	topLevelScope,
 } from "../enricher/index"
@@ -1040,7 +1041,7 @@ function linkGroup(
 			: [],
 	)
 	// Answers whether an annotation was read that had not been before.
-	let readWrittenConstants = (final: boolean): boolean => {
+	let readWrittenConstants = (pass: HoistPass): boolean => {
 		let read = false
 
 		for (let [state, statements] of exportedConstantsOf) {
@@ -1049,14 +1050,14 @@ function linkGroup(
 					statements,
 					state.scope,
 					state.writtenConstantTypes,
-					final,
+					pass,
 				) || read
 		}
 
 		return read
 	}
 
-	let seedEach = (final: boolean): boolean => {
+	let seedEach = (pass: HoistPass): boolean => {
 		let bound = false
 
 		for (let state of states.values()) {
@@ -1066,7 +1067,7 @@ function linkGroup(
 				bound =
 					seedImports(state, states, declares, surfaceFor) || bound
 
-				if (final) {
+				if (pass === "final") {
 					refuseUnboundImports(state)
 				}
 			})
@@ -1077,13 +1078,13 @@ function linkGroup(
 		return bound
 	}
 
-	let seedRound = (final: boolean): boolean => {
-		let bound = seedEach(final)
+	let seedRound = (pass: HoistPass): boolean => {
+		let bound = seedEach(pass)
 
 		// An annotation may name what the seeding bound, and the Constant it
 		// types is offered at once.
-		while (readWrittenConstants(false)) {
-			bound = seedEach(final) || bound
+		while (readWrittenConstants("round")) {
+			bound = seedEach(pass) || bound
 		}
 
 		return bound
@@ -1092,14 +1093,14 @@ function linkGroup(
 	// The hoist's last fill may complete a refinement an annotation names. An
 	// annotation that still does not resolve binds its Constant as an Error.
 	let settleWrittenConstants = (): void => {
-		while (readWrittenConstants(true)) {
-			seedEach(true)
+		while (readWrittenConstants("final")) {
+			seedEach("final")
 		}
 	}
 
 	// Once before the hoist, which binds a lone Module's whole block, and then
 	// between the hoist rounds for what a cycle leaves pending.
-	seedRound(false)
+	seedRound("round")
 
 	let annotationsIndex = [...states.values()].findIndex(
 		(state) => state.module.filePath === options.annotationsFor,

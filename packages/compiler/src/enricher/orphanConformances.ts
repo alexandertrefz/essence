@@ -408,7 +408,11 @@ function writtenHome(
 				),
 			)
 		case "ExistentialTypeDeclaration": {
-			let constraint = resolveWrittenBounds(head.protocols, scope, false)
+			let constraint = resolveWrittenBounds(
+				head.protocols,
+				scope,
+				"silent",
+			)
 
 			return constraint === null || constraint === "refused"
 				? null

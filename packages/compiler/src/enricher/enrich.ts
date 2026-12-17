@@ -435,13 +435,18 @@ export type EnrichedProgramInput = {
 	source?: string
 }
 
+// A pass of the hoist: one of the rounds, or the final pass after them. The
+// final pass reports what is still unbound or unread, since no later one comes.
+export type HoistPass = "round" | "final"
+
 // The mode covers every Program of the group.
 export type EnrichProgramsOptions = CompileMode & {
 	// Called before every hoist round and once after the last, to seed the
 	// imports a cycle of Modules can bind only once their declarations hoist.
 	// `true` means something new was bound, which keeps the rounds going.
-	// `final` is the last chance to bind a hoisted name before the bodies.
-	seedRound?: (final: boolean) => boolean
+	// The `"final"` pass is the last chance to bind a hoisted name before the
+	// bodies.
+	seedRound?: (pass: HoistPass) => boolean
 	// The names a Module of a cycle reads before another Module declares
 	// them. Left out, each Program is enriched whole, one after another.
 	lateNames?: LateNames
@@ -638,7 +643,7 @@ function fillPendingPredicates(
 	pending: Array<PendingPredicate>,
 	sink: HoistDiagnosticSink,
 	hoistedTypes: HoistedTypes,
-	final: boolean,
+	pass: HoistPass,
 	unread?: (conjunct: common.PredicateConjunct) => boolean,
 ): void {
 	for (;;) {
@@ -647,7 +652,7 @@ function fillPendingPredicates(
 			pending,
 			sink,
 			hoistedTypes,
-			final,
+			pass,
 			unread,
 		)
 
@@ -656,7 +661,7 @@ function fillPendingPredicates(
 		}
 
 		if (pending.length === unsettled) {
-			if (!final) {
+			if (pass === "round") {
 				return
 			}
 
@@ -673,7 +678,7 @@ function readPendingPredicates(
 	pending: Array<PendingPredicate>,
 	sink: HoistDiagnosticSink,
 	hoistedTypes: HoistedTypes,
-	final: boolean,
+	pass: HoistPass,
 	unread?: (conjunct: common.PredicateConjunct) => boolean,
 ): Map<PendingPredicate, common.RefinementType | null> {
 	let waiting = new Map<PendingPredicate, common.RefinementType | null>()
@@ -711,13 +716,20 @@ function readPendingPredicates(
 
 		let { result, diagnostics } = reading
 
-		if (!final && (containsErrors(diagnostics) || result === null)) {
+		if (
+			pass === "round" &&
+			(containsErrors(diagnostics) || result === null)
+		) {
 			continue
 		}
 
 		// Conjuncts are written once, so a leaf naming an unread alias
 		// waits for a later round.
-		if (!final && result !== null && result.some(unread ?? (() => false))) {
+		if (
+			pass === "round" &&
+			result !== null &&
+			result.some(unread ?? (() => false))
+		) {
 			continue
 		}
 
@@ -1384,7 +1396,7 @@ function pendingProtocolNames(
 function hoistDeclarations(
 	units: Array<HoistUnit>,
 	sink: HoistDiagnosticSink = reportOnwards,
-	seedRound?: (final: boolean) => boolean,
+	seedRound?: (pass: HoistPass) => boolean,
 ): HoistedTypes {
 	openPendingRefinementCopies()
 
@@ -1398,7 +1410,7 @@ function hoistDeclarations(
 function hoistDeclarationsInner(
 	units: Array<HoistUnit>,
 	sink: HoistDiagnosticSink,
-	seedRound: ((final: boolean) => boolean) | undefined,
+	seedRound: ((pass: HoistPass) => boolean) | undefined,
 ): HoistedTypes {
 	let hoistedTypes: HoistedTypes = new Map()
 	let pendingPredicates: Array<PendingPredicate> = []
@@ -1459,9 +1471,10 @@ function hoistDeclarationsInner(
 		reread: () => boolean
 		attemptedAt: number
 	}> = []
-	let rereadAliases = (force: boolean): void => {
+	// The final pass reads every entry again, even one tried this generation.
+	let rereadAliases = (pass: HoistPass): void => {
 		unreadAliases = unreadAliases.filter((entry) => {
-			if (!force && entry.attemptedAt === hoistGeneration) {
+			if (pass === "round" && entry.attemptedAt === hoistGeneration) {
 				return true
 			}
 
@@ -1479,7 +1492,7 @@ function hoistDeclarationsInner(
 	while (pendingNodes.length > 0) {
 		// Seeded first, so an import the previous round made bindable is in
 		// Scope while this round resolves.
-		let seeded = seedRound?.(false) ?? false
+		let seeded = seedRound?.("round") ?? false
 
 		if (seeded) {
 			hoistGeneration++
@@ -1487,7 +1500,7 @@ function hoistDeclarationsInner(
 
 		// Filled before the declarations, so whatever reads conjuncts in
 		// this round finds them written in.
-		rereadAliases(false)
+		rereadAliases("round")
 
 		let unfilled = pendingPredicates.length
 
@@ -1495,7 +1508,7 @@ function hoistDeclarationsInner(
 			pendingPredicates,
 			sink,
 			hoistedTypes,
-			false,
+			"round",
 			unreadLeaf,
 		)
 
@@ -1725,13 +1738,13 @@ function hoistDeclarationsInner(
 
 	// The last declarations to hoist were never offered to the seeding, and
 	// an import naming one still has to bind before the bodies.
-	seedRound?.(true)
+	seedRound?.("final")
 	hoistRefusedDeclarations(pendingNodes, sink, hoistedTypes)
 
 	// The final reading, after the seeding, since an answering Namespace may
 	// arrive through an import. Nothing past hoisting meets `conjuncts: null`.
-	rereadAliases(true)
-	fillPendingPredicates(pendingPredicates, sink, hoistedTypes, true)
+	rereadAliases("final")
+	fillPendingPredicates(pendingPredicates, sink, hoistedTypes, "final")
 
 	// After the final seeding, so a clause is dropped only where its Protocol
 	// never arrives. The rounds solved against unsettled clauses, so every

@@ -70,7 +70,7 @@ function rebuiltDriver(
 				return null
 			}
 
-			let step = rebuiltCallback(driver.step, 0, false)
+			let step = rebuiltCallback(driver.step, 0, { stepped: false })
 
 			return step === null
 				? null
@@ -81,7 +81,7 @@ function rebuiltDriver(
 				return null
 			}
 
-			let step = rebuiltCallback(driver.step, 1, false)
+			let step = rebuiltCallback(driver.step, 1, { stepped: false })
 
 			return step === null
 				? null
@@ -92,7 +92,7 @@ function rebuiltDriver(
 				return null
 			}
 
-			let step = rebuiltCallback(driver.step, 0, true)
+			let step = rebuiltCallback(driver.step, 0, { stepped: true })
 
 			return step === null
 				? null
@@ -103,7 +103,9 @@ function rebuiltDriver(
 				return null
 			}
 
-			let step = rebuiltCallback(driver.step, 0, driver.stepped)
+			let step = rebuiltCallback(driver.step, 0, {
+				stepped: driver.stepped,
+			})
 
 			return step === null
 				? null
@@ -129,7 +131,7 @@ function accumulates(
 function rebuiltCallback(
 	callback: common.typedSimple.InlineLoopCallback,
 	parameter: number,
-	stepped: boolean,
+	{ stepped }: { stepped: boolean },
 ): common.typedSimple.InlineLoopCallback | null {
 	let name = callback.parameters[parameter]!.name
 	let body = rebuiltBody(callback.body, name, stepped)

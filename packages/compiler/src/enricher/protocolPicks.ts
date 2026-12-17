@@ -374,7 +374,7 @@ export function compilesWithSpecifier(
 	scope: enricher.Scope,
 	typer: ArgumentTyper,
 ): boolean {
-	underRefusedCall(true, () =>
+	underRefusedCall(() =>
 		node.arguments.map((argument) => typer.enrichArgumentNode(argument)),
 	)
 

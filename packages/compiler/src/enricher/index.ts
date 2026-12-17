@@ -6,6 +6,7 @@ export {
 	enrichPrograms,
 	type EnrichProgramsOptions,
 	enrichTestsSection,
+	type HoistPass,
 	type ShadowedBuiltins,
 	topLevelScope,
 	type TopLevelScopeOptions,

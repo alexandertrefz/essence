@@ -174,7 +174,8 @@ import { recordWrittenConstant, refuseReassignment } from "./reassignment"
 import {
 	insideRefusedCall,
 	refusedPosition,
-	underRefusedCall,
+	outsideRefusedCall,
+	withCallRefused,
 } from "./refusedCalls"
 import { carriesRefusedCapture, noteRefusedCapture } from "./refusedCaptures"
 import {
@@ -746,7 +747,7 @@ export function makePayloadReadings(
 							payload,
 							scope,
 							expectedPayloadType(under),
-							true,
+							{ mergeable: true },
 						)
 					: enrichExpression(
 							payload,
@@ -937,7 +938,7 @@ function enrichMethodInvocation(
 			name: node.member.content,
 			position: node.member.position,
 		},
-		arguments: underRefusedCall(resolved.failed === true, () =>
+		arguments: withCallRefused(resolved.failed === true, () =>
 			node.arguments.map((argument) =>
 				typer.enrichArgumentNode(argument),
 			),
@@ -1004,7 +1005,7 @@ function enrichFunctionInvocation(
 		name,
 		// A call answering an Error is no refusal while it selected a candidate.
 		// A lone signature says for itself whether it refused its Arguments.
-		arguments: underRefusedCall(
+		arguments: withCallRefused(
 			refused ?? (type.type === "Error" && !selected),
 			() =>
 				node.arguments.map((argument) =>
@@ -1815,7 +1816,7 @@ function enrichFunctionDefinition(
 			enrichGenericDeclarationNode(generic, scope),
 		),
 		// A body stands in no Argument; see `callRefused`.
-		body: underRefusedCall(false, () =>
+		body: outsideRefusedCall(() =>
 			node.body.flatMap((node) => enrichNode(node, newScope)),
 		),
 		returnType,
@@ -1990,7 +1991,7 @@ export function enrichRecordValue(
 	// Set where the Literal merges into a default: an Argument for a Record
 	// Parameter, or a Case payload. Only there may it carry path keys. See
 	// "Path keys" in DEVELOPMENT.md.
-	mergeable = false,
+	{ mergeable = false }: { mergeable?: boolean } = {},
 ): common.typed.RecordValueNode {
 	// The annotation is resolved once and handed to the core, the one place
 	// that reports `record-annotation-not-record`.

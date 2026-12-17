@@ -1,6 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { collectDiagnostics, containsErrors } from "../diagnostics/index"
+import type { HoistPass } from "../enricher/index"
 import {
 	findTypeInScope,
 	referencedTypeNames,
@@ -27,15 +28,15 @@ export function constantStatementAt(
 }
 
 // Reads into `into` the written Type of each Constant it lacks, once the
-// annotation resolves in the Module's top-level `scope`. Once the hoist is
-// over (`final`) one that does not resolve is read as an Error, which its
+// annotation resolves in the Module's top-level `scope`. In the `"final"` pass
+// one that does not resolve is read as an Error, which its
 // Module reports. Answers whether any was read.
 // See "Constants across a cycle" in DEVELOPMENT.md.
 export function readWrittenConstantTypes(
 	statements: Iterable<parser.ConstantDeclarationStatementNode>,
 	scope: enricher.Scope,
 	into: Map<string, common.Type>,
-	final: boolean,
+	pass: HoistPass,
 ): boolean {
 	let read = false
 
@@ -52,7 +53,7 @@ export function readWrittenConstantTypes(
 
 		let type = writtenType(annotation, scope)
 
-		if (type === "throws" || (type === null && !final)) {
+		if (type === "throws" || (type === null && pass === "round")) {
 			continue
 		}
 
