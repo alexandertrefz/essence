@@ -195,19 +195,6 @@
 			}
 		},
 		{
-			"files": ["packages/language-server/src/server.ts"],
-			"rules": {
-				"max-lines-per-function": [
-					"error",
-					{
-						"max": 1080,
-						"skipComments": true,
-						"skipBlankLines": true
-					}
-				]
-			}
-		},
-		{
 			"files": ["packages/language-server/src/testSession.ts"],
 			"rules": {
 				"max-lines-per-function": [

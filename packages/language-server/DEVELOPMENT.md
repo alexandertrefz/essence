@@ -3,6 +3,14 @@
 The server answers editor requests from the same compiler stages `essence build` runs. This file explains how its
 parts fit together; [README.md](README.md) covers using it.
 
+## Where a request is answered
+
+`startServer` in `src/server.ts` builds one `Server` per connection: the workspace, the analysis loop, the test session,
+what changes while it runs (`ServerState`), and the helpers requests share. Each handler is a `serve…` function in
+`src/handlers/`, grouped by what it does: `lifecycle.ts`, `tests.ts`, `navigation.ts` and `editing.ts`. A handler
+takes the `Server` and registers itself on the connection. A new request is one more `serve…` function, added to
+`handlers` in `server.ts`.
+
 ## The analysis loop
 
 `startServer` in `src/server.ts` publishes Diagnostics for the whole workspace, not only for the open documents.

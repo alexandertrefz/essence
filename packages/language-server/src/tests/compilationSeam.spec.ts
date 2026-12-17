@@ -65,10 +65,14 @@ describe("the compilation seam", () => {
 	// attributes one Module's Diagnostics to another under load. See "Where the
 	// Server suspends" in packages/language-server/DEVELOPMENT.md.
 	it("should suspend in exactly one place", () => {
-		let server = readFileSync(
-			path.join(sourceDirectory, "server.ts"),
-			"utf-8",
-		)
+		let server = productionSources()
+			.filter(
+				({ name }) =>
+					name === "server.ts" ||
+					name.startsWith(`handlers${path.sep}`),
+			)
+			.map(({ text }) => text)
+			.join("\n")
 		let suspensions = [...server.matchAll(/await\s+([A-Za-z]+)/g)].map(
 			(match) => match[1],
 		)

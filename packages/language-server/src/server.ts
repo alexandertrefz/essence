@@ -6,13 +6,9 @@ import {
 	skippedDirectories,
 } from "@essence-lang/compiler/configuration"
 import { isStdlibDocument } from "@essence-lang/compiler/documents"
-import { loadStdlib } from "@essence-lang/compiler/stdlib/load"
 import type { common, parser } from "@essence-lang/interfaces"
-import type { TestEvent } from "@essence-lang/runtime/Testing"
 import { TextDocument } from "vscode-languageserver-textdocument"
 import {
-	type CallHierarchyItem as LspCallHierarchyItem,
-	type ClientCapabilities,
 	type CancellationToken,
 	type CodeAction,
 	CodeActionKind,
@@ -20,111 +16,80 @@ import {
 	type CompletionItem,
 	CompletionItemKind,
 	type Connection,
-	createConnection,
-	DidChangeConfigurationNotification,
-	DidChangeWatchedFilesNotification,
-	DocumentHighlightKind,
-	type DocumentSymbol,
-	ErrorCodes,
-	FileChangeType,
 	type InlayHint,
 	InlayHintKind,
 	InsertTextFormat,
-	type Location,
 	LSPErrorCodes,
 	type MarkupContent,
 	type Position,
 	ProposedFeatures,
 	type Range,
 	ResponseError,
-	type SelectionRange,
 	type ServerCapabilities,
-	SymbolKind,
-	type TextEdit,
 	TextDocumentSyncKind,
 	TextDocuments,
+	type TextEdit,
 	type WorkspaceEdit,
-	type WorkspaceSymbol as LspWorkspaceSymbol,
+	createConnection,
 } from "vscode-languageserver/node"
 
 import { type Cancellation, filePathOfUri, isCancelled, uriOf } from "./analyse"
 import { AnalysisLoop } from "./analysisLoop"
-import {
-	type CallHierarchyItem,
-	type CallHierarchyItemKind,
-	findIncomingCalls,
-	findOutgoingCalls,
-	prepareCallHierarchy,
-} from "./callHierarchy"
 import { escapeSnippet } from "./callSnippets"
-import {
-	type CodeActionEntry,
-	findCodeActions,
-	isRequestedKind,
-} from "./codeActions"
-import { projectFileActions } from "./codeActions/projectFile"
-import { findTestLenses } from "./codeLenses"
+import { type CodeActionEntry, isRequestedKind } from "./codeActions"
 import { enrichDocument, parseDocument } from "./compilation"
+import { type CompletionEntry, type CompletionKind } from "./completion"
+import { toCursor, toLspRange } from "./conversion"
 import {
-	type CompletionEntry,
-	type CompletionKind,
-	findCompletions,
-	type WorkspaceCompletions,
-} from "./completion"
-import { toCursor, toLspRange, toRange } from "./conversion"
+	serveCodeActions,
+	serveCompletion,
+	serveFoldingRanges,
+	serveFormatting,
+	serveInlayHints,
+	serveLinkedEditingRanges,
+	serveSelectionRanges,
+	serveSemanticTokens,
+	serveSignatureHelp,
+} from "./handlers/editing"
 import {
-	type DocumentSymbolEntry,
-	findDocumentSymbols,
-} from "./documentSymbols"
-import { importRewrites } from "./fileRename"
-import { findFoldingRanges } from "./foldingRanges"
-import { findFormattingEdits } from "./formatting"
-import { findHover } from "./hover"
+	serveDocumentChanges,
+	serveDocumentCloses,
+	serveFileRenames,
+	serveIdleRequests,
+	serveInitialize,
+	serveInitialized,
+	serveShutdown,
+	serveWatchedFileChanges,
+} from "./handlers/lifecycle"
 import {
-	findInlayHints,
-	type InlayHint as InlayHintEntry,
+	serveCallHierarchy,
+	serveDefinition,
+	serveDocumentHighlights,
+	serveDocumentSymbols,
+	serveHover,
+	servePrepareRename,
+	serveReferences,
+	serveRename,
+	serveWorkspaceSymbols,
+} from "./handlers/navigation"
+import { serveCodeLenses, serveTestRuns } from "./handlers/tests"
+import {
 	type InlayHintEdit,
+	type InlayHint as InlayHintEntry,
+	findInlayHints,
 } from "./inlayHints"
-import { javascriptFilesOf } from "./javascriptFiles"
-import { samePosition } from "./positions"
 import { Publisher } from "./publisher"
 import {
-	findDefinitions,
 	findOccurrence,
 	findOccurrences,
 	findRenameableOccurrence,
-	identifierPattern,
-	isValidBindingLabelName,
-	isValidIdentifierName,
-	isValidLabelName,
-	renameEdits,
 } from "./rename"
-import { findSelectionRanges } from "./selectionRanges"
-import {
-	encodeSemanticTokens,
-	findSemanticTokens,
-	semanticTokenModifiers,
-	semanticTokenTypes,
-} from "./semanticTokens"
-import { findSignatureHelp } from "./signatureHelp"
+import { semanticTokenModifiers, semanticTokenTypes } from "./semanticTokens"
 import { focusDiagnostics } from "./testFocus"
-import { findValueHints } from "./testHints"
-import {
-	RUN_TESTS_REQUEST,
-	type RunTestsParams,
-	type RunTestsResult,
-	TEST_RUN_NOTIFICATION,
-	type TestSettings,
-} from "./testProtocol"
+import { TEST_RUN_NOTIFICATION } from "./testProtocol"
 import { createTestSession } from "./testSession"
 import { tagDiagnostics } from "./testTags"
-import {
-	createWorkspace,
-	dispatchedDefinitionsAt,
-	type Workspace,
-	type WorkspaceOccurrence,
-	type WorkspaceSymbolEntry,
-} from "./workspace"
+import { createWorkspace } from "./workspace"
 
 // Answered once no analysis window or sweep is pending, after every publish on
 // the way there. See "Waiting for idle" in DEVELOPMENT.md.
@@ -253,7 +218,7 @@ function defaultConnection(): Connection {
 // What the client said it supports. Every client takes `changes`; only one
 // that said so takes `documentChanges` and resource operations. A client sent
 // a shape it never advertised applies nothing.
-type ClientSupport = {
+export type ClientSupport = {
 	// Whether it answers `workspace/configuration`.
 	configuration: boolean
 	documentChanges: boolean
@@ -262,32 +227,83 @@ type ClientSupport = {
 	resolvesHintEdits: boolean
 }
 
-function clientSupportOf(capabilities: ClientCapabilities): ClientSupport {
-	let workspaceEdit = capabilities.workspace?.workspaceEdit
-	let documentChanges = workspaceEdit?.documentChanges === true
-
-	return {
-		configuration: capabilities.workspace?.configuration === true,
-		documentChanges,
-		createsFiles:
-			documentChanges &&
-			(workspaceEdit?.resourceOperations ?? []).includes("create"),
-		resolvesHintEdits: (
-			capabilities.textDocument?.inlayHint?.resolveSupport?.properties ??
-			[]
-		).includes("textEdits"),
-	}
+// What changes while the Server runs. `inlayHintsEnabled` is the client's
+// `essence.inlayHints.enabled`, and `client` is what `onInitialize` learns the
+// client supports. `tags` is what the tags of the whole workspace say about
+// each other, which no single compile sees, cached until a file changes.
+type ServerState = {
+	inlayHintsEnabled: boolean
+	client: ClientSupport
+	tags: Map<string, Array<common.Diagnostic>> | null
 }
 
+// Every handler in the order it is registered.
+const handlers: Array<(server: Server) => void> = [
+	serveInitialize,
+	serveInitialized,
+	serveCodeLenses,
+	serveTestRuns,
+	serveIdleRequests,
+	serveShutdown,
+	serveWatchedFileChanges,
+	serveFileRenames,
+	servePrepareRename,
+	serveRename,
+	serveWorkspaceSymbols,
+	serveDefinition,
+	serveHover,
+	serveReferences,
+	serveDocumentHighlights,
+	serveSemanticTokens,
+	serveLinkedEditingRanges,
+	serveCallHierarchy,
+	serveDocumentSymbols,
+	serveFormatting,
+	serveCodeActions,
+	serveFoldingRanges,
+	serveSelectionRanges,
+	serveInlayHints,
+	serveCompletion,
+	serveSignatureHelp,
+	serveDocumentChanges,
+	serveDocumentCloses,
+]
+
 export function startServer(options: { connection?: Connection } = {}) {
+	let server = createServer(options)
+
+	for (let serve of handlers) {
+		serve(server)
+	}
+
+	server.documents.listen(server.connection)
+	server.connection.listen()
+}
+
+// The state and the helpers every handler shares, built once per connection.
+export type Server = ReturnType<typeof createServer>
+
+function createServer(options: { connection?: Connection }) {
+	let core = serverCore(options)
+
+	return { ...core, ...requestHelpers(core) }
+}
+
+// The connection, the workspace and its analysis, what changes while the
+// Server runs, and the live test session.
+function serverCore(options: { connection?: Connection }) {
 	let connection = options.connection ?? defaultConnection()
+
 	let documents = new TextDocuments(TextDocument)
+
 	// Open documents by canonical path, the key of the Workspace and the Module
 	// graph. An unsaved buffer wins over the file on disk.
 	let openPaths = new Map<string, string>()
+
 	// Open `essence.json` buffers, kept apart from `openPaths`, whose every
 	// entry is treated as Essence source. See "Project files" in DEVELOPMENT.md.
 	let openProjectFiles = new Map<string, string>()
+
 	let workspace = createWorkspace({
 		openDocument: (filePath) => {
 			let uri = openPaths.get(filePath)
@@ -301,6 +317,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		// errors. The test session runs the tests in its Worker.
 		tests: true,
 	})
+
 	let publisher = new Publisher(
 		connection,
 		documents,
@@ -308,6 +325,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		openPaths,
 		openProjectFiles,
 	)
+
 	let loop = new AnalysisLoop(
 		publisher,
 		documents,
@@ -316,16 +334,18 @@ export function startServer(options: { connection?: Connection } = {}) {
 		testDiagnosticsFor,
 	)
 
-	// The client's `essence.inlayHints.enabled`. True until a client says
-	// otherwise.
-	let inlayHintsEnabled = true
-	// Nothing until the client says what it supports in `onInitialize`.
-	let client: ClientSupport = {
-		configuration: false,
-		documentChanges: false,
-		createsFiles: false,
-		resolvesHintEdits: false,
+	// What changes while the Server runs. See `ServerState`.
+	let state: ServerState = {
+		inlayHintsEnabled: true,
+		client: {
+			configuration: false,
+			documentChanges: false,
+			createsFiles: false,
+			resolvesHintEdits: false,
+		},
+		tags: null,
 	}
+
 	// The live test session, which compiles and runs in a Worker of its own.
 	let session = createTestSession({
 		testFiles,
@@ -442,10 +462,6 @@ export function startServer(options: { connection?: Connection } = {}) {
 		})
 	}
 
-	// What the tags of the whole workspace say about each other, which no single
-	// compile sees. Cached until a file changes.
-	let tags: Map<string, Array<common.Diagnostic>> | null = null
-
 	function tagDiagnosticsFor(filePath: string): Array<common.Diagnostic> {
 		// Gated on the setting because it walks every parse in the workspace,
 		// which a reader who declined the live session declined.
@@ -453,8 +469,8 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return []
 		}
 
-		if (tags === null) {
-			tags = tagDiagnostics(
+		if (state.tags === null) {
+			state.tags = tagDiagnostics(
 				testFiles().flatMap((each) => {
 					let program = workspace.programOf(each)
 
@@ -463,7 +479,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			)
 		}
 
-		return tags.get(filePath) ?? []
+		return state.tags.get(filePath) ?? []
 	}
 
 	// What the test session says about a file, joined to the analysis's list.
@@ -480,145 +496,6 @@ export function startServer(options: { connection?: Connection } = {}) {
 			...tagDiagnosticsFor(filePath),
 		]
 	}
-
-	// Loads the standard library while the client sets up, so the first Hover
-	// does not pay for it. The folders come only from the client: the Server
-	// ships bundled inside the extension, so its own location names nothing.
-	connection.onInitialize((params) => {
-		loadStdlib()
-		client = clientSupportOf(params.capabilities)
-
-		workspace.setFolders(
-			params.workspaceFolders?.map((folder) =>
-				filePathOfUri(folder.uri),
-			) ??
-				(params.rootUri === null || params.rootUri === undefined
-					? []
-					: [filePathOfUri(params.rootUri)]),
-		)
-
-		return { capabilities: serverCapabilities }
-	})
-
-	connection.onInitialized(() => {
-		// Sources change on disk without a document event, for example on a
-		// branch switch. `essence.json` moves which files are sources. A
-		// `package.json` is watched only to report an `essence` key it still has.
-		connection.client
-			.register(DidChangeWatchedFilesNotification.type, {
-				watchers: [
-					{ globPattern: "**/*.es" },
-					{ globPattern: `**/${PROJECT_FILE_NAME}` },
-					{ globPattern: "**/package.json" },
-				],
-			})
-			.catch(() => {})
-
-		// Pulled on every change, since the notification only says something
-		// under `essence` changed. A changed setting refreshes the Hints.
-		if (client.configuration) {
-			let readInlayHintSetting = () =>
-				connection.workspace
-					.getConfiguration("essence.inlayHints.enabled")
-					.then((enabled) => {
-						if (inlayHintsEnabled === (enabled !== false)) {
-							return
-						}
-
-						inlayHintsEnabled = enabled !== false
-						connection.languages.inlayHint.refresh().catch(() => {})
-					})
-					.catch(() => {})
-
-			// The whole `essence.tests` section in one request. The tags a run
-			// skips belong to the project, so they come from its `essence.json`.
-			let readTestSettings = () =>
-				connection.workspace
-					.getConfiguration("essence.tests")
-					.then((tests: TestSettings | null | undefined) => {
-						if (typeof tests?.debounce === "number") {
-							session.setDebounce(tests.debounce)
-						}
-
-						// Off unless asked for: counting coverage compiles a
-						// different bundle that does more work per run.
-						session.setCoverage(tests?.coverage === true)
-
-						// Last, so a session switched on runs with the debounce
-						// just read.
-						session.setEnabled(tests?.enabled !== false)
-					})
-					.catch(() => {})
-
-			connection.client
-				.register(DidChangeConfigurationNotification.type, {
-					section: "essence",
-				})
-				.catch(() => {})
-			connection.onDidChangeConfiguration(() => {
-				readInlayHintSetting()
-				readTestSettings()
-			})
-			readInlayHintSetting()
-			readTestSettings()
-		}
-
-		// First, since the project files configure the walk and the run.
-		publisher.publishConfiguration()
-
-		// Here rather than in `onInitialize`, which is owed a prompt answer:
-		// the first run walks the workspace for test files.
-		session.runAll("open")
-
-		// The whole project, so the Problems panel lists every file. Debounced,
-		// so the documents a client restores cost one window.
-		loop.scheduleSweep()
-
-		connection.workspace.onDidChangeWorkspaceFolders((event) => {
-			let folders = new Set(workspace.folders())
-
-			for (let removed of event.removed) {
-				folders.delete(filePathOfUri(removed.uri))
-			}
-
-			for (let added of event.added) {
-				folders.add(filePathOfUri(added.uri))
-			}
-
-			workspace.setFolders([...folders])
-			tags = null
-			session.runAll("open")
-			// A folder arriving brings files nothing analysed, and one leaving
-			// takes the owners of its squiggles, so every entry runs again.
-			loop.scheduleSweep()
-		})
-	})
-
-	// The Run and Debug lenses, read off the parse so they show before any run.
-	// Offered with the session off too: that setting declines running on every
-	// keystroke, not running when asked.
-	connection.onCodeLens((params) => {
-		let program = parsedOf(params.textDocument.uri)
-
-		if (program === null) {
-			return null
-		}
-
-		let filePath = filePathOfUri(params.textDocument.uri)
-
-		return findTestLenses(
-			program,
-			filePath,
-			pendingSnapshots(filePath),
-		).map((lens) => ({
-			range: toLspRange(lens.position),
-			command: {
-				title: lens.title,
-				command: lens.command,
-				arguments: [lens.arguments],
-			},
-		}))
-	})
 
 	// The tests of this file whose last run left a new or differing snapshot
 	// to accept. A file nothing has run offers none.
@@ -640,27 +517,6 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		return pending
 	}
-
-	// Sent by a lens's command and by a Test Explorer. The answer is the run
-	// number the notifications will carry.
-	connection.onRequest(
-		RUN_TESTS_REQUEST,
-		(params: RunTestsParams): RunTestsResult => ({
-			run: session.run({
-				ids: params.ids,
-				files: params.files,
-				update: params.update,
-			}),
-		}),
-	)
-
-	connection.onRequest(IDLE_REQUEST, () => loop.whenIdle())
-
-	connection.onShutdown(() => {
-		loop.shutdown()
-
-		void session.dispose()
-	})
 
 	// A file named `essence.json`, wherever it sits. The file watcher asks the
 	// narrower `isProjectFile`.
@@ -690,94 +546,32 @@ export function startServer(options: { connection?: Connection } = {}) {
 		return isConfigured(filePath, "package.json")
 	}
 
-	connection.onDidChangeWatchedFiles((params) => {
-		let changed: Array<string> = []
-		let projectFileChanged = false
-		let manifestChanged = false
+	return {
+		connection,
+		documents,
+		openPaths,
+		openProjectFiles,
+		workspace,
+		publisher,
+		loop,
+		state,
+		session,
+		wholeDocument,
+		testFiles,
+		tagDiagnosticsFor,
+		testDiagnosticsFor,
+		pendingSnapshots,
+		isProjectDocument,
+		isConfigured,
+		isProjectFile,
+		isManifest,
+	}
+}
 
-		for (let change of params.changes) {
-			let filePath = filePathOfUri(change.uri)
-
-			if (isProjectFile(filePath)) {
-				projectFileChanged = true
-
-				continue
-			}
-
-			if (isManifest(filePath)) {
-				manifestChanged = true
-
-				continue
-			}
-
-			changed.push(filePath)
-
-			if (change.type === FileChangeType.Deleted) {
-				workspace.removed(filePath)
-			} else {
-				workspace.changed(filePath)
-			}
-		}
-
-		// A project file draws the boundary every cached answer assumes, so the
-		// whole project is worked out again. The sweep and the run also cover the
-		// `.es` files of this notification.
-		if (projectFileChanged) {
-			workspace.setFolders(workspace.folders())
-			tags = null
-			publisher.publishConfiguration()
-			session.runAll("open")
-			loop.scheduleSweep()
-
-			return
-		}
-
-		// A manifest moves no boundary: the settings are read again to find the
-		// `essence` key, and its Diagnostic is published.
-		if (manifestChanged) {
-			workspace.forgetConfiguration()
-			publisher.publishConfiguration()
-		}
-
-		if (changed.length === 0) {
-			return
-		}
-
-		tags = null
-		session.changed(changed)
-
-		// The same debounce as a keystroke, so a branch switch is one window. An
-		// importer records an edge to a missing file, so a file appearing reaches
-		// the root that waited for it.
-		loop.scheduleAnalysis(changed)
-	})
-
-	// The import edits a move needs so the workspace still means the same.
-	// The Workspace holds the open buffer where there is one.
-	connection.workspace.onWillRenameFiles((params) => {
-		let rewrites = importRewrites(
-			workspace,
-			params.files.map((file) => ({
-				oldPath: filePathOfUri(file.oldUri),
-				newPath: filePathOfUri(file.newUri),
-			})),
-		)
-
-		if (rewrites.length === 0) {
-			return null
-		}
-
-		let changes: Record<string, Array<TextEdit>> = {}
-
-		for (let rewrite of rewrites) {
-			changes[uriOf(rewrite.filePath)] = rewrite.edits.map((edit) => ({
-				range: toLspRange(edit.range),
-				newText: edit.newText,
-			}))
-		}
-
-		return { changes }
-	})
+// What the requests share: the document a request reads, whether it is still
+// worth answering, and the occurrence under its cursor.
+function requestHelpers(core: ReturnType<typeof serverCore>) {
+	let { connection, documents, workspace, state, isProjectDocument } = core
 
 	// The open document behind a request, if it is Essence source. The
 	// extension forwards `essence.json` for its Diagnostics, and no request may
@@ -1021,534 +815,6 @@ export function startServer(options: { connection?: Connection } = {}) {
 		return here === undefined ? null : { symbol, position: here.position }
 	}
 
-	connection.onPrepareRename(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let anchor = renameAnchorAt(params.textDocument.uri, params.position)
-		let occurrence =
-			anchor === null
-				? renameableOccurrenceAt(
-						params.textDocument.uri,
-						params.position,
-					)
-				: null
-
-		if (anchor === null && occurrence === null) {
-			return null
-		}
-
-		let folders = workspace.folders()
-
-		// Refused rather than half-applied: uses of a declaration outside every
-		// folder are not indexed. That covers a conformer's Method whose
-		// requirement is declared outside, and the standard library.
-		if (
-			anchor !== null &&
-			(anchor.symbol.answersBuiltin === true ||
-				(folders.length > 0 &&
-					[anchor.symbol.filePath, ...anchor.symbol.declaredIn].some(
-						(filePath) =>
-							filePath !== null &&
-							!workspace.isInWorkspace(filePath),
-					)))
-		) {
-			return new ResponseError(
-				ErrorCodes.InvalidRequest,
-				`'${anchor.symbol.name}' is declared outside this workspace, so its other uses can not be found.`,
-			)
-		}
-
-		return anchor === null
-			? {
-					range: toLspRange(occurrence!.position),
-					placeholder: occurrence!.name,
-				}
-			: {
-					range: toLspRange(anchor.position),
-					placeholder: anchor.symbol.name,
-				}
-	})
-
-	connection.onRenameRequest(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let anchor = renameAnchorAt(params.textDocument.uri, params.position)
-		let occurrence =
-			anchor === null
-				? renameableOccurrenceAt(
-						params.textDocument.uri,
-						params.position,
-					)
-				: null
-
-		if (anchor === null && occurrence === null) {
-			return null
-		}
-
-		// A label may be a Keyword such as `with`. A Parameter whose name is its
-		// label must be valid as both: `compute(start 1)` parses as a `start` of
-		// `1`.
-		let symbol = anchor?.symbol ?? occurrence!.declaration
-		let kind = symbol.kind
-		let isValidNewName =
-			kind === "label"
-				? isValidLabelName
-				: symbol.labelled === true
-					? isValidBindingLabelName
-					: isValidIdentifierName
-
-		if (!isValidNewName(params.newName)) {
-			return new ResponseError(
-				ErrorCodes.InvalidParams,
-				`'${params.newName}' is not a valid Identifier.`,
-			)
-		}
-
-		let occurrences: Array<WorkspaceOccurrence> =
-			anchor?.symbol.occurrences ??
-			occurrence!.declaration.occurrences.map((site) => ({
-				filePath: filePathOfUri(params.textDocument.uri),
-				position: site.position,
-				edits: site.edits,
-				access: "read" as const,
-			}))
-		let changes: Record<string, Array<TextEdit>> = {}
-
-		for (let entry of occurrences) {
-			// The request's own URI wins for its document, so the edit lands on
-			// the buffer rather than on a second spelling of the path.
-			let uri =
-				entry.filePath === filePathOfUri(params.textDocument.uri)
-					? params.textDocument.uri
-					: uriOf(entry.filePath)
-			let edits = changes[uri]
-
-			if (edits === undefined) {
-				edits = []
-				changes[uri] = edits
-			}
-
-			// `renameEdits` spells out the other half of a `{ width }` shorthand,
-			// whose one Identifier names both a member and a local.
-			edits.push(
-				...renameEdits(
-					{ position: entry.position, edits: entry.edits ?? null },
-					params.newName,
-				).map((edit) => ({
-					range: toLspRange(edit.position),
-					newText: edit.newText,
-				})),
-			)
-		}
-
-		return { changes }
-	})
-
-	connection.onWorkspaceSymbol((params) =>
-		workspace.symbols(params.query).map(toLspWorkspaceSymbol),
-	)
-
-	connection.onDefinition(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		return definitionLocationsAt(
-			workspace,
-			params.textDocument.uri,
-			toCursor(params.position),
-			() => parseAndEnrich(params.textDocument.uri),
-		)
-	})
-
-	connection.onHover(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let parsed = parseAndEnrich(params.textDocument.uri, {
-			annotations: true,
-			cancellation: token,
-		})
-
-		if (parsed?.enrichedProgram == null) {
-			return null
-		}
-
-		let hover = findHover(
-			parsed.enrichedProgram,
-			toCursor(params.position),
-			{
-				parserProgram: parsed.program,
-				annotations: parsed.annotations,
-				text:
-					sourceDocument(params.textDocument.uri)?.getText() ?? null,
-				imported: parsed.module?.imported.protocols,
-			},
-		)
-
-		if (hover === null) {
-			return null
-		}
-
-		// A code fence, so the Editor highlights the signature. The
-		// Documentation after the rule is Markdown as written.
-		let signature = `\`\`\`essence\n${hover.content}\n\`\`\``
-
-		return {
-			range: toLspRange(hover.position),
-			contents: {
-				kind: "markdown" as const,
-				value:
-					hover.documentation === null
-						? signature
-						: `${signature}\n\n---\n\n${hover.documentation}`,
-			},
-		}
-	})
-
-	// Across every file, since an imported name is one symbol.
-	connection.onReferences(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let symbol = workspaceSymbolAt(params.textDocument.uri, params.position)
-
-		if (symbol === null) {
-			let occurrence = occurrenceAt(
-				params.textDocument.uri,
-				params.position,
-			)
-
-			if (occurrence === null) {
-				return null
-			}
-
-			let definition = occurrence.declaration.definition
-
-			return occurrence.declaration.occurrences
-				.filter(
-					(site) =>
-						params.context.includeDeclaration ||
-						definition === null ||
-						!samePosition(site.position, definition),
-				)
-				.map((site) => ({
-					uri: params.textDocument.uri,
-					range: toLspRange(site.position),
-				}))
-		}
-
-		let definition = symbol.definition
-
-		return symbol.occurrences
-			.filter(
-				(entry) =>
-					params.context.includeDeclaration ||
-					definition === null ||
-					entry.filePath !== symbol.filePath ||
-					!samePosition(entry.position, definition),
-			)
-			.map((entry) => ({
-				uri: uriOf(entry.filePath),
-				range: toLspRange(entry.position),
-			}))
-	})
-
-	// Restricted to this file, since it fires on every cursor move. A name in
-	// the body still lights up the import entry that brought it in.
-	connection.onDocumentHighlight(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let symbol = workspaceSymbolAt(
-			params.textDocument.uri,
-			params.position,
-			{ localOnly: true },
-		)
-
-		// A builtin has no workspace symbol, but highlighting it is harmless.
-		// `findOccurrences` keeps each site's access.
-		if (symbol === null) {
-			let occurrences = occurrencesAt(
-				params.textDocument.uri,
-				params.position,
-			)
-
-			if (occurrences.length === 0) {
-				return null
-			}
-
-			return occurrences.map((entry) => ({
-				range: toLspRange(entry.position),
-				kind:
-					entry.access === "write"
-						? DocumentHighlightKind.Write
-						: DocumentHighlightKind.Read,
-			}))
-		}
-
-		let filePath = filePathOfUri(params.textDocument.uri)
-		let occurrences = symbol.occurrences.filter(
-			(entry) => entry.filePath === filePath,
-		)
-
-		if (occurrences.length === 0) {
-			return null
-		}
-
-		return occurrences.map((entry) => ({
-			range: toLspRange(entry.position),
-			kind:
-				entry.access === "write"
-					? DocumentHighlightKind.Write
-					: DocumentHighlightKind.Read,
-		}))
-	})
-
-	// Not debounced: it reads the analysis cache. An Editor asks on every
-	// keystroke and cancels what it overtook, which `isCurrent` honours.
-	connection.languages.semanticTokens.on(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let parsed = parseAndEnrich(params.textDocument.uri, {
-			cancellation: token,
-		})
-
-		if (parsed === null) {
-			return { data: [] }
-		}
-
-		return {
-			data: encodeSemanticTokens(
-				findSemanticTokens(
-					parsed.program,
-					parsed.enrichedProgram,
-					parsed.index,
-				),
-			),
-		}
-	})
-
-	connection.languages.onLinkedEditingRange(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		// Restricted to what renaming accepts, so typing over `Terminal` does
-		// not look like renaming a builtin.
-		let occurrence = renameableOccurrenceAt(
-			params.textDocument.uri,
-			params.position,
-		)
-
-		if (occurrence === null) {
-			return null
-		}
-
-		// Linked editing writes the same text to every range, so a site that
-		// needs other text, such as the shorthand `{ width }`, rules it out.
-		if (
-			occurrence.declaration.occurrences.some(
-				(site) => site.edits !== null,
-			)
-		) {
-			return null
-		}
-
-		return {
-			ranges: occurrence.declaration.occurrences.map((site) =>
-				toLspRange(site.position),
-			),
-			// Typing a character an Identifier cannot contain ends the
-			// linked edit instead of propagating something unparseable.
-			wordPattern: identifierPattern,
-		}
-	})
-
-	connection.languages.callHierarchy.onPrepare(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let parsed = parseAndEnrich(params.textDocument.uri, {
-			cancellation: token,
-		})
-
-		if (parsed === null) {
-			return null
-		}
-
-		let item = prepareCallHierarchy(
-			parsed.program,
-			toCursor(params.position),
-			parsed.enrichedProgram,
-		)
-
-		if (item === null) {
-			return null
-		}
-
-		return [toLspCallHierarchyItem(item, params.textDocument.uri)]
-	})
-
-	// An Item's Declaration is resolved again from its uri and selectionRange.
-	// Nothing is kept between the prepare and the expansion.
-	connection.languages.callHierarchy.onIncomingCalls(
-		async (params, token) => {
-			if (!(await isCurrent(params.item.uri, token))) {
-				return abandoned(token)
-			}
-
-			let parsed = parseAndEnrich(params.item.uri, {
-				cancellation: token,
-			})
-
-			if (parsed === null) {
-				return null
-			}
-
-			return findIncomingCalls(
-				parsed.program,
-				toCursor(params.item.selectionRange.start),
-				parsed.enrichedProgram,
-			).map((entry) => ({
-				from: toLspCallHierarchyItem(entry.item, params.item.uri),
-				fromRanges: entry.ranges.map(toLspRange),
-			}))
-		},
-	)
-
-	connection.languages.callHierarchy.onOutgoingCalls(
-		async (params, token) => {
-			if (!(await isCurrent(params.item.uri, token))) {
-				return abandoned(token)
-			}
-
-			let parsed = parseAndEnrich(params.item.uri, {
-				cancellation: token,
-			})
-
-			if (parsed === null) {
-				return null
-			}
-
-			return findOutgoingCalls(
-				parsed.program,
-				toCursor(params.item.selectionRange.start),
-				parsed.enrichedProgram,
-			).map((entry) => ({
-				to: toLspCallHierarchyItem(entry.item, params.item.uri),
-				fromRanges: entry.ranges.map(toLspRange),
-			}))
-		},
-	)
-
-	// Entries carry their Types where enrichment succeeded. Built off the
-	// Parser AST, the outline survives a Program that does not type check.
-	connection.onDocumentSymbol(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let parsed = parseAndEnrich(params.textDocument.uri, {
-			cancellation: token,
-		})
-
-		if (parsed === null) {
-			return null
-		}
-
-		return findDocumentSymbols(
-			parsed.program,
-			parsed.enrichedProgram,
-			parsed.module?.imported.protocols,
-		).map(toLspDocumentSymbol)
-	})
-
-	connection.onDocumentFormatting((params) => {
-		let document = sourceDocument(params.textDocument.uri)
-
-		if (document === undefined) {
-			return null
-		}
-
-		let result = findFormattingEdits(
-			document.getText(),
-			filePathOfUri(params.textDocument.uri),
-		)
-
-		// An `unsafe` refusal is a formatter bug, so the reader is told. The
-		// warning names the formatter, not an executable.
-		if (result.warning !== null) {
-			connection.window.showWarningMessage(
-				`${result.warning} The file was left unchanged; this is a bug in the Essence formatter.`,
-			)
-		}
-
-		return result.edits
-	})
-
-	connection.onCodeAction(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let filePath = filePathOfUri(params.textDocument.uri)
-
-		// The one request a project file answers, ahead of `sourceDocument`,
-		// which refuses it.
-		if (isProjectDocument(filePath)) {
-			let buffer = documents.get(params.textDocument.uri)
-
-			return buffer === undefined
-				? null
-				: offered(
-						projectFileActions(
-							buffer.getText(),
-							filePath,
-							toRange(params.range),
-						),
-						params,
-					)
-		}
-
-		let document = sourceDocument(params.textDocument.uri)
-
-		if (document === undefined) {
-			return null
-		}
-
-		// The analysis the Diagnostics were published from, so the lightbulb
-		// agrees with the squiggle it is offered on.
-		let analysis = workspace.analysisOf(filePath, { cancellation: token })
-
-		// Checked, not inferred from a null: `findCodeActions` handed nothing
-		// runs the pipeline itself, which a cancelled request must not do.
-		if (isCancelled(token)) {
-			return abandoned(token)
-		}
-
-		return offered(
-			findCodeActions(document.getText(), toRange(params.range), {
-				documentUri: params.textDocument.uri,
-				workspace,
-				cached: analysis,
-				extra: tagDiagnosticsFor(filePath),
-				only: params.context.only,
-			}),
-			params,
-		)
-	})
-
 	// The entries of the kinds the request asked for, as CodeActions. A
 	// project file's lightbulb obeys the same `only` filter as a source's.
 	function offered(
@@ -1561,248 +827,33 @@ export function startServer(options: { connection?: Connection } = {}) {
 					isRequestedKind(entry.kind, params.context.only) &&
 					// Withheld from a client that cannot create files: a text
 					// edit cannot create the file it edits, so it would do nothing.
-					(client.createsFiles ||
+					(state.client.createsFiles ||
 						!entry.edits.some((edit) => edit.createFile === true)),
 			)
 			.map((entry) =>
-				toLspCodeAction(entry, params, client.documentChanges),
+				toLspCodeAction(entry, params, state.client.documentChanges),
 			)
 	}
 
-	connection.onFoldingRanges((params) => {
-		let program = parsedOf(params.textDocument.uri)
-
-		if (program === null) {
-			return null
-		}
-
-		return findFoldingRanges(program).map((range) => ({
-			startLine: range.startLine - 1,
-			endLine: range.endLine - 1,
-		}))
-	})
-
-	connection.onSelectionRanges((params) => {
-		let program = parsedOf(params.textDocument.uri)
-
-		if (program === null) {
-			return null
-		}
-
-		return params.positions.map((position) => {
-			let chain = findSelectionRanges(program, toCursor(position))
-
-			// The protocol nests the chain outwards through `parent`.
-			let range: SelectionRange | undefined
-
-			for (let selection of chain) {
-				range = { range: toLspRange(selection), parent: range }
-			}
-
-			return range ?? { range: { start: position, end: position } }
-		})
-	})
-
-	// Not debounced: it reads the analysis cache.
-	connection.languages.inlayHint.on(async (params, token) => {
-		let uri = params.textDocument.uri
-
-		if (!inlayHintsEnabled) {
-			return null
-		}
-
-		if (!(await isCurrent(uri, token))) {
-			return abandoned(token)
-		}
-
-		return inlayHintsOf(toRange(params.range), sourceDocument(uri), {
-			events: session.eventsFor(filePathOfUri(uri)),
-			parsed: parseAndEnrich(uri, { cancellation: token }),
-			spelled: !client.resolvesHintEdits,
-		})
-	})
-
-	// Against the buffer the Hint was made from. A Hint without `data` has
-	// nothing to spell, and one whose buffer moved keeps what it was sent.
-	connection.languages.inlayHint.resolve(async (hint, token) => {
-		let data = inlayHintDataOf(hint)
-
-		if (
-			data === null ||
-			sourceDocument(data.uri)?.version !== data.version ||
-			!(await isCurrent(data.uri, token))
-		) {
-			return hint
-		}
-
-		return resolveInlayHint(
-			hint,
-			parseAndEnrich(data.uri, { cancellation: token })?.enrichedProgram,
-		)
-	})
-
-	connection.onCompletion(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let document = sourceDocument(params.textDocument.uri)
-
-		if (document === undefined) {
-			return null
-		}
-
-		let filePath = filePathOfUri(params.textDocument.uri)
-
-		let entries = findCompletions(
-			document.getText(),
-			toCursor(params.position),
-			{
-				filePath,
-				workspace: workspaceCompletionsFor(workspace, filePath),
-				// `findCompletions` derives an analysis itself only where this is null.
-				analysis: workspace.documentOf(filePath),
-				onInternalError: (error) => logInternalError(filePath, error),
-			},
-		)
-
-		return entries.map(toLspCompletionItem)
-	})
-
-	// Every entry is complete, computed against the buffer the request saw. A
-	// second pass over a buffer that has moved on could only be wrong.
-	connection.onCompletionResolve((item) => item)
-
-	connection.onSignatureHelp(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
-			return abandoned(token)
-		}
-
-		let document = sourceDocument(params.textDocument.uri)
-
-		if (document === undefined) {
-			return null
-		}
-
-		let filePath = filePathOfUri(params.textDocument.uri)
-		let help = findSignatureHelp(
-			document.getText(),
-			toCursor(params.position),
-			{
-				filePath,
-				analysis: workspace.documentOf(filePath),
-				onInternalError: (error) => logInternalError(filePath, error),
-			},
-		)
-
-		if (help === null) {
-			return null
-		}
-
-		// Parameters are offset ranges into the label. A text label is found by
-		// searching, which picks the first of two identically printed Parameters.
-		return {
-			signatures: help.signatures.map((signature) => ({
-				label: signature.label,
-				documentation: toMarkdown(signature.documentation),
-				parameters: signature.parameters.map((parameter) => ({
-					label: parameter.range,
-					documentation: toMarkdown(parameter.documentation),
-				})),
-			})),
-			activeSignature: help.activeSignature,
-			activeParameter: help.activeParameter,
-		}
-	})
-
-	// `onDidChangeContent` also fires when a document is opened.
-	documents.onDidChangeContent((event) => {
-		let filePath = filePathOfUri(event.document.uri)
-
-		// A project file is kept out of `openPaths` and reported on per
-		// keystroke. See "Project files" in DEVELOPMENT.md.
-		if (isProjectDocument(filePath)) {
-			openProjectFiles.set(filePath, event.document.uri)
-			publisher.publishConfiguration()
-
-			return
-		}
-
-		openPaths.set(filePath, event.document.uri)
-		workspace.changed(filePath)
-		tags = null
-		loop.scheduleAnalysis([filePath], filePath)
-		// The session runs on the unsaved buffer, as the analysis does.
-		session.changed([filePath])
-	})
-
-	documents.onDidClose((event) => {
-		let filePath = filePathOfUri(event.document.uri)
-
-		// The file on disk answers for a closed project file again.
-		if (openProjectFiles.delete(filePath)) {
-			publisher.publishConfiguration()
-
-			return
-		}
-
-		openPaths.delete(filePath)
-		// What the Workspace held came from the buffer; the file is the truth
-		// again.
-		workspace.changed(filePath)
-
-		// Nothing is cleared; the roots reaching the file run again against the
-		// disk. A closed document no root reaches is retired by the same batch.
-		loop.scheduleAnalysis([filePath])
-	})
-
-	documents.listen(connection)
-	connection.listen()
+	return {
+		sourceDocument,
+		parseAndEnrich,
+		logInternalError,
+		anchorAtRoot,
+		isCurrent,
+		abandoned,
+		parsedOf,
+		renameableOccurrenceAt,
+		occurrenceAt,
+		occurrencesAt,
+		workspaceSymbolAt,
+		renameAnchorAt,
+		offered,
+	}
 }
 
 // Where an unspelled Type Hint was made, which its resolve reads back.
-type InlayHintData = { uri: string; version: number }
-
-// A client hands `data` back as it pleases, so its shape is checked.
-function inlayHintDataOf(hint: InlayHint): InlayHintData | null {
-	let data: unknown = hint.data
-
-	if (data == null || typeof data !== "object") {
-		return null
-	}
-
-	let { uri, version } = data as Partial<InlayHintData>
-
-	return typeof uri === "string" && typeof version === "number"
-		? { uri, version }
-		: null
-}
-
-// The Type Hints of a range and the values the last test run recorded there.
-// An unspelled request leaves each Type Hint's edit to `resolveInlayHint`.
-function inlayHintsOf(
-	range: common.Position,
-	document: TextDocument | undefined,
-	sources: {
-		events: Array<TestEvent>
-		parsed: { enrichedProgram: common.typed.Program | null } | null
-		spelled: boolean
-	},
-): Array<InlayHint> {
-	if (document === undefined) {
-		return []
-	}
-
-	let data: InlayHintData = { uri: document.uri, version: document.version }
-	let program = sources.parsed?.enrichedProgram
-
-	return [
-		...(program == null
-			? []
-			: findInlayHints(program, range, sources.spelled)),
-		...findValueHints(sources.events, document.getText(), range),
-	].map((hint) => toLspInlayHint(hint, data))
-}
+export type InlayHintData = { uri: string; version: number }
 
 // Finds the Hint again on its own line, which spells that line only, and
 // takes its edit. A Hint the Program no longer makes keeps none.
@@ -1879,124 +930,14 @@ function inlayHintEditsOf(edit: InlayHintEdit): Array<TextEdit> {
 	]
 }
 
-// Where Go to Definition leads: one Location, or several where a dispatched
-// call reaches a Method in each branch. The workspace answers before the local
-// index, which stops at an import entry where the reader means the
-// declaration in the Module writing it.
-function definitionLocationsAt(
-	workspace: Workspace,
-	uri: string,
-	cursor: common.Cursor,
-	parsed: () => {
-		program: parser.Program
-		enrichedProgram: common.typed.Program | null
-	} | null,
-): Location | Array<Location> | null {
-	let filePath = filePathOfUri(uri)
-	let definitions = dispatchedDefinitionsAt(workspace, filePath, cursor)
-
-	if (definitions === null && !isStdlibDocument(filePath)) {
-		let symbol = workspace.symbolAt(filePath, cursor)
-
-		if (symbol?.filePath != null && symbol.definition !== null) {
-			definitions = [
-				{ filePath: symbol.filePath, position: symbol.definition },
-			]
-		}
-	}
-
-	if (definitions === null) {
-		let local = parsed()
-
-		definitions =
-			local === null
-				? []
-				: findDefinitions(
-						local.program,
-						cursor,
-						local.enrichedProgram,
-					).map((position) => ({ filePath, position }))
-	}
-
-	let locations = definitions.map((definition) => ({
-		uri:
-			definition.filePath === filePath ? uri : uriOf(definition.filePath),
-		range: toLspRange(definition.position),
-	}))
-
-	return locations.length > 1 ? locations : (locations[0] ?? null)
-}
-
-// The outline's kinds, so the outline and the symbol search agree.
-function toLspWorkspaceSymbol(entry: WorkspaceSymbolEntry): LspWorkspaceSymbol {
-	return {
-		name: entry.name,
-		kind: symbolKinds[entry.kind],
-		containerName: entry.container ?? undefined,
-		location: {
-			uri: uriOf(entry.filePath),
-			range: toLspRange(entry.selectionRange),
-		},
-	}
-}
-
-function toMarkdown(documentation: string | null): MarkupContent | undefined {
+export function toMarkdown(
+	documentation: string | null,
+): MarkupContent | undefined {
 	if (documentation === null) {
 		return undefined
 	}
 
 	return { kind: "markdown", value: documentation }
-}
-
-const symbolKinds: Record<DocumentSymbolEntry["kind"], SymbolKind> = {
-	constant: SymbolKind.Constant,
-	variable: SymbolKind.Variable,
-	function: SymbolKind.Function,
-	namespace: SymbolKind.Namespace,
-	protocol: SymbolKind.Interface,
-	typeAlias: SymbolKind.Interface,
-	choice: SymbolKind.Enum,
-	case: SymbolKind.EnumMember,
-	member: SymbolKind.Field,
-	method: SymbolKind.Method,
-	staticMethod: SymbolKind.Method,
-	property: SymbolKind.Property,
-	export: SymbolKind.Key,
-	test: SymbolKind.Event,
-	suite: SymbolKind.Module,
-}
-
-function toLspDocumentSymbol(entry: DocumentSymbolEntry): DocumentSymbol {
-	return {
-		name: entry.name,
-		kind: symbolKinds[entry.kind],
-		detail: entry.detail ?? undefined,
-		range: toLspRange(entry.range),
-		selectionRange: toLspRange(entry.selectionRange),
-		children: entry.children.map(toLspDocumentSymbol),
-	}
-}
-
-const callHierarchyKinds: Record<CallHierarchyItemKind, SymbolKind> = {
-	function: SymbolKind.Function,
-	method: SymbolKind.Method,
-	staticMethod: SymbolKind.Method,
-	property: SymbolKind.Property,
-	implementation: SymbolKind.Module,
-}
-
-function toLspCallHierarchyItem(
-	item: CallHierarchyItem,
-	uri: string,
-): LspCallHierarchyItem {
-	return {
-		name: item.name,
-		kind: callHierarchyKinds[item.kind],
-		detail: item.container ?? undefined,
-		uri,
-		range: toLspRange(item.range),
-		selectionRange: toLspRange(item.selectionRange),
-	}
 }
 
 // An identity, whose Record Type requires a row for every kind. The list in
@@ -2132,26 +1073,6 @@ const completionItemKinds: Record<CompletionKind, CompletionItemKind> = {
 	keyword: CompletionItemKind.Keyword,
 	module: CompletionItemKind.File,
 	snippet: CompletionItemKind.Snippet,
-}
-
-// The kinds that are invoked. An entry whose signature resolved carries its
-// call as a snippet; for one that did not, bare parentheses are inserted.
-// Offers from other Modules are read off parses; the Namespace offers enrich
-// the Modules that export one. A document outside every folder gets none.
-function workspaceCompletionsFor(
-	workspace: Workspace,
-	filePath: string,
-): WorkspaceCompletions {
-	if (!workspace.isInWorkspace(filePath)) {
-		return { offers: [], namespaces: [] }
-	}
-
-	return {
-		offers: workspace.offersFor(filePath),
-		namespaces: workspace.namespaceOffersFor(filePath),
-		specifiers: workspace.specifiersFor(filePath),
-		javascript: javascriptFilesOf(workspace, filePath),
-	}
 }
 
 const callableKinds = new Set<CompletionKind>([
