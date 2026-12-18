@@ -9,6 +9,7 @@ import {
 	withProgramName,
 } from "./commands"
 import { columns, visibleLength, widest } from "./layout"
+import { type NextStep, overviewSteps, renderNextSteps } from "./nextSteps"
 import type { Palette } from "./theme"
 
 // Help is rendered to a fixed measure rather than the terminal's width, so it
@@ -196,7 +197,10 @@ function renderDetailedOptions(
 	return lines
 }
 
-export function renderOverview(context: HelpContext): string {
+export function renderOverview(
+	context: HelpContext,
+	nextSteps: Array<NextStep> = overviewSteps(false),
+): string {
 	let { palette } = context
 	let lines: Array<string> = []
 
@@ -281,16 +285,12 @@ export function renderOverview(context: HelpContext): string {
 		),
 	)
 
+	lines.push("", ...renderNextSteps(nextSteps, context))
 	lines.push("")
 	lines.push(
 		`${INDENT}${palette.context("Run")} ${palette.typeable(
 			named(`${PROGRAM} help <command>`, context),
 		)} ${palette.context("for everything a single command can do.")}`,
-	)
-	lines.push(
-		`${INDENT}${palette.context("Run")} ${palette.typeable(
-			named(`${PROGRAM} explain <code>`, context),
-		)} ${palette.context("for what the code of a Diagnostic means.")}`,
 	)
 	lines.push("")
 

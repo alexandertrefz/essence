@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import * as path from "node:path"
 
 import {
@@ -7,6 +7,10 @@ import {
 	renderCreated,
 	renderSurvey,
 } from "@essence-lang/cli/src/init.ts"
+import {
+	projectSteps,
+	renderNextSteps,
+} from "@essence-lang/cli/src/nextSteps.ts"
 import { createPalette, createTheme } from "@essence-lang/cli/src/theme.ts"
 import {
 	projectSchema,
@@ -120,31 +124,60 @@ describe("what `essence init` does, as the pages show it", () => {
 	let theme = createTheme(false, true)
 	let palette = createPalette(theme)
 
+	let help = { palette, width: 80, version: "0.0.0", programName: "essence" }
+
 	it.each([
-		{ page: PROJECT_FILE_PAGE, sources: 5, files: 4, count: 49 },
-		{ page: PROJECTS_GUIDE, sources: 2, files: 0, count: 0 },
+		{
+			page: PROJECT_FILE_PAGE,
+			sources: ["A.es", "B.es", "C.es", "D.es", "E.es"],
+			files: 4,
+			count: 49,
+		},
+		{
+			page: PROJECTS_GUIDE,
+			sources: ["src/Main.es", "src/Report.es"],
+			files: 0,
+			count: 0,
+		},
 	])("prints it on $page", ({ page, sources, files, count }) => {
-		let created = renderCreated(
-			{ target: path.resolve("essence.json"), outer: null },
-			{ palette, width: 80, version: "0.0.0", programName: "essence" },
+		let root = path.resolve("project")
+		let survey = {
+			root,
+			sources: sources.map((file) => path.join(root, file)),
+			isWhole: true,
+			tests: { files, count, unparsed: [] },
+		}
+		let printed = [
+			renderCreated(
+				{ target: path.resolve("essence.json"), outer: null },
+				help,
+			),
+			renderSurvey(survey, { palette, theme }, 80),
+			"",
+			...renderNextSteps(projectSteps(survey), help),
+			"",
+		].join("\n")
+
+		expect(shownAfter(readFileSync(page, "utf8"), "$ essence init\n")).toBe(
+			printed,
 		)
-		let survey = renderSurvey(
+	})
+
+	it("names a page that the site has for a first program", () => {
+		let shown = renderSurvey(
 			{
-				root: "/shop",
-				sources: Array.from(
-					{ length: sources },
-					(_, index) => `/shop/${index}.es`,
-				),
+				root: "/",
+				sources: [],
 				isWhole: true,
-				tests: { files, count, unparsed: [] },
+				tests: { files: 0, count: 0, unparsed: [] },
 			},
 			{ palette, theme },
 			80,
 		)
+		let [, page = ""] =
+			/https:\/\/essencelang\.org\/docs\/(\S+)/.exec(shown) ?? []
 
-		expect(shownAfter(readFileSync(page, "utf8"), "$ essence init\n")).toBe(
-			`${created}\n${survey}\n`,
-		)
+		expect(existsSync(path.join(DOCS_DIRECTORY, `${page}.mdx`))).toBe(true)
 	})
 
 	it("writes the file on the command-line reference", () => {

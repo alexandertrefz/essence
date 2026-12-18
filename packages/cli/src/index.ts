@@ -1,3 +1,5 @@
+import { findProjectFile } from "@essence-lang/compiler/configuration"
+
 import { EXIT_SUCCESS, EXIT_USAGE, runBuild, runCheck, runRun } from "./actions"
 import {
 	closestCommand,
@@ -11,6 +13,7 @@ import { type CLIContext, createContext, version } from "./context"
 import { catchEverything, endWith, reportFailure, setRunning } from "./failure"
 import { renderCommandHelp, renderOverview } from "./help"
 import { runInit } from "./init"
+import { overviewSteps } from "./nextSteps"
 import { printLong } from "./pager"
 import {
 	projectConfigurationFor,
@@ -51,7 +54,13 @@ async function showHelp(
 	let title = `${context.programName} help`
 
 	if (command === undefined) {
-		await printLong(context, title, renderOverview(context.help))
+		let hasProject = findProjectFile(process.cwd()) !== null
+
+		await printLong(
+			context,
+			title,
+			renderOverview(context.help, overviewSteps(hasProject)),
+		)
 	} else {
 		await printLong(
 			context,

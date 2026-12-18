@@ -17,6 +17,7 @@ import { type HelpContext, proseMeasure, wrap } from "./help"
 import { toJSONFailure } from "./json"
 import { highlightJSON } from "./jsonHighlight"
 import { truncate } from "./layout"
+import { projectSteps, renderNextSteps } from "./nextSteps"
 import { shownPath } from "./paths"
 import { nameFiles, pluralise, type ReportContext } from "./report"
 
@@ -24,6 +25,8 @@ const INDENT = "  "
 // How long the tests are counted for. A project takes a small part of it, and a
 // home directory would take minutes.
 const PATIENCE = 1000
+const FIRST_PROGRAM =
+	"https://essencelang.org/docs/getting-started/your-first-program"
 // From here on the number of sources is worth a second look.
 const MANY_SOURCES = 100
 
@@ -115,7 +118,10 @@ export function renderSurvey(
 
 	if (sources.length === 0) {
 		return isWhole
-			? `${INDENT}No Essence sources here yet`
+			? [
+					`${INDENT}No Essence sources here yet. How to write a first program:`,
+					`${INDENT}${FIRST_PROGRAM}`,
+				].join("\n")
 			: `${INDENT}No Essence sources found in the first second`
 	}
 
@@ -324,7 +330,14 @@ export async function runInit(
 			),
 		)
 	} else {
-		terminal.out(`${renderSurvey(survey, report, proseMeasure(help))}\n`)
+		terminal.out(
+			[
+				renderSurvey(survey, report, proseMeasure(help)),
+				"",
+				...renderNextSteps(projectSteps(survey), help),
+				"",
+			].join("\n"),
+		)
 	}
 
 	return EXIT_SUCCESS

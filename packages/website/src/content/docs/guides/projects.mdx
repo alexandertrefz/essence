@@ -117,6 +117,12 @@ $ essence init
     }
 
   2 sources · no tests yet
+
+  NEXT STEPS
+
+    essence run src/Main.es   Compile this file and run it
+    essence check src/*.es    Look for mistakes in every file
+    essence help test         How to write tests and run them
 ```
 
 The output shows the whole file, and what [`essence test`](/docs/guides/running-tests) will find in the project. The file holds two settings at their defaults, each under a comment that says what it is for. `$schema` is for editors. Essence reads nothing from it and accepts any String there. The file is JSON with comments and trailing commas allowed. Run `essence init` a second time and it refuses with `✖ essence.json already exists.`, leaves the file alone, and exits with 2.

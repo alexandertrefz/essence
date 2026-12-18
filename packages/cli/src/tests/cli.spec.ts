@@ -8,6 +8,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -53,7 +54,7 @@ import {
 	PROJECT_FILE,
 } from "../commands"
 import { createContext, version } from "../context"
-import type { TestSurvey } from "../discovery"
+import { surveyTests, type TestSurvey } from "../discovery"
 import { execute, renderEnding, runtimeArguments } from "../execute"
 import {
 	renderCommandHelp,
@@ -77,6 +78,7 @@ import {
 import { type JSONReport, toJSONReport } from "../json"
 import { highlightJSON } from "../jsonHighlight"
 import { visibleLength } from "../layout"
+import { overviewSteps, projectSteps, renderNextSteps } from "../nextSteps"
 import { shownPath } from "../paths"
 import {
 	type CompileOutcome,
@@ -618,6 +620,7 @@ describe("CLI", () => {
 			expect(asEssence).toContain("essence <command> [file...] [options]")
 			expect(asEssence).toContain("essence help <command>")
 			expect(asEssence).toContain("essence run HelloWorld.es")
+			expect(asEssence).toContain("essence init")
 			expect(asEssence).not.toMatch(/\besc\b/)
 
 			let asEsc = renderOverview(context)
@@ -4527,7 +4530,7 @@ describe("what `essence init` counts", () => {
 	})
 
 	it("says so where there is nothing yet", () => {
-		expect(shown([], none)).toBe("  No Essence sources here yet")
+		expect(shown([], none)).toStartWith("  No Essence sources here yet.")
 		expect(shown(some(2, ""), none)).toBe("  2 sources · no tests yet")
 	})
 
@@ -4610,8 +4613,8 @@ describe("what `essence init` counts", () => {
 	}
 
 	it("counts the project it has just created", async () => {
-		expect((await initialise(files, [], Infinity)).out).toEndWith(
-			"\n\n  2 sources · 1 with tests · 1 test\n\n",
+		expect((await initialise(files, [], Infinity)).out).toContain(
+			"\n\n  2 sources · 1 with tests · 1 test\n\n  NEXT STEPS\n",
 		)
 		expect(
 			JSON.parse((await initialise(files, ["--json"], Infinity)).out),
@@ -4634,6 +4637,181 @@ describe("what `essence init` counts", () => {
 			sources: null,
 			tests: null,
 		})
+	})
+})
+
+// Every step is typed into a shell as it is shown, so none of them can go stale.
+describe("the next steps", () => {
+	let context = (programName: string, width = 80, color = false) => ({
+		palette: createPalette(createTheme(color, true)),
+		width,
+		version: "0.0.0",
+		programName,
+	})
+	let passing = 'tests {\n\ttest "a" {\n\t\texpect true\n\t}\n}\n'
+	let plain = "implementation {}\n"
+	let stepsIn = async (directory: string): Promise<Array<string>> => {
+		// The survey names files by their real path, as the walk does.
+		let root = realpathSync(directory)
+
+		return projectSteps(
+			await surveyTests(findCommand("test")!, { root }),
+		).map(({ command }) => command.replace(PROGRAM, "essence"))
+	}
+
+	// Runs a line as a person types it, with `essence` found on the path. One that
+	// waits for a save is only read.
+	async function type(line: string, directory: string): Promise<number> {
+		if (line.endsWith(" --watch")) {
+			parseArguments(line.split(" ").slice(1))
+
+			return EXIT_SUCCESS
+		}
+
+		let binaries = mkdtempSync(path.join(tmpdir(), "essence-bin-"))
+
+		symlinkSync(
+			path.resolve(import.meta.dirname, "../../bin/essence"),
+			path.join(binaries, "essence"),
+		)
+
+		try {
+			let { code } = await spawnAndWait(["sh", "-c", line], {
+				cwd: directory,
+				env: {
+					...process.env,
+					PATH: `${binaries}${path.delimiter}${process.env.PATH}`,
+				},
+			})
+
+			return code ?? EXIT_FAILURE
+		} finally {
+			rmSync(binaries, { recursive: true, force: true })
+		}
+	}
+
+	it.each<[string, Record<string, string>, Array<string>]>([
+		[
+			"an empty directory",
+			{ "keep.txt": "" },
+			["essence help run", "essence help test"],
+		],
+		[
+			"a project with tests",
+			{ "src/Rules.es": passing },
+			["essence test", "essence test --watch", "essence help test"],
+		],
+		[
+			"one file",
+			{ "A.es": plain },
+			["essence run A.es", "essence help test"],
+		],
+		[
+			"a program without tests",
+			{ "my src/Main.es": plain, "my src/deep/Part.es": plain },
+			[
+				'essence run "my src/Main.es"',
+				'essence check "my src"/*.es',
+				"essence help test",
+			],
+		],
+		[
+			"a copied library",
+			{
+				"A.es": plain,
+				...Object.fromEntries(
+					[1, 2, 3].map((each) => [`vendor/x/${each}.es`, plain]),
+				),
+			},
+			["essence check *.es", "essence help test"],
+		],
+	])("work as they are typed in %s", async (_, files, expected) => {
+		await withFiles(files, async (directory) => {
+			let steps = await stepsIn(directory)
+
+			expect(steps).toEqual(expected)
+
+			for (let step of steps) {
+				expect({ step, code: await type(step, directory) }).toEqual({
+					step,
+					code: EXIT_SUCCESS,
+				})
+			}
+		})
+	})
+
+	it("open with the file that does not parse", async () => {
+		await withFiles(
+			{ "Broken.tests.es": 'tests {\n\ttest "open" {\n' },
+			async (directory) => {
+				let [first = ""] = await stepsIn(directory)
+
+				expect(first).toBe("essence check Broken.tests.es")
+				expect(await type(first, directory)).toBe(EXIT_FAILURE)
+			},
+		)
+	})
+
+	it("offer the overview only what works there", async () => {
+		await withFiles({ "keep.txt": "" }, async (directory) => {
+			for (let hasProject of [false, true]) {
+				for (let { command } of overviewSteps(hasProject)) {
+					let step = command.replace(PROGRAM, "essence")
+
+					expect({ step, code: await type(step, directory) }).toEqual(
+						{ step, code: EXIT_SUCCESS },
+					)
+				}
+			}
+		})
+	})
+
+	it("close `essence help`, for a project or for none", async () => {
+		await withFiles(
+			{ "with/essence.json": "{}", "without/keep.txt": "" },
+			async (directory) => {
+				let help = (each: string) =>
+					within(path.join(directory, each), () =>
+						capture(() => run(["help"], "essence")),
+					)
+
+				expect((await help("without")).out).toContain("essence init ")
+				expect((await help("with")).out).toContain(
+					"essence test --watch ",
+				)
+			},
+		)
+	})
+
+	it("name the program as it was started, in the colour of what can be typed", () => {
+		let { palette } = context("esc", 80, true)
+		let lines = renderNextSteps(
+			overviewSteps(true),
+			context("esc", 80, true),
+		)
+
+		expect(lines.join("\n")).toContain(palette.typeable("esc test"))
+		expect(lines.join("\n")).not.toContain("essence")
+	})
+
+	it("fit a narrow window, also with a long path", () => {
+		let root = path.resolve("project")
+		let deep = path.join(root, "packages/storefront/src/Main.es")
+		let steps = projectSteps({
+			root,
+			sources: [deep, `${deep.slice(0, -3)}2.es`],
+			isWhole: true,
+			tests: { files: 0, count: 0, unparsed: [] },
+		})
+
+		for (let width of [60, 80]) {
+			for (let line of renderNextSteps(
+				steps,
+				context("essence", width),
+			)) {
+				expect(visibleLength(line)).toBeLessThanOrEqual(width)
+			}
+		}
 	})
 })
 

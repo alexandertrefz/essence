@@ -620,17 +620,25 @@ $ essence init
     }
 
   5 sources · 4 with tests · 49 tests
+
+  NEXT STEPS
+
+    essence test           Run every test
+    essence test --watch   Run them again on every save
+    essence help test      Read what a test run can do
 ```
 
 `essence init` writes this file into the working directory, which becomes a project root. The file holds `$schema` and two settings at their defaults, each under a comment that says what it is for. Every other key is left for a project to add from this page. The command takes no options of its own.
 
-The last line says what `essence test` will find here: the sources it looks through, how many of them hold tests, and how many tests those are. It comes from the same search, without compiling anything. A number that surprises usually means a copied library, and its directory belongs in [`exclude`](#exclude). From 100 sources on, `init` names the directory that holds most of them:
+The line under the file says what `essence test` will find here: the sources it looks through, how many of them hold tests, and how many tests those are. It comes from the same search, without compiling anything. A number that surprises usually means a copied library, and its directory belongs in [`exclude`](#exclude). From 100 sources on, `init` names the directory that holds most of them:
 
 ```
   412 sources · 4 with tests · 49 tests
   398 of them are in vendor/. Add "vendor" to "exclude" if they are not this
   project's.
 ```
+
+The commands at the end depend on what is there. A project without tests gets one that runs its program, and a test file with a syntax error gets one that shows it.
 
 A directory that already holds an `essence.json` is left alone, and the command exits with `2`:
 
