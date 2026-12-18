@@ -119,6 +119,22 @@ The command repeats the flags that decide whether the test runs at all, such as 
 `--seed` only for a property test that found a counterexample. `shellWord` quotes for `sh`, `bash` and `zsh`, and
 `rerun.spec.ts` hands the printed commands to each of them.
 
+## Usage errors
+
+A `UsageError` says where its mistake is by what it means: the value of `--jobs`, or every file after the first. Most
+code that finds one has no command line at hand, so `src/commandLine.ts` finds the word in the arguments, and
+`src/usageError.ts` prints it with a mark below.
+
+An error may also carry a `Correction`, the words that were very likely meant. `closestName` gives one only where no
+other name is as close. The corrected command is printed if the parser takes it, it has the files it needs, and it does
+not write over a source. A correction that would write or delete what the typed command did not ask for is left out of
+the error itself, as for `--mutate` beside `--update`.
+
+The command line goes into CI logs, so the report shows only the words that can not be a secret: the command, the
+options the command knows with their values, names of `.es` files, and names of things that exist. Anything else is
+written as `…`, and a corrected command that would need it is not printed. `usageError.spec.ts` gives the printed
+commands to `bash` and `zsh`, and holds the reports on the website to what the command prints.
+
 ## Mutation runs
 
 `essence test --mutate` asks whether the tests would catch a bug, where coverage only says a line ran. `runMutation`

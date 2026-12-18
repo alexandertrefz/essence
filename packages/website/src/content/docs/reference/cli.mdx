@@ -62,34 +62,45 @@ essence <file.es> [options]
 
 A file argument is a path or a glob. `essence` expands a quoted glob itself, so `essence check "src/**/*.es"` works in any shell. `tsc -p .` and `eslint .` take a directory, but `build`, `run`, `check` and `watch` do not. They report a directory as the Error [`not-a-file`](/docs/reference/diagnostics#not-a-file), and the first three exit with code 1. `test` and `format` take a directory and search every source under it.
 
-A first argument that is not a command's name or alias is a file, and the command is `build`. A first argument close to a command's name, with no `.`, `/` or `\` in it, is refused with a suggestion:
+A first argument that is not a command's name or alias is a file, and the command is `build`. A first argument close to a command's name, with no `.`, `/` or `\` in it, is refused with a suggestion. The report shows the command as you typed it, with a mark under the wrong word:
 
 <div class="error-output">
 
 ```
   ✖ Unknown command "biuld".
-  Did you mean "essence build"?
 
+    essence biuld greeting.es
+            ──┬──
+              ╰── Did you mean "build"?
+
+  Run:   essence build greeting.es
   Help:  essence help
 ```
 
 </div>
 
-A word close to no command is taken as a file name. `essence qwerty` fails with [`file-not-found`](/docs/reference/diagnostics#file-not-found) and exit code 1. An option the command does not take is refused the same way, and the message names the closest option when there is one:
+A word close to no command is taken as a file name. `essence qwerty` fails with [`file-not-found`](/docs/reference/diagnostics#file-not-found) and exit code 1. An option the command does not take is refused the same way, and the closest option is suggested when there is one:
 
 <div class="error-output">
 
 ```
   ✖ Unknown option "--minfy" for essence build.
-  Did you mean "--minify"?
 
-  Usage: essence build <file...> [options]
-  Help:  essence help build
+    essence build --minfy greeting.es
+                  ───┬───
+                     ╰── Did you mean "--minify"?
+
+  Run:   essence build --minify greeting.es
+  Help:  essence build -h
 ```
 
 </div>
 
-Both refusals exit with code 2. `essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. `-h` or `--help` after a command prints that command's screen: `essence build --help` and `essence help build` print the same thing.
+Both refusals exit with code 2. `Run:` is the whole corrected command, quoted for a Unix shell, so you can copy it. It is printed only where the one word that is wrong has one likely correction and the command then gets past its arguments. In other cases the `Usage:` line takes its place.
+
+A long command is cut around the wrong word, and `…` stands for what is left out. Usage errors end up in CI logs, so `…` also takes the place of anything that could be a secret: what follows `--`, the value of an option that the command does not know, and a word that is neither a `.es` file nor the name of something that exists.
+
+`essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. `-h` or `--help` after a command prints that command's screen: `essence build --help` and `essence help build` print the same thing.
 
 Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init` and `help` refuse it with exit code 2:
 
@@ -97,10 +108,13 @@ Everything after a bare `--` belongs to the compiled program, and only `run` pas
 
 ```
   ✖ essence check does not pass arguments to a program.
-  Only essence run forwards arguments after --.
+
+    essence check greeting.es -- …
+                              ┬─
+                              ╰── Only essence run forwards arguments after --.
 
   Usage: essence check <file...> [options]
-  Help:  essence help check
+  Help:  essence check -h
 ```
 
 </div>
@@ -195,8 +209,11 @@ A flag given together with its own negation is refused before anything runs, wit
 ```
   ✖ --minify and --no-minify contradict each other — say one.
 
+    essence build greeting.es --minify --no-minify
+                              ──────── ───────────
+
   Usage: essence build <file...> [options]
-  Help:  essence help build
+  Help:  essence build -h
 ```
 
 </div>
@@ -284,10 +301,13 @@ Where to write the JavaScript. With one input, the path names the output file, u
 
 ```
   ✖ --out must name a directory when compiling several files, but "one.js" looks like a file.
-  Try --out ./
+
+    essence build greeting.es farewell.es -o one.js
+                                             ──┬───
+                                               ╰── Try --out ./
 
   Usage: essence build <file...> [options]
-  Help:  essence help build
+  Help:  essence build -h
 ```
 
 </div>
@@ -308,8 +328,11 @@ Runs the output once the build succeeds, and exits with the program's exit code.
   ✖ --execute can only run a single file.
   Compile the files you want, then run one of them with essence run.
 
+    essence build greeting.es farewell.es --execute
+                                          ─────────
+
   Usage: essence build <file...> [options]
-  Help:  essence help build
+  Help:  essence build -h
 ```
 
 </div>
@@ -354,10 +377,13 @@ Turns one optimisation pass off, by name, and leaves the others on. Repeat the f
 
 ```
   ✖ There is no optimisation pass named "fold-constant".
-  Did you mean "essence build --without-optimisation fold-constants"?
+  Did you mean "fold-constants"?
 
-  Usage: essence build <file...> [options]
-  Help:  essence help build
+    essence build greeting.es --without-optimisation fold-constant
+                                                     ─────────────
+
+  Run:   essence build greeting.es --without-optimisation fold-constants
+  Help:  essence build -h
 ```
 
 </div>
@@ -546,10 +572,13 @@ essence explain <code>
 
 ```
   ✖ There is no entry for the code "mising-return".
-  Did you mean "essence explain missing-return"?
 
-  Usage: essence explain <code>
-  Help:  essence help explain
+    essence explain mising-return
+                    ──────┬──────
+                          ╰── Did you mean "missing-return"?
+
+  Run:   essence explain missing-return
+  Help:  essence explain -h
 ```
 
 </div>
@@ -852,10 +881,13 @@ Where `--coverage-report` writes. It defaults to the directory that `test.covera
 
 ```
   ✖ --coverage-out says where to write a report, and no report was asked for.
-  Add --coverage-report lcov or json.
+
+    essence test --coverage-out reports
+                 ──────┬───────
+                       ╰── Add --coverage-report lcov or json.
 
   Usage: essence test [file...] [options]
-  Help:  essence help test
+  Help:  essence test -h
 ```
 
 </div>
@@ -921,7 +953,7 @@ A directory that already holds an `essence.json` is left alone, with exit code 2
   Open it — `essence help test` and `essence help build` say what it may hold.
 
   Usage: essence init
-  Help:  essence help init
+  Help:  essence init -h
 ```
 
 </div>
@@ -1009,7 +1041,9 @@ With no command, `help` prints the overview: every command with a one-line summa
 
 ```
   ✖ Unknown command "nope".
-  Run "essence help" to see every command.
+
+    essence help nope
+                 ────
 
   Help:  essence help
 ```
@@ -1096,6 +1130,9 @@ A glob that matches nothing is refused by `build`, `run`, `check`, `watch` and `
 | `files[].stages` | object | Milliseconds per stage that ran, keyed by stage name. No field names a stage that refused the file: the four stages that read the source all run, and the five that produce the output run only when none of them reported an Error. A build that reuses a cached bundle leaves out `simplify` to `bundle`. |
 | `files[].diagnostics` | array | Each entry has `file`, `severity`, `message`, `code`, `line`, `column`, `endLine` and `endColumn`. The position fields are `null` for a Diagnostic with no place in a file, such as `file-not-found`. |
 | `error` | string | Only on a refused command line: the message |
+| `suggestion` | string or `null` | Only on a refused command line: the advice that goes with the message |
+| `wrong` | array | Only on a refused command line: the wrong arguments, empty when none can be named. `argument` is the position, counted from 0 after the program's name. `text` is the word, or `null` when it could be a secret |
+| `corrected` | string or `null` | Only on a refused command line: the command that was probably meant, quoted for a Unix shell |
 
 </div>
 
@@ -1112,7 +1149,10 @@ Every command that takes the global options reports a refused command line in th
   "warnings": 0,
   "durationMs": 0,
   "files": [],
-  "error": "essence check needs at least one Essence source file."
+  "error": "essence check needs at least one Essence source file.",
+  "suggestion": "For example: essence check HelloWorld.es",
+  "wrong": [],
+  "corrected": null
 }
 ```
 

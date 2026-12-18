@@ -1,6 +1,6 @@
 import { parseArgs, type ParseArgsConfig } from "node:util"
 
-import { closestMatch } from "@essence-lang/compiler/helpers"
+import { closestMatch, editDistance } from "@essence-lang/compiler/helpers"
 import {
 	isOptimiserPassName,
 	type OptimiserOptions,
@@ -27,22 +27,112 @@ import {
 } from "./commands"
 import { type DiagnosticFormat, diagnosticFormats } from "./diagnosticFormats"
 
+// Where on the command line a mistake is. It is named by what it means, since most code
+// that finds one has no command line at hand. An option is named without its dashes.
+export type Place =
+	// `closest` is the command that was probably meant.
+	| { kind: "command"; closest: string }
+	| { kind: "argument"; index: number }
+	| { kind: "option"; name: string }
+	| { kind: "value"; name: string; text: string }
+	| { kind: "file"; text: string }
+	// Every file after the first.
+	| { kind: "extraFiles" }
+	| { kind: "separator" }
+
+// What was very likely meant instead of the one word that is wrong. Leave it out where
+// the command would then write or delete what the typed one did not ask for.
+export type Correction = {
+	words: Array<string>
+	// What they replace: the wrong part of an argument, or more than that.
+	over?: "part" | "argument" | "argumentAndNext"
+}
+
 // A mistake the user could have typed. It carries its Command, so the entry
 // point prints the right usage line beside it.
 export class UsageError extends Error {
 	readonly command: CommandSpec | null
 	readonly suggestion: string | null
+	readonly places: Array<Place>
+	readonly correction: Correction | null
 
 	constructor(
 		message: string,
 		command: CommandSpec | null = null,
 		suggestion: string | null = null,
+		{
+			places = [],
+			correction = null,
+		}: { places?: Array<Place>; correction?: Correction | null } = {},
 	) {
 		super(message)
 		this.name = "UsageError"
 		this.command = command
 		this.suggestion = suggestion
+		this.places = places
+		this.correction = correction
 	}
+}
+
+// The name that was probably meant. It becomes a correction only where no other name is
+// as close, and never turns `--no-x` into `--x`.
+export function closestName(
+	typed: string,
+	candidates: Array<string>,
+): { name: string; suggestion: string; correction: Correction | null } | null {
+	let possible = typed.startsWith("--no-")
+		? candidates.filter((each) => each.startsWith("--no-"))
+		: candidates
+	let dashes = /^-*/.exec(typed)![0]
+	let bare = (name: string): string =>
+		dashes === "" ? name : name.replace(/^-+/, "")
+	let closest = closestMatch(bare(typed), possible.map(bare))
+
+	if (closest === null) {
+		return null
+	}
+
+	let name = possible.find((each) => bare(each) === closest)!
+	let distance = editDistance(bare(typed), closest)
+	let isOnly = possible.every(
+		(each) =>
+			each === name || editDistance(bare(typed), bare(each)) > distance,
+	)
+
+	return {
+		name,
+		suggestion: `Did you mean "${name}"?`,
+		correction: isOnly ? { words: [name] } : null,
+	}
+}
+
+// Where an option's value is none of the ones it can have.
+function refusedValue(
+	message: string,
+	command: CommandSpec,
+	{ name, text }: { name: string; text: string },
+	allowed: ReadonlyArray<string>,
+	fallback: string | null = null,
+): UsageError {
+	let closest = closestName(text, [...allowed])
+
+	return new UsageError(message, command, closest?.suggestion ?? fallback, {
+		places: [{ kind: "value", name, text }],
+		correction: closest?.correction,
+	})
+}
+
+export function contradiction(
+	command: CommandSpec | null,
+	names: [string, string],
+	reason = "say one",
+): UsageError {
+	return new UsageError(
+		`--${names[0]} and --${names[1]} contradict each other — ${reason}.`,
+		command,
+		null,
+		{ places: names.map((name) => ({ kind: "option", name })) },
+	)
 }
 
 // How `essence test` lists its tests. See `chooseReporter`.
@@ -189,7 +279,7 @@ export function optimiserOptionsFor(options: OptionValues): OptimiserOptions {
 	}
 }
 
-function toParseArgsOptions(
+export function toParseArgsOptions(
 	options: Array<OptionSpec>,
 ): NonNullable<ParseArgsConfig["options"]> {
 	let result: NonNullable<ParseArgsConfig["options"]> = {}
@@ -207,7 +297,7 @@ function toParseArgsOptions(
 
 // Everything after a bare `--` belongs to the compiled program. Splitting it off
 // first keeps `parseArgs` from folding it into the file list.
-function splitProgramArguments(argv: Array<string>): {
+export function splitProgramArguments(argv: Array<string>): {
 	own: Array<string>
 	program: Array<string>
 } {
@@ -241,10 +331,17 @@ export function readReportingOptions(argv: Array<string>): OptionValues {
 	return { ...emptyOptions, json: own.includes("--json"), color }
 }
 
-function resolveCommand(
-	argv: Array<string>,
-	programName: string,
-): {
+// An alias of one letter is close to every word of two.
+export function closestCommand(typed: string): ReturnType<typeof closestName> {
+	return closestName(
+		typed,
+		commands
+			.flatMap(({ name, aliases }) => [name, ...aliases])
+			.filter((name) => name.length > 1),
+	)
+}
+
+function resolveCommand(argv: Array<string>): {
 	command: CommandSpec
 	explicit: boolean
 	rest: Array<string>
@@ -269,14 +366,17 @@ function resolveCommand(
 	// `esc HelloWorld.es`. Only something that looks like a Command name gets a
 	// suggestion.
 	if (!first.includes(".") && !first.includes("/") && !first.includes("\\")) {
-		let names = commands.flatMap((entry) => [entry.name, ...entry.aliases])
-		let suggestion = closestMatch(first, names)
+		let closest = closestCommand(first)
 
-		if (suggestion !== null) {
+		if (closest !== null) {
 			throw new UsageError(
 				`Unknown command "${first}".`,
 				null,
-				`Did you mean "${programName} ${suggestion}"?`,
+				closest.suggestion,
+				{
+					places: [{ kind: "command", closest: closest.name }],
+					correction: closest.correction,
+				},
 			)
 		}
 	}
@@ -288,44 +388,182 @@ function resolveCommand(
 	}
 }
 
-function describeParseError(
-	error: NodeJS.ErrnoException,
+// `build, watch and test take --embed.`, for an option that this command does not take.
+function describeOwners(name: string): string | null {
+	let owners = commands.filter(({ options }) =>
+		visibleOptions(options).some((option) => option.name === name),
+	)
+	let names = owners.map((owner) => owner.name)
+	let last = names.pop()
+
+	return last === undefined
+		? null
+		: names.length === 0
+			? `Only ${last} takes --${name}.`
+			: `${names.join(", ")} and ${last} take --${name}.`
+}
+
+function unknownOption(
+	argument: string,
+	index: number,
+	flag: string,
 	command: CommandSpec,
 	programName: string,
 ): UsageError {
-	let known = visibleOptions(optionsFor(command)).map(
+	let names = visibleOptions(optionsFor(command)).map(
 		(option) => `--${option.name}`,
 	)
-
-	if (error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
-		let match = /'([^']+)'/.exec(error.message ?? "")
-		let flag = match?.[1] ?? "option"
-		let suggestion = closestMatch(
-			flag.replace(/^-+/, ""),
-			known.map((name) => name.replace(/^-+/, "")),
-		)
-
-		return new UsageError(
-			`Unknown option "${flag}" for ${programName} ${command.name}.`,
+	// `-minify` is read as seven short options.
+	let long = /^-([^-][^=]+)/.exec(argument)?.[1]
+	let isLong = long !== undefined && names.includes(`--${long}`)
+	let typed = isLong ? `-${long}` : flag
+	let closest = isLong
+		? {
+				suggestion: `Did you mean "--${long}"?`,
+				correction: { words: [`--${long}`] },
+			}
+		: typed.startsWith("--")
+			? closestName(typed, names)
+			: null
+	let owners = describeOwners(typed.replace(/^--/, ""))
+	let refuse = (
+		suggestion: string | null,
+		correction: Correction | null = null,
+	): UsageError =>
+		new UsageError(
+			`Unknown option "${typed}" for ${programName} ${command.name}.`,
 			command,
-			suggestion === null
-				? `Run "${programName} help ${command.name}" to see every option.`
-				: `Did you mean "--${suggestion}"?`,
+			suggestion,
+			{ places: [{ kind: "argument", index }], correction },
 		)
+
+	if (owners !== null) {
+		return refuse(owners)
 	}
 
-	if (error.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
-		return new UsageError(
-			error.message ?? "Invalid option value.",
-			command,
-			`Run "${programName} help ${command.name}" to see every option.`,
-		)
+	if (closest !== null) {
+		return refuse(closest.suggestion, closest.correction)
 	}
+
+	return command.acceptsProgramArguments === true
+		? refuse("What the program should read goes after --.", {
+				words: ["--", argument],
+				over: "argument",
+			})
+		: refuse(null)
+}
+
+// `auto, always or never`
+function listed(names: ReadonlyArray<string>): string {
+	return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`
+}
+
+function missingValue(
+	argument: string,
+	index: number,
+	option: OptionSpec,
+	next: string | undefined,
+	command: CommandSpec,
+): UsageError {
+	let choices = option.placeholder?.split("|") ?? []
+	let joined = `--${option.name}=${next}`
+	// `-f "- adds"` has a value that can not be an option.
+	let isValue =
+		next !== undefined &&
+		/^-(?:[^A-Za-z-]|.*\s)/s.test(next) &&
+		(argument === `-${option.short}` || argument === `--${option.name}`)
 
 	return new UsageError(
-		error.message ?? "Could not read the given arguments.",
+		choices.length > 1
+			? `${argument} needs a value: ${listed(choices)}.`
+			: `${argument} needs a value, as in ${argument} <${option.placeholder}>.`,
 		command,
+		isValue ? "Write a value that starts with a dash after an =." : null,
+		{
+			places: [{ kind: "argument", index }],
+			correction: isValue
+				? { words: [joined], over: "argumentAndNext" }
+				: null,
+		},
 	)
+}
+
+function unwantedValue(
+	option: OptionSpec,
+	text: string,
+	command: CommandSpec,
+): UsageError {
+	let name =
+		text === "true"
+			? option.name
+			: text === "false" && !option.name.startsWith("no-")
+				? `no-${option.name}`
+				: null
+	let isKnown = optionsFor(command).some((each) => each.name === name)
+
+	return new UsageError(
+		`--${option.name} takes no value.`,
+		command,
+		isKnown ? `Did you mean "--${name}"?` : null,
+		{
+			places: [{ kind: "value", name: option.name, text }],
+			correction: isKnown
+				? { words: [`--${name}`], over: "argument" }
+				: null,
+		},
+	)
+}
+
+// The first word that `parseArgs` refuses, in words of our own. `start` is where
+// `args` begins on the command line.
+function describeParseError(
+	args: Array<string>,
+	start: number,
+	command: CommandSpec,
+	programName: string,
+): UsageError {
+	let options = optionsFor(command)
+	let { tokens = [] } = parseArgs({
+		args,
+		options: toParseArgsOptions(options),
+		allowPositionals: true,
+		strict: false,
+		tokens: true,
+	})
+
+	for (let token of tokens) {
+		if (token.kind !== "option") {
+			continue
+		}
+
+		let argument = args[token.index]!
+		let index = token.index + start
+		let option = options.find(({ name }) => name === token.name)
+
+		if (option === undefined) {
+			return unknownOption(
+				argument,
+				index,
+				token.rawName,
+				command,
+				programName,
+			)
+		}
+
+		if (option.type === "boolean" && token.value !== undefined) {
+			return unwantedValue(option, token.value, command)
+		}
+
+		if (
+			option.type === "string" &&
+			(token.value === undefined ||
+				(token.inlineValue === false && /^-./s.test(token.value)))
+		) {
+			return missingValue(argument, index, option, token.value, command)
+		}
+	}
+
+	return new UsageError("Could not read the given arguments.", command)
 }
 
 function readColor(raw: string | undefined, command: CommandSpec): ColorChoice {
@@ -336,10 +574,11 @@ function readColor(raw: string | undefined, command: CommandSpec): ColorChoice {
 	let choice = colorChoices.find((name) => name === raw)
 
 	if (choice === undefined) {
-		throw new UsageError(
+		throw refusedValue(
 			`--color expects auto, always or never, but got "${raw}".`,
 			command,
-			"Try --color always.",
+			{ name: "color", text: raw },
+			colorChoices,
 		)
 	}
 
@@ -361,18 +600,16 @@ function readDiagnosticFormat(
 	let format = diagnosticFormats.find((name) => name === raw)
 
 	if (format === undefined) {
-		throw new UsageError(
+		throw refusedValue(
 			`--diagnostics expects full, short or github, but got "${String(raw)}".`,
 			command,
-			"Try --diagnostics short.",
+			{ name: "diagnostics", text: String(raw) },
+			diagnosticFormats,
 		)
 	}
 
 	if (json === true && JSON_REPLACES_DIAGNOSTICS.has(command.name)) {
-		throw new UsageError(
-			"--json and --diagnostics contradict each other — say one.",
-			command,
-		)
+		throw contradiction(command, ["json", "diagnostics"])
 	}
 
 	return format
@@ -391,20 +628,18 @@ function readReporter(
 	let reporter = testReporters.find((name) => name === raw)
 
 	if (reporter === undefined) {
-		throw new UsageError(
+		throw refusedValue(
 			`--reporter expects tree, files or dots, but got "${String(raw)}".`,
 			command,
-			"Try --reporter files.",
+			{ name: "reporter", text: String(raw) },
+			testReporters,
 		)
 	}
 
 	// Each of the two writes something else instead of the list of tests.
 	for (let other of ["json", "mutate"]) {
 		if (values[other] === true) {
-			throw new UsageError(
-				`--${other} and --reporter contradict each other — say one.`,
-				command,
-			)
+			throw contradiction(command, [other, "reporter"])
 		}
 	}
 
@@ -422,6 +657,13 @@ function readNotify(
 			"--notify needs --watch, since one run alone has no change to report.",
 			command,
 			"Try --watch --notify.",
+			{
+				places: [{ kind: "option", name: "notify" }],
+				correction: {
+					words: ["--watch", "--notify"],
+					over: "argument",
+				},
+			},
 		)
 	}
 
@@ -438,6 +680,7 @@ function readExact(
 			"--exact needs --filter, since it says how the filter names a test.",
 			command,
 			'Try --exact --filter "suite/name".',
+			{ places: [{ kind: "option", name: "exact" }] },
 		)
 	}
 
@@ -458,6 +701,8 @@ function readJobs(
 		throw new UsageError(
 			`--jobs expects a whole number of at least 1, but got "${raw}".`,
 			command,
+			null,
+			{ places: [{ kind: "value", name: "jobs", text: raw }] },
 		)
 	}
 
@@ -468,21 +713,26 @@ function readJobs(
 // spelling rather than silently selecting nothing.
 function readTags(
 	raw: Array<string> | undefined,
-	flag: string,
+	option: "tag" | "skip-tag",
 	command: CommandSpec,
 ): Array<string> {
 	let names = raw ?? []
 
 	for (let name of names) {
+		let places: Array<Place> = [{ kind: "value", name: option, text: name }]
+
 		if (name === "") {
-			throw new UsageError(`${flag} expects a tag.`, command)
+			throw new UsageError(`--${option} expects a tag.`, command, null, {
+				places,
+			})
 		}
 
 		if (name !== name.toLowerCase()) {
 			throw new UsageError(
-				`${flag} expects a lower-case tag, but got "${name}".`,
+				`--${option} expects a lower-case tag, but got "${name}".`,
 				command,
-				`Did you mean "${flag} ${name.toLowerCase()}"?`,
+				`Did you mean "${name.toLowerCase()}"?`,
+				{ places, correction: { words: [name.toLowerCase()] } },
 			)
 		}
 	}
@@ -507,6 +757,7 @@ function readCases(
 			`--cases expects a whole number of at least 1, but got "${raw}".`,
 			command,
 			"Try --cases 100.",
+			{ places: [{ kind: "value", name: "cases", text: raw }] },
 		)
 	}
 
@@ -529,6 +780,7 @@ function readMutationLimit(
 			`--mutation-limit expects a whole number of at least 1, but got "${raw}".`,
 			command,
 			"Try --mutation-limit 50.",
+			{ places: [{ kind: "value", name: "mutation-limit", text: raw }] },
 		)
 	}
 
@@ -546,9 +798,11 @@ function readCoverageReport(
 	}
 
 	if (!isCoverageReportFormat(raw)) {
-		throw new UsageError(
+		throw refusedValue(
 			`There is no coverage report format called "${raw}".`,
 			command,
+			{ name: "coverage-report", text: raw },
+			coverageReportFormats,
 			`Try ${coverageReportFormats.join(" or ")}.`,
 		)
 	}
@@ -564,10 +818,12 @@ function readStage(raw: string | undefined, command: CommandSpec): DumpStage {
 	let stage = dumpStages.find((name) => name === raw)
 
 	if (stage === undefined) {
-		throw new UsageError(
+		throw refusedValue(
 			`There is no stage called "${raw}".`,
 			command,
-			`Try ${dumpStages.join(", ")}.`,
+			{ name: "stage", text: raw },
+			dumpStages,
+			`Try ${listed(dumpStages)}.`,
 		)
 	}
 
@@ -579,7 +835,6 @@ function readStage(raw: string | undefined, command: CommandSpec): DumpStage {
 function readDisabledPasses(
 	raw: Array<string> | undefined,
 	command: CommandSpec,
-	programName: string,
 ): Array<string> {
 	let names = raw ?? []
 
@@ -588,18 +843,53 @@ function readDisabledPasses(
 			continue
 		}
 
-		let suggestion = closestMatch(name, [...optimiserPassNames])
-
-		throw new UsageError(
+		throw refusedValue(
 			`There is no optimisation pass named "${name}".`,
 			command,
-			suggestion === null
-				? `The passes are: ${optimiserPassNames.join(", ")}.`
-				: `Did you mean "${programName} ${command.name} --without-optimisation ${suggestion}"?`,
+			{ name: "without-optimisation", text: name },
+			optimiserPassNames,
+			`The passes are: ${optimiserPassNames.join(", ")}.`,
 		)
 	}
 
 	return names
+}
+
+// The flags `--mutate` refuses, each with the reason it prints.
+const REFUSED_BY_MUTATE: Array<[string, string]> = [
+	[
+		"watch",
+		"a mutation run compiles the project once per mutant, which is not what a save should start",
+	],
+	[
+		"bench",
+		"a benchmark measures a machine, and a mutant is not slower or faster — it is wrong",
+	],
+	...["coverage", "coverage-report"].map((name): [string, string] => [
+		name,
+		"a mutation run already compiles with the counters in, and what it reports is what the tests would CATCH rather than what they reached",
+	]),
+	[
+		"update",
+		"a mutant that changes a snapshot would be RECORDED, and the run would rewrite the project it was asked about",
+	],
+]
+
+function refuseContradictions(
+	values: Record<string, unknown>,
+	command: CommandSpec,
+): void {
+	if (values.mutate === true) {
+		for (let [name, reason] of REFUSED_BY_MUTATE) {
+			if (values[name] !== undefined) {
+				throw contradiction(command, ["mutate", name], reason)
+			}
+		}
+	}
+
+	if (values.contracts === true && values["no-contracts"] === true) {
+		throw contradiction(command, ["contracts", "no-contracts"])
+	}
 }
 
 // A passthrough Command's arguments belong to its delegate, so they are not read.
@@ -633,7 +923,7 @@ export function parseArguments(
 	}
 
 	let { own, program } = splitProgramArguments(argv)
-	let { command, explicit, rest } = resolveCommand(own, programName)
+	let { command, explicit, rest } = resolveCommand(own)
 	let parsed: ReturnType<typeof parseArgs>
 
 	try {
@@ -643,12 +933,8 @@ export function parseArguments(
 			allowPositionals: true,
 			strict: true,
 		})
-	} catch (error) {
-		throw describeParseError(
-			error as NodeJS.ErrnoException,
-			command,
-			programName,
-		)
+	} catch {
+		throw describeParseError(rest, explicit ? 1 : 0, command, programName)
 	}
 
 	let values = parsed.values as Record<
@@ -661,8 +947,11 @@ export function parseArguments(
 			`${programName} ${command.name} does not pass arguments to a program.`,
 			command,
 			`Only ${programName} run forwards arguments after --.`,
+			{ places: [{ kind: "separator" }] },
 		)
 	}
+
+	refuseContradictions(values, command)
 
 	return {
 		command,
@@ -693,19 +982,18 @@ export function parseArguments(
 			withoutOptimisation: readDisabledPasses(
 				values["without-optimisation"] as Array<string> | undefined,
 				command,
-				programName,
 			),
 			jobs: readJobs(values.jobs as string | undefined, command),
 			filter: values.filter as string | undefined,
 			exact: readExact(values, command),
 			tag: readTags(
 				values.tag as Array<string> | undefined,
-				"--tag",
+				"tag",
 				command,
 			),
 			skipTag: readTags(
 				values["skip-tag"] as Array<string> | undefined,
-				"--skip-tag",
+				"skip-tag",
 				command,
 			),
 			reporter: readReporter(values, command),

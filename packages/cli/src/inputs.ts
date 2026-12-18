@@ -67,6 +67,7 @@ export async function resolveInputFiles(
 				`No files match "${pattern}".`,
 				command,
 				"Check the pattern, or pass the file names directly.",
+				{ places: [{ kind: "file", text: pattern }] },
 			)
 		}
 
@@ -145,6 +146,7 @@ export async function resolveOutputFiles(
 					`but "${out}" looks like a file.`,
 				command,
 				`Try --out ${path.dirname(out) || "."}/`,
+				{ places: [{ kind: "value", name: "out", text: out }] },
 			)
 		}
 	}
@@ -163,6 +165,12 @@ export async function resolveOutputFiles(
 				`${previous} and ${input} would both be written to ${target}.`,
 				command,
 				"Compile them separately, or rename one of them.",
+				{
+					places: [previous, input].map((text) => ({
+						kind: "file",
+						text,
+					})),
+				},
 			)
 		}
 

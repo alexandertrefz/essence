@@ -255,7 +255,9 @@ describe("CLI", () => {
 				expect.unreachable()
 			} catch (error) {
 				expect(error).toBeInstanceOf(UsageError)
-				expect((error as UsageError).suggestion).toContain("esc build")
+				expect((error as UsageError).suggestion).toBe(
+					'Did you mean "build"?',
+				)
 			}
 		})
 
@@ -414,16 +416,7 @@ describe("CLI", () => {
 			expect(parseArguments(["build", "--help"]).options.help).toBe(true)
 		})
 
-		it("names the invoked program in what it suggests", () => {
-			try {
-				parseArguments(["buld", "a.es"], "essence")
-				expect.unreachable()
-			} catch (error) {
-				expect((error as UsageError).suggestion).toContain(
-					"essence build",
-				)
-			}
-
+		it("names the invoked program in what it refuses", () => {
 			try {
 				parseArguments(["build", "--nonsense", "a.es"], "essence")
 				expect.unreachable()
@@ -2066,7 +2059,7 @@ describe("the name the binary was invoked as", () => {
 
 		expect(code).toBe(2)
 		expect(err).toContain('Unknown option "--nonsense" for essence build.')
-		expect(err).toContain("essence help build")
+		expect(err).toContain("essence build -h")
 		expect(err).toContain("essence build <file...> [options]")
 		expect(err).not.toMatch(/\besc\b/)
 	})

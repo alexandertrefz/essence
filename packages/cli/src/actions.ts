@@ -112,6 +112,7 @@ export async function runBuild(
 			command,
 			"Compile the files you want, then run one of them with " +
 				`${context.programName} run.`,
+			{ places: [{ kind: "option", name: "execute" }] },
 		)
 	}
 
@@ -160,6 +161,7 @@ export async function runRun(
 			`${context.programName} run takes a single source file.`,
 			command,
 			`Use ${context.programName} build to compile several files at once.`,
+			{ places: [{ kind: "extraFiles" }] },
 		)
 	}
 

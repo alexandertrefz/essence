@@ -226,10 +226,13 @@ With no report format, `out` has nothing to write, and a file that sets it anywa
 
 ```
   ✖ --coverage-out says where to write a report, and no report was asked for.
-  Add --coverage-report lcov or json.
+
+    essence test --coverage-out reports
+                 ──────┬───────
+                       ╰── Add --coverage-report lcov or json.
 
   Usage: essence test [file...] [options]
-  Help:  essence help test
+  Help:  essence test -h
 ```
 
 </div>
@@ -479,8 +482,11 @@ A flag and its `--no-` form together are refused before anything runs, with exit
 ```
   ✖ --minify and --no-minify contradict each other — say one.
 
+    essence build greeting.es --minify --no-minify
+                              ──────── ───────────
+
   Usage: essence build <file...> [options]
-  Help:  essence help build
+  Help:  essence build -h
 ```
 
 </div>
@@ -626,7 +632,7 @@ A directory that already holds an `essence.json` is left alone, and the command 
   Open it — `essence help test` and `essence help build` say what it may hold.
 
   Usage: essence init
-  Help:  essence help init
+  Help:  essence init -h
 ```
 
 </div>

@@ -140,6 +140,7 @@ async function typedPaths(
 				command,
 				`Check the pattern, or run ${programName} ${command.name} ` +
 					"with no arguments to find every test.",
+				{ places: [{ kind: "file", text: pattern }] },
 			)
 		}
 

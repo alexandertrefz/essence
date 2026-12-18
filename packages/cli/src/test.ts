@@ -36,7 +36,6 @@ import {
 	EXIT_FAILURE,
 	EXIT_FOCUSED,
 	EXIT_SUCCESS,
-	EXIT_USAGE,
 } from "./actions"
 import type { TestReporter } from "./args"
 import {
@@ -1147,14 +1146,6 @@ async function testFiles(
 		...invoked,
 		terminal,
 		report: { ...invoked.report, terminal },
-	}
-
-	if (context.options.contracts && context.options.noContracts) {
-		context.terminal.err(
-			"--contracts and --no-contracts contradict each other — say one.",
-		)
-
-		return EXIT_USAGE
 	}
 
 	let { configuration } = context

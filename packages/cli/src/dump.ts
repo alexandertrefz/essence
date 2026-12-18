@@ -36,6 +36,7 @@ export async function runDump(
 			`${context.programName} dump prints one source at a time.`,
 			command,
 			"Name a single file.",
+			{ places: [{ kind: "extraFiles" }] },
 		)
 	}
 

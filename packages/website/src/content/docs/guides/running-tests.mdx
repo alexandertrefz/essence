@@ -540,7 +540,7 @@ The language server also reports three things about tests. `essence test` compil
 | `1` | A test failed, a file did not compile, or a named file does not exist. |
 | `2` | A run nobody narrowed still holds a focused test, or the command line could not be read, such as an unknown option. |
 
-[`--json`](/docs/reference/cli#global--json) does not change the exit code. An unknown option names the closest one it knows: `essence test --fliter x` prints `✖ Unknown option "--fliter" for essence test.` and `Did you mean "--filter"?`.
+[`--json`](/docs/reference/cli#global--json) does not change the exit code. An unknown option names the closest one it knows: `essence test --fliter x` prints `✖ Unknown option "--fliter" for essence test.`, `Did you mean "--filter"?` and the corrected command.
 
 ## The event stream
 

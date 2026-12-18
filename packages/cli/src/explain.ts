@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs"
 import * as path from "node:path"
 
-import { closestMatch } from "@essence-lang/compiler/helpers"
-
 import { EXIT_SUCCESS } from "./actions"
-import { UsageError } from "./args"
+import { closestName, UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { proseMeasure, wrap } from "./help"
@@ -248,6 +246,8 @@ export async function runExplain(
 		throw new UsageError(
 			`${programName} explain takes a single code.`,
 			command,
+			null,
+			{ places: [{ kind: "extraFiles" }] },
 		)
 	}
 
@@ -259,14 +259,16 @@ export async function runExplain(
 	let markdown = entries.get(code)
 
 	if (markdown === undefined) {
-		let suggestion = closestMatch(code, [...entries.keys()])
+		let closest = closestName(code, [...entries.keys()])
 
 		throw new UsageError(
 			`There is no entry for the code "${code}".`,
 			command,
-			suggestion === null
-				? `Every entry is at ${DIAGNOSTICS_PAGE}.`
-				: `Did you mean "${programName} explain ${suggestion}"?`,
+			closest?.suggestion ?? `Every entry is at ${DIAGNOSTICS_PAGE}.`,
+			{
+				places: [{ kind: "file", text: requested }],
+				correction: closest?.correction,
+			},
 		)
 	}
 

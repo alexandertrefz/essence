@@ -16,8 +16,8 @@ import {
 } from "@essence-lang/compiler/testing"
 import { randomSeed, type TestEvent } from "@essence-lang/runtime/Testing"
 
-import { EXIT_FAILURE, EXIT_FOCUSED, EXIT_SUCCESS, EXIT_USAGE } from "./actions"
-import { optimiserOptionsFor, type OptionValues } from "./args"
+import { EXIT_FAILURE, EXIT_FOCUSED, EXIT_SUCCESS } from "./actions"
+import { optimiserOptionsFor } from "./args"
 import type { CommandSpec } from "./commands"
 import {
 	hasFailures,
@@ -60,45 +60,6 @@ import { collectTestRun, renderFocusedTests, renderNoTests } from "./testReport"
 // The driver of `essence test --mutate`. Coverage says a line ran; a mutation
 // run says whether a bug there would be caught. See "Mutation runs" in
 // DEVELOPMENT.md.
-
-// The flags `--mutate` refuses, each with the reason it prints.
-const CONTRADICTIONS: Array<[keyof OptionValues, string, string]> = [
-	[
-		"watch",
-		"--watch",
-		"a mutation run compiles the project once per mutant, which is not what a save should start",
-	],
-	[
-		"bench",
-		"--bench",
-		"a benchmark measures a machine, and a mutant is not slower or faster — it is wrong",
-	],
-	[
-		"coverage",
-		"--coverage",
-		"a mutation run already compiles with the counters in, and what it reports is what the tests would CATCH rather than what they reached",
-	],
-	[
-		"update",
-		"--update",
-		"a mutant that changes a snapshot would be RECORDED, and the run would rewrite the project it was asked about",
-	],
-]
-
-function contradiction(options: OptionValues): string | null {
-	for (let [flag, name, reason] of CONTRADICTIONS) {
-		if (options[flag] === true) {
-			return `--mutate and ${name} contradict each other — ${reason}.`
-		}
-	}
-
-	// The same refusal `essence test` makes.
-	if (options.contracts && options.noContracts) {
-		return "--contracts and --no-contracts contradict each other — say one."
-	}
-
-	return null
-}
 
 // #region The attribution join
 
@@ -394,13 +355,6 @@ export async function runMutation(
 		report: { ...invoked.report, terminal },
 	}
 	let { configuration } = context
-	let refusal = contradiction(context.options)
-
-	if (refusal !== null) {
-		context.terminal.err(refusal)
-
-		return EXIT_USAGE
-	}
 
 	// Bound before stdout is pointed at stderr, so a Module's own output never
 	// lands in the event stream.

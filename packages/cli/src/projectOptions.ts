@@ -9,7 +9,7 @@ import {
 import type { DiagnosticPolicy } from "@essence-lang/compiler/diagnostics/policy"
 import { coverageReportFormats } from "@essence-lang/compiler/testing"
 
-import { type OptionValues, UsageError } from "./args"
+import { contradiction, type OptionValues, UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { renderDiagnosticFiles } from "./diagnosticFormats"
@@ -127,10 +127,7 @@ export function resolveProjectOptions(
 		configured: boolean,
 	): boolean => {
 		if (asked && refused) {
-			throw new UsageError(
-				`--${name} and --no-${name} contradict each other — say one.`,
-				command,
-			)
+			throw contradiction(command, [name, `no-${name}`])
 		}
 
 		return refused ? false : asked || configured
@@ -144,6 +141,7 @@ export function resolveProjectOptions(
 			"--coverage-out says where to write a report, and no report was asked for.",
 			command,
 			`Add --coverage-report ${coverageReportFormats.join(" or ")}.`,
+			{ places: [{ kind: "option", name: "coverage-out" }] },
 		)
 	}
 

@@ -71,10 +71,13 @@ A name that is not a pass is refused before anything compiles, and the command e
 
 ```
   ✖ There is no optimisation pass named "collapse-constructions".
-  Did you mean "essence build --without-optimisation collapse-construction"?
+  Did you mean "collapse-construction"?
 
-  Usage: essence build <file...> [options]
-  Help:  essence help build
+    essence build greeting.es --without-optimisation collapse-constructions
+                                                     ──────────────────────
+
+  Run:   essence build greeting.es --without-optimisation collapse-construction
+  Help:  essence build -h
 ```
 
 </div>

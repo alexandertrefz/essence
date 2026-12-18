@@ -7,6 +7,7 @@ import {
 	runRun,
 } from "./actions"
 import {
+	closestCommand,
 	type Invocation,
 	parseArguments,
 	readReportingOptions,
@@ -14,61 +15,16 @@ import {
 } from "./args"
 import { DEFAULT_PROGRAM_NAME, findCommand } from "./commands"
 import { type CLIContext, createContext, version } from "./context"
-import { renderCommandHelp, renderOverview, renderUsageLine } from "./help"
+import { renderCommandHelp, renderOverview } from "./help"
 import { runInit } from "./init"
-import { toJSONUsageError } from "./json"
 import { printLong } from "./pager"
 import {
 	projectConfigurationFor,
 	reportProjectSettings,
 	resolveProjectOptions,
 } from "./projectOptions"
+import { printUsageError } from "./usageError"
 import { runWatch } from "./watch"
-
-function printUsageError(context: CLIContext, error: UsageError): void {
-	let { palette, terminal, theme } = context
-
-	if (context.options.json) {
-		terminal.out(
-			JSON.stringify(
-				toJSONUsageError(error.message, {
-					command: error.command?.name ?? context.programName,
-					version: context.version,
-				}),
-				null,
-				2,
-			),
-		)
-
-		return
-	}
-
-	terminal.err("")
-	terminal.err(`  ${palette.failed(theme.symbols.error)} ${error.message}`)
-
-	if (error.suggestion !== null) {
-		terminal.err(`  ${palette.context(error.suggestion)}`)
-	}
-
-	if (error.command !== null) {
-		terminal.err("")
-		terminal.err(renderUsageLine(error.command, context.help))
-		terminal.err(
-			`  ${palette.context("Help:")}  ${palette.typeable(
-				`${context.programName} help ${error.command.name}`,
-			)}`,
-		)
-	} else {
-		terminal.err("")
-		terminal.err(
-			`  ${palette.context("Help:")}  ${palette.typeable(
-				`${context.programName} help`,
-			)}`,
-		)
-	}
-
-	terminal.err("")
-}
 
 async function showHelp(
 	context: CLIContext,
@@ -84,10 +40,16 @@ async function showHelp(
 		command = requested === undefined ? undefined : findCommand(requested)
 
 		if (requested !== undefined && command === undefined) {
+			let closest = closestCommand(requested)
+
 			throw new UsageError(
 				`Unknown command "${requested}".`,
 				null,
-				`Run "${context.programName} help" to see every command.`,
+				closest?.suggestion ?? null,
+				{
+					places: [{ kind: "file", text: requested }],
+					correction: closest?.correction,
+				},
 			)
 		}
 	}
@@ -307,7 +269,7 @@ export async function run(
 		let fallback = createContext(readReportingOptions(argv), programName)
 
 		if (error instanceof UsageError) {
-			printUsageError(fallback, error)
+			printUsageError(fallback, error, argv)
 
 			return EXIT_USAGE
 		}
@@ -336,7 +298,7 @@ export async function run(
 		return await dispatch(context, invocation)
 	} catch (error) {
 		if (error instanceof UsageError) {
-			printUsageError(context, error)
+			printUsageError(context, error, argv)
 
 			return EXIT_USAGE
 		}

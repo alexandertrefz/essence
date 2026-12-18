@@ -117,10 +117,23 @@ export function toJSONReport(
 	}
 }
 
+export type JSONUsageError = JSONReport & {
+	error: string
+	suggestion: string | null
+	// The arguments that are wrong, counted from 0 after the program's name. A `text` is
+	// null where it may be a secret.
+	wrong: Array<{ argument: number; text: string | null }>
+	// The whole command that was probably meant, quoted for a shell.
+	corrected: string | null
+}
+
 export function toJSONUsageError(
 	message: string,
-	details: { command: string; version: string },
-): JSONReport & { error: string } {
+	details: { command: string; version: string } & Pick<
+		JSONUsageError,
+		"suggestion" | "wrong" | "corrected"
+	>,
+): JSONUsageError {
 	return {
 		version: details.version,
 		command: details.command,
@@ -130,5 +143,8 @@ export function toJSONUsageError(
 		durationMs: 0,
 		files: [],
 		error: message,
+		suggestion: details.suggestion,
+		wrong: details.wrong,
+		corrected: details.corrected,
 	}
 }

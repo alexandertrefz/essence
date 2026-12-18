@@ -33,6 +33,23 @@ export function cellsOf(text: string): number {
 	)
 }
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+// Emoji that a terminal draws as a picture, and the scripts of East Asia.
+const TWO_CELLS =
+	/^(?:\p{Emoji_Presentation}|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303e\uff01-\uff60\uffe0-\uffe6])|\ufe0f/u
+const NO_CELLS = /^[\p{Mark}\p{Cf}]+$/u
+
+// The characters as a reader counts them, each with the cells it takes. For a mark that
+// has to stand under a word, where `cellsOf` may count too many.
+export function drawnCharacters(
+	text: string,
+): Array<{ character: string; cells: number }> {
+	return [...GRAPHEMES.segment(text)].map(({ segment: character }) => ({
+		character,
+		cells: TWO_CELLS.test(character) ? 2 : NO_CELLS.test(character) ? 0 : 1,
+	}))
+}
+
 export function widest(texts: Array<string>): number {
 	return texts.reduce(
 		(width, text) => Math.max(width, visibleLength(text)),

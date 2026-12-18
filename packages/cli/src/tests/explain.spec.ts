@@ -237,9 +237,7 @@ describe("essence explain", () => {
 		expect(near.err).toContain(
 			'There is no entry for the code "mising-return".',
 		)
-		expect(near.err).toContain(
-			'Did you mean "essence explain missing-return"?',
-		)
+		expect(near.err).toContain('Did you mean "missing-return"?')
 		expect(far.err).toContain(
 			"Every entry is at https://essencelang.org/docs/reference/diagnostics.",
 		)
