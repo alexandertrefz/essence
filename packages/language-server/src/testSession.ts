@@ -152,695 +152,142 @@ function freshPending(): PendingRequest {
 	}
 }
 
-export function createTestSession(options: TestSessionOptions): TestSession {
-	let workerPath = options.workerPath ?? defaultWorkerPath()
-	let debounce = options.debounce ?? debounceInMilliseconds
-	let deadline = options.deadline ?? deadlineInMilliseconds
-	let stagingRoot = options.stagingRoot ?? tmpdir()
-	let sweeping = sweepStagingDirectories(stagingRoot, stagingPrefix)
-	let enabled = true
-	let coverageEnabled = false
+// The cycle the Worker is running.
+type Cycle = {
+	run: number
+	reason: TestRunNotification["reason"]
+	entries: Array<string>
+	// The entries the Worker has not answered for yet.
+	waiting: Set<string>
+	// The tests this run was narrowed to, which decides whether a batch replaces
+	// a file's results or merges into them.
+	ids: Array<string>
+	started: number
+	events: Array<TestEvent>
+	// Where every test of this cycle stands, for a client drawing a tree.
+	sites: Array<TestSite>
+	// The sources this cycle would rewrite, when it records.
+	rewrites: Array<SourceRewrite>
+	// Whether this cycle records what it found. A recording cycle runs again, so
+	// its results compare against what it recorded.
+	update: boolean
+	compiled: boolean
+	// Whether this cycle was instrumented, fixed at its start, so toggling
+	// coverage mid-run never makes it count as attribution.
+	coverage: boolean
+	// The open buffers this cycle compiled: the text its attribution's Positions
+	// are in.
+	snapshot: Record<string, string>
+}
+
+// What one session knows between calls, which the session's functions read
+// and move. The `TestSession` the Server holds is the doors onto it.
+type SessionState = {
+	options: TestSessionOptions
+	workerPath: string
+	debounce: number
+	deadline: number
+	stagingRoot: string
+	// The sweep of earlier processes' staging directories, awaited on dispose.
+	sweeping: ReturnType<typeof sweepStagingDirectories>
+	enabled: boolean
+	coverageEnabled: boolean
 	// Laid over cycle by cycle, since a cycle covers only what a change reached.
-	let coverage: CoverageSummary = emptyCoverage
+	coverage: CoverageSummary
 	// Each entry's attribution, from its last whole cycle, and which entries are
 	// fresh enough to narrow by. See "Narrowing a cycle" in DEVELOPMENT.md.
-	let entryAttribution = new Map<string, EntryAttribution>()
-	let freshEntries = new Set<string>()
-	let disposed = false
-	let worker: Worker | null = null
-	let runCounter = 0
+	entryAttribution: Map<string, EntryAttribution>
+	freshEntries: Set<string>
+	disposed: boolean
+	worker: Worker | null
+	runCounter: number
 	// One stream per entry file, replaced when that entry runs again.
-	let eventsByEntry = new Map<string, Array<TestEvent>>()
-	let focusedEntries = new Set<string>()
-	let dirty = new Set<string>()
+	eventsByEntry: Map<string, Array<TestEvent>>
+	focusedEntries: Set<string>
+	dirty: Set<string>
 	// The files that changed, kept raw until the window fires, since working out
 	// what they reached reads the workspace's parses.
-	let changedFiles = new Set<string>()
+	changedFiles: Set<string>
 	// A request that arrived while a run was in flight, remembered whole: its
 	// tests, whether it accepts snapshots, and that it was a request.
-	let pending = freshPending()
-	let timer: ReturnType<typeof setTimeout> | null = null
+	pending: PendingRequest
+	// The debounce window, open while edits keep arriving.
+	timer: ReturnType<typeof setTimeout> | null
 	// The running cycle's deadline, cleared when it answers.
-	let clock: ReturnType<typeof setTimeout> | null = null
-	let inFlight: {
-		run: number
-		reason: TestRunNotification["reason"]
-		entries: Array<string>
-		// The entries the Worker has not answered for yet.
-		waiting: Set<string>
-		// The tests this run was narrowed to, which decides whether a batch replaces
-		// a file's results or merges into them.
-		ids: Array<string>
-		started: number
-		events: Array<TestEvent>
-		// Where every test of this cycle stands, for a client drawing a tree.
-		sites: Array<TestSite>
-		// The sources this cycle would rewrite, when it records.
-		rewrites: Array<SourceRewrite>
-		// Whether this cycle records what it found. A recording cycle runs again, so
-		// its results compare against what it recorded.
-		update: boolean
-		compiled: boolean
-		// Whether this cycle was instrumented, fixed at its start, so toggling
-		// coverage mid-run never makes it count as attribution.
-		coverage: boolean
-		// The open buffers this cycle compiled: the text its attribution's Positions
-		// are in.
-		snapshot: Record<string, string>
-	} | null = null
-
-	function testFiles(): Array<string> {
-		return options.testFiles()
-	}
-
-	// The test files a change reached: itself if it writes tests, else every test
-	// file importing it.
-	function reached(filePaths: Array<string>): Array<string> {
-		let known = new Set(testFiles())
-		let entries = new Set<string>()
-
-		for (let filePath of filePaths) {
-			for (let dependent of options.dependentsOf(filePath)) {
-				if (known.has(dependent)) {
-					entries.add(dependent)
-				}
-			}
-		}
-
-		return [...entries]
-	}
-
-	function ensureWorker(): Worker {
-		if (worker !== null) {
-			return worker
-		}
-
-		let staging = stagingDirectoryIn(stagingRoot, stagingPrefix)
-		let started = new Worker(workerPath, {
-			// The Worker's stdout stays apart from the Server's, which speaks LSP over
-			// stdio.
-			stdout: true,
-			stderr: true,
-			workerData: { staging } satisfies TestWorkerData,
-		})
-
-		started.on("message", (message: TestWorkerResponse) => {
-			receive(message)
-		})
-		started.on("error", () => {
-			// A dead Worker takes the run with it. The next request starts another, so
-			// one that fails to start is not restarted for ever.
-			worker = null
-			finish(false)
-		})
-		// However it ended: closed, crashed, or terminated.
-		started.on("exit", () => {
-			removeStagingDirectory(staging)
-		})
-		started.unref()
-		worker = started
-
-		return started
-	}
-
-	function receive(message: TestWorkerResponse): void {
-		if (inFlight === null || disposed) {
-			return
-		}
-
-		if (message.kind === "entry") {
-			if (message.run !== inFlight.run) {
-				return
-			}
-
-			// A narrowed run replaces only the tests it ran; its deselections would erase
-			// the others. `test-coverage` events feed the attribution and are not stored
-			// or sent.
-			let visible = message.events.filter(
-				(event) => event.kind !== "test-coverage",
-			)
-			let narrowed = inFlight.ids
-			let events =
-				narrowed.length === 0
-					? visible
-					: [
-							...(eventsByEntry.get(message.entry) ?? []).filter(
-								(event) =>
-									!("id" in event) ||
-									!narrowed.includes(event.id),
-							),
-							...visible.filter(
-								(event) =>
-									"id" in event &&
-									narrowed.includes(event.id),
-							),
-						]
-
-			eventsByEntry.set(message.entry, events)
-			inFlight.waiting.delete(message.entry)
-			inFlight.events.push(...visible)
-			inFlight.sites.push(...message.sites)
-
-			// Only a clean, whole cycle under coverage builds an entry's
-			// attribution, with the text its Positions are in. See "Narrowing a
-			// cycle" in DEVELOPMENT.md.
-			let silenced = visible.some(
-				(event) =>
-					event.kind === "test-deselected" &&
-					event.reason === "not-focused",
-			)
-
-			if (
-				inFlight.coverage &&
-				message.compiled &&
-				inFlight.ids.length === 0 &&
-				!silenced
-			) {
-				let byModule = buildAttribution(message.events)
-				let text = new Map<string, string>()
-
-				for (let module of byModule.keys()) {
-					let source = inFlight.snapshot[module]
-
-					if (source !== undefined) {
-						text.set(module, source)
-					}
-				}
-
-				entryAttribution.set(message.entry, {
-					entry: message.entry,
-					byModule,
-					text,
-				})
-				freshEntries.add(message.entry)
-			} else {
-				freshEntries.delete(message.entry)
-			}
-
-			if (message.focused) {
-				focusedEntries.add(message.entry)
-			} else {
-				focusedEntries.delete(message.entry)
-			}
-
-			if (!message.compiled) {
-				inFlight.compiled = false
-			}
-
-			if (message.problem !== null) {
-				options.onProblem?.(message.entry, message.problem)
-			}
-
-			inFlight.rewrites.push(...message.rewrites)
-
-			return
-		}
-
-		if (message.kind === "done" && message.run === inFlight.run) {
-			finish(message.exhausted)
-		}
-	}
-
-	function finish(exhausted: boolean): void {
-		let run = inFlight
-
-		inFlight = null
-
-		if (clock !== null) {
-			clearTimeout(clock)
-			clock = null
-		}
-
-		if (run === null) {
-			return
-		}
-
-		if (exhausted) {
-			void worker?.terminate()
-			worker = null
-		}
-
-		let folded = collectTestRun(run.events)
-		// A narrowed cycle's coverage is not adopted. See "Coverage" in
-		// DEVELOPMENT.md.
-		let narrowedCycle = run.ids.length > 0
-		let counted =
-			coverageEnabled && !narrowedCycle
-				? collectCoverage(run.events)
-				: emptyCoverage
-
-		if (!coverageEnabled) {
-			coverage = emptyCoverage
-		} else if (!narrowedCycle) {
-			coverage = mergeCoverage(coverage, counted)
-		}
-
-		options.notify({
-			version: TEST_RUN_VERSION,
-			run: run.run,
-			kind: "end",
-			reason: run.reason,
-			files: run.entries,
-			ids: run.ids,
-			events: run.events,
-			sites: run.sites,
-			counts: {
-				passed: folded.counts.passed,
-				failed: folded.counts.failed,
-				skipped: folded.counts.skipped,
-				deselected: folded.counts.notFocused + folded.counts.deselected,
-			},
-			duration: Date.now() - run.started,
-			compiled: run.compiled,
-			// This cycle's files and the session's Choices. `coverage` in
-			// `testProtocol.ts` says why they travel differently.
-			coverage: { files: counted.files, choices: coverage.choices },
-		})
-		options.onResults(run.entries)
-
-		// After the notification, so the Editor has drawn the results before it
-		// applies an edit.
-		if (run.rewrites.length > 0) {
-			options.onRewrites?.(run.rewrites)
-		}
-
-		// A cycle that recorded runs again, so its results compare against what it
-		// recorded and the lens goes.
-		if (run.update) {
-			for (let entry of run.entries) {
-				dirty.add(entry)
-			}
-		}
-
-		if (dirty.size > 0) {
-			arm()
-		}
-	}
-
-	// The number a cycle carries: the one it was promised while it waited, if
-	// any.
-	function numberFor(reserved: number | null): number {
-		if (reserved !== null) {
-			return reserved
-		}
-
-		runCounter += 1
-
-		return runCounter
-	}
-
-	// Ends a promised cycle that will never run, so a client waiting on its
-	// number stops waiting.
-	function endPromise(run: number): void {
-		options.notify({
-			version: TEST_RUN_VERSION,
-			run,
-			kind: "end",
-			reason: "request",
-			files: [],
-			ids: [],
-			events: [],
-			sites: [],
-			counts: { passed: 0, failed: 0, skipped: 0, deselected: 0 },
-			duration: 0,
-			compiled: true,
-			// The session's Choices all the same: `choices` replaces what the client
-			// holds, while `files` is laid over it.
-			coverage: { files: [], choices: coverage.choices },
-		})
-	}
-
-	function start(
-		entries: Array<string>,
-		reason: TestRunNotification["reason"],
-		ids: Array<string>,
-		update = false,
-		// The number a deferred request was answered with, or null.
-		reserved: number | null = null,
-	): number | null {
-		if (disposed || entries.length === 0) {
-			return null
-		}
-
-		// A switched-off session runs nothing by itself, but still runs what an
-		// Editor asks for.
-		if (!enabled && reason !== "request") {
-			return null
-		}
-
-		if (inFlight !== null) {
-			// A run is going, so the request is folded into `dirty` and `pending` and
-			// runs next. Terminating would discard a compile about to answer.
-			for (let entry of entries) {
-				dirty.add(entry)
-				pending.entries.add(entry)
-			}
-
-			if (ids.length === 0) {
-				pending.whole = true
-			} else {
-				for (let id of ids) {
-					pending.ids.add(id)
-				}
-			}
-
-			pending.update ||= update
-			pending.requested ||= reason === "request"
-			// Answered with the number of the cycle that will run it, so the gesture
-			// receives its own batch. Fixed once per pending cycle.
-			pending.run ??= numberFor(reserved)
-
-			return pending.run
-		}
-
-		let run = numberFor(reserved)
-		// One read of the open buffers, for the Worker and the attribution alike.
-		let snapshot = options.overlays()
-
-		inFlight = {
-			run,
-			reason,
-			entries,
-			waiting: new Set(entries),
-			ids,
-			started: Date.now(),
-			events: [],
-			sites: [],
-			rewrites: [],
-			update,
-			compiled: true,
-			coverage: coverageEnabled,
-			snapshot,
-		}
-
-		options.notify({
-			version: TEST_RUN_VERSION,
-			run,
-			kind: "start",
-			reason,
-			files: entries,
-			ids,
-			events: [],
-			sites: [],
-			counts: { passed: 0, failed: 0, skipped: 0, deselected: 0 },
-			duration: 0,
-			compiled: true,
-			coverage: emptyCoverage,
-		})
-
-		let request: TestWorkerRequest = {
-			kind: "run",
-			run,
-			// Each entry carries its own project's settings. The Worker has no Workspace.
-			entries: entries.map((entry) => ({
-				filePath: entry,
-				...options.settingsFor(entry),
-			})),
-			overlays: snapshot,
-			// A focus elsewhere silences these tests, as on the command line. The Worker
-			// learns it from the last cycle, so it converges after one.
-			filters: {
-				focusedElsewhere: [...focusedEntries].some(
-					(each) => !entries.includes(each),
-				),
-			},
-			ids,
-			update,
-			coverage: coverageEnabled,
-		}
-
-		ensureWorker().postMessage(request)
-
-		// A cycle that does not answer takes the Worker with it; nothing else ends a
-		// looping test. What it reported is kept.
-		clock = setTimeout(() => {
-			clock = null
-
-			if (inFlight === null || inFlight.run !== run) {
-				return
-			}
-
-			void worker?.terminate()
-			worker = null
-
-			for (let entry of inFlight.waiting) {
-				options.onProblem?.(entry, stoppedProblem(deadline))
-			}
-
-			finish(false)
-		}, deadline)
-
-		return run
-	}
-
-	function arm(): void {
-		if (timer !== null) {
-			clearTimeout(timer)
-		}
-
-		timer = setTimeout(() => {
-			timer = null
-
-			let known = new Set(testFiles())
-			let changed = [...changedFiles]
-			let waiting = pending
-
-			changedFiles.clear()
-			pending = freshPending()
-
-			// What was already waiting is not this window's change, and a cycle carrying
-			// any of it is never narrowed.
-			let deferred = new Set(dirty)
-
-			for (let entry of reached(changed)) {
-				dirty.add(entry)
-			}
-
-			// A file that stopped existing or writing tests stops being reported on.
-			for (let entry of eventsByEntry.keys()) {
-				if (!known.has(entry)) {
-					eventsByEntry.delete(entry)
-					focusedEntries.delete(entry)
-					entryAttribution.delete(entry)
-					freshEntries.delete(entry)
-				}
-			}
-
-			let entries = [...dirty].filter((entry) => known.has(entry))
-
-			dirty.clear()
-
-			// The reached tests, or null to run the files whole. Only when the cycle is
-			// exactly this change's reach.
-			let ids =
-				deferred.size === 0 ? narrowingFor(entries, changed) : null
-
-			// The request's own narrowing, only where the cycle is exactly what it asked
-			// for, so no joined entry runs narrowed to tests it lacks.
-			let asked =
-				waiting.requested &&
-				!waiting.whole &&
-				waiting.ids.size > 0 &&
-				entries.length === waiting.entries.size &&
-				entries.every((entry) => waiting.entries.has(entry))
-					? [...waiting.ids]
-					: null
-
-			// The number the deferred request was answered with.
-			let started = start(
-				entries,
-				waiting.requested ? "request" : "change",
-				asked ?? ids ?? [],
-				waiting.update,
-				waiting.run,
-			)
-
-			// A promised cycle with nothing left to run still ends its number.
-			if (started === null && waiting.requested && waiting.run !== null) {
-				endPromise(waiting.run)
-			}
-		}, debounce)
-	}
-
-	// Which reached tests to re-run, or null to run them whole. See "Narrowing a
-	// cycle" in DEVELOPMENT.md.
-	function narrowingFor(
-		entries: Array<string>,
-		changed: Array<string>,
-	): Array<string> | null {
-		if (!coverageEnabled || entries.length === 0) {
-			return null
-		}
-
-		let attributions: Array<EntryAttribution> = []
-
-		for (let entry of entries) {
-			let attribution = entryAttribution.get(entry)
-
-			if (!freshEntries.has(entry) || attribution === undefined) {
-				return null
-			}
-
-			attributions.push(attribution)
-		}
-
-		let overlays = options.overlays()
-		let affected = affectedTests(
-			attributions,
-			changed,
-			(file) => overlays[file],
-			(entry, file) => options.dependentsOf(file).includes(entry),
-		)
-
-		if (affected === null) {
-			return null
-		}
-
-		let properties = propertyIdsOf(entries)
-
-		return properties.length === 0
-			? affected
-			: [...new Set([...affected, ...properties])]
-	}
-
-	// The property tests of some entries, read off their last `property` events.
-	// A narrowed cycle runs them all, since each run draws new values.
-	function propertyIdsOf(entries: Array<string>): Array<string> {
-		let ids: Array<string> = []
-
-		for (let entry of entries) {
-			for (let event of eventsByEntry.get(entry) ?? []) {
-				if (event.kind === "property") {
-					ids.push(event.id)
-				}
-			}
-		}
-
-		return ids
+	clock: ReturnType<typeof setTimeout> | null
+	inFlight: Cycle | null
+}
+
+export function createTestSession(options: TestSessionOptions): TestSession {
+	let stagingRoot = options.stagingRoot ?? tmpdir()
+	let session: SessionState = {
+		options,
+		workerPath: options.workerPath ?? defaultWorkerPath(),
+		debounce: options.debounce ?? debounceInMilliseconds,
+		deadline: options.deadline ?? deadlineInMilliseconds,
+		stagingRoot,
+		sweeping: sweepStagingDirectories(stagingRoot, stagingPrefix),
+		enabled: true,
+		coverageEnabled: false,
+		coverage: emptyCoverage,
+		entryAttribution: new Map(),
+		freshEntries: new Set(),
+		disposed: false,
+		worker: null,
+		runCounter: 0,
+		eventsByEntry: new Map(),
+		focusedEntries: new Set(),
+		dirty: new Set(),
+		changedFiles: new Set(),
+		pending: freshPending(),
+		timer: null,
+		clock: null,
+		inFlight: null,
 	}
 
 	return {
-		changed(filePaths: Array<string>): void {
-			if (!enabled || disposed) {
+		changed(filePaths) {
+			if (!session.enabled || session.disposed) {
 				return
 			}
 
 			for (let filePath of filePaths) {
-				changedFiles.add(filePath)
+				session.changedFiles.add(filePath)
 			}
 
-			arm()
+			arm(session)
 		},
-		runAll(reason: TestRunNotification["reason"]): void {
-			start(testFiles(), reason, [])
+		runAll(reason) {
+			start(options.testFiles(), reason, [], session)
 		},
-		run(request: {
-			ids?: Array<string>
-			files?: Array<string>
-			update?: boolean
-		}): number | null {
-			let ids = request.ids ?? []
-			let files = request.files ?? []
-			let update = request.update ?? false
-
-			// Asking for neither means every test file, as a Test Explorer's Run and
-			// Refresh do. It also finds files the client has never heard of.
-			if (ids.length === 0 && files.length === 0) {
-				return start(testFiles(), "request", [], update)
-			}
-
-			let known = new Set(testFiles())
-			let entries = new Set(
-				files.filter((filePath) => known.has(filePath)),
-			)
-
-			// An id's first step names its Module, escaped, so the file is read off the
-			// results rather than out of the id.
-			for (let id of ids) {
-				for (let [entry, events] of eventsByEntry) {
-					if (
-						events.some((event) => "id" in event && event.id === id)
-					) {
-						entries.add(entry)
-					}
-				}
-			}
-
-			return start(
-				[...entries],
-				"request",
-				// Files without ids run whole.
-				entries.size > 0 && ids.length === 0 ? [] : ids,
-				update,
-			)
+		run: (request) => runRequested(request, session),
+		setEnabled: (next) => setEnabled(next, session),
+		isEnabled: () => session.enabled,
+		setDebounce(milliseconds) {
+			session.debounce = Math.max(0, milliseconds)
 		},
-		setEnabled(next: boolean): void {
-			if (enabled === next) {
+		setDeadline(milliseconds) {
+			session.deadline = Math.max(1, milliseconds)
+		},
+		setCoverage(next) {
+			if (next === session.coverageEnabled) {
 				return
 			}
 
-			enabled = next
-
-			if (!enabled) {
-				// Including a deferred request's cycle, so its number is ended.
-				if (pending.requested && pending.run !== null) {
-					endPromise(pending.run)
-				}
-
-				dirty.clear()
-				pending = freshPending()
-
-				if (timer !== null) {
-					clearTimeout(timer)
-					timer = null
-				}
-
-				if (clock !== null) {
-					clearTimeout(clock)
-					clock = null
-				}
-
-				eventsByEntry.clear()
-				focusedEntries.clear()
-				entryAttribution.clear()
-				freshEntries.clear()
-				inFlight = null
-				void worker?.terminate()
-				worker = null
-
-				return
-			}
-
-			this.runAll("open")
-		},
-		isEnabled: () => enabled,
-		setDebounce(milliseconds: number): void {
-			debounce = Math.max(0, milliseconds)
-		},
-		setDeadline(milliseconds: number): void {
-			deadline = Math.max(1, milliseconds)
-		},
-		setCoverage(next: boolean): void {
-			if (next === coverageEnabled) {
-				return
-			}
-
-			coverageEnabled = next
+			session.coverageEnabled = next
 			// Switching discards what was counted and the attribution: instrumented and
 			// plain bundles differ.
-			coverage = emptyCoverage
-			entryAttribution.clear()
-			freshEntries.clear()
+			session.coverage = emptyCoverage
+			session.entryAttribution.clear()
+			session.freshEntries.clear()
 
-			this.runAll("settings")
+			start(options.testFiles(), "settings", [], session)
 		},
-		coverage(): CoverageSummary {
-			return coverage
-		},
-		diagnosticsFor(filePath: string): Array<common.Diagnostic> {
+		coverage: () => session.coverage,
+		diagnosticsFor(filePath) {
 			let diagnostics: Array<common.Diagnostic> = []
 
-			for (let record of recordsOf(filePath)) {
+			for (let record of recordsOf(filePath, session)) {
 				for (let failure of record.failures) {
 					let diagnostic = testFailureDiagnostic(record, failure)
 
@@ -852,41 +299,669 @@ export function createTestSession(options: TestSessionOptions): TestSession {
 
 			return diagnostics
 		},
-		records(): Array<TestRecord> {
-			return [...eventsByEntry.values()].flatMap(
+		records: () =>
+			[...session.eventsByEntry.values()].flatMap(
 				(events) => collectTestRun(events).tests,
-			)
-		},
-		recordsFor: recordsOf,
-		eventsFor: (filePath: string) => eventsByEntry.get(filePath) ?? [],
-		async dispose(): Promise<void> {
-			disposed = true
+			),
+		recordsFor: (filePath) => recordsOf(filePath, session),
+		eventsFor: (filePath) => session.eventsByEntry.get(filePath) ?? [],
+		async dispose() {
+			session.disposed = true
+			stopTimers(session)
+			session.inFlight = null
 
-			if (timer !== null) {
-				clearTimeout(timer)
-				timer = null
-			}
+			await session.worker?.terminate()
 
-			if (clock !== null) {
-				clearTimeout(clock)
-				clock = null
-			}
+			session.worker = null
 
-			inFlight = null
-
-			await worker?.terminate()
-
-			worker = null
-
-			await sweeping
+			await session.sweeping
 		},
 	}
+}
 
-	// A record belongs to the file its test was written in, the events'
-	// `module`, not to the entry that ran it.
-	function recordsOf(filePath: string): Array<TestRecord> {
-		return collectTestRun(eventsByEntry.get(filePath) ?? []).tests.filter(
-			(record) => record.module === null || record.module === filePath,
+// The test files a change reached: itself if it writes tests, else every test
+// file importing it.
+function reached(
+	filePaths: Array<string>,
+	session: SessionState,
+): Array<string> {
+	let known = new Set(session.options.testFiles())
+	let entries = new Set<string>()
+
+	for (let filePath of filePaths) {
+		for (let dependent of session.options.dependentsOf(filePath)) {
+			if (known.has(dependent)) {
+				entries.add(dependent)
+			}
+		}
+	}
+
+	return [...entries]
+}
+
+function ensureWorker(session: SessionState): Worker {
+	if (session.worker !== null) {
+		return session.worker
+	}
+
+	let staging = stagingDirectoryIn(session.stagingRoot, stagingPrefix)
+	let started = new Worker(session.workerPath, {
+		// The Worker's stdout stays apart from the Server's, which speaks LSP over
+		// stdio.
+		stdout: true,
+		stderr: true,
+		workerData: { staging } satisfies TestWorkerData,
+	})
+
+	started.on("message", (message: TestWorkerResponse) => {
+		receive(message, session)
+	})
+	started.on("error", () => {
+		// A dead Worker takes the run with it. The next request starts another, so
+		// one that fails to start is not restarted for ever.
+		session.worker = null
+		finish(false, session)
+	})
+	// However it ended: closed, crashed, or terminated.
+	started.on("exit", () => {
+		removeStagingDirectory(staging)
+	})
+	started.unref()
+	session.worker = started
+
+	return started
+}
+
+function stopTimers(session: SessionState): void {
+	if (session.timer !== null) {
+		clearTimeout(session.timer)
+		session.timer = null
+	}
+
+	if (session.clock !== null) {
+		clearTimeout(session.clock)
+		session.clock = null
+	}
+}
+
+function receive(message: TestWorkerResponse, session: SessionState): void {
+	let cycle = session.inFlight
+
+	if (cycle === null || session.disposed) {
+		return
+	}
+
+	if (message.kind === "entry") {
+		if (message.run === cycle.run) {
+			receiveEntry(message, cycle, session)
+		}
+
+		return
+	}
+
+	if (message.kind === "done" && message.run === cycle.run) {
+		finish(message.exhausted, session)
+	}
+}
+
+// One entry's answer within the running cycle.
+function receiveEntry(
+	message: Extract<TestWorkerResponse, { kind: "entry" }>,
+	cycle: Cycle,
+	session: SessionState,
+): void {
+	// A narrowed run replaces only the tests it ran; its deselections would erase
+	// the others. `test-coverage` events feed the attribution and are not stored
+	// or sent.
+	let visible = message.events.filter(
+		(event) => event.kind !== "test-coverage",
+	)
+	let narrowed = cycle.ids
+	let events =
+		narrowed.length === 0
+			? visible
+			: [
+					...(session.eventsByEntry.get(message.entry) ?? []).filter(
+						(event) =>
+							!("id" in event) || !narrowed.includes(event.id),
+					),
+					...visible.filter(
+						(event) => "id" in event && narrowed.includes(event.id),
+					),
+				]
+
+	session.eventsByEntry.set(message.entry, events)
+	cycle.waiting.delete(message.entry)
+	cycle.events.push(...visible)
+	cycle.sites.push(...message.sites)
+
+	// Only a clean, whole cycle under coverage builds an entry's attribution,
+	// with the text its Positions are in. See "Narrowing a cycle" in
+	// DEVELOPMENT.md.
+	let silenced = visible.some(
+		(event) =>
+			event.kind === "test-deselected" && event.reason === "not-focused",
+	)
+
+	if (
+		cycle.coverage &&
+		message.compiled &&
+		cycle.ids.length === 0 &&
+		!silenced
+	) {
+		let byModule = buildAttribution(message.events)
+		let text = new Map<string, string>()
+
+		for (let module of byModule.keys()) {
+			let source = cycle.snapshot[module]
+
+			if (source !== undefined) {
+				text.set(module, source)
+			}
+		}
+
+		session.entryAttribution.set(message.entry, {
+			entry: message.entry,
+			byModule,
+			text,
+		})
+		session.freshEntries.add(message.entry)
+	} else {
+		session.freshEntries.delete(message.entry)
+	}
+
+	if (message.focused) {
+		session.focusedEntries.add(message.entry)
+	} else {
+		session.focusedEntries.delete(message.entry)
+	}
+
+	if (!message.compiled) {
+		cycle.compiled = false
+	}
+
+	if (message.problem !== null) {
+		session.options.onProblem?.(message.entry, message.problem)
+	}
+
+	cycle.rewrites.push(...message.rewrites)
+}
+
+function finish(exhausted: boolean, session: SessionState): void {
+	let run = session.inFlight
+	let { options } = session
+
+	session.inFlight = null
+
+	if (session.clock !== null) {
+		clearTimeout(session.clock)
+		session.clock = null
+	}
+
+	if (run === null) {
+		return
+	}
+
+	if (exhausted) {
+		void session.worker?.terminate()
+		session.worker = null
+	}
+
+	let folded = collectTestRun(run.events)
+	// A narrowed cycle's coverage is not adopted. See "Coverage" in
+	// DEVELOPMENT.md.
+	let narrowedCycle = run.ids.length > 0
+	let counted =
+		session.coverageEnabled && !narrowedCycle
+			? collectCoverage(run.events)
+			: emptyCoverage
+
+	if (!session.coverageEnabled) {
+		session.coverage = emptyCoverage
+	} else if (!narrowedCycle) {
+		session.coverage = mergeCoverage(session.coverage, counted)
+	}
+
+	options.notify({
+		version: TEST_RUN_VERSION,
+		run: run.run,
+		kind: "end",
+		reason: run.reason,
+		files: run.entries,
+		ids: run.ids,
+		events: run.events,
+		sites: run.sites,
+		counts: {
+			passed: folded.counts.passed,
+			failed: folded.counts.failed,
+			skipped: folded.counts.skipped,
+			deselected: folded.counts.notFocused + folded.counts.deselected,
+		},
+		duration: Date.now() - run.started,
+		compiled: run.compiled,
+		// This cycle's files and the session's Choices. `coverage` in
+		// `testProtocol.ts` says why they travel differently.
+		coverage: { files: counted.files, choices: session.coverage.choices },
+	})
+	options.onResults(run.entries)
+
+	// After the notification, so the Editor has drawn the results before it
+	// applies an edit.
+	if (run.rewrites.length > 0) {
+		options.onRewrites?.(run.rewrites)
+	}
+
+	// A cycle that recorded runs again, so its results compare against what it
+	// recorded and the lens goes.
+	if (run.update) {
+		for (let entry of run.entries) {
+			session.dirty.add(entry)
+		}
+	}
+
+	if (session.dirty.size > 0) {
+		arm(session)
+	}
+}
+
+// The number a cycle carries: the one it was promised while it waited, if
+// any.
+function numberFor(reserved: number | null, session: SessionState): number {
+	if (reserved !== null) {
+		return reserved
+	}
+
+	session.runCounter += 1
+
+	return session.runCounter
+}
+
+// Ends a promised cycle that will never run, so a client waiting on its
+// number stops waiting.
+function endPromise(run: number, session: SessionState): void {
+	session.options.notify({
+		version: TEST_RUN_VERSION,
+		run,
+		kind: "end",
+		reason: "request",
+		files: [],
+		ids: [],
+		events: [],
+		sites: [],
+		counts: { passed: 0, failed: 0, skipped: 0, deselected: 0 },
+		duration: 0,
+		compiled: true,
+		// The session's Choices all the same: `choices` replaces what the client
+		// holds, while `files` is laid over it.
+		coverage: { files: [], choices: session.coverage.choices },
+	})
+}
+
+function start(
+	entries: Array<string>,
+	reason: TestRunNotification["reason"],
+	ids: Array<string>,
+	session: SessionState,
+	update = false,
+	// The number a deferred request was answered with, or null.
+	reserved: number | null = null,
+): number | null {
+	if (session.disposed || entries.length === 0) {
+		return null
+	}
+
+	// A switched-off session runs nothing by itself, but still runs what an
+	// Editor asks for.
+	if (!session.enabled && reason !== "request") {
+		return null
+	}
+
+	if (session.inFlight !== null) {
+		return deferred(entries, reason, ids, update, reserved, session)
+	}
+
+	let { options } = session
+	let run = numberFor(reserved, session)
+	// One read of the open buffers, for the Worker and the attribution alike.
+	let snapshot = options.overlays()
+
+	session.inFlight = {
+		run,
+		reason,
+		entries,
+		waiting: new Set(entries),
+		ids,
+		started: Date.now(),
+		events: [],
+		sites: [],
+		rewrites: [],
+		update,
+		compiled: true,
+		coverage: session.coverageEnabled,
+		snapshot,
+	}
+
+	options.notify({
+		version: TEST_RUN_VERSION,
+		run,
+		kind: "start",
+		reason,
+		files: entries,
+		ids,
+		events: [],
+		sites: [],
+		counts: { passed: 0, failed: 0, skipped: 0, deselected: 0 },
+		duration: 0,
+		compiled: true,
+		coverage: emptyCoverage,
+	})
+
+	let request: TestWorkerRequest = {
+		kind: "run",
+		run,
+		// Each entry carries its own project's settings. The Worker has no Workspace.
+		entries: entries.map((entry) => ({
+			filePath: entry,
+			...options.settingsFor(entry),
+		})),
+		overlays: snapshot,
+		// A focus elsewhere silences these tests, as on the command line. The Worker
+		// learns it from the last cycle, so it converges after one.
+		filters: {
+			focusedElsewhere: [...session.focusedEntries].some(
+				(each) => !entries.includes(each),
+			),
+		},
+		ids,
+		update,
+		coverage: session.coverageEnabled,
+	}
+
+	ensureWorker(session).postMessage(request)
+
+	// A cycle that does not answer takes the Worker with it; nothing else ends a
+	// looping test.
+	session.clock = setTimeout(() => {
+		session.clock = null
+		stopOverdue(run, session)
+	}, session.deadline)
+
+	return run
+}
+
+// A run is going, so the request is folded into `dirty` and `pending` and runs
+// next. Terminating would discard a compile about to answer. Answered with the
+// number of the cycle that will run it.
+function deferred(
+	entries: Array<string>,
+	reason: TestRunNotification["reason"],
+	ids: Array<string>,
+	update: boolean,
+	reserved: number | null,
+	session: SessionState,
+): number {
+	let { pending } = session
+
+	for (let entry of entries) {
+		session.dirty.add(entry)
+		pending.entries.add(entry)
+	}
+
+	if (ids.length === 0) {
+		pending.whole = true
+	} else {
+		for (let id of ids) {
+			pending.ids.add(id)
+		}
+	}
+
+	pending.update ||= update
+	pending.requested ||= reason === "request"
+	// So the gesture receives its own batch. Fixed once per pending cycle.
+	pending.run ??= numberFor(reserved, session)
+
+	return pending.run
+}
+
+// The cycle `run` is past its deadline, and its Worker goes with it. What it
+// reported is kept.
+function stopOverdue(run: number, session: SessionState): void {
+	let cycle = session.inFlight
+
+	if (cycle === null || cycle.run !== run) {
+		return
+	}
+
+	void session.worker?.terminate()
+	session.worker = null
+
+	for (let entry of cycle.waiting) {
+		session.options.onProblem?.(entry, stoppedProblem(session.deadline))
+	}
+
+	finish(false, session)
+}
+
+// Opens the debounce window again, so a burst of edits is one cycle.
+function arm(session: SessionState): void {
+	if (session.timer !== null) {
+		clearTimeout(session.timer)
+	}
+
+	session.timer = setTimeout(() => {
+		session.timer = null
+		startWindow(session)
+	}, session.debounce)
+}
+
+// The window closed: what changed in it, and what waited, runs as one cycle.
+function startWindow(session: SessionState): void {
+	let known = new Set(session.options.testFiles())
+	let changed = [...session.changedFiles]
+	let waiting = session.pending
+	let { dirty, eventsByEntry } = session
+
+	session.changedFiles.clear()
+	session.pending = freshPending()
+
+	// What was already waiting is not this window's change, and a cycle carrying
+	// any of it is never narrowed.
+	let deferredEntries = new Set(dirty)
+
+	for (let entry of reached(changed, session)) {
+		dirty.add(entry)
+	}
+
+	// A file that stopped existing or writing tests stops being reported on.
+	for (let entry of eventsByEntry.keys()) {
+		if (!known.has(entry)) {
+			eventsByEntry.delete(entry)
+			session.focusedEntries.delete(entry)
+			session.entryAttribution.delete(entry)
+			session.freshEntries.delete(entry)
+		}
+	}
+
+	let entries = [...dirty].filter((entry) => known.has(entry))
+
+	dirty.clear()
+
+	// The reached tests, or null to run the files whole. Only when the cycle is
+	// exactly this change's reach.
+	let ids =
+		deferredEntries.size === 0
+			? narrowingFor(entries, changed, session)
+			: null
+
+	// The request's own narrowing, only where the cycle is exactly what it asked
+	// for, so no joined entry runs narrowed to tests it lacks.
+	let asked =
+		waiting.requested &&
+		!waiting.whole &&
+		waiting.ids.size > 0 &&
+		entries.length === waiting.entries.size &&
+		entries.every((entry) => waiting.entries.has(entry))
+			? [...waiting.ids]
+			: null
+
+	// The number the deferred request was answered with.
+	let started = start(
+		entries,
+		waiting.requested ? "request" : "change",
+		asked ?? ids ?? [],
+		session,
+		waiting.update,
+		waiting.run,
+	)
+
+	// A promised cycle with nothing left to run still ends its number.
+	if (started === null && waiting.requested && waiting.run !== null) {
+		endPromise(waiting.run, session)
+	}
+}
+
+// Which reached tests to re-run, or null to run them whole. See "Narrowing a
+// cycle" in DEVELOPMENT.md.
+function narrowingFor(
+	entries: Array<string>,
+	changed: Array<string>,
+	session: SessionState,
+): Array<string> | null {
+	if (!session.coverageEnabled || entries.length === 0) {
+		return null
+	}
+
+	let attributions: Array<EntryAttribution> = []
+
+	for (let entry of entries) {
+		let attribution = session.entryAttribution.get(entry)
+
+		if (!session.freshEntries.has(entry) || attribution === undefined) {
+			return null
+		}
+
+		attributions.push(attribution)
+	}
+
+	let { options } = session
+	let overlays = options.overlays()
+	let affected = affectedTests(
+		attributions,
+		changed,
+		(file) => overlays[file],
+		(entry, file) => options.dependentsOf(file).includes(entry),
+	)
+
+	if (affected === null) {
+		return null
+	}
+
+	let properties = propertyIdsOf(entries, session)
+
+	return properties.length === 0
+		? affected
+		: [...new Set([...affected, ...properties])]
+}
+
+// The property tests of some entries, read off their last `property` events.
+// A narrowed cycle runs them all, since each run draws new values.
+function propertyIdsOf(
+	entries: Array<string>,
+	session: SessionState,
+): Array<string> {
+	let ids: Array<string> = []
+
+	for (let entry of entries) {
+		for (let event of session.eventsByEntry.get(entry) ?? []) {
+			if (event.kind === "property") {
+				ids.push(event.id)
+			}
+		}
+	}
+
+	return ids
+}
+
+// What `essence/runTests` asks for. See `TestSession.run`.
+function runRequested(
+	request: Parameters<TestSession["run"]>[0],
+	session: SessionState,
+): number | null {
+	let ids = request.ids ?? []
+	let files = request.files ?? []
+	let update = request.update ?? false
+
+	// Asking for neither means every test file, as a Test Explorer's Run and
+	// Refresh do. It also finds files the client has never heard of.
+	if (ids.length === 0 && files.length === 0) {
+		return start(
+			session.options.testFiles(),
+			"request",
+			[],
+			session,
+			update,
 		)
 	}
+
+	let known = new Set(session.options.testFiles())
+	let entries = new Set(files.filter((filePath) => known.has(filePath)))
+
+	// An id's first step names its Module, escaped, so the file is read off the
+	// results rather than out of the id.
+	for (let id of ids) {
+		for (let [entry, events] of session.eventsByEntry) {
+			if (events.some((event) => "id" in event && event.id === id)) {
+				entries.add(entry)
+			}
+		}
+	}
+
+	return start(
+		[...entries],
+		"request",
+		// Files without ids run whole.
+		entries.size > 0 && ids.length === 0 ? [] : ids,
+		session,
+		update,
+	)
+}
+
+function setEnabled(next: boolean, session: SessionState): void {
+	if (session.enabled === next) {
+		return
+	}
+
+	session.enabled = next
+
+	if (next) {
+		start(session.options.testFiles(), "open", [], session)
+
+		return
+	}
+
+	// Including a deferred request's cycle, so its number is ended.
+	if (session.pending.requested && session.pending.run !== null) {
+		endPromise(session.pending.run, session)
+	}
+
+	session.dirty.clear()
+	session.pending = freshPending()
+	stopTimers(session)
+	session.eventsByEntry.clear()
+	session.focusedEntries.clear()
+	session.entryAttribution.clear()
+	session.freshEntries.clear()
+	session.inFlight = null
+	void session.worker?.terminate()
+	session.worker = null
+}
+
+// A record belongs to the file its test was written in, the events'
+// `module`, not to the entry that ran it.
+function recordsOf(filePath: string, session: SessionState): Array<TestRecord> {
+	return collectTestRun(
+		session.eventsByEntry.get(filePath) ?? [],
+	).tests.filter(
+		(record) => record.module === null || record.module === filePath,
+	)
 }

@@ -173,15 +173,6 @@
 			}
 		},
 		{
-			"files": ["packages/language-server/src/testSession.ts"],
-			"rules": {
-				"max-lines-per-function": [
-					"error",
-					{ "max": 548, "skipComments": true, "skipBlankLines": true }
-				]
-			}
-		},
-		{
 			"files": ["packages/language-server/src/workspace.ts"],
 			"rules": {
 				"max-lines-per-function": [

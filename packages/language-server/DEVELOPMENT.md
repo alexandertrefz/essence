@@ -600,7 +600,8 @@ Everywhere else a value answers with its Type's name, as `printType` prints it.
 `createTestSession` in `src/testSession.ts` runs the workspace's tests as they are typed. It watches the buffers an
 Editor changes and the files that change on disk, and re-runs the test files a change reached. A test file is one that
 writes a `tests` block, or under `test.contracts` one that declares a Namespace. A changed test file reaches itself;
-any other file reaches every test file that imports it, as `workspace.dependentsOf` answers.
+any other file reaches every test file that imports it, as `workspace.dependentsOf` answers. What the session knows
+between calls is a `SessionState` record, which the session's functions take.
 
 The session holds one event stream per test file, and a run replaces the streams of the files it ran. What a reader
 sees, the `test-failed` Diagnostics and the value hints, folds every stream. A file nobody touched keeps saying what
