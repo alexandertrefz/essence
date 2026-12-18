@@ -4,6 +4,7 @@ import * as path from "node:path"
 import {
 	PROJECT_FILE_NAME,
 	PROJECT_SCHEMA_URL,
+	readProjectConfiguration,
 } from "@essence-lang/compiler/configuration"
 import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 
@@ -11,13 +12,20 @@ import { EXIT_FAILURE, EXIT_SUCCESS } from "./actions"
 import { UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
+import { surveyTests, type TestSurvey } from "./discovery"
 import { type HelpContext, proseMeasure, wrap } from "./help"
 import { toJSONFailure } from "./json"
 import { highlightJSON } from "./jsonHighlight"
 import { truncate } from "./layout"
 import { shownPath } from "./paths"
+import { nameFiles, pluralise, type ReportContext } from "./report"
 
 const INDENT = "  "
+// How long the tests are counted for. A project takes a small part of it, and a
+// home directory would take minutes.
+const PATIENCE = 1000
+// From here on the number of sources is worth a second look.
+const MANY_SOURCES = 100
 
 // A new project's file: two settings at their defaults, each under a comment
 // saying what it is for. `essence help` documents the rest. It is text, since
@@ -94,6 +102,99 @@ function renderVerdict(target: string, { palette }: HelpContext): string {
 	)}`
 }
 
+// What `essence test` will find, such as `5 sources · 4 with tests · 49 tests`.
+export function renderSurvey(
+	survey: TestSurvey,
+	{ palette, theme }: Pick<ReportContext, "palette" | "theme">,
+	width: number,
+): string {
+	let { isWhole, sources, tests } = survey
+	let counted = (count: number, noun: string): string =>
+		pluralise(count, noun).replace(/^\d+/, palette.measure)
+	let separator = ` ${palette.chrome(theme.symbols.bullet)} `
+
+	if (sources.length === 0) {
+		return isWhole
+			? `${INDENT}No Essence sources here yet`
+			: `${INDENT}No Essence sources found in the first second`
+	}
+
+	let parts = [
+		`${isWhole ? "" : "more than "}${counted(sources.length, "source")}`,
+		...(tests === null
+			? ["too many to count their tests here"]
+			: tests.files === 0
+				? ["no tests yet"]
+				: [
+						`${palette.measure(String(tests.files))} with tests`,
+						// Nothing was counted where no file with tests parses.
+						...(tests.unparsed.length === tests.files
+							? []
+							: [counted(tests.count, "test")]),
+					]),
+	]
+	let lines = [`${INDENT}${parts.join(separator)}`]
+	let unparsed = tests?.unparsed ?? []
+
+	if (unparsed.length > 0) {
+		lines.push(
+			...wrap(
+				`${palette.lookHere(theme.symbols.warning)} ${nameFiles(
+					unparsed.map((file) => palette.path(shownPath(file))),
+				)} ${
+					unparsed.length === 1
+						? "does not parse, so its"
+						: "do not parse, so their"
+				} tests are not counted.`,
+				width,
+				INDENT,
+			),
+		)
+	}
+
+	if (sources.length >= MANY_SOURCES || tests === null) {
+		lines.push(...wrap(excludeAdvice(survey), width, INDENT))
+	}
+
+	return lines.join("\n")
+}
+
+// Many sources are often those of a copied library, so this names the directory
+// that most of them are in.
+function excludeAdvice({ root, sources }: TestSurvey): string {
+	let crowded = mostCrowded(
+		sources.map((file) => path.relative(root, file).split(path.sep)),
+	)
+
+	return crowded === null
+		? `Add each directory that is not this project's to "exclude".`
+		: `${crowded.count} of them are in ${crowded.directory}/. Add ` +
+				`"${crowded.directory}" to "exclude" if they are not this project's.`
+}
+
+// The deepest directory that holds more than half of the files, or null where
+// that is all of them or none does.
+function mostCrowded(
+	files: Array<Array<string>>,
+): { directory: string; count: number } | null {
+	let counts = new Map<string, number>()
+
+	for (let steps of files) {
+		for (let depth = 1; depth < steps.length; depth += 1) {
+			let directory = steps.slice(0, depth).join("/")
+
+			counts.set(directory, (counts.get(directory) ?? 0) + 1)
+		}
+	}
+
+	// A directory is counted before those in it, so the last one is the deepest.
+	let [directory, count] = [...counts]
+		.filter(([, held]) => held * 2 > files.length && held < files.length)
+		.at(-1) ?? [null, 0]
+
+	return directory === null ? null : { directory, count }
+}
+
 // Why the file could not be written, as far as the reader can do something about
 // it. The path is left out, since the line before names it.
 function reasonFor(error: unknown): string {
@@ -148,8 +249,9 @@ export async function runInit(
 	context: CLIContext,
 	command: CommandSpec,
 	names: Array<string>,
+	patience: number = PATIENCE,
 ): Promise<number> {
-	let { help, options, programName, terminal } = context
+	let { help, options, programName, report, terminal } = context
 
 	// A name is not taken for a directory to create, since the file would land in
 	// this one.
@@ -186,6 +288,26 @@ export async function runInit(
 		return EXIT_FAILURE
 	}
 
+	if (options.quiet && !options.json) {
+		terminal.out(renderVerdict(target, help))
+
+		return EXIT_SUCCESS
+	}
+
+	// The file is shown before the tests are counted, so nobody waits to see whether
+	// it worked.
+	if (!options.json) {
+		terminal.out(renderCreated({ target, outer }, help))
+	}
+
+	let { exclude, root } = readProjectConfiguration(path.dirname(target))
+	let deadline = performance.now() + patience
+	let survey = await surveyTests(
+		command,
+		{ root: root ?? path.dirname(target), exclude },
+		() => performance.now() > deadline,
+	)
+
 	if (options.json) {
 		terminal.out(
 			JSON.stringify(
@@ -195,16 +317,30 @@ export async function runInit(
 					ok: true,
 					file: displayPath(target),
 					outerFile: outer === null ? null : displayPath(outer),
+					...surveyJSON(survey),
 				},
 				null,
 				2,
 			),
 		)
-	} else if (options.quiet) {
-		terminal.out(renderVerdict(target, help))
 	} else {
-		terminal.out(renderCreated({ target, outer }, help))
+		terminal.out(`${renderSurvey(survey, report, proseMeasure(help))}\n`)
 	}
 
 	return EXIT_SUCCESS
+}
+
+// A count that was given up on is null, never a part of it.
+function surveyJSON({ isWhole, sources, tests }: TestSurvey): {
+	sources: number | null
+	filesWithTests: number | null
+	tests: number | null
+	unparsed: Array<string>
+} {
+	return {
+		sources: isWhole ? sources.length : null,
+		filesWithTests: tests?.files ?? null,
+		tests: tests?.count ?? null,
+		unparsed: (tests?.unparsed ?? []).map((file) => displayPath(file)),
+	}
 }

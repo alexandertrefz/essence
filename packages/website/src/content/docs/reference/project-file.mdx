@@ -618,9 +618,19 @@ $ essence init
         "skipTags": []
       }
     }
+
+  5 sources · 4 with tests · 49 tests
 ```
 
 `essence init` writes this file into the working directory, which becomes a project root. The file holds `$schema` and two settings at their defaults, each under a comment that says what it is for. Every other key is left for a project to add from this page. The command takes no options of its own.
+
+The last line says what `essence test` will find here: the sources it looks through, how many of them hold tests, and how many tests those are. It comes from the same search, without compiling anything. A number that surprises usually means a copied library, and its directory belongs in [`exclude`](#exclude). From 100 sources on, `init` names the directory that holds most of them:
+
+```
+  412 sources · 4 with tests · 49 tests
+  398 of them are in vendor/. Add "vendor" to "exclude" if they are not this
+  project's.
+```
 
 A directory that already holds an `essence.json` is left alone, and the command exits with `2`:
 

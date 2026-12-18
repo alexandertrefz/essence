@@ -17,6 +17,36 @@ type FoundExample = {
 	example: common.DocumentationExample
 }
 
+// How many tests a file holds, from its parse alone. It is exact for a file that
+// compiles, since a table's rows and an `@example` are written out. Benchmarks are
+// no tests. `diagnostics` takes what is wrong with the examples.
+export function countTests(
+	program: parser.Program,
+	source: string,
+	diagnostics: Diagnostics,
+): number {
+	return (
+		testsAmong(program.tests?.nodes ?? []) +
+		exampleTestsOf(program, source, diagnostics).length
+	)
+}
+
+function testsAmong(nodes: Array<parser.TestsNode>): number {
+	return nodes.reduce((total, node) => {
+		if (node.nodeType === "Suite") {
+			return total + testsAmong(node.nodes)
+		}
+
+		if (node.nodeType !== "Test" || node.form !== "test") {
+			return total
+		}
+
+		let rows = node.table?.value
+
+		return total + (rows?.nodeType === "ListValue" ? rows.values.length : 1)
+	}, 0)
+}
+
 // Asked before a compile by `essence test`'s discovery, so a file with no
 // `tests { … }` block can still be a file with tests.
 export function hasDocumentationExamples(program: parser.Program): boolean {

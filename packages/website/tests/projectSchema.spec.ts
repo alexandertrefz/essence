@@ -5,6 +5,7 @@ import * as path from "node:path"
 import {
 	projectFileTemplate,
 	renderCreated,
+	renderSurvey,
 } from "@essence-lang/cli/src/init.ts"
 import { createPalette, createTheme } from "@essence-lang/cli/src/theme.ts"
 import {
@@ -116,19 +117,33 @@ describe("the project-file reference", () => {
 })
 
 describe("what `essence init` does, as the pages show it", () => {
-	it.each([PROJECT_FILE_PAGE, PROJECTS_GUIDE])("prints it on %s", (page) => {
-		let printed = renderCreated(
+	let theme = createTheme(false, true)
+	let palette = createPalette(theme)
+
+	it.each([
+		{ page: PROJECT_FILE_PAGE, sources: 5, files: 4, count: 49 },
+		{ page: PROJECTS_GUIDE, sources: 2, files: 0, count: 0 },
+	])("prints it on $page", ({ page, sources, files, count }) => {
+		let created = renderCreated(
 			{ target: path.resolve("essence.json"), outer: null },
+			{ palette, width: 80, version: "0.0.0", programName: "essence" },
+		)
+		let survey = renderSurvey(
 			{
-				palette: createPalette(createTheme(false, true)),
-				width: 80,
-				version: "0.0.0",
-				programName: "essence",
+				root: "/shop",
+				sources: Array.from(
+					{ length: sources },
+					(_, index) => `/shop/${index}.es`,
+				),
+				isWhole: true,
+				tests: { files, count, unparsed: [] },
 			},
+			{ palette, theme },
+			80,
 		)
 
 		expect(shownAfter(readFileSync(page, "utf8"), "$ essence init\n")).toBe(
-			printed,
+			`${created}\n${survey}\n`,
 		)
 	})
 

@@ -2,14 +2,17 @@ import { glob, readFile, stat } from "node:fs/promises"
 import * as path from "node:path"
 
 import { essenceTreeUnder } from "@essence-lang/compiler/configuration"
-import { containsErrors } from "@essence-lang/compiler/diagnostics"
+import { containsErrors, Diagnostics } from "@essence-lang/compiler/diagnostics"
 import {
 	canonicalPath,
 	isStdlibDocument,
 	isStdlibWalk,
 	parseDocument,
 } from "@essence-lang/compiler/documents"
-import { hasDocumentationExamples } from "@essence-lang/compiler/parser/examples"
+import {
+	countTests,
+	hasDocumentationExamples,
+} from "@essence-lang/compiler/parser/examples"
 
 import { UsageError } from "./args"
 import { type CommandSpec, DEFAULT_PROGRAM_NAME } from "./commands"
@@ -161,23 +164,27 @@ export type TestSearch = {
 	roots: Array<string>
 }
 
+type Sources = Omit<TestSearch, "tests"> & {
+	// The files that were typed rather than walked to.
+	named: Set<string>
+	isWhole: boolean
+}
+
 // Nothing typed means the project, a directory means every source under it, and
 // anything else is a named file or glob.
-export async function searchForTestFiles(
+async function findSources(
 	patterns: Array<string>,
 	command: CommandSpec,
-	options: SearchOptions & {
-		// Whether this run tests declarations. See `keepsFile`.
-		contracts?: boolean
-	} = {},
-): Promise<TestSearch> {
-	let { contracts = false } = options
+	options: SearchOptions,
+	givesUp?: () => boolean,
+): Promise<Sources> {
 	// Compared by their real paths, since a directory may be typed through a link.
 	let exclude = (options.exclude ?? []).map(canonicalPath)
 	let walked = new Set<string>()
 	let named = new Set<string>()
 	let directories = new Set<string>()
 	let roots: Array<string> = []
+	let isWhole = true
 
 	for (let typed of await typedPaths(patterns, command, options)) {
 		if (!(await isDirectory(typed))) {
@@ -187,7 +194,7 @@ export async function searchForTestFiles(
 		}
 
 		let root = canonicalPath(typed)
-		let tree = await essenceTreeUnder(root, exclude)
+		let tree = await essenceTreeUnder(root, exclude, givesUp)
 		// A project walk never keeps a standard library source, but a walk started
 		// inside the library keeps its `@example` tests.
 		let allowStdlib = isStdlibWalk(typed)
@@ -199,6 +206,7 @@ export async function searchForTestFiles(
 		}
 
 		roots.push(root)
+		isWhole &&= tree.isWhole
 
 		// The walk follows no link, so they are as canonical as the first one.
 		for (let directory of tree.directories) {
@@ -206,7 +214,29 @@ export async function searchForTestFiles(
 		}
 	}
 
-	let files = [...new Set([...named, ...walked])].sort()
+	return {
+		files: [...new Set([...named, ...walked])].sort(),
+		named,
+		directories: [...directories],
+		roots,
+		isWhole,
+	}
+}
+
+export async function searchForTestFiles(
+	patterns: Array<string>,
+	command: CommandSpec,
+	options: SearchOptions & {
+		// Whether this run tests declarations. See `keepsFile`.
+		contracts?: boolean
+	} = {},
+): Promise<TestSearch> {
+	let { contracts = false } = options
+	let { files, named, directories, roots } = await findSources(
+		patterns,
+		command,
+		options,
+	)
 	// Every candidate is checked at once, since each is an independent read. The
 	// answers keep the sorted candidates' order.
 	let answers = await Promise.all(
@@ -216,9 +246,88 @@ export async function searchForTestFiles(
 	return {
 		tests: files.filter((_, index) => answers[index] === true),
 		files,
-		directories: [...directories],
+		directories,
 		roots,
 	}
+}
+
+// What `essence test` would find in a project, counted without compiling it.
+export type TestSurvey = {
+	root: string
+	sources: Array<string>
+	// Whether the walk saw the whole project.
+	isWhole: boolean
+	// Null where the count gave up.
+	tests: {
+		files: number
+		count: number
+		// The files with tests that have a syntax error, so none of theirs count.
+		unparsed: Array<string>
+	} | null
+}
+
+// Walks the project and asks of each file what a run asks. `givesUp` bounds a
+// directory that turns out to be huge.
+export async function surveyTests(
+	command: CommandSpec,
+	options: SearchOptions & { root: string },
+	givesUp: () => boolean = () => false,
+): Promise<TestSurvey> {
+	let found = await findSources([], command, options, givesUp)
+	let [root = options.root] = found.roots
+	let tests = { files: 0, count: 0, unparsed: [] as Array<string> }
+
+	for (let file of found.files) {
+		if (givesUp()) {
+			return {
+				root,
+				sources: found.files,
+				isWhole: found.isWhole,
+				tests: null,
+			}
+		}
+
+		if (!(await keepsFile(file, false, false))) {
+			continue
+		}
+
+		let count = await testsIn(file)
+
+		if (count === null) {
+			tests.unparsed.push(file)
+		}
+
+		if (count !== 0) {
+			tests.files += 1
+			tests.count += count ?? 0
+		}
+	}
+
+	return {
+		root,
+		sources: found.files,
+		isWhole: found.isWhole,
+		tests: found.isWhole ? tests : null,
+	}
+}
+
+// Null where a run could not compile the file.
+async function testsIn(filePath: string): Promise<number | null> {
+	let source: string
+
+	try {
+		source = await readFile(filePath, "utf8")
+	} catch {
+		return null
+	}
+
+	let { program, diagnostics } = parseDocument(source, filePath)
+	let ofExamples = new Diagnostics()
+	let count = countTests(program, source, ofExamples)
+
+	return containsErrors(diagnostics) || ofExamples.containsErrors()
+		? null
+		: count
 }
 
 export async function discoverTestFiles(

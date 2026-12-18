@@ -53,6 +53,7 @@ import {
 	PROJECT_FILE,
 } from "../commands"
 import { createContext, version } from "../context"
+import type { TestSurvey } from "../discovery"
 import { execute, renderEnding, runtimeArguments } from "../execute"
 import {
 	renderCommandHelp,
@@ -61,7 +62,12 @@ import {
 	wrap,
 } from "../help"
 import { debugAdapterCompile, run } from "../index"
-import { projectFileTemplate, renderCreated } from "../init"
+import {
+	projectFileTemplate,
+	renderCreated,
+	renderSurvey,
+	runInit,
+} from "../init"
 import {
 	defaultOutputFor,
 	looksLikeGlob,
@@ -4485,6 +4491,149 @@ describe("the file `essence init` shows", () => {
 		expect(highlightJSON("/* a\nb */", palette)).toBe(
 			`${palette.context("/* a")}\n${palette.context("b */")}`,
 		)
+	})
+})
+
+// What `init` says of the tests, after the file.
+describe("what `essence init` counts", () => {
+	let theme = createTheme(false, true)
+	let root = path.resolve("project")
+	let shown = (
+		files: Array<string>,
+		tests: TestSurvey["tests"],
+		{ isWhole = true, width = 80 } = {},
+	) =>
+		renderSurvey(
+			{
+				root,
+				sources: files.map((file) => path.join(root, file)),
+				isWhole,
+				tests,
+			},
+			{ theme, palette: createPalette(theme) },
+			width,
+		)
+	let some = (count: number, directory: string) =>
+		Array.from({ length: count }, (_, index) => `${directory}F${index}.es`)
+	let none = { files: 0, count: 0, unparsed: [] }
+
+	it("counts sources, files with tests, and tests", () => {
+		expect(shown(some(5, ""), { files: 4, count: 49, unparsed: [] })).toBe(
+			"  5 sources · 4 with tests · 49 tests",
+		)
+		expect(shown(some(1, ""), { files: 1, count: 1, unparsed: [] })).toBe(
+			"  1 source · 1 with tests · 1 test",
+		)
+	})
+
+	it("says so where there is nothing yet", () => {
+		expect(shown([], none)).toBe("  No Essence sources here yet")
+		expect(shown(some(2, ""), none)).toBe("  2 sources · no tests yet")
+	})
+
+	it("names a file whose tests it can not count", () => {
+		let broken = path.resolve("Broken.tests.es")
+
+		expect(
+			shown(some(2, ""), { files: 1, count: 0, unparsed: [broken] }),
+		).toBe(
+			[
+				"  2 sources · 1 with tests",
+				"  ⚠ Broken.tests.es does not parse, so its tests are not counted.",
+			].join("\n"),
+		)
+	})
+
+	it("leads from a surprising number to `exclude`", () => {
+		expect(
+			shown([...some(14, "src/"), ...some(398, "third/vendor/")], {
+				files: 4,
+				count: 49,
+				unparsed: [],
+			}),
+		).toBe(
+			[
+				"  412 sources · 4 with tests · 49 tests",
+				`  398 of them are in third/vendor/. Add "third/vendor" to "exclude" if they are`,
+				"  not this project's.",
+			].join("\n"),
+		)
+		// No directory stands out where all of them are in one.
+		expect(shown(some(200, "src/"), none)).toContain(
+			`Add each directory that is not this project's to "exclude".`,
+		)
+	})
+
+	it("never shows a part of a count as the whole", () => {
+		expect(shown(some(900, "src/"), null, { isWhole: false })).toContain(
+			"  more than 900 sources · too many to count their tests here\n",
+		)
+		expect(shown([], null, { isWhole: false })).toContain("first second")
+	})
+
+	it("fits a narrow window", () => {
+		let text = shown([...some(1, ""), ...some(400, "vendor/")], null, {
+			width: 60,
+		})
+
+		for (let line of text.split("\n")) {
+			expect(visibleLength(line)).toBeLessThanOrEqual(60)
+		}
+	})
+
+	// Called with a patience of its own, so no count depends on a busy machine.
+	let initialise = async (
+		files: Record<string, string>,
+		flags: Array<string>,
+		patience: number,
+	) =>
+		withFiles(files, (directory) =>
+			within(directory, async () => {
+				let { command, options } = parseArguments(
+					["init", "--color", "never", ...flags],
+					"essence",
+				)
+
+				return capture(() =>
+					runInit(
+						createContext(options, "essence"),
+						command,
+						[],
+						patience,
+					),
+				)
+			}),
+		)
+	let files = {
+		"Rules.es": 'tests {\n\ttest "a" {\n\t\texpect true\n\t}\n}\n',
+		"src/Plain.es": "implementation {}\n",
+	}
+
+	it("counts the project it has just created", async () => {
+		expect((await initialise(files, [], Infinity)).out).toEndWith(
+			"\n\n  2 sources · 1 with tests · 1 test\n\n",
+		)
+		expect(
+			JSON.parse((await initialise(files, ["--json"], Infinity)).out),
+		).toMatchObject({
+			ok: true,
+			sources: 2,
+			filesWithTests: 1,
+			tests: 1,
+			unparsed: [],
+		})
+	})
+
+	it("writes the file also where it gives up counting", async () => {
+		let { code, out } = await initialise(files, ["--json"], -1)
+
+		expect(code).toBe(EXIT_SUCCESS)
+		expect(JSON.parse(out)).toMatchObject({
+			ok: true,
+			file: "essence.json",
+			sources: null,
+			tests: null,
+		})
 	})
 })
 

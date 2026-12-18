@@ -163,14 +163,24 @@ export async function essenceFilesUnder(
 
 // The same files with every directory the walk read, the first one included. A
 // symlinked directory is not descended into, so a link can not loop the walk.
+// `givesUp` ends a walk early, for a caller that can do with a part of the tree.
 export async function essenceTreeUnder(
 	directory: string,
 	exclude: Array<string> = [],
-): Promise<{ files: Array<string>; directories: Array<string> }> {
+	givesUp: () => boolean = () => false,
+): Promise<{
+	files: Array<string>
+	directories: Array<string>
+	isWhole: boolean
+}> {
 	let found: Array<string> = []
 	let directories = [directory]
 
 	for (let current of directories) {
+		if (givesUp()) {
+			return { files: found, directories, isWhole: false }
+		}
+
 		let entries: Array<Dirent>
 
 		try {
@@ -198,7 +208,7 @@ export async function essenceTreeUnder(
 		}
 	}
 
-	return { files: found, directories }
+	return { files: found, directories, isWhole: true }
 }
 
 // ---------------------------------------------------------------------------

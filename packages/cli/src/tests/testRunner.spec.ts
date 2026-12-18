@@ -30,7 +30,7 @@ import {
 import { parseArguments, UsageError } from "../args"
 import { findCommand } from "../commands"
 import { createContext } from "../context"
-import { discoverTestFiles, namesTests } from "../discovery"
+import { discoverTestFiles, namesTests, surveyTests } from "../discovery"
 import { run } from "../index"
 import { resolveProjectOptions } from "../projectOptions"
 import { type ReportContext, testVerdict } from "../report"
@@ -428,6 +428,139 @@ describe("essence test — discovery", () => {
 		)
 
 		await expect(discovery).rejects.toBeInstanceOf(UsageError)
+	})
+})
+
+// `essence init` says what `essence test` will find before anything is compiled.
+describe("essence test — counted ahead of a run", () => {
+	let everyForm = [
+		"implementation {",
+		"\t/// Twice a number.",
+		"\t/// @example",
+		"\t/// expect double(2)::is(4)",
+		"\tfunction double(_ value: Integer) -> Integer {",
+		"\t\t<- value::multiply(with 2)",
+		"\t}",
+		"}",
+		"",
+		"tests {",
+		'\ttest "plain" {',
+		"\t\texpect true",
+		"\t}",
+		"",
+		'\ttest "left out" skipped "for now" {',
+		"\t\texpect true",
+		"\t}",
+		"",
+		'\tsuite "outer" {',
+		'\t\tsuite "inner" {',
+		'\t\t\ttest "row {value}" across [1, 2, 3] (value: Integer) {',
+		"\t\t\t\texpect value::is(value)",
+		"\t\t\t}",
+		"\t\t}",
+		"",
+		'\t\ttest "holds" for any (value: Integer) {',
+		"\t\t\texpect value::is(value)",
+		"\t\t}",
+		"\t}",
+		"",
+		'\tbenchmark "doubling" {',
+		"\t\tconstant _ = double(2)",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+
+	it("counts the tests that a run reports", async () => {
+		await withFiles(
+			{
+				"Forms.es": everyForm,
+				"nested/Rules.es": passing,
+				"Plain.es": "implementation {}\n",
+				"node_modules/pkg/Vendor.tests.es": failing,
+			},
+			async (directory) => {
+				let survey = await surveyTests(testCommand, { root: directory })
+				let { out } = await capture(() =>
+					run(["test", directory, "--json"], "essence"),
+				)
+				let reported = out
+					.trim()
+					.split("\n")
+					.map((line) => JSON.parse(line) as TestEvent)
+					.filter(({ kind }) =>
+						["test-pass", "test-fail", "test-skip"].includes(kind),
+					)
+
+				expect(survey.sources).toHaveLength(3)
+				expect(survey.isWhole).toBe(true)
+				expect(survey.tests).toEqual({
+					files: 2,
+					count: reported.length,
+					unparsed: [],
+				})
+			},
+		)
+	})
+
+	it("names a test file that does not parse, and counts the others", async () => {
+		await withFiles(
+			{
+				"Broken.tests.es": 'tests {\n\ttest "open" {\n',
+				"Rules.es": passing,
+			},
+			async (directory) => {
+				let { tests } = await surveyTests(testCommand, {
+					root: directory,
+				})
+
+				expect(tests?.files).toBe(2)
+				expect(tests?.count).toBe(3)
+				expect(
+					tests?.unparsed.map((file) => path.basename(file)),
+				).toEqual(["Broken.tests.es"])
+			},
+		)
+	})
+
+	it("leaves out what the project excludes", async () => {
+		await withFiles(
+			{ "Rules.es": passing, "vendor/More.es": passing },
+			async (directory) => {
+				let { sources } = await surveyTests(testCommand, {
+					root: directory,
+					exclude: [path.join(directory, "vendor")],
+				})
+
+				expect(sources).toHaveLength(1)
+			},
+		)
+	})
+
+	// Asked once per directory and once per file, so each answer ends another part.
+	it("gives up where it is told to", async () => {
+		await withFiles(
+			{ "Rules.es": passing, "nested/More.es": passing },
+			async (directory) => {
+				let surveyFor = (asked: number) =>
+					surveyTests(
+						testCommand,
+						{ root: directory },
+						() => (asked -= 1) < 0,
+					)
+
+				expect(await surveyFor(1)).toMatchObject({
+					isWhole: false,
+					tests: null,
+				})
+				expect((await surveyFor(1)).sources).toHaveLength(1)
+				expect(await surveyFor(3)).toMatchObject({
+					isWhole: true,
+					tests: null,
+				})
+				expect((await surveyFor(4)).tests?.files).toBe(2)
+			},
+		)
 	})
 })
 
