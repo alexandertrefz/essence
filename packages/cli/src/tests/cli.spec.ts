@@ -557,6 +557,7 @@ describe("CLI", () => {
 			width: 80,
 			version: "1.2.3",
 			programName: "esc",
+			projectFile: null,
 		}
 
 		// The lines of the overview that stand beside a label, under that label.
@@ -2261,7 +2262,67 @@ describe("the name the binary was invoked as", () => {
 
 		expect(code).toBe(0)
 		expect(out).toContain("esc <command> [file...] [options]")
-		expect(out).not.toMatch(/\bessence\b/)
+		expect(out).not.toMatch(/\bessence\b(?!\.json)/)
+	})
+
+	describe("in a project", () => {
+		let closingLine = async (): Promise<string | undefined> => {
+			let { code, out, err } = await capture(() =>
+				run(["help", "--color", "never"], "essence"),
+			)
+
+			expect({ code, err }).toEqual({ code: 0, err: "" })
+
+			return out.trimEnd().split("\n").at(-1)
+		}
+
+		it("closes the overview with the project file that applies", async () => {
+			await withFiles(
+				{ "essence.json": "{}", "sources/App.es": "" },
+				async (directory) => {
+					let file = path.join(
+						realpathSync(directory),
+						"essence.json",
+					)
+
+					expect(await within(directory, closingLine)).toBe(
+						"  project file: essence.json",
+					)
+					expect(
+						await within(
+							path.join(directory, "sources"),
+							closingLine,
+						),
+					).toBe(`  project file: ${shownPath(file)}`)
+				},
+			)
+		})
+
+		it("names a project file that can not be parsed, without a warning", async () => {
+			await withFiles(
+				{ "essence.json": "{ broken" },
+				async (directory) => {
+					expect(await within(directory, closingLine)).toBe(
+						"  project file: essence.json",
+					)
+				},
+			)
+		})
+
+		it("says so where there is none, or no working directory at all", async () => {
+			let none = "  no project file — essence init writes one"
+
+			await withFiles({ "App.es": "" }, async (directory) => {
+				expect(await within(directory, closingLine)).toBe(none)
+				expect(
+					await within(directory, () => {
+						rmSync(directory, { recursive: true })
+
+						return closingLine()
+					}),
+				).toBe(none)
+			})
+		})
 	})
 
 	// A caller that names no program gets `esc`, so specs and scripts can drive the
@@ -2271,7 +2332,7 @@ describe("the name the binary was invoked as", () => {
 
 		expect(code).toBe(0)
 		expect(out).toContain("esc <command> [file...] [options]")
-		expect(out).not.toMatch(/\bessence\b/)
+		expect(out).not.toMatch(/\bessence\b(?!\.json)/)
 	})
 
 	it("names the invoked program in a usage error", async () => {
@@ -4665,6 +4726,7 @@ describe("the file `essence init` shows", () => {
 		width,
 		version: "0.0.0",
 		programName: "essence",
+		projectFile: null,
 	})
 	let created = (color: boolean, width: number) =>
 		renderCreated(
@@ -4865,6 +4927,7 @@ describe("the next steps", () => {
 		width,
 		version: "0.0.0",
 		programName,
+		projectFile: null,
 	})
 	let passing = 'tests {\n\ttest "a" {\n\t\texpect true\n\t}\n}\n'
 	let plain = "implementation {}\n"

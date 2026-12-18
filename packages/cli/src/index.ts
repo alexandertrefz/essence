@@ -1,5 +1,3 @@
-import { findProjectFile } from "@essence-lang/compiler/configuration"
-
 import { EXIT_SUCCESS, EXIT_USAGE, runBuild, runCheck, runRun } from "./actions"
 import {
 	closestCommand,
@@ -14,7 +12,6 @@ import { catchEverything, endWith, reportFailure, setRunning } from "./failure"
 import { runFormat } from "./format"
 import { renderCommandHelp, renderOverview } from "./help"
 import { runInit } from "./init"
-import { overviewSteps } from "./nextSteps"
 import { printLong } from "./pager"
 import {
 	projectConfigurationFor,
@@ -57,11 +54,7 @@ async function showHelp(
 
 	let text =
 		command === undefined
-			? renderOverview(
-					context.help,
-					form,
-					overviewSteps(findProjectFile(process.cwd()) !== null),
-				)
+			? renderOverview(context.help, form)
 			: renderCommandHelp(command, context.help, form)
 
 	// One screen is printed where it was asked for, and a manual can be paged.

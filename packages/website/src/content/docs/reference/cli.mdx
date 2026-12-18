@@ -1105,7 +1105,7 @@ Show help for `essence` or for one command.
 essence help [command]
 ```
 
-With no command, `help` prints the overview: every command in its group, with its alias and a one-line summary, and the options that the commands share. With a command's name or alias, it prints that command's manual: how to call it, its options on a line each, a description, every option in full, and examples. [`-h`](/docs/reference/cli#global--help) after a command prints only the first part. An unknown name is refused with exit code 2:
+With no command, `help` prints the overview: every command in its group, with its alias and a one-line summary, and the options that the commands share. Its last line names the [`essence.json`](/docs/reference/project-file) that applies in the working directory, such as `project file: ~/shop/essence.json`, or says that there is none. That file decides which folders a bare `essence test` searches. With a command's name or alias, it prints that command's manual: how to call it, its options on a line each, a description, every option in full, and examples. [`-h`](/docs/reference/cli#global--help) after a command prints only the first part. An unknown name is refused with exit code 2:
 
 <div class="error-output">
 

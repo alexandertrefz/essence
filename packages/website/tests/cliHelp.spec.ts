@@ -43,6 +43,7 @@ let context = {
 	width: 88,
 	version: "0.0.0",
 	programName: "essence",
+	projectFile: null,
 }
 
 /** The long names a screen's section lists, one per row. */

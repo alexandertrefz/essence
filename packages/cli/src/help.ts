@@ -12,7 +12,8 @@ import {
 } from "./commands"
 import { highlightJSON } from "./jsonHighlight"
 import { columns, eachWord, padEnd, visibleLength, widest } from "./layout"
-import { type NextStep, overviewSteps, renderNextSteps } from "./nextSteps"
+import { overviewSteps, renderNextSteps } from "./nextSteps"
+import { shownPath } from "./paths"
 import type { Palette } from "./theme"
 
 // Help is rendered to a fixed measure rather than the terminal's width, so it
@@ -26,6 +27,8 @@ export type HelpContext = {
 	width: number
 	version: string
 	programName: string
+	// The project file that applies here, or null where there is none.
+	projectFile: string | null
 }
 
 export function proseMeasure(context: HelpContext): number {
@@ -440,10 +443,23 @@ function pointer(
 	)} ${palette.context(purpose)}`
 }
 
+// Which project the commands run in, where nobody named any file.
+function projectLine(context: HelpContext): string {
+	let { palette, projectFile } = context
+
+	return projectFile === null
+		? `${INDENT}${palette.context("no project file —")} ${typed(
+				named(`${PROGRAM} init`, context),
+				palette,
+			)} ${palette.context("writes one")}`
+		: `${INDENT}${palette.context(
+				`project file: ${shownPath(projectFile)}`,
+			)}`
+}
+
 export function renderOverview(
 	context: HelpContext,
 	form: HelpForm = "full",
-	nextSteps: Array<NextStep> = overviewSteps(false),
 ): string {
 	let { palette } = context
 	let names = columns(
@@ -527,13 +543,21 @@ export function renderOverview(
 		return lines.join("\n")
 	}
 
-	lines.push(...renderNextSteps(nextSteps, context), "")
+	lines.push(
+		...renderNextSteps(
+			overviewSteps(context.projectFile !== null),
+			context,
+		),
+		"",
+	)
 	lines.push(
 		pointer(
 			`${PROGRAM} help <command>`,
 			"for everything a single command can do.",
 			context,
 		),
+		"",
+		projectLine(context),
 	)
 	lines.push("")
 

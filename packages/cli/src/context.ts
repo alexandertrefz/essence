@@ -1,5 +1,6 @@
 import {
 	defaultConfiguration,
+	findProjectFile,
 	type ProjectConfiguration,
 } from "@essence-lang/compiler/configuration"
 
@@ -37,6 +38,16 @@ export type CLIContext = {
 	programName: string
 	// The command line as typed, which a crash report quotes.
 	argv: Array<string>
+}
+
+// Looked up only where the overview asks, and never parsed, so a broken file can
+// not get in the way of the help. Neither can a working directory that was removed.
+function governingProjectFile(): string | null {
+	try {
+		return findProjectFile(process.cwd())
+	} catch {
+		return null
+	}
 }
 
 export function createContext(
@@ -90,6 +101,9 @@ export function createContext(
 			width: terminal.width,
 			version,
 			programName,
+			get projectFile() {
+				return governingProjectFile()
+			},
 		},
 	}
 }

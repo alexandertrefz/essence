@@ -124,7 +124,13 @@ describe("what `essence init` does, as the pages show it", () => {
 	let theme = createTheme(false, true)
 	let palette = createPalette(theme)
 
-	let help = { palette, width: 80, version: "0.0.0", programName: "essence" }
+	let help = {
+		palette,
+		width: 80,
+		version: "0.0.0",
+		programName: "essence",
+		projectFile: null,
+	}
 
 	it.each([
 		{
