@@ -715,7 +715,19 @@ Each file the run compiles is an entry, with a bundle of its own. An entry whose
 
 ### <span id="test--watch">`-w`, `--watch`</span>
 
-Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again. Each of those runs clears the screen first and prints the whole report. When a file does not compile, its Diagnostics stay above the report until a save fixes it. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. A `focused` test never fails a watching run.
+Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again. Each of those runs clears the screen first and prints the whole report. A line under its header names the saved file, such as `✎ Points.es changed → re-running Season.tests.es`. When a file does not compile, its Diagnostics stay above the report until a save fixes it. A `focused` test never fails a watching run.
+
+In a terminal, one line stays at the bottom between two runs, as under [`watch`](/docs/reference/cli#watch):
+
+```
+  TESTS PASSED  01:01:32  r re-run · c clear · q quit
+```
+
+It says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The line goes while the tests run, since what they print goes to the same screen. The title of the tab says the same: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. A pipe, a CI log and a terminal with `TERM=dumb` get the log alone, which says `watching for changes` once. With `--json` there is only the event stream.
+
+### <span id="test--notify">`--notify`</span>
+
+With `--watch`, sends a desktop notification when the tests start to fail, and another when they pass again. A file that does not compile counts as a failure. Without `--watch`, it is refused with exit code 2, since one run has no earlier result to compare with. The rest is as for [`watch --notify`](/docs/reference/cli#watch--notify).
 
 ### <span id="test--filter">`-f`, `--filter <text>`</span>
 
@@ -1079,8 +1091,8 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 | `ESSENCE_PAGER`, `PAGER` | Name the pager for long text, described under [`--no-pager`](/docs/reference/cli#global--no-pager) |
 | `ESSENCE_TAB_PROGRESS` | Turns the progress in the terminal's tab on or off, whatever the terminal says about itself |
 | `ESSENCE_UNICODE` | Turns Unicode symbols on or off, whatever the locale says |
-| `ESSENCE_TAB_TITLE` | Turns the title that `watch` gives the tab on or off. It always needs a terminal on stderr |
-| `ESSENCE_NOTIFICATIONS` | What [`watch --notify`](/docs/reference/cli#watch--notify) sends: `osc9`, `osc777` or `bell`. It always needs a terminal on stderr |
+| `ESSENCE_TAB_TITLE` | Turns the title that `watch` and `test --watch` give the tab on or off. It always needs a terminal on stderr |
+| `ESSENCE_NOTIFICATIONS` | What [`--notify`](/docs/reference/cli#watch--notify) sends: `osc9`, `osc777` or `bell`. It always needs a terminal on stderr |
 | `FORCE_HYPERLINK` | Turns links on or off, whatever the terminal says about itself |
 | `ESSENCE_EDITOR` | The editor a click on a Diagnostic's location opens |
 | `COLUMNS` | The width to use when neither stdout nor stderr is a terminal. It is 80 without it |

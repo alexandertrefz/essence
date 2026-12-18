@@ -184,12 +184,18 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
 In `src/testWatch.ts`, everything a test watch session keeps between cycles is a `WatchSession` record. The cycle, the
 watcher's callbacks and the key handler are functions that take it.
 
-In `src/watch.ts`, the status line is pinned under the log, see "Live output". `src/watchState.ts` keeps the last
-outcome of every entry, and the status line, the tab's title and the notifications all read it, so they always agree.
-A program that `--execute` started writes to the same screen, so nothing is pinned and no progress is drawn while one
-runs.
+`src/watchDisplay.ts` is what both show besides their log: the status line, the tab's title, the notifications and the
+keys. `src/watchState.ts` keeps the last outcome of every entry and turns it into one `WatchResult`, which all of them
+read, so they always agree. The result of `test --watch` adds the counts of the tests.
 
-One function, `release`, undoes what a session changed outside itself, for `q` and for every signal. It aborts a
+Code of the project writes to the same screen without going through `Terminal`, so it would write over a pinned line:
+
+- `watch --execute` pins nothing and draws no progress while a program runs.
+- `test --watch` pins nothing while the tests load and run. A timer that a test left behind can still write after that,
+  so between two runs `redirectOutput` prints everything above the line. The session writes through
+  `createOwnTerminal`, which a redirection does not reach.
+
+In `src/watch.ts`, one function, `release`, undoes what a session changed outside itself, for `q` and for every signal. It aborts a
 signal that ends the progress of a running build as well, since a build whose workers are gone never settles.
 
 Bun and Node put back the terminal mode they started in when they end. So the keys are switched on before the first

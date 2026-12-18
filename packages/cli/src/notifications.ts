@@ -1,9 +1,8 @@
 import type { NotificationProtocol } from "./capabilities"
 import type { CLIContext } from "./context"
 import { ST } from "./layout"
-import { pluralise } from "./report"
 import { projectName, withoutControls } from "./tabTitle"
-import type { SessionState } from "./watchState"
+import type { WatchResult } from "./watchState"
 
 // Desktop notifications of a watch session, sent only under `--notify`.
 
@@ -31,29 +30,32 @@ export function notificationSequence(
 	}
 }
 
-// Takes how the session stands after each build, and notifies when that turns
-// from built to failed or back. The first build only sets where it starts, since
-// the reader has just started it.
-export function createNotifier({
-	capabilities,
-	configuration,
-	options,
-	programName,
-	terminal,
-	theme,
-}: Pick<
-	CLIContext,
-	| "capabilities"
-	| "configuration"
-	| "options"
-	| "programName"
-	| "terminal"
-	| "theme"
->): (state: SessionState) => void {
+// Takes how the session stands after each run, and notifies when that turns from
+// working to failed or back. The first run only sets where it starts, since the
+// reader has just started it.
+export function createNotifier(
+	{
+		capabilities,
+		configuration,
+		options,
+		programName,
+		terminal,
+		theme,
+	}: Pick<
+		CLIContext,
+		| "capabilities"
+		| "configuration"
+		| "options"
+		| "programName"
+		| "terminal"
+		| "theme"
+	>,
+	command: string,
+): (result: WatchResult) => void {
 	let protocol = options.notify ? capabilities.notifications : null
 	let wasBroken: boolean | null = null
 
-	return ({ verdict, errors }) => {
+	return ({ verdict, summary }) => {
 		let isBroken = verdict === "failed"
 		let changed = wasBroken !== null && wasBroken !== isBroken
 
@@ -65,14 +67,10 @@ export function createNotifier({
 
 		terminal.stderr.write(
 			notificationSequence(protocol, {
-				title: `${programName} watch ${theme.symbols.bullet} ${projectName(
+				title: `${programName} ${command} ${theme.symbols.bullet} ${projectName(
 					configuration,
 				)}`,
-				body: !isBroken
-					? "Build successful"
-					: errors === 0
-						? "Build failed"
-						: `Build failed, ${pluralise(errors, "error")}`,
+				body: summary,
 			}),
 		)
 	}

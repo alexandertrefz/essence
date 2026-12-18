@@ -10,16 +10,33 @@ export const DEFAULT_DEBOUNCE = 60
 // How often, in milliseconds, the signatures are read without an event.
 export const DEFAULT_POLL = 500
 
+// Saved files, and the entries they reach.
+export type Reach = { entries: Array<string>; changed: Array<string> }
+
 // Every file of every entry's graph, and the entries a change to it reaches. A
 // dependency is never rebuilt on its own, and a file two entries reach wakes both.
 export type DependentsIndex = {
 	record(entry: string, fileNames: Array<string>): void
 	entriesFor(fileNames: Array<string>): Array<string>
+	// The same, with the files that reach an entry. A file stays watched after its
+	// last import is deleted.
+	reachOf(fileNames: Array<string>): Reach
 	files(): Array<string>
 }
 
 export function createDependentsIndex(): DependentsIndex {
 	let dependents = new Map<string, Set<string>>()
+	let entriesFor = (fileNames: Array<string>): Array<string> => {
+		let entries = new Set<string>()
+
+		for (let fileName of fileNames) {
+			for (let entry of dependents.get(fileName) ?? []) {
+				entries.add(entry)
+			}
+		}
+
+		return [...entries]
+	}
 
 	return {
 		record(entry: string, fileNames: Array<string>): void {
@@ -45,18 +62,43 @@ export function createDependentsIndex(): DependentsIndex {
 				}
 			}
 		},
-		entriesFor(fileNames: Array<string>): Array<string> {
-			let entries = new Set<string>()
+		entriesFor,
+		reachOf: (fileNames) => ({
+			entries: entriesFor(fileNames),
+			changed: fileNames.filter((fileName) => dependents.has(fileName)),
+		}),
+		files: () => [...dependents.keys()],
+	}
+}
 
-			for (let fileName of fileNames) {
-				for (let entry of dependents.get(fileName) ?? []) {
-					entries.add(entry)
-				}
+// What was asked for while a run was going on, kept until it ends.
+export type PendingWork = {
+	add(work: Reach): void
+	// Everything so far, which is then no longer pending. Null for nothing.
+	take(): Reach | null
+}
+
+export function createPendingWork(): PendingWork {
+	let entries = new Set<string>()
+	let changed = new Set<string>()
+
+	return {
+		add(work) {
+			entries = new Set([...entries, ...work.entries])
+			changed = new Set([...changed, ...work.changed])
+		},
+		take() {
+			if (entries.size === 0) {
+				return null
 			}
 
-			return [...entries]
+			let work = { entries: [...entries], changed: [...changed] }
+
+			entries = new Set()
+			changed = new Set()
+
+			return work
 		},
-		files: () => [...dependents.keys()],
 	}
 }
 

@@ -23,11 +23,16 @@ import {
 	compileFile,
 	foldFollowOnErrors,
 } from "../pipeline"
-import { type ReportContext, renderWatchStatus } from "../report"
+import {
+	type ReportContext,
+	renderWatchStatus,
+	type VerdictWords,
+	verdicts,
+} from "../report"
 import { createTabTitle, watchTitle } from "../tabTitle"
 import { clearScreen, createTerminal } from "../terminal"
 import { createPalette, createTheme } from "../theme"
-import { createSessionRecord } from "../watchState"
+import { buildResult, createSessionRecord, testResult } from "../watchState"
 import { emulateTerminal, onTerminal, type Screen, withFiles } from "./harness"
 
 // Which stream a watching command writes to, and where it clears the screen. A
@@ -46,6 +51,8 @@ const CLEAR = "\x1b[2J"
 const FOOTER = "watching for changes"
 // The end of the status line, which a terminal shows once a save is seen.
 const KEYS = "q quit"
+// The header that opens every run of `test --watch`.
+const RUN = /essence test · \d+ files? {2}\d/g
 // How the line of a rebuild names its file. Every other line has one space there.
 const REBUILT = "  Main.es"
 
@@ -274,7 +281,11 @@ async function terminalSession(
 						? screen.includes(KEYS) &&
 							countOf(screen + piped(), "Main.es → Main.js") >=
 								count
-						: countOf(screen + piped(), FOOTER) >= count) &&
+						: ((screen + piped()).match(RUN) ?? []).length >=
+								count &&
+							screen.trimEnd().length > 0 &&
+							screen.lastIndexOf(KEYS) >
+								screen.lastIndexOf("[2J")) &&
 					(!commandLine.includes("--execute") ||
 						(screen + piped()).includes(line)),
 				`build ${count} of \`${commandLine.join(" ")}\``,
@@ -291,11 +302,9 @@ async function terminalSession(
 			// A log in a pipe is not cleared, and only the status line is drawn again.
 			await until(
 				() =>
-					!isWatch
-						? countOf(screen + piped(), FOOTER) >= 3
-						: pipedStdout && !commandLine.includes("--execute")
-							? screen.length > before
-							: countOf(screen, CLEAR) >= 2,
+					pipedStdout && !commandLine.includes("--execute")
+						? screen.length > before
+						: countOf(screen, CLEAR) >= 2,
 				"the answer to `c`",
 			)
 			child.terminal!.write("q")
@@ -680,11 +689,11 @@ describe("the verdict in the tab's title", () => {
 			warnings: number,
 			unicode = true,
 		) =>
-			watchTitle({ verdict, errors, warnings }, {
+			watchTitle(buildResult({ verdict, errors, warnings }), "watch", {
 				configuration: { root: "/work/league" },
 				programName: "essence",
 				theme: createTheme(false, unicode),
-			} as Parameters<typeof watchTitle>[1])
+			} as Parameters<typeof watchTitle>[2])
 
 		expect(titleOf("worked", 0, 0)).toBe("✔ essence watch · league")
 		expect(titleOf("failed", 2, 1)).toBe(
@@ -779,20 +788,23 @@ describe("desktop notifications", () => {
 	it("stays silent while the result repeats, and after the first build", () => {
 		let sent = (verdicts: Array<"worked" | "failed" | "lookHere">) => {
 			let count = 0
-			let notify = createNotifier({
-				capabilities: { notifications: "bell" },
-				configuration: { root: "/work/league" },
-				options: { notify: true },
-				programName: "essence",
-				terminal: { stderr: { write: () => (count += 1) } },
-				theme: createTheme(false, true),
-			} as unknown as Parameters<typeof createNotifier>[0])
+			let notify = createNotifier(
+				{
+					capabilities: { notifications: "bell" },
+					configuration: { root: "/work/league" },
+					options: { notify: true },
+					programName: "essence",
+					terminal: { stderr: { write: () => (count += 1) } },
+					theme: createTheme(false, true),
+				} as unknown as Parameters<typeof createNotifier>[0],
+				"watch",
+			)
 
 			return verdicts.map((verdict, index) => {
 				let before = count
 
 				// Another number of errors is still the same result.
-				notify({ verdict, errors: index, warnings: 0 })
+				notify(buildResult({ verdict, errors: index, warnings: 0 }))
 
 				return count - before
 			})
@@ -935,6 +947,7 @@ describe("the status line", () => {
 		commandLine: Array<string>,
 		body: (session: Session) => Promise<Value>,
 		size = SIZE,
+		variables: Record<string, string> = {},
 	): Promise<Value> {
 		return withFiles(sources, (directory) =>
 			onTerminal(
@@ -942,7 +955,11 @@ describe("the status line", () => {
 				{
 					...size,
 					cwd: directory,
-					env: { ESSENCE_CLI_CACHE: path.join(caches, "bundles") },
+					env: {
+						ESSENCE_CLI_CACHE: path.join(caches, "bundles"),
+						ESSENCE_RESULTS_CACHE: path.join(caches, "results"),
+						...variables,
+					},
 				},
 				(screen) => {
 					let resized: { at: number; to: typeof SIZE } | null = null
@@ -985,18 +1002,22 @@ describe("the status line", () => {
 	}
 
 	const badges = (lines: Array<string>): Array<string> =>
-		lines.filter((line) => /BUILD (SUCCESSFUL|FAILED)/.test(line))
+		lines.filter((line) =>
+			/BUILD (SUCCESSFUL|FAILED)|TESTS (PASSED|FAILED)/.test(line),
+		)
 
 	it("says how the session stands, when it built, and the keys", () => {
 		let status = (
 			verdict: "worked" | "failed" | "lookHere",
 			keys: boolean,
 			unicode = true,
+			words: VerdictWords = verdicts.build,
 		) => {
 			let theme = createTheme(false, unicode)
 
 			return renderWatchStatus(
-				{ verdict, builtAt: "10:43:35" },
+				{ verdict, ranAt: "10:43:35" },
+				{ words, again: "rebuild" },
 				{ theme, palette: createPalette(theme) } as ReportContext,
 				keys,
 			)
@@ -1006,6 +1027,9 @@ describe("the status line", () => {
 			"  BUILD SUCCESSFUL  10:43:35  r rebuild · c clear · q quit",
 		)
 		expect(status("lookHere", false)).toBe("  BUILD SUCCESSFUL  10:43:35")
+		expect(status("lookHere", false, true, verdicts.test)).toBe(
+			"  NO TESTS RAN  10:43:35",
+		)
 		expect(status("failed", true, false)).toBe(
 			"  BUILD FAILED  10:43:35  r rebuild * c clear * q quit",
 		)
@@ -1281,6 +1305,301 @@ describe("the status line", () => {
 			},
 		)
 	})
+
+	describe("of `test --watch`", () => {
+		const PASSED = "TESTS PASSED"
+		const TESTS_FAILED = "TESTS FAILED"
+		const tests = (name: string, value: number): string =>
+			`import {\n\tfrom "./Table.es" { rows }\n}\n\ntests {\n\ttest "${name}" {\n\t\texpect rows::is(${value})\n\t}\n}\n`
+		const project = {
+			"Table.es": table("1"),
+			"Main.tests.es": tests("main", 1),
+			"Other.tests.es": tests("other", 1),
+		}
+		// The text of the sequences that match, in order.
+		const given = (output: string, pattern: RegExp): Array<string> =>
+			[...output.matchAll(pattern)].map((match) => match[1]!)
+
+		it("follows the tests in the line, the title and the notifications", async () => {
+			await session(
+				project,
+				["test", "--watch", "--notify"],
+				async (shown) => {
+					let folder = path.basename(shown.directory)
+
+					await shown.shows(PASSED)
+					expect(shown.lines().at(-1)).toMatch(
+						/^ +TESTS PASSED +\d\d:\d\d:\d\d {2}r re-run · c clear · q quit$/,
+					)
+					expect(shown.lines().at(-2)).toBe("")
+					expect(shown.lines().join("\n")).not.toContain("✎")
+
+					// Both tests fail, then neither file compiles, then all is well.
+					save(shown.directory, table("2"), "Table.es")
+					await shown.shows(TESTS_FAILED)
+					expect(shown.lines().join("\n")).toContain(
+						"✎ Table.es changed → re-running Main.tests.es and Other.tests.es",
+					)
+
+					let before = shown.text().length
+
+					save(shown.directory, table("missing"), "Table.es")
+					await shown.when(
+						() =>
+							shown.text().slice(before).includes("1 error") &&
+							(shown.lines().at(-1) ?? "").includes(TESTS_FAILED),
+					)
+
+					let broken = shown.window().join("\n")
+
+					expect(countOf(broken, "'missing' is not declared")).toBe(1)
+					expect(broken).not.toContain("dependency-has-errors")
+					expect(broken).toContain(
+						"Main.tests.es did not compile, because of Table.es — showing the last run",
+					)
+					expect(broken).toContain(
+						"Other.tests.es did not compile, because of Table.es",
+					)
+
+					save(shown.directory, table("1"), "Table.es")
+					await shown.shows(PASSED)
+					expect(badges(shown.window())).toHaveLength(1)
+
+					shown.type("q")
+					expect(await shown.exitCode).toBe(0)
+					expect(badges(shown.lines())).toEqual([])
+					expect(
+						given(
+							shown.text(),
+							// oxlint-disable-next-line no-control-regex
+							/\x1b\]2;(.*?)\x1b\\/g,
+						),
+					).toEqual([
+						`✔ essence test · ${folder}`,
+						`✖ 2 failed · essence test · ${folder}`,
+						`✖ 2 failed, 1 error · essence test · ${folder}`,
+						`✔ essence test · ${folder}`,
+						"",
+					])
+					expect(shown.text()).toContain("\x1b[23;0t")
+					expect(
+						given(
+							shown.text(),
+							// oxlint-disable-next-line no-control-regex
+							/\x1b\]9;(?!4;)(.*?)\x1b\\/g,
+						),
+					).toEqual([
+						`essence test · ${folder}: 2 tests failed`,
+						`essence test · ${folder}: Tests passed`,
+					])
+				},
+				{ rows: 60, columns: 110 },
+				{ TERM_PROGRAM: "WezTerm" },
+			)
+		})
+
+		it("stays failed while another file does not compile", async () => {
+			await session(
+				{
+					...project,
+					"Other.tests.es": tests("other", 1).replace(
+						"rows::",
+						"absent::",
+					),
+				},
+				["test", "--watch"],
+				async (shown) => {
+					await shown.shows(TESTS_FAILED)
+					save(
+						shown.directory,
+						`${project["Main.tests.es"]}\n`,
+						"Main.tests.es",
+					)
+					await shown.when(
+						() =>
+							shown
+								.lines()
+								.join("\n")
+								.includes("Main.tests.es changed") &&
+							(shown.lines().at(-1) ?? "").includes(TESTS_FAILED),
+					)
+
+					// A file that is gone no longer counts.
+					rmSync(path.join(shown.directory, "Other.tests.es"))
+					await shown.shows(PASSED)
+				},
+			)
+		})
+
+		it("keeps what a test left running off the line", async () => {
+			const late = [
+				'console.log("late log")',
+				'process.stdout.write("late out")',
+				'process.stderr.write("late err\\n")',
+				'console.error("late error")',
+			]
+
+			await session(
+				{
+					"late.js": `export function start() {\n\tprocess.stdout.write("loading")\n\tsetTimeout(() => { ${late.join("; ")} }, 300)\n\treturn 1\n}\n`,
+					"Main.tests.es": [
+						"import {",
+						'\tfrom javascript "./late.js" {',
+						"\t\tstart() -> Integer",
+						"\t}",
+						"}",
+						"",
+						"implementation {",
+						"\tconstant started = start()",
+						"}",
+						"",
+						'tests {\n\ttest "starts" {\n\t\texpect started::is(1)\n\t}\n}',
+						"",
+					].join("\n"),
+				},
+				["test", "--watch"],
+				async (shown) => {
+					await shown.shows(PASSED)
+					await shown.when(() => shown.lines().includes("late error"))
+
+					let lines = shown.lines()
+
+					expect(lines).toContain("loading")
+					expect(
+						lines.filter((line) => line.startsWith("late")),
+					).toEqual([
+						"late log",
+						"late out",
+						"late err",
+						"late error",
+					])
+					expect(lines.at(-1)).toContain(PASSED)
+					expect(badges(lines)).toHaveLength(1)
+				},
+			)
+		})
+
+		for (let [name, leave, status] of [
+			["Ctrl+C", (shown) => shown.type("\x03"), 0],
+			["SIGTERM", (shown) => shown.signal("SIGTERM"), 143],
+		] as Array<[string, (shown: Session) => void, number]>) {
+			it(`goes on ${name}, and the title with it`, async () => {
+				await session(project, ["test", "--watch"], async (shown) => {
+					await shown.shows(PASSED)
+					leave(shown)
+
+					expect(await shown.exitCode).toBe(status)
+					expect(badges(shown.lines())).toEqual([])
+					expect(shown.text()).toEndWith("\x1b[23;0t")
+				})
+			})
+		}
+
+		it("is not in a pipe, which gets the log alone", async () => {
+			await inPipes(
+				project,
+				["test", "--watch"],
+				async ({ directory, stdout, stderr, ready, end }) => {
+					await ready()
+					save(directory, table("2"), "Table.es")
+					await until(
+						() => /0 passed|2 failed/.test(stdout()),
+						"the second run",
+					)
+					await end()
+
+					expect(countOf(stdout(), FOOTER)).toBe(1)
+					expect(stdout()).toContain(
+						"✎ Table.es changed → re-running Main.tests.es and Other.tests.es",
+					)
+					expect(badges(stdout().split("\n"))).toEqual([])
+					expect(stdout() + stderr()).not.toContain("\x1b")
+				},
+			)
+		})
+
+		it("is not beside the events of `--json`, and nor is a sequence", async () => {
+			await session(
+				project,
+				["test", "--watch", "--json", "--notify"],
+				async (shown) => {
+					await shown.until('"run-end"')
+					save(shown.directory, table("missing"), "Table.es")
+					await shown.until('"run-end"')
+					shown.type("q")
+					await shown.exitCode
+
+					// Every error is there for a tool that reads them.
+					expect(countOf(shown.text(), "dependency-has-errors")).toBe(
+						2,
+					)
+					expect(badges(shown.text().split("\n"))).toEqual([])
+					expect(shown.text()).not.toMatch(
+						// oxlint-disable-next-line no-control-regex
+						/[\x07\x1b]/,
+					)
+				},
+				{ rows: 40, columns: 400 },
+			)
+		})
+
+		it("says that no test ran, until one does", async () => {
+			await session(
+				project,
+				["test", "--watch", "--filter", "later"],
+				async (shown) => {
+					await shown.shows("NO TESTS RAN")
+					expect(shown.lines().join("\n")).not.toContain(PASSED)
+					expect(shown.text()).toContain(
+						"⚠ no tests ran · essence test ·",
+					)
+
+					save(shown.directory, tests("later", 1), "Main.tests.es")
+					await shown.shows(PASSED)
+				},
+			)
+		})
+
+		it("says what failed, and that nothing ran", () => {
+			const compiles = {
+				verdict: "worked",
+				errors: 0,
+				warnings: 0,
+			} as const
+			const broken = {
+				verdict: "failed",
+				errors: 2,
+				warnings: 0,
+			} as const
+
+			expect(testResult({ passed: 3, failed: 0 }, compiles)).toEqual({
+				verdict: "worked",
+				count: null,
+				summary: "Tests passed",
+			})
+			expect(testResult({ passed: 3, failed: 1 }, compiles)).toEqual({
+				verdict: "failed",
+				count: "1 failed",
+				summary: "1 test failed",
+			})
+			// The passes may be those of the last run that compiled.
+			expect(testResult({ passed: 3, failed: 0 }, broken)).toEqual({
+				verdict: "failed",
+				count: "2 errors",
+				summary: "Tests failed, 2 errors",
+			})
+			expect(testResult({ passed: 0, failed: 2 }, broken)).toEqual({
+				verdict: "failed",
+				count: "2 failed, 2 errors",
+				summary: "2 tests failed, 2 errors",
+			})
+			expect(testResult({ passed: 0, failed: 0 }, compiles)).toEqual({
+				verdict: "lookHere",
+				count: "no tests ran",
+				summary: "No tests ran",
+			})
+		})
+	})
 })
 
 describe("giving up a build that runs in workers", () => {
@@ -1395,9 +1714,8 @@ describe("clearing the screen", () => {
 				pipedStdout: true,
 			})
 
-			expect(countOf(piped, FOOTER)).toBe(
-				commandLine[0] === "test" ? 3 : 0,
-			)
+			// The status line is on the terminal.
+			expect(countOf(piped, FOOTER)).toBe(0)
 			expect(piped).not.toContain("\x1b")
 		})
 
@@ -1473,7 +1791,11 @@ describe("the screen of `essence test --watch`", () => {
 			)
 			let cycle = async (count: number): Promise<void> => {
 				await until(
-					() => countOf(output, FOOTER) >= count,
+					() =>
+						(output.match(RUN) ?? []).length >= count &&
+						(
+							screenOf(output).trimEnd().split("\n").at(-1) ?? ""
+						).includes(KEYS),
 					`cycle ${count} of \`test --watch\``,
 				)
 				shown.push(screenOf(output))

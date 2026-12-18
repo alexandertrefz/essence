@@ -3884,6 +3884,31 @@ describe("the project's settings against the flags", () => {
 		})
 	})
 
+	it("refuses `--notify` for a run that does not stay up", () => {
+		let refusal = (argv: Array<string>): UsageError | null => {
+			try {
+				parseArguments(argv)
+
+				return null
+			} catch (error) {
+				expect(error).toBeInstanceOf(UsageError)
+
+				return error as UsageError
+			}
+		}
+		let refused = refusal(["test", "--notify"])
+
+		expect(refused?.message).toStartWith("--notify needs --watch")
+		expect(refused?.suggestion).toBe("Try --watch --notify.")
+		expect(refused?.command?.name).toBe("test")
+		expect(refusal(["test", "--notify", "--watch"])).toBeNull()
+		expect(refusal(["watch", "a.es", "--notify"])).toBeNull()
+		// `build` does not know it, with `--watch` or without.
+		expect(refusal(["build", "a.es", "--notify"])?.message).toContain(
+			'Unknown option "--notify"',
+		)
+	})
+
 	it("refuses both twins of a switch", () => {
 		for (let flag of ["sourcemap", "minify", "embed"]) {
 			try {

@@ -18,33 +18,19 @@ import {
 	renderNotStarted,
 	startProgram,
 } from "./execute"
-import { truncate } from "./layout"
-import { createNotifier } from "./notifications"
+import { renderChangeLine, renderWatchLine, verdicts } from "./report"
+import { createWatchDisplay, readKeys, timestamp } from "./watchDisplay"
 import {
-	renderChangeLine,
-	renderWatchFooter,
-	renderWatchLine,
-	renderWatchStatus,
-} from "./report"
-import { createTabTitle, watchTitle } from "./tabTitle"
-import { clearScreen } from "./terminal"
-import { createDependentsIndex, createSourceWatcher } from "./watcher"
-import { createSessionRecord } from "./watchState"
-
-const CTRL_C = "\u0003"
+	createDependentsIndex,
+	createPendingWork,
+	createSourceWatcher,
+	type Reach,
+} from "./watcher"
+import { buildResult, createSessionRecord } from "./watchState"
 
 // How long quitting waits for the program to end, in milliseconds. One that cleans
 // up for longer is left to it.
 const PROGRAM_END_LIMIT = 2000
-
-function timestamp(): string {
-	let now = new Date()
-	let pad = (value: number) => String(value).padStart(2, "0")
-
-	return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(
-		now.getSeconds(),
-	)}`
-}
 
 type ProgramRunner = {
 	readonly isRunning: boolean
@@ -128,70 +114,27 @@ export async function runWatch(
 	})
 
 	let programs = createProgramRunner(context)
-	// What was asked for while a build ran: the entries, and the saved files behind
-	// them.
-	let pending = { entries: new Set<string>(), changed: new Set<string>() }
+	let pending = createPendingWork()
 	let building = false
 	// Aborted when the session ends, which ends the progress of a running build too.
 	let ended = new AbortController()
-	// What the status line says, once there has been a build.
-	let status: string | null = null
 
 	let dependents = createDependentsIndex()
 	let session = createSessionRecord()
-	let title = createTabTitle(context)
-	let notify = createNotifier(context)
+	let display = createWatchDisplay(context, {
+		command: "watch",
+		words: verdicts.build,
+		again: "rebuild",
+		log,
+	})
 
-	let recordVerdict = (result: CompilationResult): void => {
-		session.record(result.outcomes)
-
-		let state = session.state()
-
-		status = renderWatchStatus(
-			{ verdict: state.verdict, builtAt: timestamp() },
-			context.report,
-			capabilities.keys,
-		)
-		title.set(watchTitle(state, context))
-		notify(state)
-	}
-
-	// Keeps the status under the log. A running program writes to the same screen and
-	// would write over it, so it is then a line of the log.
+	// A running program writes to the same screen and would write over a pinned line,
+	// so the status is then a line of the log.
 	let showStatus = (): void => {
-		if (
-			status === null ||
-			!capabilities.liveRegion ||
-			ended.signal.aborted
-		) {
-			return
-		}
-
-		if (!programs.isRunning) {
-			terminal.live.pin(["", truncate(status, terminal.width)])
+		if (programs.isRunning) {
+			display.logStatus()
 		} else {
-			logStatus(status)
-		}
-	}
-
-	let logStatus = (line: string): void => {
-		terminal.live.pin([])
-		log("")
-		log(line)
-	}
-
-	// A line is cut to the width the window had, so a resize draws it again.
-	let onResize = (): void => {
-		if (!programs.isRunning) {
-			showStatus()
-		}
-	}
-
-	// What a log that is not on a terminal gets instead, once: from here on a save is
-	// seen.
-	let sayReady = (): void => {
-		if (!capabilities.liveRegion) {
-			log(renderWatchFooter(context.report, "rebuild", capabilities.keys))
+			display.show()
 		}
 	}
 
@@ -253,7 +196,8 @@ export async function runWatch(
 	// Ends a build. The status is printed before the program starts, so the program
 	// never writes over it.
 	let finish = (result: CompilationResult): void => {
-		recordVerdict(result)
+		session.record(result.outcomes)
+		display.record(buildResult(session.state()))
 
 		let program = programOf(result)
 
@@ -264,28 +208,15 @@ export async function runWatch(
 		}
 
 		programs.stop()
-
-		if (status !== null && capabilities.liveRegion) {
-			logStatus(status)
-		}
-
+		display.logStatus()
 		log("")
 		programs.start(program, onProgramEnd)
 	}
 
 	// `changed` is empty for the `r` key, which rebuilds without a save.
-	let rebuild = async (
-		targets: Array<string>,
-		changed: Array<string> = [],
-	) => {
+	let rebuild = async ({ entries, changed }: Reach) => {
 		if (building) {
-			for (let target of targets) {
-				pending.entries.add(target)
-			}
-
-			for (let fileName of changed) {
-				pending.changed.add(fileName)
-			}
+			pending.add({ entries, changed })
 
 			return
 		}
@@ -293,15 +224,15 @@ export async function runWatch(
 		building = true
 
 		if (context.options.clear) {
-			terminal.live.hold(() => clearScreen(logStream))
+			display.clear(logStream)
 		}
 
 		// Before the compile, so a slow one is explained while it runs.
 		if (changed.length > 0 && !context.options.quiet) {
-			log(renderChangeLine(changed, targets, context.report))
+			log(renderChangeLine(changed, entries, context.report))
 		}
 
-		let result = await compile(targets)
+		let result = await compile(entries)
 
 		recordGraphs(result)
 		await watchGraph()
@@ -320,26 +251,19 @@ export async function runWatch(
 
 		building = false
 
-		if (pending.entries.size > 0) {
-			let entries = [...pending.entries]
-			let saved = [...pending.changed]
+		let next = pending.take()
 
-			pending.entries.clear()
-			pending.changed.clear()
-
-			await rebuild(entries, saved)
+		if (next !== null) {
+			await rebuild(next)
 		}
 	}
 
 	let watcher = createSourceWatcher({
 		onChange: (changed) => {
-			// A file stays watched after its last import is deleted.
-			let reaching = changed.filter(
-				(fileName) => dependents.entriesFor([fileName]).length > 0,
-			)
+			let reach = dependents.reachOf(changed)
 
-			if (reaching.length > 0) {
-				void rebuild(dependents.entriesFor(reaching), reaching)
+			if (reach.entries.length > 0) {
+				void rebuild(reach)
 			}
 		},
 		onError: (directory, error) => {
@@ -387,9 +311,7 @@ export async function runWatch(
 			ended.abort()
 			watcher.close()
 			programs.stop()
-			terminal.stderr.off("resize", onResize)
-			terminal.live.pin([])
-			title.restore()
+			display.end()
 			await programs.ended()
 			restoreInput()
 		}
@@ -404,53 +326,29 @@ export async function runWatch(
 			resolve(EXIT_SUCCESS)
 		}
 
-		let onKey = (chunk: Buffer) => {
-			let key = chunk.toString()
-
-			if (ended.signal.aborted) {
-				return
-			}
-
-			if (key === "q" || key === CTRL_C) {
+		let restoreInput = readKeys(context, {
+			quit: () => {
 				void shutdown()
+			},
+			again: () => {
+				if (!ended.signal.aborted) {
+					void rebuild({ entries: plan.inputFileNames, changed: [] })
+				}
+			},
+			clear: () => {
+				if (ended.signal.aborted) {
+					return
+				}
 
-				return
-			}
-
-			if (key === "r") {
-				void rebuild(plan.inputFileNames)
-
-				return
-			}
-
-			if (key === "c") {
-				terminal.live.hold(() => clearScreen(logStream))
-
-				sayReady()
+				display.clear(logStream)
+				display.sayReady()
 
 				// The clear took the line that stood for it.
 				if (programs.isRunning) {
-					showStatus()
+					display.logStatus()
 				}
-			}
-		}
-
-		let restoreInput = () => {
-			if (capabilities.keys) {
-				process.stdin.setRawMode(false)
-				process.stdin.pause()
-			}
-
-			process.stdin.off("data", onKey)
-		}
-
-		// Raw mode delivers single keypresses without return. It also delivers Ctrl+C as
-		// data rather than as a signal, so `onKey` handles it.
-		if (capabilities.keys) {
-			process.stdin.setRawMode(true)
-			process.stdin.resume()
-			process.stdin.on("data", onKey)
-		}
+			},
+		})
 
 		process.on("SIGINT", () => {
 			void shutdown()
@@ -467,8 +365,7 @@ export async function runWatch(
 
 		// Last, so the first program finds the terminal in raw mode too. Otherwise the
 		// keys would stop working once it ends.
-		sayReady()
+		display.sayReady()
 		finish(initial)
-		terminal.stderr.on("resize", onResize)
 	})
 }

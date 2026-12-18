@@ -186,6 +186,16 @@ const noOptimiseOption: OptionSpec = {
 		"against when an optimised build misbehaves.",
 }
 
+// `watch` and `test --watch` each say what they notify about.
+const notifyOption = {
+	name: "notify",
+	type: "boolean",
+	details:
+		"A run that repeats the last result never notifies, and neither " +
+		"does the first one. iTerm2, WezTerm, Ghostty, foot and " +
+		"rxvt-unicode show a notification; any other terminal rings its bell.",
+} as const satisfies Omit<OptionSpec, "summary">
+
 // A run that refuses a Program over any warning, as CI asks. The project
 // file says the same with `diagnostics.denyWarnings`.
 const denyWarningsOption: OptionSpec = {
@@ -527,15 +537,9 @@ export const commands: Array<CommandSpec> = [
 				summary: "Clear the screen before each rebuild",
 			},
 			{
-				name: "notify",
-				type: "boolean",
+				...notifyOption,
 				summary:
 					"Notify the desktop when the build breaks or works again",
-				details:
-					"A build that repeats the last result never notifies, and " +
-					"neither does the first one. iTerm2, WezTerm, Ghostty, foot " +
-					"and rxvt-unicode show a notification; any other terminal " +
-					"rings its bell.",
 			},
 			sourcemapOption,
 			noSourcemapOption,
@@ -666,6 +670,12 @@ export const commands: Array<CommandSpec> = [
 					"changed are compiled and run again; everything else keeps " +
 					"the result it had. A `focused` test left behind never " +
 					"fails a watching run — it is how iterating works.",
+			},
+			{
+				...notifyOption,
+				summary:
+					"With --watch, notify the desktop when the tests fail or pass again",
+				details: `It needs --watch. ${notifyOption.details}`,
 			},
 			{
 				name: "filter",

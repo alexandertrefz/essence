@@ -58,6 +58,28 @@ export function createTerminal(
 	}
 }
 
+// A terminal over the process's streams as they write now. It goes on writing to
+// them when `redirectOutput` or `redirectStdout` takes their place.
+export function createOwnTerminal(): Terminal {
+	let own = (stream: NodeJS.WriteStream): NodeJS.WriteStream => {
+		let write = stream.write.bind(stream)
+
+		return new Proxy(stream, {
+			get(target, key) {
+				if (key === "write") {
+					return write
+				}
+
+				let value: unknown = Reflect.get(target, key, target)
+
+				return typeof value === "function" ? value.bind(target) : value
+			},
+		})
+	}
+
+	return createTerminal(own(process.stdout), own(process.stderr))
+}
+
 // Given the stream a log is written to, since that is the screen to clear. A
 // pipe, or a CI log, keeps every line and gets no escape codes.
 export function clearScreen(

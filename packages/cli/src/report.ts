@@ -36,11 +36,21 @@ export type ReportContext = {
 
 // The words of the badge a command ends with. A command that goes on to something
 // else, as `run` and `watch` do, has none.
-export type VerdictWords = { worked: string; failed: string }
+export type VerdictWords = {
+	worked: string
+	failed: string
+	// For a yellow badge that says something else than a green one.
+	lookHere?: string
+}
 
 export const verdicts = {
 	build: { worked: "BUILD SUCCESSFUL", failed: "BUILD FAILED" },
 	check: { worked: "CHECK PASSED", failed: "CHECK FAILED" },
+	test: {
+		worked: "TESTS PASSED",
+		failed: "TESTS FAILED",
+		lookHere: "NO TESTS RAN",
+	},
 } as const satisfies Record<string, VerdictWords>
 
 export function formatBytes(bytes: number): string {
@@ -489,6 +499,7 @@ export function renderChangeLine(
 	changed: Array<string>,
 	entries: Array<string>,
 	{ palette, theme }: ReportContext,
+	doing = "rebuilding",
 ): string {
 	let saved = changed.map(shownPath)
 	let rebuilt = entries.map(shownPath)
@@ -500,7 +511,7 @@ export function renderChangeLine(
 	return rebuilt.every((entry) => saved.includes(entry))
 		? change
 		: `${change} ${palette.context(
-				`${theme.symbols.arrow} rebuilding`,
+				`${theme.symbols.arrow} ${doing}`,
 			)} ${name(rebuilt)}`
 }
 
@@ -572,22 +583,21 @@ function renderKeyHints(
 		.join(` ${palette.chrome(theme.symbols.bullet)} `)
 }
 
-// The line `watch` keeps under its log: how the session stands, when it last built
-// and the keys. It opens with the badge, since a narrow window cuts off the end.
+// The line a watching command keeps under its log: how the session stands, when it
+// last ran and the keys. It opens with the badge, since a narrow window cuts off
+// the end.
 export function renderWatchStatus(
-	{ verdict, builtAt }: { verdict: Verdict; builtAt: string },
+	{ verdict, ranAt }: { verdict: Verdict; ranAt: string },
+	{ words, again }: { words: VerdictWords; again: string },
 	context: ReportContext,
 	keys: boolean,
 ): string {
 	let { palette } = context
-	let { failed, worked } = verdicts.build
 
 	return [
-		`${INDENT}${palette.badge[verdict](
-			verdict === "failed" ? failed : worked,
-		)}`,
-		palette.context(builtAt),
-		...(keys ? [renderKeyHints("rebuild", context)] : []),
+		`${INDENT}${palette.badge[verdict](words[verdict] ?? words.worked)}`,
+		palette.context(ranAt),
+		...(keys ? [renderKeyHints(again, context)] : []),
 	].join("  ")
 }
 

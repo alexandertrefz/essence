@@ -367,6 +367,23 @@ function readDiagnosticFormat(
 	return format
 }
 
+// One run has no earlier result to compare with. `watch` has no `--watch`, since it
+// always stays up.
+function readNotify(
+	{ notify, watch }: { notify?: unknown; watch?: unknown },
+	command: CommandSpec,
+): boolean {
+	if (notify === true && watch !== true && command.name !== "watch") {
+		throw new UsageError(
+			"--notify needs --watch, since one run alone has no change to report.",
+			command,
+			"Try --watch --notify.",
+		)
+	}
+
+	return notify === true
+}
+
 function readJobs(
 	raw: string | undefined,
 	command: CommandSpec,
@@ -603,7 +620,7 @@ export function parseArguments(
 			watch: values.watch === true,
 			execute: values.execute === true,
 			clear: values.clear === true,
-			notify: values.notify === true,
+			notify: readNotify(values, command),
 			sourcemap: values.sourcemap === true,
 			noSourcemap: values["no-sourcemap"] === true,
 			minify: values.minify === true,

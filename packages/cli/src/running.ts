@@ -34,6 +34,52 @@ export function redirectStdout(): () => void {
 	}
 }
 
+// Hands everything the process writes to `print`, one text without its last line
+// break at a time. Between two runs of a watch session, a timer a test left behind
+// may still write, and would write over the status line.
+export function redirectOutput(
+	print: (text: string, stream: "stdout" | "stderr") => void,
+): () => void {
+	let { stdout, stderr } = process
+	let writes = { stdout: stdout.write, stderr: stderr.write }
+	let { log, info, debug, warn, error } = console
+	let writeTo =
+		(name: "stdout" | "stderr") =>
+		(chunk: string | Uint8Array, ...rest: Array<unknown>): boolean => {
+			let text =
+				typeof chunk === "string"
+					? chunk
+					: new TextDecoder().decode(chunk)
+			let done = rest.find((each) => typeof each === "function")
+
+			print(text.replace(/\n$/, ""), name)
+			;(done as (() => void) | undefined)?.()
+
+			return true
+		}
+	// Under Bun these do not go through the streams.
+	let logTo =
+		(name: "stdout" | "stderr") =>
+		(...values: Array<unknown>): void =>
+			print(format(...values), name)
+
+	stdout.write = writeTo("stdout") as typeof stdout.write
+	stderr.write = writeTo("stderr") as typeof stderr.write
+	Object.assign(console, {
+		log: logTo("stdout"),
+		info: logTo("stdout"),
+		debug: logTo("stdout"),
+		warn: logTo("stderr"),
+		error: logTo("stderr"),
+	})
+
+	return () => {
+		stdout.write = writes.stdout
+		stderr.write = writes.stderr
+		Object.assign(console, { log, info, debug, warn, error })
+	}
+}
+
 // A thrown thing as a reader needs it: an Error's stack, or how anything else
 // renders. The Language Server's `testWorker.ts` has a twin of this.
 export function rendered(error: unknown): string {

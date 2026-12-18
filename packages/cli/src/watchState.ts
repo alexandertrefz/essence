@@ -1,5 +1,5 @@
 import { type CompileOutcome, ownDiagnostics } from "./pipeline"
-import { countDiagnostics } from "./report"
+import { countDiagnostics, pluralise } from "./report"
 import type { Verdict } from "./theme"
 
 // How every entry of a watch session stands, not only those the last save
@@ -13,6 +13,8 @@ export type SessionState = {
 export type SessionRecord = {
 	// Takes the place of what each of these entries had before.
 	record(outcomes: Array<CompileOutcome>): void
+	// For an entry that is gone.
+	forget(inputFileName: string): void
 	state(): SessionState
 }
 
@@ -24,6 +26,9 @@ export function createSessionRecord(): SessionRecord {
 			for (let outcome of outcomes) {
 				latest.set(outcome.inputFileName, outcome)
 			}
+		},
+		forget(inputFileName) {
+			latest.delete(inputFileName)
 		},
 		state() {
 			// By file, since entries built at different times each carry the Diagnostics of
@@ -61,5 +66,77 @@ export function createSessionRecord(): SessionRecord {
 				warnings,
 			}
 		},
+	}
+}
+
+// What a session tells its reader outside the log.
+export type WatchResult = {
+	verdict: Verdict
+	// What there is to look at, such as `1 error`, or null where all is well.
+	count: string | null
+	// The text of a notification.
+	summary: string
+}
+
+export function buildResult({
+	verdict,
+	errors,
+	warnings,
+}: SessionState): WatchResult {
+	switch (verdict) {
+		case "failed": {
+			let count = errors === 0 ? null : pluralise(errors, "error")
+
+			return {
+				verdict,
+				count: count ?? "not built",
+				summary:
+					count === null ? "Build failed" : `Build failed, ${count}`,
+			}
+		}
+		case "lookHere":
+			return {
+				verdict,
+				count: pluralise(warnings, "warning"),
+				summary: "Build successful",
+			}
+		case "worked":
+			return { verdict, count: null, summary: "Build successful" }
+	}
+}
+
+// The result of the tests. A file that does not compile fails it too, since its
+// tests did not run. A warning of the compiler does not change it.
+export function testResult(
+	{ passed, failed }: { passed: number; failed: number },
+	{ verdict, errors }: SessionState,
+): WatchResult {
+	let compiles = verdict !== "failed"
+
+	if (failed === 0 && compiles) {
+		return passed === 0
+			? {
+					verdict: "lookHere",
+					count: "no tests ran",
+					summary: "No tests ran",
+				}
+			: { verdict: "worked", count: null, summary: "Tests passed" }
+	}
+
+	let broken = compiles
+		? []
+		: [errors === 0 ? "not compiled" : pluralise(errors, "error")]
+
+	return {
+		verdict: "failed",
+		count: [...(failed === 0 ? [] : [`${failed} failed`]), ...broken].join(
+			", ",
+		),
+		summary: [
+			failed === 0
+				? "Tests failed"
+				: `${pluralise(failed, "test")} failed`,
+			...broken,
+		].join(", "),
 	}
 }

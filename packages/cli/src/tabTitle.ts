@@ -2,8 +2,7 @@ import * as path from "node:path"
 
 import type { CLIContext } from "./context"
 import { ST } from "./layout"
-import { pluralise } from "./report"
-import type { SessionState } from "./watchState"
+import type { WatchResult } from "./watchState"
 
 // The title of the tab, so a session in a background tab can be read without
 // switching to it.
@@ -76,10 +75,11 @@ export function projectName({
 	return path.basename(root ?? process.cwd())
 }
 
-// A failure leads with its count, since a narrow tab cuts off the end. The name
-// is that of the project's folder, which tells two sessions apart.
+// It leads with the count, since a narrow tab cuts off the end. The name is that of
+// the project's folder, which tells two sessions apart.
 export function watchTitle(
-	{ verdict, errors, warnings }: SessionState,
+	{ verdict, count }: WatchResult,
+	command: string,
 	{
 		configuration,
 		programName,
@@ -87,17 +87,11 @@ export function watchTitle(
 	}: Pick<CLIContext, "configuration" | "programName" | "theme">,
 ): string {
 	let { bullet, error, success, warning } = theme.symbols
-	let command = `${programName} watch`
-	let project = projectName(configuration)
+	let mark = { worked: success, lookHere: warning, failed: error }[verdict]
 
-	switch (verdict) {
-		case "failed":
-			return `${error} ${
-				errors === 0 ? "not built" : pluralise(errors, "error")
-			} ${bullet} ${command} ${bullet} ${path.basename(configuration.root ?? process.cwd())}`
-		case "lookHere":
-			return `${warning} ${pluralise(warnings, "warning")} ${bullet} ${command} ${bullet} ${path.basename(configuration.root ?? process.cwd())}`
-		case "worked":
-			return `${success} ${command} ${bullet} ${project}`
-	}
+	return `${mark} ${[
+		...(count === null ? [] : [count]),
+		`${programName} ${command}`,
+		projectName(configuration),
+	].join(` ${bullet} `)}`
 }
