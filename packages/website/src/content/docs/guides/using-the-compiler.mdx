@@ -161,7 +161,7 @@ Hello, world!
   ✔ program exited with code 0 after 13 ms
 ```
 
-Everything between the two horizontal lines is the program's own output. The last line is its exit code, and `essence run` exits with that same code. A program that crashes, such as one that overflows the stack, ends with `✖ program exited with code 1`, and `run` exits with 1. A program with an Error never starts: `run` prints the same report as `check` and exits with 1.
+Everything between the two horizontal lines is the program's own output. A pipe or a CI log gets no such lines. The last line is its exit code, and `essence run` exits with that same code. A program that crashes, such as one that overflows the stack, ends with `✖ program exited with code 1`, and `run` exits with 1. A program with an Error never starts: `run` prints the same report as `check` and exits with 1.
 
 Only the program's own output goes to stdout. The report, the two lines and the exit code go to stderr, so `essence run greeting.es | wc -l` counts the program's lines and nothing else.
 

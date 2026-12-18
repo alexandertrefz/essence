@@ -35,6 +35,9 @@ export type Capabilities = {
 	keys: boolean
 	// Frames redrawn in place, the spinner among them.
 	liveRegion: boolean
+	// The two rules that set a program's output apart from what `run` says. A log
+	// keeps no screen to set it apart on.
+	programFrame: boolean
 	ci: boolean
 	// Whether a workflow command such as `::error` reaches GitHub.
 	githubActions: boolean
@@ -279,6 +282,8 @@ export function detectCapabilities(
 		// No switch can give a pipe raw mode.
 		keys: stdin.isTTY === true && (switchFor(env.ESSENCE_KEYS) ?? !ci),
 		liveRegion: readsSequences,
+		// Plain text, so a dumb terminal gets it too.
+		programFrame: stderr.isTTY === true && !ci,
 		ci,
 		githubActions: env.GITHUB_ACTIONS === "true",
 		get width() {

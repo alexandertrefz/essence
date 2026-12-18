@@ -49,7 +49,7 @@ import {
 	PROJECT_FILE,
 } from "../commands"
 import { createContext, version } from "../context"
-import { runtimeArguments } from "../execute"
+import { execute, runtimeArguments } from "../execute"
 import {
 	renderCommandHelp,
 	renderOverview,
@@ -3262,7 +3262,7 @@ describe("essence run", () => {
 
 					expect(stdout).toBe("42\n")
 					expect(stderr).toContain("Answer.es")
-					expect(stderr).toContain("program output")
+					expect(stderr).not.toContain("program output")
 					expect(stderr).toContain("program exited with code 0")
 					expect(code).toBe(EXIT_SUCCESS)
 				}
@@ -3273,6 +3273,44 @@ describe("essence run", () => {
 				expect(built.stderr).toBe("")
 			},
 		)
+	})
+
+	// The program prints nothing, since it would print into this suite's output.
+	it("frames the program's output only where a terminal shows it", async () => {
+		await withModules({ "silent.mjs": "" }, async (directory) => {
+			let reported = async (
+				programFrame: boolean,
+				options: Partial<OptionValues> = {},
+			): Promise<string> => {
+				let { terminal, errors } = captureTerminal()
+				let context = createContext(
+					testOptions({ color: "never", ...options }),
+					"essence",
+					terminal,
+				)
+
+				await execute(
+					{
+						...context,
+						capabilities: { ...context.capabilities, programFrame },
+						theme: createTheme(false, false),
+					},
+					path.join(directory, "silent.mjs"),
+					[],
+				)
+
+				return errors.join("\n")
+			}
+			let closing = "  \\+ program exited with code 0 after [\\d.]+ ms"
+
+			expect(await reported(true)).toMatch(
+				new RegExp(
+					`^\n  --- program output -{59}\n  -{78}\n\n${closing}$`,
+				),
+			)
+			expect(await reported(false)).toMatch(new RegExp(`^${closing}$`))
+			expect(await reported(true, { quiet: true })).toBe("")
+		})
 	})
 
 	it("names the cached bundle's source, and an --out file's path", async () => {

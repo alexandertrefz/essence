@@ -352,6 +352,14 @@ describe("terminal capabilities", () => {
 			expect(detect({ TERM: "dumb" }).liveRegion).toBe(false)
 		})
 
+		it("turns the frame of a program's output off, as a pipe does", () => {
+			expect(detect().programFrame).toBe(true)
+			expect(detect({ TERM: "dumb" }).programFrame).toBe(true)
+			expect(detect({ CI: "1" }).programFrame).toBe(false)
+			expect(detect({}, { stderr: pipe }).programFrame).toBe(false)
+			expect(detect({}, { stdout: pipe }).programFrame).toBe(true)
+		})
+
 		it("knows GitHub Actions", () => {
 			expect(detect({ GITHUB_ACTIONS: "true" }).githubActions).toBe(true)
 			expect(detect({ CI: "true" }).githubActions).toBe(false)

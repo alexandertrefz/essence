@@ -50,8 +50,8 @@ export function startProgram(
 }
 
 // Stdout has one owner per run: the JSON report under `--json`, otherwise the
-// program. Everything else goes to stderr, so the frame is drawn there. The
-// program's output is inherited, so it streams and keeps its colours.
+// program. Everything else goes to stderr, where a terminal also gets the frame.
+// The program's output is inherited, so it streams and keeps its colours.
 export function execute(
 	context: CLIContext,
 	fileName: string,
@@ -59,7 +59,8 @@ export function execute(
 ): Promise<ExecutionResult> {
 	return new Promise((resolve) => {
 		let started = performance.now()
-		let framed = !context.options.quiet && !context.options.json
+		let reported = !context.options.quiet && !context.options.json
+		let framed = reported && context.capabilities.programFrame
 
 		if (framed) {
 			context.terminal.err("")
@@ -94,6 +95,9 @@ export function execute(
 			if (framed) {
 				context.terminal.err(rule(context, null))
 				context.terminal.err("")
+			}
+
+			if (reported) {
 				context.terminal.err(
 					`  ${
 						code === 0

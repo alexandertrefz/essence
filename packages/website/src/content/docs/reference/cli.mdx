@@ -393,7 +393,7 @@ Hello, world!
 
 `run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it, and the report then reads `compiled greeting.es · bundle reused`. `--out` or `build.out` keeps the file at a path you choose instead, and the report names that path.
 
-The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. Without `--quiet` or `--json`, a line marks where the program's output starts and another where it ends. A last line gives its exit code, and `essence` then exits with that code.
+The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. In a terminal, a line marks where the program's output starts and another where it ends. A pipe, a file and CI get no such lines, so that a log is not filled with them. A last line gives the exit code, and `essence` then exits with that code. `--quiet` and `--json` leave all three out.
 
 Stdout holds only what the program prints. The build report, the two lines and the exit code go to stderr, so `essence run greeting.es > out.txt` saves the program's output alone. Under `--json` the report is what stdout holds, so the program still runs, with its output on stderr.
 
@@ -1043,7 +1043,7 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 
 | Variable | What it does |
 | --- | --- |
-| `CI` | Turns off the progress display, the pager and the `watch` keys |
+| `CI` | Turns off the progress display, the lines around a program's output, the pager and the `watch` keys |
 | `ESSENCE_KEYS` | Turns the `watch` keys on or off. They always need a terminal on stdin |
 | `ESSENCE_PAGER`, `PAGER` | Name the pager for long text, described under [`--no-pager`](/docs/reference/cli#global--no-pager) |
 | `ESSENCE_TAB_PROGRESS` | Turns the progress in the terminal's tab on or off, whatever the terminal says about itself |
