@@ -635,7 +635,12 @@ async function testAndReport(
 
 	let result = testResult(current.counts, session.compiles.state())
 
-	printCompileProblems(compilation, broken, session)
+	let problems = (): void =>
+		printCompileProblems(compilation, broken, session)
+
+	if (context.options.json) {
+		problems()
+	}
 
 	// Before the cycle says it has ended, so that a signal sent
 	// on seeing that finds the handler there.
@@ -653,7 +658,12 @@ async function testAndReport(
 			// The header and the status line are on the screen too.
 			around: 10,
 			earlier: ranIn(run) - ranIn(current),
-			print: context.terminal.out,
+			problems,
+			files:
+				filters.filter === null && filters.tags.length === 0
+					? session.inputFileNames
+					: null,
+			isLog: true,
 			// The badge of a session is in the status line under its log.
 			verdict: session.display.isLive ? null : result.verdict,
 		})

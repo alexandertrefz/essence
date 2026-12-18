@@ -42,6 +42,8 @@ export type Theme = {
 		skip: string
 		// One test that passed, in a row of many.
 		dot: string
+		// And one that is still to run.
+		dotPending: string
 		bullet: string
 		arrow: string
 		// Stand before how much a size went up or down.
@@ -66,6 +68,7 @@ const unicodeSymbols: Theme["symbols"] = {
 	fail: "✗",
 	skip: "–",
 	dot: "●",
+	dotPending: "○",
 	bullet: "·",
 	arrow: "→",
 	grew: "▲",
@@ -87,6 +90,7 @@ const asciiSymbols: Theme["symbols"] = {
 	fail: "x",
 	skip: "-",
 	dot: ".",
+	dotPending: "_",
 	bullet: "*",
 	arrow: "->",
 	grew: "^",

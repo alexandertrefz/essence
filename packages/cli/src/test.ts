@@ -1,4 +1,11 @@
-import { copyFile, link, mkdir, rm, writeFile } from "node:fs/promises"
+import {
+	copyFile,
+	link,
+	mkdir,
+	readFile,
+	rm,
+	writeFile,
+} from "node:fs/promises"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -35,8 +42,10 @@ import {
 } from "@essence-lang/runtime/Testing"
 
 import { EXIT_FAILURE, EXIT_FOCUSED, EXIT_SUCCESS, EXIT_USAGE } from "./actions"
+import type { TestReporter } from "./args"
 import type { CommandSpec } from "./commands"
 import {
+	type CompilationResult,
 	hasFailures,
 	planCompilation,
 	printDiagnostics,
@@ -58,7 +67,9 @@ import {
 	resultKey,
 	writeResult,
 } from "./resultCache"
-import { redirectStdout } from "./running"
+import { redirectOutput, redirectStdout } from "./running"
+import { createOwnTerminal } from "./terminal"
+import { type PlannedTest, TestProgress } from "./testProgress"
 import {
 	chooseReporter,
 	collectCoverage,
@@ -319,6 +330,24 @@ export async function holdsFocus(
 	return false
 }
 
+// The test that a replayed event is the first of.
+function plannedIn(event: TestEvent): Array<PlannedTest> {
+	switch (event.kind) {
+		case "test-start":
+		case "test-skip":
+		case "test-deselected":
+			return [
+				{
+					id: event.id,
+					module: event.module,
+					isShown: event.kind !== "test-deselected",
+				},
+			]
+		default:
+			return []
+	}
+}
+
 // One run over several bundles. `all` is every bundle the run knows and
 // `running` the ones to drive; a watch session drives fewer but decides focus
 // across all. Once one bundle holds a focused test, every other runs nothing.
@@ -335,6 +364,7 @@ export async function runSuites(
 		properties = {},
 		benchmarks = {},
 		replay = {},
+		onPlan,
 	}: {
 		// `true` reads the whole table and nothing per test.
 		coverage?: boolean | CoverageOptions
@@ -348,6 +378,8 @@ export async function runSuites(
 		benchmarks?: Record<string, BenchmarkStore>
 		// Counted into the plan and written into the stream in their own place.
 		replay?: ReplayOptions
+		// Told before the first event which tests the events will be about.
+		onPlan?: (tests: Array<PlannedTest>) => void
 	} = {},
 ): Promise<{
 	planned: number
@@ -398,6 +430,23 @@ export async function runSuites(
 		entries.reduce((total, entry) => total + entry.planned, 0) +
 		replayed.reduce((total, entry) => total + entry.tests, 0)
 
+	onPlan?.([
+		...replayed.flatMap((entry) => entry.events.flatMap(plannedIn)),
+		...all.flatMap((suite, index) => {
+			let selection = selected[index]!
+			let isSilenced = focused && !selection.focused
+
+			return running.includes(suite)
+				? selection.selections.map(({ state, test }) => ({
+						id: test.entry.id,
+						module: test.module.module,
+						isShown:
+							state === "skip" ||
+							(state === "run" && !isSilenced),
+					}))
+				: []
+		}),
+	])
 	emit({ schema: 1, kind: "run-start", tests: planned, focused }, null)
 
 	let replays = new Map(replayed.map((entry) => [entry.inputFileName, entry]))
@@ -686,8 +735,8 @@ function reportBenchOnlyFilter(
 const REPORT_ROWS = 5
 
 // Prints the report of a run. What passed goes to stdout, and what failed goes to
-// stderr as a whole, as the report of a failed compile does. A watch session names
-// its log in `print`, since no run ends it.
+// stderr as a whole, as the report of a failed compile does. A watch session always
+// writes to its log, since no run ends it.
 export function printReport(
 	context: CLIContext,
 	run: TestRun,
@@ -701,15 +750,24 @@ export function printReport(
 		entries,
 		notCompiled = [],
 		earlier,
+		problems = () => {},
+		reporter = context.options.reporter,
+		files = null,
 		heading = null,
+		printed = 0,
 		around = REPORT_ROWS,
+		isLog = false,
 		verdict,
-		print = verdict === "failed"
-			? context.terminal.err
-			: context.terminal.out,
 	}: {
 		verdict: Verdict | null
-		print?: (text: string) => void
+		isLog?: boolean
+		// Prints why files did not compile.
+		problems?: () => void
+		reporter?: TestReporter | null
+		// The files the run was about. See `renderTestFiles`.
+		files?: Array<string> | null
+		// How many lines of the list are on the screen already.
+		printed?: number
 		coverage?: CoverageSummary
 		snapshots?: SnapshotWrites
 		// Whether every entry came from the bundle cache, noted in the summary.
@@ -730,7 +788,9 @@ export function printReport(
 	},
 ): void {
 	let { quiet } = context.options
-	let { err } = context.terminal
+	let { capabilities, terminal } = context
+	let { err, out, stdout } = terminal
+	let print = verdict === "failed" && !isLog ? err : out
 	let sourceOf = (module: string | null): string | null =>
 		module === null ? null : (sources.get(module) ?? null)
 	let { failures, summary, tree } = renderTestReport(
@@ -747,25 +807,40 @@ export function printReport(
 			verdict,
 		},
 	)
-	let { capabilities, terminal } = context
 	let table = quiet ? [] : renderCoverage(coverage, context.report)
-	let reporter = chooseReporter({
-		requested: context.options.reporter,
+	let chosen = chooseReporter({
+		requested: reporter,
 		verbose: context.options.verbose,
 		ci: capabilities.ci,
 		rows: terminal.live.rowsOf([...tree, ...table]) + around,
-		height: terminal.stdout.isTTY === true ? capabilities.height : null,
+		height: stdout.isTTY === true ? capabilities.height : null,
 	})
-	let list = {
-		tree: () => tree,
+	let { rows, trees } = {
+		tree: () => ({ rows: tree, trees: [] }),
 		files: () =>
-			renderTestFiles(run, context.report, { heading, notCompiled }),
-		dots: () => renderTestDots(run, context.report),
-	}[reporter]()
+			renderTestFiles(run, context.report, {
+				heading,
+				files,
+				notCompiled,
+			}),
+		dots: () => ({ rows: renderTestDots(run, context.report), trees: [] }),
+	}[chosen]()
 
-	if (!quiet && list.length > 0) {
+	if (!quiet && rows.length > 0) {
+		// A pipe never saw the lines that are on the screen, so it gets all of them.
+		let isOnScreen = print === err || stdout.isTTY === true
+		let left = ["", ...rows].slice(isOnScreen ? printed : 0)
+
+		if (left.length > 0) {
+			print(left.join("\n"))
+		}
+	}
+
+	problems()
+
+	if (!quiet && trees.length > 0) {
 		print("")
-		print(list.join("\n"))
+		print(trees.join("\n"))
 	}
 
 	if (failures !== "") {
@@ -787,7 +862,10 @@ export function printReport(
 	if (!quiet) {
 		print("")
 		print(summary)
-		print("")
+
+		if (isLog) {
+			print("")
+		}
 	}
 }
 
@@ -839,11 +917,188 @@ export async function writeCoverageReport(
 	}
 }
 
+// The rows that the tree of these files takes at least, read off their text. It is
+// asked before anything is compiled, so it counts the lines that start a test or a
+// suite. A wrong guess only means that the other reporter lists the tests.
+async function rowsOfTree(
+	fileNames: Array<string>,
+	enough: number,
+): Promise<number> {
+	let least = 2 * fileNames.length
+
+	if (least > enough) {
+		return least
+	}
+
+	let counts = await Promise.all(
+		fileNames.map(async (fileName) => {
+			let source = await readFile(fileName, "utf8").catch(() => "")
+			let examples = source.split("@example").length - 1
+
+			return (
+				1 +
+				(source.match(/^\s*(?:test|suite) +"/gm) ?? []).length +
+				(examples === 0 ? 0 : examples + 1)
+			)
+		}),
+	)
+
+	return counts.reduce((sum, count) => sum + count, 0)
+}
+
+// Whether the run draws a line for each file from the start, which its report then
+// takes the place of. That is only sure where the tree can not fit. A filter leaves
+// most files without a test to run, so it gets no rows.
+async function drawsRows(
+	{ capabilities, options, terminal }: CLIContext,
+	fileNames: Array<string>,
+	isNarrowed: boolean,
+): Promise<boolean> {
+	if (
+		!capabilities.liveRegion ||
+		terminal.stdout.isTTY !== true ||
+		isNarrowed
+	) {
+		return false
+	}
+
+	if (options.reporter !== null || options.verbose) {
+		return options.reporter === "files"
+	}
+
+	let room = capabilities.height - REPORT_ROWS
+
+	return (await rowsOfTree(fileNames, room)) > room
+}
+
+// Records what each entry of a run said, for a later run to replay. It is written
+// after the stores, so the keys read a settled disk. A focused run records nothing.
+// See "What the result cache remembers" in DEVELOPMENT.md.
+async function writeRecords(
+	resultStore: string,
+	{
+		suites,
+		keys,
+		byEntry,
+		selections,
+		bundleOf,
+	}: {
+		suites: Array<LoadedSuite>
+		// All of these by entry.
+		keys: Map<string, string>
+		byEntry: Map<string, Array<TestEvent>>
+		selections: Array<EntrySelection>
+		bundleOf: Map<string, string>
+	},
+): Promise<void> {
+	for (let suite of suites) {
+		let key = keys.get(suite.inputFileName)
+		let stream = byEntry.get(suite.inputFileName) ?? []
+		let selection = selections.find(
+			(entry) => entry.inputFileName === suite.inputFileName,
+		)
+
+		if (
+			key === undefined ||
+			selection === undefined ||
+			!isRemembered(stream)
+		) {
+			continue
+		}
+
+		if (readTheHostAtLoad(suite.tests)) {
+			continue
+		}
+
+		// An entry whose bundle links the effectful runtime is never recorded,
+		// so a warm run need not read the bundles it replays.
+		if (await linksEffectfulRuntime(bundleOf.get(suite.inputFileName)!)) {
+			continue
+		}
+
+		await writeResult(resultStore, key, {
+			format: RESULTS_FORMAT,
+			entry: suite.inputFileName,
+			tags: [
+				...new Set(
+					suite.registry.tests.flatMap((test) => test.entry.tags),
+				),
+			].sort(),
+			tests: selection.planned,
+			matched: selection.matched,
+			modules: suite.modules.map(moduleKeyOf),
+			claimed: suite.registry.modules.map(moduleKeyOf),
+			events: stream,
+		})
+	}
+}
+
 export async function runTest(
 	context: CLIContext,
 	command: CommandSpec,
 	files: Array<string>,
 ): Promise<number> {
+	let progress: TestProgress | null = null
+
+	try {
+		return await testFiles(context, command, files, (started) => {
+			progress = started
+		})
+	} finally {
+		// Whatever ended the run, nothing is left on the screen that still moves.
+		;(progress as TestProgress | null)?.stop()
+	}
+}
+
+// Compile Diagnostics, and the files that they left out of the run. They go to
+// stderr even under `--json`, since they are not events. A report has them between
+// its list and the failures.
+function printNotCompiled(
+	context: CLIContext,
+	compilation: CompilationResult,
+	isSetApart: boolean,
+): void {
+	let { outcomes } = compilation
+
+	if (
+		isSetApart &&
+		!context.options.json &&
+		outcomes.some(({ diagnostics, ok }) => !ok || diagnostics.length > 0)
+	) {
+		context.terminal.err("")
+	}
+
+	printDiagnostics(context, compilation)
+
+	for (let outcome of outcomes) {
+		if (!outcome.ok || outcome.outputFileName === null) {
+			context.terminal.err(
+				renderNotCompiled(
+					outcome,
+					"its tests did not run",
+					context.report,
+				),
+			)
+		}
+	}
+}
+
+async function testFiles(
+	invoked: CLIContext,
+	command: CommandSpec,
+	files: Array<string>,
+	onProgress: (progress: TestProgress) => void,
+): Promise<number> {
+	let { json, quiet } = invoked.options
+	let isLive = invoked.capabilities.liveRegion && !json && !quiet
+	// The tests run in this process, so its streams are theirs for a while.
+	let terminal = isLive ? createOwnTerminal() : invoked.terminal
+	let context: CLIContext = {
+		...invoked,
+		terminal,
+		report: { ...invoked.report, terminal },
+	}
+
 	if (context.options.contracts && context.options.noContracts) {
 		context.terminal.err(
 			"--contracts and --no-contracts contradict each other — say one.",
@@ -863,8 +1118,10 @@ export async function runTest(
 	// The same events by entry, which result records are written from. `events`
 	// keeps the run's order for the report and `--json`.
 	let byEntry = new Map<string, Array<TestEvent>>()
+	let progress: TestProgress | null = null
 	let emit = (event: TestEvent, suite: LoadedSuite | null = null): void => {
 		events.push(event)
+		progress?.event(event)
 
 		if (suite !== null) {
 			let held = byEntry.get(suite.inputFileName)
@@ -917,7 +1174,18 @@ export async function runTest(
 		tests: true,
 		contracts,
 	})
+	let isNarrowed = filters.filter !== null || filters.tags.length > 0
+	let heading = `${context.programName} ${command.name}`
+	let hasRows =
+		isLive && (await drawsRows(context, inputFileNames, isNarrowed))
 	let compilation
+
+	progress = new TestProgress(context, plan.inputFileNames, {
+		hasRows,
+		heading,
+		isInWorkers: plan.dispatcher.groups !== null,
+	})
+	onProgress(progress)
 
 	try {
 		compilation = await runCompilation(context, plan, {
@@ -925,14 +1193,13 @@ export async function runTest(
 			sourcemapMode: "inline",
 			// A tool that reads the JSON gets every error.
 			foldsFollowOn: !context.options.json,
+			observer: progress,
 		})
 	} finally {
 		await plan.dispatcher.dispose()
 	}
 
-	// Compile Diagnostics go to stderr even under `--json`, since they are not
-	// events.
-	printDiagnostics(context, compilation)
+	progress.endCompile()
 
 	// An entry that would not compile is named on stderr and left out, the rest
 	// run, and the run ends non-zero. A stream always gets its `run-start`.
@@ -944,10 +1211,16 @@ export async function runTest(
 		compilation.outcomes.length > 0 &&
 		compilation.outcomes.every((outcome) => outcome.cached)
 
-	for (let outcome of broken) {
-		context.terminal.err(
-			renderNotCompiled(outcome, "its tests did not run", context.report),
+	let printProblems = (): void =>
+		// Nothing sets apart the lines that a tool reads, unless there is a list.
+		printNotCompiled(
+			context,
+			compilation,
+			context.options.diagnostics === "full" || run.tests.length > 0,
 		)
+
+	if (json) {
+		printProblems()
 	}
 
 	let sources = new Map<string, string>()
@@ -1032,7 +1305,9 @@ export async function runTest(
 	}
 
 	let staging = await createStagingDirectory("essence-test-")
-	let restore = redirectStdout()
+	let restore = isLive
+		? redirectOutput((text) => context.terminal.err(text))
+		: redirectStdout()
 	let suites: Array<LoadedSuite>
 	let run: TestRun = emptyRun
 	let matchedNames = 0
@@ -1147,6 +1422,7 @@ export async function runTest(
 				},
 				benchmarks: baselines,
 				replay: { entries: cached, order: ordered },
+				onPlan: (tests) => progress?.plan(tests),
 			},
 		)
 		// `run-end` carries the counts of the one fold of the events, and the
@@ -1227,52 +1503,14 @@ export async function runTest(
 		)
 	}
 
-	// Records are written after the stores, so their keys read a settled disk.
-	// A focused run records nothing. See "What the result cache remembers" in
-	// DEVELOPMENT.md.
 	if (resultStore !== null && !run.focused) {
-		for (let suite of suites) {
-			let key = keys.get(suite.inputFileName)
-			let stream = byEntry.get(suite.inputFileName) ?? []
-			let selection = selections.find(
-				(entry) => entry.inputFileName === suite.inputFileName,
-			)
-
-			if (
-				key === undefined ||
-				selection === undefined ||
-				!isRemembered(stream)
-			) {
-				continue
-			}
-
-			if (readTheHostAtLoad(suite.tests)) {
-				continue
-			}
-
-			// An entry whose bundle links the effectful runtime is never recorded,
-			// so a warm run need not read the bundles it replays.
-			if (
-				await linksEffectfulRuntime(bundleOf.get(suite.inputFileName)!)
-			) {
-				continue
-			}
-
-			await writeResult(resultStore, key, {
-				format: RESULTS_FORMAT,
-				entry: suite.inputFileName,
-				tags: [
-					...new Set(
-						suite.registry.tests.flatMap((test) => test.entry.tags),
-					),
-				].sort(),
-				tests: selection.planned,
-				matched: selection.matched,
-				modules: suite.modules.map(moduleKeyOf),
-				claimed: suite.registry.modules.map(moduleKeyOf),
-				events: stream,
-			})
-		}
+		await writeRecords(resultStore, {
+			suites,
+			keys,
+			byEntry,
+			selections,
+			bundleOf,
+		})
 	}
 
 	let hasFailed = run.counts.failed > 0 || hasFailures(compilation)
@@ -1281,18 +1519,25 @@ export async function runTest(
 		run.focused &&
 		isPlainRun(filters, context.options.skipTag.length)
 
-	if (!context.options.json) {
-		printReport(context, run, sources, {
-			coverage,
-			snapshots: written,
-			cacheWarm,
-			baselines: recorded,
-			entries: ordered.length,
-			notCompiled: broken.map((outcome) => outcome.inputFileName),
-			heading: `${context.programName} ${command.name}`,
-			focused: isLeftFocused ? focusedTests(suites) : [],
-			verdict: testVerdict(run.counts, hasFailed || isLeftFocused),
-		})
+	if (!json) {
+		progress.replace((printed) =>
+			printReport(context, run, sources, {
+				coverage,
+				snapshots: written,
+				cacheWarm,
+				baselines: recorded,
+				entries: ordered.length,
+				notCompiled: broken.map((outcome) => outcome.inputFileName),
+				problems: printProblems,
+				// What was drawn decides, so that the rows can stay where they are.
+				reporter: hasRows ? "files" : context.options.reporter,
+				files: isNarrowed ? null : inputFileNames,
+				heading,
+				printed,
+				focused: isLeftFocused ? focusedTests(suites) : [],
+				verdict: testVerdict(run.counts, hasFailed || isLeftFocused),
+			}),
+		)
 	}
 
 	await writeCoverageReport(context, coverage)

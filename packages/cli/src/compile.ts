@@ -104,6 +104,12 @@ export async function planCompilation(
 	}
 }
 
+// What is told how a compile goes, such as `CompileProgress`.
+export type CompileObserver = Pick<
+	CompileProgress,
+	"start" | "stage" | "finish" | "stop"
+>
+
 export async function runCompilation(
 	context: CLIContext,
 	plan: CompilationPlan,
@@ -119,6 +125,9 @@ export async function runCompilation(
 		// Whether nothing is drawn while it runs, as for a program that writes to the
 		// same screen.
 		hidesProgress?: boolean
+		// Takes the place of the compile's own progress, for a run that goes on after
+		// it. Whoever gives one ends it, unless the compile throws.
+		observer?: CompileObserver
 		// Ends the progress of a run that is given up. The run itself then may never
 		// settle, since its workers are gone.
 		signal?: AbortSignal
@@ -144,7 +153,8 @@ export async function runCompilation(
 		arrange,
 		isHidden: options?.hidesProgress === true,
 	})
-	let giveUp = () => progress.stop()
+	let observer = options?.observer ?? progress
+	let giveUp = () => observer.stop()
 
 	options?.signal?.addEventListener("abort", giveUp)
 
@@ -152,7 +162,7 @@ export async function runCompilation(
 	// often each file is read.
 	plan.dispatcher.begin(plan.inputFileNames, plan)
 
-	progress.start()
+	observer.start()
 
 	let outcomes = await Promise.all(
 		plan.inputFileNames.map(async (inputFileName) => {
@@ -176,16 +186,16 @@ export async function runCompilation(
 						context.configuration,
 					),
 				},
-				(stage) => progress.stage(inputFileName, stage),
+				(stage) => observer.stage(inputFileName, stage),
 			)
 
-			progress.finish(outcome)
+			observer.finish(outcome)
 
 			return outcome
 		}),
 	)
 		.catch((error: unknown) => {
-			progress.stop()
+			observer.stop()
 
 			throw error
 		})

@@ -1568,20 +1568,46 @@ describe("the test reporter", () => {
 				heading: "essence test",
 				notCompiled: ["/Broken.es"],
 			}),
+		).toEqual({
+			rows: [
+				"  essence test · 4 files",
+				"",
+				"    ✓ /Slow.es    2 passed · 341 ms",
+				"    ✗ /Rows.es    1 passed · 1 failed · 1 deselected",
+				"    – /Later.es   1 skipped",
+				"    ✗ /Broken.es  did not compile",
+			],
+			trees: [
+				"  /Rows.es",
+				"    sum",
+				"      ✓ sum filled 0",
+				"      ✗ sum filled 1",
+			],
+		})
+		expect(renderTestFiles(collectTestRun([]), reportContext)).toEqual({
+			rows: [],
+			trees: [],
+		})
+	})
+
+	it("has a line for every file that was asked for, in their order", () => {
+		expect(
+			renderTestFiles(collectTestRun(several), reportContext, {
+				heading: "essence test",
+				files: ["/Broken.es", "/None.es", "/Bench.es", "/Slow.es"],
+				notCompiled: ["/Broken.es"],
+			}).rows,
 		).toEqual([
 			"  essence test · 4 files",
 			"",
+			"    ✗ /Broken.es  did not compile",
+			"    – /None.es    no tests",
+			"    – /Bench.es   1 deselected",
 			"    ✓ /Slow.es    2 passed · 341 ms",
+			// Files that came with those.
 			"    ✗ /Rows.es    1 passed · 1 failed · 1 deselected",
 			"    – /Later.es   1 skipped",
-			"    ✗ /Broken.es  did not compile",
-			"",
-			"  /Rows.es",
-			"    sum",
-			"      ✓ sum filled 0",
-			"      ✗ sum filled 1",
 		])
-		expect(renderTestFiles(collectTestRun([]), reportContext)).toEqual([])
 	})
 
 	it("writes a dot for each test, as wide as the window", () => {

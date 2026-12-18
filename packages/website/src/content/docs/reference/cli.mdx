@@ -771,7 +771,21 @@ How to list the tests. Under all three, every failed test is reported in full, a
   TESTS PASSED  47 passed · 1 skipped · 1 deselected · 23 ms
 ```
 
-Without the flag, a CI log gets `dots`. A terminal gets `tree` when it fits on the screen, and `files` when it does not. A pipe gets `tree`, and so does every run under [`--verbose`](/docs/reference/cli#global--verbose). Any other value is refused with exit code 2, and so is the flag beside `--json` or `--mutate`, which write something else.
+In a terminal, `files` is there while the run goes on. The row of a file says `compiling`, then fills a dot for each test, and ends with its counts. A bar takes the place of the last line until the run is done:
+
+```
+  essence test · 3 files
+
+    ✓ Version.es       26 passed
+    ⠋ Range.es         ●●●●●●●○○○○○○○○○○○○○         7 of 20
+    ◌ Semver.tests.es  ○○                           0 of 2
+
+  ███████████████████▌░░░░  33 of 48 tests
+```
+
+A list taller than the screen moves up as its files are done. With `tree` and `dots`, the bar is all there is until the report. The terminal's own progress, in its tab or the taskbar, shows the compile when several files compile in parallel. What a module prints while it loads goes above the rows. A pipe, a CI log and a terminal with `TERM=dumb` get the report alone.
+
+Without the flag, a CI log gets `dots`. A terminal gets `tree` when it fits on the screen, and `files` when it does not. With `--filter` or `--tag`, `files` lists only the files where a test ran. A pipe gets `tree`, and so does every run under [`--verbose`](/docs/reference/cli#global--verbose). Any other value is refused with exit code 2, and so is the flag beside `--json` or `--mutate`, which write something else.
 
 ### <span id="test--coverage">`--coverage`</span>
 

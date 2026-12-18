@@ -22,8 +22,9 @@ const asciiFrames = ["-", "\\", "|", "/"]
 // What a frame holds: the live lines, and those that leave it for good above them.
 export type Drawing = { lines: Array<string>; above?: Array<string> }
 
-// The same state in the terminal's tab, for a run that shows it there.
-type Tab = { progress: TabProgress; state: () => TabState }
+// The same state in the terminal's tab, for a run that shows it there. Null takes
+// it away.
+type Tab = { progress: TabProgress; state: () => TabState | null }
 
 type ProgressOptions = {
 	terminal: Pick<Terminal, "live" | "isInteractive">
@@ -86,6 +87,14 @@ export class Progress {
 		}
 	}
 
+	// Draws what `update` may leave for the next frame, for a run that is about to
+	// keep the thread busy.
+	flush(): void {
+		if (this.state === "visible") {
+			this.render()
+		}
+	}
+
 	stop(): void {
 		this.replace(() => {})
 	}
@@ -143,7 +152,14 @@ export class Progress {
 
 		this.drawnAt = performance.now()
 		this.region.render(lines, above)
-		this.tab?.progress.show(this.tab.state())
+
+		let state = this.tab?.state() ?? null
+
+		if (state === null) {
+			this.tab?.progress.clear()
+		} else {
+			this.tab?.progress.show(state)
+		}
 	}
 }
 

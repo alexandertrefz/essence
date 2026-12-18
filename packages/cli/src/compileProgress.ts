@@ -1,6 +1,7 @@
 import { canonicalPath } from "@essence-lang/compiler/modules"
 
 import type { CLIContext } from "./context"
+import { LiveRows } from "./liveRows"
 import { shownPath } from "./paths"
 import {
 	attributeDiagnostics,
@@ -63,8 +64,7 @@ export class CompileProgress {
 	private heading: Array<string>
 	private arrange: NonNullable<CompileProgressOptions["arrange"]>
 	private progress: Progress
-	// The lines of the report that left the region, which are on the screen for good.
-	private printed: Array<string> = []
+	private rows: LiveRows
 	// The outcomes as the report will show them, and the files whose row is final.
 	private shown: Array<CompileOutcome | null> = []
 	private settled: Array<boolean> = []
@@ -99,6 +99,7 @@ export class CompileProgress {
 			this.files.length,
 			context.report,
 		)
+		this.rows = new LiveRows(context.terminal.live, context.palette)
 		this.arrange = options.arrange ?? attributeDiagnostics
 		this.progress = new Progress({
 			terminal: context.terminal,
@@ -162,7 +163,7 @@ export class CompileProgress {
 	// Ends the progress with the report that `print` writes. It gets the number of
 	// the report's lines that are on the screen already.
 	replace(print: (printed: number) => void): void {
-		this.progress.replace(() => print(this.printed.length))
+		this.progress.replace(() => print(this.rows.count))
 	}
 
 	// Files that share a Module report its Diagnostics once, under the file that
@@ -337,13 +338,9 @@ export class CompileProgress {
 				)
 	}
 
-	// The rows that fit on the screen over the bar. Where there are more, those at
-	// the top leave the region once they are final, and the report goes on after
-	// them.
 	private drawRows(spinner: string): Drawing {
 		this.settle()
 
-		let { live } = this.context.terminal
 		let indexes = this.rowIndexes()
 
 		if (indexes.length === 0) {
@@ -358,62 +355,28 @@ export class CompileProgress {
 						outcome !== null &&
 						isClean(outcome),
 				).length
-		let heading = this.heading.slice(this.printed.length)
-		let foot = [
-			...(clean === 0
-				? []
-				: [renderCleanFiles(clean, this.context.report)]),
-			"",
-			this.progressBar(!this.layout.emits),
-		]
-		let space = Math.max(1, live.room - live.rowsOf([...heading, ...foot]))
-		let next = Math.max(0, this.printed.length - this.heading.length)
 		// A file before it can still gain a row of its own until it is settled.
 		let unsettled = this.settled.indexOf(false)
-		let isFinal = (position: number): boolean => {
-			let index = indexes[position]
 
-			return (
-				index !== undefined && (unsettled === -1 || index < unsettled)
-			)
-		}
-		let above: Array<string> = []
+		return this.rows.draw({
+			heading: this.heading,
+			foot: [
+				...(clean === 0
+					? []
+					: [renderCleanFiles(clean, this.context.report)]),
+				"",
+				this.progressBar(!this.layout.emits),
+			],
+			length: indexes.length,
+			row: (position) => this.row(indexes[position] as number, spinner),
+			isFinal: (position) => {
+				let index = indexes[position]
 
-		while (indexes.length - next > space && isFinal(next)) {
-			above.push(this.row(indexes[next] as number, spinner))
-			next += 1
-		}
-
-		let rows = indexes
-			.slice(next, next + space)
-			.map((index) => this.row(index, spinner))
-
-		// A row wider than the window takes more than one line of it.
-		while (live.rowsOf(rows) > space && isFinal(next)) {
-			above.push(rows.shift() as string)
-			next += 1
-		}
-
-		if (live.rowsOf(rows) > space || indexes.length - next > rows.length) {
-			while (rows.length > 0 && live.rowsOf(rows) >= space) {
-				rows.pop()
-			}
-
-			rows.push(this.moreLine(indexes.length - next - rows.length))
-		}
-
-		if (above.length > 0) {
-			above.unshift(...heading)
-			heading = []
-			this.printed.push(...above)
-		}
-
-		return { above, lines: [...heading, ...rows, ...foot] }
-	}
-
-	private moreLine(count: number): string {
-		let { palette } = this.context
-
-		return `    ${palette.chrome(`… ${count} more`)}`
+				return (
+					index !== undefined &&
+					(unsettled === -1 || index < unsettled)
+				)
+			},
+		})
 	}
 }

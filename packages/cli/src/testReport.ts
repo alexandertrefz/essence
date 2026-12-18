@@ -1,6 +1,7 @@
 import { Source } from "@essence-lang/ariadne"
 import { renderDiagnostic } from "@essence-lang/compiler/diagnostics/render"
 import { printableText } from "@essence-lang/compiler/helpers"
+import { canonicalPath } from "@essence-lang/compiler/modules"
 import {
 	benchmarkHelps,
 	benchmarkNotes,
@@ -27,7 +28,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import type { TestReporter } from "./args"
 import { diagnosticOptions } from "./diagnosticFormats"
-import { columns, spread, visibleLength } from "./layout"
+import { columns, spread, visibleLength, widest } from "./layout"
 import { shownPath } from "./paths"
 import type { ReportContext } from "./report"
 import {
@@ -473,62 +474,143 @@ function tally(tests: Array<TestRecord>, context: ReportContext): string {
 	)
 }
 
+// A file as its row shows it: how it ended, or what is drawn while it runs.
+type TestFileRow = { fileName: string } & (
+	| { tests: Array<TestRecord>; hasCompiled: boolean }
+	| { mark: string; detail: string }
+)
+
+// How wide the names of the files are. It follows from the names alone, so a row
+// drawn while the tests run stands where the report will put it.
+export function testFilesLayout(
+	fileNames: Array<string>,
+	{ theme }: ReportContext,
+): number {
+	return (
+		visibleLength(`${theme.symbols.pass} `) +
+		widest(fileNames.map(shownPath))
+	)
+}
+
+export function renderTestFileRow(
+	file: TestFileRow,
+	context: ReportContext,
+	layout: number,
+): string {
+	let { palette } = context
+	let { detail, mark } =
+		"mark" in file ? file : resultOf(file.tests, file.hasCompiled, context)
+	let [line = ""] = columns(
+		[[`${mark} ${palette.path(shownPath(file.fileName))}`, detail]],
+		{ least: [layout] },
+	)
+
+	return `${INDENT}${INDENT}${line}`
+}
+
+function resultOf(
+	tests: Array<TestRecord>,
+	hasCompiled: boolean,
+	context: ReportContext,
+): { mark: string; detail: string } {
+	let { palette, theme } = context
+	let { fail, pass, skip } = theme.symbols
+
+	if (!hasCompiled) {
+		return {
+			mark: palette.failed(fail),
+			detail: palette.failed("did not compile"),
+		}
+	}
+
+	let states = new Set(tests.map((test) => test.state))
+
+	return {
+		mark: states.has("failed")
+			? palette.failed(fail)
+			: states.has("passed")
+				? palette.worked(pass)
+				: palette.context(skip),
+		detail:
+			tests.length === 0
+				? palette.context("no tests")
+				: tally(tests, context),
+	}
+}
+
 // One line for each file. A file with a failed test has its tree below them, since
-// the tests beside a failed one help to place it.
+// the tests beside a failed one help to place it. `trees` is printed apart, so
+// that the errors of a file that does not compile can stand between the two.
 export function renderTestFiles(
 	run: TestRun,
 	context: ReportContext,
 	{
 		heading = null,
+		files = null,
 		notCompiled = [],
 	}: {
 		// The command, as the line over the files names it.
 		heading?: string | null
+		// The files the run was about, each of which has a line. Without them, only a
+		// file with a test that ran or was skipped has one.
+		files?: Array<string> | null
 		// The files that did not compile.
 		notCompiled?: Array<string>
 	} = {},
-): Array<string> {
-	let { palette, theme } = context
-	let { fail, pass, skip } = theme.symbols
-	let modules = [...byModule(run.tests)].filter(([, tests]) =>
-		tests.some((test) => isListed(test, context)),
-	)
-	let rows = [
-		...modules.map(([module, tests]) => {
-			let states = new Set(tests.map((test) => test.state))
-			let mark = states.has("failed")
-				? palette.failed(fail)
-				: states.has("passed")
-					? palette.worked(pass)
-					: palette.context(skip)
+): { rows: Array<string>; trees: Array<string> } {
+	let modules = new Map<string | null, Array<TestRecord>>()
 
-			return [`${mark} ${palette.path(module)}`, tally(tests, context)]
-		}),
-		...notCompiled.map((fileName) => [
-			`${palette.failed(fail)} ${palette.path(shownPath(fileName))}`,
-			palette.failed("did not compile"),
-		]),
-	]
+	for (let test of run.tests) {
+		let held = modules.get(test.module)
 
-	if (rows.length === 0) {
-		return []
+		if (held === undefined) {
+			modules.set(test.module, [test])
+		} else {
+			held.push(test)
+		}
 	}
 
-	let failed = new Set(
-		run.tests
-			.filter((test) => test.state === "failed")
-			.map((test) => test.module),
-	)
-	let trees = renderTestTree(
-		{ ...run, tests: run.tests.filter((test) => failed.has(test.module)) },
-		context,
-	)
+	let broken = new Set(notCompiled.map((name) => canonicalPath(name)))
+	let asked = (files ?? []).map((name) => canonicalPath(name))
+	let listed = [...modules]
+		.filter(([, tests]) => tests.some((test) => isListed(test, context)))
+		.map(([module]) => module ?? "")
+	let names = [...new Set([...asked, ...listed, ...broken])]
+	let failed = run.tests.filter((test) => test.state === "failed")
+	let opened = new Set(failed.map((test) => test.module))
+	// Only of the files asked for, since no other is known while they compile.
+	let layout = testFilesLayout(files === null ? names : asked, context)
 
-	return [
-		...renderBatchHeading(heading, rows.length, context),
-		...columns(rows).map((line) => `${INDENT}${INDENT}${line}`),
-		...(trees.length === 0 ? [] : ["", ...trees]),
-	]
+	return {
+		rows:
+			names.length === 0
+				? []
+				: [
+						...renderBatchHeading(
+							heading,
+							files === null ? names.length : asked.length,
+							context,
+						),
+						...names.map((fileName) =>
+							renderTestFileRow(
+								{
+									fileName,
+									tests: modules.get(fileName) ?? [],
+									hasCompiled: !broken.has(fileName),
+								},
+								context,
+								layout,
+							),
+						),
+					],
+		trees: renderTestTree(
+			{
+				...run,
+				tests: run.tests.filter((test) => opened.has(test.module)),
+			},
+			context,
+		),
+	}
 }
 
 // One character for each test, for a log that nobody scrolls through.

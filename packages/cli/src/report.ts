@@ -791,11 +791,13 @@ export function renderProgressBar(
 	{
 		done,
 		total,
+		unit = "files",
 		share,
 		activity,
 	}: {
 		done: number
 		total: number
+		unit?: string
 		// How much of the work is done, which moves between two files too.
 		share: number
 		activity: string
@@ -805,7 +807,7 @@ export function renderProgressBar(
 	let { palette, terminal, theme } = context
 	let filled = bar(theme, share, BAR_WIDTH)
 	let empty = theme.symbols.barEmpty.repeat(BAR_WIDTH - filled.length)
-	let count = `${palette.measure(`${done} of ${total}`)} files`
+	let count = `${palette.measure(`${done} of ${total}`)} ${unit}`
 	let line = `${INDENT}${palette.bar(filled)}${palette.chrome(empty)}  ${count}`
 
 	return truncate(

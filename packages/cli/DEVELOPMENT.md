@@ -230,11 +230,13 @@ itself.
 ## Live output
 
 A command that takes a while draws lines at the bottom of the screen and redraws them in place. They settle: when the
-run ends, the report takes their place with the same rows and columns, and no line moves. Three files share the work:
+run ends, the report takes their place with the same rows and columns, and no line moves. These files share the work:
 
 - `src/terminal.ts` holds `LiveRegion`, the lines on the screen. A terminal has one, `terminal.live`.
 - `src/spinner.ts` holds `Progress`, which decides when a frame is drawn. A run shows nothing until it proves slow.
+- `src/liveRows.ts` holds `LiveRows`, a list of rows that may be taller than the screen.
 - `src/compileProgress.ts` draws a compile. Its rows come from `src/report.ts`, where the report takes them too.
+- `src/testProgress.ts` draws `essence test`, from the compile to the last test. Its rows come from `src/testReport.ts`.
 
 `LiveRegion` keeps these rules:
 
@@ -255,7 +257,28 @@ run ends, the report takes their place with the same rows and columns, and no li
 
 `TabProgress` shows the same progress in the terminal's tab or the taskbar, through OSC 9;4. A tab keeps its bar until
 it is told to drop it, so a signal has to clear it first. That works only while the main thread is free, so only a
-compile in workers sends any. Those are the long ones.
+compile in workers sends any. Those are the long ones. `TestProgress` clears it as soon as the compile is over. The
+project's own code runs on the main thread after that, and with a handler in place Ctrl+C would wait for a test that
+never ends.
+
+### The tests
+
+Rows can not turn into a tree without a jump, so `drawsRows` in `src/test.ts` decides before anything is drawn. A run
+gets rows where its report will be `files`: when `--reporter` says so, or when the tree can not fit on the screen. The
+number of tests is not known before the compile, so `rowsOfTree` counts the lines that start a test in the sources.
+Every other run draws one line, and `chooseReporter` picks the reporter at the end by the rows the tree really has.
+
+- The report of a run with rows is always `files`, even where the estimate was wrong and the tree would have fitted.
+- A run narrowed by `--filter` or `--tag` gets no rows, since most of its files would have none to run.
+- `runSuites` tells `onPlan` every test before the first event, replayed ones included. So the number of dots is fixed
+  before one is filled, and a row settles only once all its tests are reported.
+- A Module that came with an entry, and is none itself, gets a row below the others.
+- Nothing is drawn while a test keeps the thread busy. A frame can be old by `Pace.minimum` then.
+- While the region may be up, `redirectOutput` hands what Modules print to the terminal, which prints it above the rows.
+  Without a region, `redirectStdout` sends it to stderr as it comes.
+- Compile errors wait for the report, and stand between the rows and the failures.
+
+`test --watch` draws no rows. It shows the bar of its compile, and clears the screen for each report.
 
 To add a live report, render its rows with the function the report uses, and fix the width of every column before the
 first frame. A batch taller than the screen lets the rows at the top go, but only once they can not change. Then the

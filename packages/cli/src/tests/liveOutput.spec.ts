@@ -4,6 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { common } from "@essence-lang/interfaces"
+import type { TestEvent } from "@essence-lang/runtime/Testing"
 
 import { emptyOptions } from "../args"
 import { type CompilationResult, printCompilationResult } from "../compile"
@@ -14,7 +15,7 @@ import {
 	type CompileOutcome,
 	foldFollowOnErrors,
 } from "../pipeline"
-import { verdicts } from "../report"
+import { testVerdict, verdicts } from "../report"
 import { Progress } from "../spinner"
 import {
 	createTerminal,
@@ -22,6 +23,9 @@ import {
 	TabProgress,
 	type Terminal,
 } from "../terminal"
+import { printReport } from "../test"
+import { TestProgress } from "../testProgress"
+import { collectTestRun } from "../testReport"
 import { createPalette, createTheme } from "../theme"
 import {
 	type Emulator,
@@ -541,6 +545,543 @@ describe("the progress of a batch", () => {
 
 		progress.stop()
 		expect(window.screen.lines()).toEqual([])
+	})
+})
+
+type Test = { name: string; state: "pass" | "fail" | "skip" | "deselect" }
+
+// A run that a spec drives one step at a time, and ends with its report.
+function startTests(
+	window: Window,
+	names: Array<string>,
+	{
+		hasRows = true,
+		isInWorkers = false,
+		tabProgress = false,
+		pace = EVERY_CHANGE,
+	}: {
+		hasRows?: boolean
+		isInWorkers?: boolean
+		tabProgress?: boolean
+		pace?: typeof EVERY_CHANGE
+	} = {},
+) {
+	let heading = "essence test"
+	let context = contextOn(window.terminal)
+	let progress = new TestProgress(
+		{
+			...context,
+			capabilities: { ...context.capabilities, tabProgress },
+		},
+		names,
+		{ hasRows, heading, isInWorkers, pace },
+	)
+	let events: Array<TestEvent> = []
+	let notCompiled: Array<string> = []
+	let idOf = (fileName: string, test: Test) => `${fileName}/${test.name}`
+	let report = (target: CLIContext, shown: TestProgress | null) => {
+		let run = { ...collectTestRun(events), duration: 113 }
+		let print = (printed: number): void =>
+			printReport(target, run, new Map(), {
+				reporter: hasRows ? "files" : "dots",
+				files: names,
+				notCompiled,
+				heading,
+				printed,
+				verdict: testVerdict(run.counts, notCompiled.length > 0),
+			})
+
+		if (shown === null) {
+			print(0)
+		} else {
+			shown.replace(print)
+		}
+	}
+
+	progress.start()
+
+	return {
+		progress,
+		compile: (name: string) => progress.stage(name),
+		finish: (name: string, ok = true) => {
+			if (!ok) {
+				notCompiled.push(name)
+			}
+
+			progress.finish({ ...compiled(name, null, []), ok })
+		},
+		plan: (files: Record<string, Array<Test>>) =>
+			progress.plan(
+				Object.entries(files).flatMap(([fileName, tests]) =>
+					tests.map((test) => ({
+						id: idOf(fileName, test),
+						module: real(fileName),
+						isShown: test.state !== "deselect",
+					})),
+				),
+			),
+		run: (fileName: string, test: Test) => {
+			let about = {
+				schema: 1 as const,
+				id: idOf(fileName, test),
+				name: test.name,
+			}
+			let place = { suitePath: [], module: real(fileName), row: null }
+			let ended = { ...about, duration: 1, expectations: 1 }
+			let told: Array<TestEvent> = {
+				pass: (): Array<TestEvent> => [
+					{ ...about, ...place, kind: "test-start" },
+					{ ...ended, kind: "test-pass" },
+				],
+				fail: (): Array<TestEvent> => [
+					{ ...about, ...place, kind: "test-start" },
+					{ ...ended, kind: "test-fail", failures: [], error: null },
+				],
+				skip: (): Array<TestEvent> => [
+					{ ...about, ...place, kind: "test-skip", reason: "later" },
+				],
+				deselect: (): Array<TestEvent> => [
+					{
+						...about,
+						...place,
+						kind: "test-deselected",
+						reason: "tag",
+					},
+				],
+			}[test.state]()
+
+			for (let event of told) {
+				events.push(event)
+				progress.event(event)
+			}
+		},
+		end: () => report(context, progress),
+		// The report alone, as a terminal that showed no progress draws it.
+		expected: ({ rows = 24, columns = 80 } = {}) => {
+			let plain = openWindow({ rows, columns })
+
+			report(contextOn(plain.terminal), null)
+
+			return plain.screen.lines()
+		},
+	}
+}
+
+describe("the progress of the tests", () => {
+	const passing = (...names: Array<string>): Array<Test> =>
+		names.map((name) => ({ name, state: "pass" }))
+
+	it("draws a row for each file, which settles in place", () => {
+		let window = openWindow()
+		let files = {
+			"Main.es": passing("a", "b", "c"),
+			"Table.es": [
+				...passing("d"),
+				{ name: "e", state: "skip" },
+				{ name: "f", state: "deselect" },
+			] satisfies Array<Test>,
+		}
+		let tests = startTests(window, ["Main.es", "Table.es", "Season.es"])
+		let shown = () => window.screen.lines().slice(3, 6)
+
+		tests.compile("Main.es")
+		expect(window.screen.lines()).toEqual([
+			"",
+			"  essence test · 3 files",
+			"",
+			"    ⠋ Main.es    compiling",
+			"    ◌ Table.es",
+			"    ◌ Season.es",
+			"",
+			`  ${"░".repeat(24)}  0 of 3 files`,
+		])
+
+		tests.finish("Main.es")
+		tests.compile("Table.es")
+		tests.finish("Season.es", false)
+		expect(shown()).toEqual([
+			"    ◌ Main.es    compiled",
+			"    ⠋ Table.es   compiling",
+			"    ✗ Season.es  did not compile",
+		])
+
+		tests.finish("Table.es")
+		tests.plan(files)
+		tests.run("Main.es", files["Main.es"][0]!)
+		expect(shown()).toEqual([
+			"    ⠋ Main.es    ●○○  1 of 3",
+			"    ◌ Table.es   ○○   0 of 2",
+			"    ✗ Season.es  did not compile",
+		])
+		expect(window.screen.lines().at(-1)).toEndWith("  1 of 5 tests")
+
+		tests.run("Main.es", files["Main.es"][1]!)
+		tests.run("Main.es", files["Main.es"][2]!)
+		tests.run("Table.es", files["Table.es"][0]!)
+		tests.run("Table.es", files["Table.es"][1]!)
+		// One more of its tests is still to be reported.
+		expect(shown().slice(0, 2)).toEqual([
+			"    ✓ Main.es    3 passed",
+			"    ⠋ Table.es   ●–   2 of 2",
+		])
+		tests.run("Table.es", files["Table.es"][2]!)
+
+		let live = window.screen.lines()
+
+		tests.end()
+
+		let settled = window.screen.lines()
+
+		// Only the line of the bar changes. The new one is wider than the window.
+		expect(settled.slice(0, 7)).toEqual(live.slice(0, 7))
+		expect(settled.slice(3).join("\n")).toBe(
+			[
+				"    ✓ Main.es    3 passed",
+				"    ✓ Table.es   1 passed · 1 skipped · 1 deselected",
+				"    ✗ Season.es  did not compile",
+				"",
+				"   TESTS FAILED   4 passed · 1 file did not compile · 1 skipped · 1 deselected ·",
+				" 113 ms",
+			].join("\n"),
+		)
+	})
+
+	it("shares the dots out where a file has more tests than there is room", () => {
+		let window = openWindow({ columns: 40 })
+		let tests = startTests(window, ["Main.es"])
+		let many = passing(
+			...Array.from({ length: 100 }, (_, index) => `${index}`),
+		)
+
+		tests.finish("Main.es")
+		tests.plan({ "Main.es": many })
+
+		for (let test of many.slice(0, 50)) {
+			tests.run("Main.es", test)
+		}
+
+		expect(window.screen.lines()[3]).toBe(
+			`    ⠋ Main.es  ${"●".repeat(6)}${"○".repeat(7)}   50 of 100`,
+		)
+
+		tests.run("Main.es", { name: "50", state: "fail" })
+		expect(window.screen.lines()[3]).toContain("●●●●●●✗○○○○○○")
+		expect(window.screen.lines().every((line) => line.length <= 40)).toBe(
+			true,
+		)
+	})
+
+	it("is one line where the report is not a line for each file", () => {
+		let window = openWindow()
+		let tests = startTests(window, ["Main.es", "Table.es"], {
+			hasRows: false,
+		})
+
+		tests.compile("Table.es")
+		expect(window.screen.lines()).toEqual([
+			`  ${"░".repeat(24)}  0 of 2 files  Table.es compiling`,
+		])
+
+		tests.finish("Main.es")
+		tests.finish("Table.es")
+		tests.plan({ "Main.es": passing("a", "b") })
+		tests.run("Main.es", passing("a")[0]!)
+		expect(window.screen.lines()).toHaveLength(1)
+		expect(window.screen.lines()[0]).toEndWith("  1 of 2 tests")
+
+		tests.run("Main.es", passing("b")[0]!)
+		tests.end()
+		expect(window.screen.lines()).toEqual(tests.expected())
+	})
+
+	it("shows the dots of a single file", () => {
+		let window = openWindow()
+		let tests = startTests(window, ["Main.es"], { hasRows: false })
+
+		tests.compile("Main.es")
+		expect(window.screen.lines()).toEqual(["  ⠋ Main.es  compiling"])
+
+		tests.finish("Main.es")
+		tests.plan({ "Main.es": passing("a", "b") })
+		tests.run("Main.es", passing("a")[0]!)
+		expect(window.screen.lines()).toEqual(["  ⠋ Main.es  ●○  1 of 2"])
+		tests.progress.stop()
+	})
+
+	it("stays under what the tests print", () => {
+		let window = openWindow()
+		let tests = startTests(window, ["Main.es", "Table.es"])
+
+		tests.compile("Main.es")
+		window.terminal.err("loaded")
+		tests.finish("Main.es")
+		tests.finish("Table.es")
+		tests.plan({ "Main.es": passing("a") })
+		window.terminal.err("ran")
+		tests.run("Main.es", passing("a")[0]!)
+		tests.end()
+
+		expect(window.screen.lines()).toEqual([
+			"loaded",
+			"ran",
+			...tests.expected(),
+		])
+	})
+
+	it("ends as the report alone would look, in any run", () => {
+		// A fixed sequence, so a failure comes back.
+		let state = 11
+		let pick = (count: number) => {
+			state = (state * 48_271) % 2_147_483_647
+
+			return state % count
+		}
+		let states = [
+			"pass",
+			"pass",
+			"pass",
+			"fail",
+			"skip",
+			"deselect",
+		] as const
+
+		for (let round = 0; round < 100; round += 1) {
+			let size = { rows: 7 + pick(20), columns: 34 + pick(60) }
+			let window = openWindow(size)
+			let names = Array.from(
+				{ length: 1 + pick(30) },
+				(_, index) => `${"d/".repeat(pick(4))}File${index}.es`,
+			)
+			let tests = startTests(window, names)
+			let files: Record<string, Array<Test>> = {}
+
+			for (let name of names) {
+				tests.compile(name)
+
+				let ok = pick(8) !== 0
+
+				tests.finish(name, ok)
+				files[name] = ok
+					? Array.from({ length: pick(50) }, (_, index) => ({
+							name: `${index}`,
+							state: states[pick(states.length)]!,
+						}))
+					: []
+			}
+
+			// A Module that came with one of the files.
+			if (pick(3) === 0) {
+				files["Shared.es"] = passing("a", "b")
+			}
+
+			tests.plan(files)
+
+			for (let [name, each] of Object.entries(files)) {
+				for (let test of each) {
+					tests.run(name, test)
+				}
+			}
+
+			let before = window.seen.length
+
+			tests.end()
+			expect({ round, lines: window.screen.lines() }).toEqual({
+				round,
+				lines: tests.expected(size),
+			})
+			// Nothing is drawn between the last frame and the report.
+			expect(window.seen.length - before).toBeLessThanOrEqual(1)
+		}
+	})
+
+	it("gives a pipe the whole report, and no sequence", () => {
+		let window = openWindow({ rows: 8, pipesOut: true })
+		let names = Array.from({ length: 12 }, (_, index) => `File${index}.es`)
+		let tests = startTests(window, names)
+
+		for (let name of names) {
+			tests.finish(name)
+		}
+
+		tests.plan({ "File0.es": passing("a") })
+		tests.run("File0.es", passing("a")[0]!)
+		tests.end()
+
+		let piped = window.written.out.join("")
+
+		expect(piped).not.toContain("\x1b")
+		expect(piped).toStartWith(
+			"\n  essence test · 12 files\n\n    ✓ File0.es   1 passed\n    – File1.es   no tests\n",
+		)
+		expect(piped).toEndWith("\n\n  TESTS PASSED  1 passed · 113 ms\n")
+	})
+
+	// Tests run on the main thread, where no handler could clear the tab.
+	it("shows the compile in the terminal's tab, and not the tests", () => {
+		let window = openWindow()
+		let tests = startTests(window, ["Main.es", "Table.es"], {
+			isInWorkers: true,
+			tabProgress: true,
+		})
+
+		tests.compile("Main.es")
+		tests.finish("Main.es")
+		tests.finish("Table.es", false)
+		expect(process.listenerCount("SIGINT")).toBe(1)
+
+		tests.progress.endCompile()
+		tests.plan({ "Main.es": passing("a") })
+
+		tests.run("Main.es", passing("a")[0]!)
+		tests.end()
+		expect(
+			window.written.err
+				.join("")
+				// oxlint-disable-next-line no-control-regex
+				.match(/(?<=\x1b\]9;4;)[^\x1b]*/g),
+		).toEqual(["1;0", "1;25", "2;50", "0;0"])
+	})
+
+	// The project's code may keep the thread busy for good, and a handler would never
+	// run then.
+	it("gives Ctrl+C back before the bundles load, however soon that is", () => {
+		let window = openWindow()
+		let tests = startTests(window, ["Main.es", "Table.es"], {
+			isInWorkers: true,
+			tabProgress: true,
+			// No second frame is due for a long time.
+			pace: { ...EVERY_CHANGE, minimum: 1_000_000 },
+		})
+
+		tests.compile("Main.es")
+		tests.finish("Main.es")
+		tests.finish("Table.es")
+		expect(process.listenerCount("SIGINT")).toBe(1)
+
+		tests.progress.endCompile()
+		expect(process.listenerCount("SIGINT")).toBe(0)
+
+		tests.plan({ "Main.es": passing("a") })
+		expect(window.screen.lines().at(-1)).toEndWith("  0 of 1 tests")
+		tests.progress.stop()
+	})
+})
+
+describe("essence test on a terminal", () => {
+	const essence = [
+		process.execPath,
+		fileURLToPath(import.meta.resolve("../../bin/essence")),
+		"test",
+	]
+	const tested = (count: number, lead = "", body = "expect 1::is(1)") =>
+		`${lead}tests {\n${Array.from(
+			{ length: count },
+			(_, index) => `\ttest "holds ${index}" {\n\t\t${body}\n\t}\n`,
+		).join("")}}\n`
+	const printing =
+		'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tterminal::print("loaded")\n}\n\n'
+	const project = {
+		"essence.json": "{}\n",
+		"A.es": tested(3, printing),
+		"B.es": tested(12),
+		"C.es": tested(1),
+	}
+	let inProject = <Value>(
+		files: Record<string, string>,
+		size: { rows: number; columns: number },
+		body: (
+			screen: Parameters<Parameters<typeof onTerminal<Value>>[2]>[0],
+		) => Promise<Value>,
+		env: Record<string, string> = {},
+		flags: Array<string> = [],
+	): Promise<Value> =>
+		withFiles(files, (directory) =>
+			onTerminal(
+				[...essence, ...flags],
+				{
+					cwd: directory,
+					...size,
+					env: {
+						ESSENCE_CLI_CACHE: path.join(directory, "bundles"),
+						ESSENCE_RESULTS_CACHE: "off",
+						ESSENCE_UNICODE: "1",
+						...env,
+					},
+				},
+				body,
+			),
+		)
+	let linesOf = (
+		text: string,
+		size: { rows: number; columns: number },
+	): Array<string> => {
+		let screen = emulateTerminal(size)
+
+		screen.write(text)
+
+		return screen.lines()
+	}
+
+	it("ends in a line for each file where the tree does not fit", async () => {
+		let size = { rows: 16, columns: 80 }
+
+		await inProject(project, size, async (screen) => {
+			expect(await screen.exitCode).toBe(0)
+
+			let lines = linesOf(screen.text(), size)
+
+			expect(lines.slice(0, -1)).toEqual([
+				"loaded",
+				"",
+				"  essence test · 3 files",
+				"",
+				"    ✓ A.es  3 passed",
+				"    ✓ B.es  12 passed",
+				"    ✓ C.es  1 passed",
+				"",
+			])
+			expect(lines.at(-1)).toMatch(/^ {3}TESTS PASSED {3}16 passed · /)
+		})
+	})
+
+	it("ends in the tree where it fits", async () => {
+		let size = { rows: 40, columns: 80 }
+
+		await inProject(project, size, async (screen) => {
+			expect(await screen.exitCode).toBe(0)
+
+			let lines = linesOf(screen.text(), size)
+
+			expect(lines.slice(0, 4)).toEqual([
+				"loaded",
+				"",
+				"  A.es",
+				"    ✓ holds 0",
+			])
+			expect(lines.join("\n")).not.toContain("files")
+		})
+	})
+
+	// The handler of the tab's progress would keep a busy thread from ending. Nothing
+	// but SIGKILL stops it then, so the test ends by itself after some minutes. That is
+	// longer than a spec may take, so the spec still fails.
+	it("ends at once on Ctrl+C while a test runs on", async () => {
+		const spinning = `implementation {\n\tfunction spin(_ value: Integer) -> Integer {\n\t\tif value::isGreaterThan(60_000_000_000) {\n\t\t\t<- value\n\t\t}\n\n\t\t<- spin(value::add(1))\n\t}\n}\n\n${tested(1, "", "expect spin(1)::is(0)")}`
+
+		await inProject(
+			{ ...project, "A.es": spinning },
+			{ rows: 12, columns: 80 },
+			async (screen) => {
+				// The last frame that can be drawn, since the thread is busy from then on.
+				await screen.until("0 of 14\x1b[22m tests")
+				expect(screen.text()).toContain("\x1b]9;4;0;0")
+				screen.type("\u0003")
+
+				expect(await screen.exitCode).toBe(130)
+			},
+			{ TERM_PROGRAM: "ghostty" },
+			["--jobs", "2"],
+		)
 	})
 })
 
