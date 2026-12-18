@@ -120,7 +120,7 @@ const INLINE = new RegExp(
 
 // Draws prose from the table. The backticks are never printed, so a pipe gets the
 // words alone. `draw` styles the words between.
-function prose(
+export function prose(
 	text: string,
 	context: HelpContext,
 	draw: (word: string) => string = (word) => word,
@@ -509,9 +509,13 @@ export function renderOverview(
 	)
 	lines.push("")
 
+	let isRare = ({ rare }: CommandSpec): boolean =>
+		form === "short" && rare === true
+
 	for (let group of commandGroups) {
 		let rows = commandRows.filter(
-			(_, index) => commands[index].group === group,
+			(_, index) =>
+				commands[index].group === group && !isRare(commands[index]),
 		)
 
 		lines.push(...labelled(group, rows.flat(), context))
@@ -522,6 +526,16 @@ export function renderOverview(
 	}
 
 	lines.push(
+		...labelled(
+			"also",
+			wrapNames(
+				commands
+					.filter(isRare)
+					.map(({ name }) => palette.typeable(name)),
+				besideLabel(context),
+			),
+			context,
+		),
 		...labelled(
 			"options",
 			namesOf(visibleOptions(globalOptions), context),

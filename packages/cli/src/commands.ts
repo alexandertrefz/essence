@@ -55,7 +55,13 @@ export type Example = {
 
 // The groups of the overview, in its order. Within one, the commands keep the
 // order of the table.
-export const commandGroups = ["Build", "Test", "Project", "Editors"] as const
+export const commandGroups = [
+	"Build",
+	"Test",
+	"Project",
+	"Setup",
+	"Editors",
+] as const
 
 export type CommandGroup = (typeof commandGroups)[number]
 
@@ -63,10 +69,19 @@ export type CommandSpec = {
 	name: string
 	aliases: Array<string>
 	group: CommandGroup
+	// Whether the `-h` of the overview only names the command, so that it fits one
+	// screen. `help` shows it like any other.
+	rare?: boolean
 	summary: string
 	description: Array<string>
 	usage: Array<string>
 	options: Array<OptionSpec>
+	// The words it takes where others take files, by what is typed before them.
+	words?: Array<{
+		after: Array<string>
+		choices: ReadonlyArray<string>
+		multiple?: true
+	}>
 	examples: Array<Example>
 	acceptsProgramArguments?: boolean
 	// Whether what follows `--` names files, so that one may start with `-`.
@@ -325,6 +340,18 @@ const stageOption: OptionSpec = {
 		"entry module's own code, before the runtime is bundled with it.",
 	defaultDescription: "javascript",
 }
+
+// What `essence cache clean` can be told to empty. The crash reports stay otherwise,
+// since nothing can make them again.
+export const cacheNames = [
+	"cli",
+	"compiler",
+	"results",
+	"client",
+	"crashes",
+] as const
+
+export type CacheName = (typeof cacheNames)[number]
 
 export const commands: Array<CommandSpec> = [
 	{
@@ -1173,9 +1200,56 @@ export const commands: Array<CommandSpec> = [
 		acceptsFilesAfterSeparator: true,
 	},
 	{
+		name: "cache",
+		aliases: [],
+		group: "Setup",
+		rare: true,
+		summary: "Show what the caches hold, or empty them",
+		description: [
+			"Lists every cache of the toolchain with its size, its folder and " +
+				"what it is for. A variable such as `ESSENCE_CLI_CACHE` moves " +
+				"one or turns it off, and the list says where one does.",
+			"`clean` empties the caches named after it, or all of them. It does " +
+				"not ask first: what a cache holds is made again when it is " +
+				"needed, and a run that is going on is not disturbed.",
+			"Two things are not made again. The last size of each output is in " +
+				"`cli`, so after a clean the next build does not say how much " +
+				"one grew. The reports of compiler crashes stay, unless " +
+				"`crashes` is named.",
+			"Only files that the toolchain wrote are deleted, told by their " +
+				"names and places. Anything else in the folder of a cache " +
+				"stays, and so does the folder. No link is followed.",
+		],
+		usage: [`${PROGRAM} cache`, `${PROGRAM} cache clean [name...]`],
+		options: [],
+		words: [
+			{ after: [], choices: ["clean"] },
+			{ after: ["clean"], choices: cacheNames, multiple: true },
+		],
+		examples: [
+			{
+				command: `${PROGRAM} cache`,
+				description: "See how much space each cache takes",
+			},
+			{
+				command: `${PROGRAM} cache clean`,
+				description: "Empty every cache, and keep the crash reports",
+			},
+			{
+				command: `${PROGRAM} cache clean results`,
+				description: "Forget the results of the tests",
+			},
+			{
+				command: `${PROGRAM} cache clean crashes`,
+				description: "Delete the reports of compiler crashes",
+			},
+		],
+	},
+	{
 		name: "lsp",
 		aliases: [],
 		group: "Editors",
+		rare: true,
 		summary: "Start the Essence Language Server over stdio",
 		description: [
 			"Serves Diagnostics, hovers, completions, definitions, references, " +
@@ -1196,6 +1270,7 @@ export const commands: Array<CommandSpec> = [
 		name: "dap",
 		aliases: [],
 		group: "Editors",
+		rare: true,
 		summary: "Start the Essence Debug Adapter over stdio",
 		description: [
 			"Serves breakpoints, stepping, call stacks, variables and " +

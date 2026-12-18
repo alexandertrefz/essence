@@ -176,6 +176,12 @@ async function dispatch(
 			return runDump(context, command, files)
 		}
 
+		case "cache": {
+			let { runCache } = await import("./cacheCommand")
+
+			return runCache(context, command, files)
+		}
+
 		case "init":
 			return runInit(context, command, files)
 

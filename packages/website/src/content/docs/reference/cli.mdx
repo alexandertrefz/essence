@@ -102,7 +102,7 @@ A long command is cut around the wrong word, and `…` stands for what is left o
 
 `essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. After a command, `-h` prints its options on one screen, and `--help` prints its manual, as `essence help build` does.
 
-Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init` and `help` refuse it with exit code 2:
+Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init`, `cache` and `help` refuse it with exit code 2:
 
 <div class="error-output">
 
@@ -1081,6 +1081,63 @@ Formats one program read from standard input, and writes it to standard output. 
 
 The path that standard input should be read as, so that an editor can format an unsaved buffer under the path it belongs at. A parse error names this path instead of `<stdin>`. It only works with `--stdin`, and alone it is refused with exit code 2.
 
+## cache
+
+Show what the caches hold, or empty them.
+
+```sh
+essence cache
+essence cache clean [name...]
+```
+
+`cache` lists every [cache of the toolchain](/docs/reference/cli#caches-and-environment-variables) with its size, what it is for and its folder:
+
+```
+  cli         33.45 MB   compiled programs, and the last size of each output
+                         ~/Library/Caches/essence/cli
+  compiler    33.52 MB   the standard library, ready to use
+                         ~/Library/Caches/essence/compiler
+  results    125.94 MB   results of tests that need not run again
+                         ~/Library/Caches/essence/results
+  client      38.91 MB   modules that JavaScript programs loaded
+                         ~/Library/Caches/essence/client
+  crashes      12.1 kB   reports of compiler crashes
+                         ~/Library/Caches/essence/cli/crashes
+
+  total      231.84 MB
+
+  essence cache clean empties them, and keeps the crash reports. What it deletes
+  is made again when it is needed.
+```
+
+Where a variable moves a cache or turns it off, the line below the folder names that variable. A cache that is turned off can still hold files from before.
+
+`cache clean` empties the caches named after it, such as `essence cache clean results client`. Without a name it empties all of them, except `crashes`:
+
+```
+  CACHE CLEANED  231.83 MB freed
+
+  cli         33.45 MB   1058 files
+  compiler    33.52 MB   8 files
+  results    125.94 MB   2048 files
+  client      38.91 MB   401 files
+
+  The last size of each output is forgotten, so the next build does not say how
+  much one grew.
+  Kept 3 crash reports. essence cache clean crashes deletes them.
+```
+
+It does not ask first, since the toolchain makes the files again when it needs them. The next run of each command takes longer. Two things are not made again:
+
+- The last size of each output is in `cli`. After a clean, the next build has nothing to compare with.
+- [Crash reports](/docs/reference/cli#when-the-compiler-crashes) are deleted only where `crashes` is named.
+
+`clean` deletes only files that the toolchain wrote, which it knows by their names and places. In a folder that a variable such as `ESSENCE_CLI_CACHE` names, it also looks at what is in them. Other files stay, and the report names or counts them. So does the folder of each cache. Links inside a cache are not followed. A `build`, `run`, `watch` or `test` that runs at the same time goes on undisturbed.
+
+The exit code is 0 when everything was deleted or there was nothing to delete, and 1 when a file could not be deleted. The report then says why. With [`--quiet`](#global--quiet), `clean` prints only its first line and what went wrong.
+
+With [`--json`](#global--json), both forms print one document with a list `caches`. Each entry has a `name` and a `folder`. The list adds `variable`, `enabled`, `movedBy`, `files`, `bytes` and `problem`, and the total is `bytes`. After `clean`, an entry has `deletedFiles`, `freedBytes`, `failed`, `unfinished`, `others` and `problem`, and the total is `freedBytes`. `failed` gives a `file` and a `reason` for each file that could not be deleted. `unfinished` lists the files that another run is writing, and `others` what the toolchain did not write.
+
 ## lsp
 
 Start the Essence language server.
@@ -1368,7 +1425,7 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 
 ## Caches and environment variables
 
-The toolchain keeps four caches. One variable moves each cache or turns it off:
+The toolchain keeps four caches. One variable moves each cache or turns it off. [`essence cache`](/docs/reference/cli#cache) lists them with their sizes, and `essence cache clean` empties them.
 
 <div class="table-scroll">
 
@@ -1385,7 +1442,7 @@ The toolchain keeps four caches. One variable moves each cache or turns it off:
 
 The CLI cache keeps the 512 bundles used last, and deletes the others as it writes new ones. A run never depends on a bundle staying there, so several can share the cache. A bundle is named by a hash of its sources, the options and the toolchain, so a change to any of them makes a new file. With `ESSENCE_CLI_CACHE` turned off, `run` still needs a file to run: it writes `<hash>.run.mjs` into the same directory, and replaces it on the next run.
 
-The CLI cache also holds the last size of each output, in `sizes`, which is how `build` says that a file grew or shrank. It keeps the 2048 outputs built most recently. Deleting the cache forgets the sizes, so the next build has nothing to compare with. With the cache turned off, no size is kept.
+The CLI cache also holds the last size of each output, in `sizes`, which is how `build` says that a file grew or shrank. It keeps the 2048 outputs built most recently. Cleaning the cache forgets the sizes, so the next build has nothing to compare with. With the cache turned off, no size is kept.
 
 The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under [`--color`](/docs/reference/cli#global--color). These variables cover the rest of what the toolchain detects about the terminal:
 

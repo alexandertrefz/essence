@@ -695,6 +695,24 @@ describe("CLI", () => {
 			expect(tooTall).toEqual([])
 		})
 
+		it("names each rare Command on one line of its -h", () => {
+			let short = renderOverview(context, "short")
+			let full = renderOverview(context)
+
+			for (let { rare, summary } of commands) {
+				let line = summary.replaceAll(PROGRAM, "esc")
+
+				expect(full).toContain(line)
+				expect(short.includes(line)).toBe(rare !== true)
+			}
+
+			expect(/^ {2}ALSO +(.+)$/m.exec(short)?.[1]?.split("  ")).toEqual(
+				commands
+					.filter(({ rare }) => rare === true)
+					.map(({ name }) => name),
+			)
+		})
+
 		it("keeps every -h inside the terminal", () => {
 			for (let width of [60, 80]) {
 				for (let [name, screen] of shortScreens(width)) {

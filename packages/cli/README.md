@@ -32,6 +32,7 @@ essence <file.es>              same as: essence build <file.es>
 | `test`    | Compile the tests a project writes and run them        |
 | `init`    | Write the file a project's settings live in            |
 | `format`  | Format Essence sources in place                        |
+| `cache`   | Show what the caches hold, or empty them               |
 | `lsp`     | Start the Essence Language Server over stdio           |
 | `dap`     | Start the Essence Debug Adapter over stdio             |
 | `help`    | Show help for `essence` or for a single command        |
@@ -185,3 +186,8 @@ recorded a snapshot or a baseline are never remembered, and a focused run is
 not remembered at all; `--update`, `--coverage`, `--bench`, `--mutate`,
 `--seed` and `--cases` neither read nor write. `ESSENCE_RESULTS_CACHE` moves the directory
 and `ESSENCE_RESULTS_CACHE=off` turns it off, for a run that has to be live.
+
+`essence cache` lists the caches with their sizes and folders. `essence cache
+clean` empties them, or only the ones it is given, as in `essence cache clean
+results`. It deletes nothing but files that the toolchain wrote, and keeps the
+crash reports unless `crashes` is named.

@@ -108,6 +108,28 @@ output, the last to finish counts. A size that is missing, damaged or can not be
 says nothing about a change. Sizes are forgotten with the cache, and beyond `KEPT_SIZES` outputs the one built longest
 ago goes first.
 
+### Cleaning the caches
+
+`src/caches.ts` lists the files of every cache for `essence cache`, and deletes them for `essence cache clean`. A variable
+can name any folder as a cache, and people do name their home directory by mistake. These rules keep that harmless:
+
+- A file counts only where its name and its place are those that the toolchain gives. `stores` holds the patterns, also
+  for the caches of the compiler and the client. A new kind of file needs an entry there. `caches.spec.ts` fills every
+  cache through the commands that write it, and fails on a file that no pattern knows.
+- In a folder that `ESSENCE_*_CACHE` names, the text of a file has to fit as well, since another program can name its files
+  by a hash too. The default folders belong to the toolchain, so there nothing is read and the list stays quick.
+- Only files are deleted, with `unlink`. It neither follows a link nor removes a folder. A link inside a cache is never
+  one of the toolchain's files, and `sizes` and `crashes` are entered only where they are real folders. The folder of a
+  cache itself may be a link, since the toolchain writes through it.
+- Whatever else is there stays, and the report says so.
+
+Other processes may be using the cache. A missing entry is a miss for all of them, and a run holds its own bundles. Two
+cases would break a run, so `clean` leaves both alone. A folder could go between a writer's `mkdir` and its write. A
+temporary file could go before its writer renames it, so one that is younger than a minute stays. Its process is not
+asked, since a container that shares the folder has process IDs of its own.
+
+Crash reports stay unless `crashes` is named, because nothing can make them again.
+
 ## The rerun command
 
 `src/rerun.ts` writes the command under a failed test's `FAIL`. It has to run that test and no other, so it picks the
@@ -384,6 +406,10 @@ every command. An option stands in its `group` there, and one marked `rare` is
 only named. So an option that makes a screen too tall is either marked `rare`,
 where few readers look for it, or gets a shorter summary. The manual opens with
 the same screen and describes every option in full. `-h` never opens the pager.
+
+The overview has the same limit. A command marked `rare` gets no line in its `-h`, which only names it after `ALSO`. The
+full overview shows every command. `words` in the table are the words that a command takes where others take files, such
+as `clean`.
 
 In the table's prose, a flag and a `<placeholder>` are found without any mark.
 Backticks mark whatever else can be typed, such as a command, a key or a

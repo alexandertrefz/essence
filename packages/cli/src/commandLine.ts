@@ -147,6 +147,7 @@ function readPieces(
 	})
 	let pieces = start === 0 ? [] : [whole(0, "command", true)]
 	let takesNames = command?.name === "explain" || command?.name === "help"
+	let words = new Set(command?.words?.flatMap(({ choices }) => choices))
 	let grouped = new Map<number, Array<OptionToken>>()
 
 	for (let token of tokens) {
@@ -163,7 +164,13 @@ function readPieces(
 
 		if (token.kind === "positional") {
 			pieces.push(
-				whole(index, "file", takesNames || namesFile(token.value)),
+				whole(
+					index,
+					"file",
+					takesNames ||
+						words.has(token.value) ||
+						namesFile(token.value),
+				),
 			)
 		} else if (token.kind === "option") {
 			let group = grouped.get(token.index)!
