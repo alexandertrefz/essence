@@ -165,6 +165,9 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
 - The watch starts before the footer says `watching for changes`. A save made on reading that line would otherwise
   become the baseline and never be reported.
 
+In `src/testWatch.ts`, everything a test watch session keeps between cycles is a `WatchSession` record. The cycle, the
+watcher's callbacks and the key handler are functions that take it.
+
 ## Settings and flags
 
 `resolveProjectOptions` is where the build, coverage and case-count settings in `essence.json` meet the flags that

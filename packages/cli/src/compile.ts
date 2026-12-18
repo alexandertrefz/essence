@@ -34,7 +34,7 @@ import { Progress, type Task } from "./spinner"
 
 // The compile mode is planned for the whole run, since every entry's Session
 // opens in it. See `CompileMode`.
-type CompilationPlan = CompileMode & {
+export type CompilationPlan = CompileMode & {
 	inputFileNames: Array<string>
 	outputs: Map<string, string> | null
 	dispatcher: CompileDispatcher

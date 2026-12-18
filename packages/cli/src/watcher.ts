@@ -12,7 +12,7 @@ export const DEFAULT_POLL = 500
 
 // Every file of every entry's graph, and the entries a change to it reaches. A
 // dependency is never rebuilt on its own, and a file two entries reach wakes both.
-type DependentsIndex = {
+export type DependentsIndex = {
 	record(entry: string, fileNames: Array<string>): void
 	entriesFor(fileNames: Array<string>): Array<string>
 	files(): Array<string>
@@ -60,7 +60,7 @@ export function createDependentsIndex(): DependentsIndex {
 	}
 }
 
-type SourceWatcher = {
+export type SourceWatcher = {
 	// Adds files to the watched set, since an import written during a session can
 	// bring a new directory.
 	watch(fileNames: Array<string>): Promise<void>
