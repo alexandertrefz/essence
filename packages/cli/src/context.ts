@@ -44,7 +44,7 @@ export function createContext(
 		{
 			// A JSON document is never coloured, so `--json` beats `--color`.
 			color: options.json ? "never" : options.color,
-			pager: !options.noPager,
+			pager: !options.noPager && !options.json,
 		},
 		{
 			stdin: process.stdin,

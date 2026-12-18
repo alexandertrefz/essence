@@ -285,15 +285,34 @@ describe("terminal capabilities", () => {
 			expect(needsPager(capabilities, "1\n2\n3\n4")).toBe(true)
 		})
 
+		it("counts the rows a wide line wraps to, and no escapes", () => {
+			let capabilities = detect({}, { stdout: { ...short, columns: 20 } })
+
+			expect(needsPager(capabilities, "x".repeat(60))).toBe(false)
+			expect(needsPager(capabilities, "x".repeat(61))).toBe(true)
+			expect(
+				needsPager(capabilities, "\x1b[36mx\x1b[39m".repeat(60)),
+			).toBe(false)
+		})
+
 		it("needs a terminal on stdout", () => {
 			expect(detect({}, { stdout: pipe }).pager).toBe(false)
 			expect(detect({}, { stderr: pipe }).pager).toBe(true)
+			expect(detect({ CI: "true" }).pager).toBe(false)
+			expect(detect({ TERM: "dumb" }).pager).toBe(false)
 		})
 
 		it("is turned off by --no-pager or an empty ESSENCE_PAGER", () => {
 			expect(detect({}, { pager: false }).pager).toBe(false)
 			expect(detect({ ESSENCE_PAGER: "" }).pager).toBe(false)
 			expect(detect({ ESSENCE_PAGER: "less" }).pager).toBe(true)
+			expect(detect({ PAGER: "" }).pager).toBe(false)
+			expect(detect({ PAGER: "", ESSENCE_PAGER: "less" }).pager).toBe(
+				true,
+			)
+			expect(detect({ PAGER: "less", ESSENCE_PAGER: "" }).pager).toBe(
+				false,
+			)
 			expect(parseArguments(["help", "--no-pager"]).options.noPager).toBe(
 				true,
 			)

@@ -17,6 +17,7 @@ import { type CLIContext, createContext, version } from "./context"
 import { renderCommandHelp, renderOverview, renderUsageLine } from "./help"
 import { runInit } from "./init"
 import { toJSONUsageError } from "./json"
+import { printLong } from "./pager"
 import {
 	projectConfigurationFor,
 	reportProjectSettings,
@@ -69,42 +70,39 @@ function printUsageError(context: CLIContext, error: UsageError): void {
 	terminal.err("")
 }
 
-function showHelp(context: CLIContext, invocation: Invocation): number {
+async function showHelp(
+	context: CLIContext,
+	invocation: Invocation,
+): Promise<number> {
 	// `esc help build` and `esc build --help` both land here. The explicit command
 	// wins, else the argument to `help`.
-	if (invocation.command.name === "help") {
+	let command = invocation.commandWasExplicit ? invocation.command : undefined
+
+	if (command?.name === "help") {
 		let requested = invocation.files[0]
 
-		if (requested === undefined) {
-			context.terminal.out(renderOverview(context.help))
+		command = requested === undefined ? undefined : findCommand(requested)
 
-			return EXIT_SUCCESS
-		}
-
-		let command = findCommand(requested)
-
-		if (command === undefined) {
+		if (requested !== undefined && command === undefined) {
 			throw new UsageError(
 				`Unknown command "${requested}".`,
 				null,
 				`Run "${context.programName} help" to see every command.`,
 			)
 		}
-
-		context.terminal.out(renderCommandHelp(command, context.help))
-
-		return EXIT_SUCCESS
 	}
 
-	if (invocation.commandWasExplicit) {
-		context.terminal.out(
-			renderCommandHelp(invocation.command, context.help),
+	let title = `${context.programName} help`
+
+	if (command === undefined) {
+		await printLong(context, title, renderOverview(context.help))
+	} else {
+		await printLong(
+			context,
+			`${title} ${command.name}`,
+			renderCommandHelp(command, context.help),
 		)
-
-		return EXIT_SUCCESS
 	}
-
-	context.terminal.out(renderOverview(context.help))
 
 	return EXIT_SUCCESS
 }

@@ -1,3 +1,5 @@
+import { visibleLength } from "./layout"
+
 // What the terminal can do, answered in one place. Each answer is detected once
 // per run, except the window's size. Each has a switch that overrides what is
 // detected, listed in the command-line reference.
@@ -202,6 +204,18 @@ function knowsTabProgress(env: NodeJS.ProcessEnv): boolean {
 	}
 }
 
+// The variable that names the pager, or `null` when neither is set. An empty
+// value turns paging off, as it does for Git.
+export function pagerVariable(
+	env: NodeJS.ProcessEnv = process.env,
+): "ESSENCE_PAGER" | "PAGER" | null {
+	if (env.ESSENCE_PAGER !== undefined) {
+		return "ESSENCE_PAGER"
+	}
+
+	return env.PAGER === undefined ? null : "PAGER"
+}
+
 // A terminal without a window size reports zero columns, so zero means unknown
 // rather than a width. `COLUMNS` comes after both streams, since a frame wider
 // than the window wraps and can not be erased.
@@ -229,6 +243,7 @@ export function detectCapabilities(
 	// A dumb terminal prints an escape sequence as text.
 	let readsSequences = isInteractive(stderr, env) && env.TERM !== "dumb"
 	let colorLevel = colorLevelFor(choices.color ?? "auto", stderr, env)
+	let pager = pagerVariable(env)
 
 	return {
 		// Colour and every sequence follow stderr, where human-facing output goes when
@@ -244,11 +259,12 @@ export function detectCapabilities(
 		tabProgress:
 			switchFor(env.ESSENCE_TAB_PROGRESS) ??
 			(readsSequences && knowsTabProgress(env)),
-		// `ESSENCE_PAGER` names a pager, so only an empty value turns paging off.
+		// Either variable names a pager, so no word such as `off` is read as a switch.
 		pager:
 			choices.pager !== false &&
-			env.ESSENCE_PAGER !== "" &&
-			isInteractive(stdout, env),
+			(pager === null || env[pager]?.trim() !== "") &&
+			isInteractive(stdout, env) &&
+			env.TERM !== "dumb",
 		// No switch can give a pipe raw mode.
 		keys: stdin.isTTY === true && (switchFor(env.ESSENCE_KEYS) ?? !ci),
 		liveRegion: isInteractive(stderr, env),
@@ -263,7 +279,21 @@ export function detectCapabilities(
 	}
 }
 
-// Whether a text should go through the pager rather than straight to stdout.
+// Whether a text should go through the pager rather than straight to stdout. A
+// line wider than the window takes a row for each time it wraps.
 export function needsPager(capabilities: Capabilities, text: string): boolean {
-	return capabilities.pager && text.split("\n").length > capabilities.height
+	if (!capabilities.pager) {
+		return false
+	}
+
+	let { width, height } = capabilities
+	let rows = text
+		.split("\n")
+		.reduce(
+			(sum, line) =>
+				sum + Math.max(1, Math.ceil(visibleLength(line) / width)),
+			0,
+		)
+
+	return rows > height
 }

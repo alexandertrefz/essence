@@ -113,8 +113,10 @@ export const globalOptions: Array<OptionSpec> = [
 		name: "no-pager",
 		type: "boolean",
 		summary: "Print long text straight to the terminal",
-		// Hidden until a command sends its text through a pager.
-		hidden: true,
+		details:
+			"Text taller than the screen opens in a pager otherwise: the one " +
+			"ESSENCE_PAGER or PAGER names, or less. Setting the variable to " +
+			"nothing turns paging off for every run.",
 	},
 ]
 

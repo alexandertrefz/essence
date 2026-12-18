@@ -108,6 +108,8 @@ let bundleCache = mkdtempSync(path.join(tmpdir(), "essence-cli-cache-"))
 // A result cache of its own too, for the same reason.
 let resultCache = mkdtempSync(path.join(tmpdir(), "essence-cli-results-"))
 
+// Help is taller than most windows, and a spec run from one must not open a pager.
+process.env.ESSENCE_PAGER = ""
 process.env.ESSENCE_CLI_CACHE = bundleCache
 process.env.ESSENCE_RESULTS_CACHE = resultCache
 

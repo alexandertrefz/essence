@@ -174,6 +174,14 @@ Paths under `github` start at the root of the repository, so a step may run in a
 
 The warnings about `essence.json` follow the option too. The report of a failed test does not: `essence test` always writes it in full. Under `build`, `run`, `check` and `watch`, `--diagnostics` together with `--json` is refused with exit code 2. `essence test --json` takes it, because its Diagnostics stay on stderr.
 
+### <span id="global--no-pager">`--no-pager`</span>
+
+Prints long text straight to the terminal. Without it, help that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
+
+The pager is the one `ESSENCE_PAGER` names, then the one `PAGER` names, then `less`. The value may hold arguments, with quotes around a path that has spaces. `essence` starts the pager without a shell, so variables and pipes in the value are not expanded. An empty value turns paging off for every run. A pager that does not start costs nothing but the paging: the text is printed instead.
+
+`less` is given the options `-FRX`, and a prompt that names the page. Options of your own in `LESS` win over these. The exit code is the command's own, whatever the pager exits with.
+
 ## Flags and essence.json
 
 `build`, `run`, `watch`, `test`, `check` and `init` read the project file, `essence.json`. They look for it in the working directory and then in each directory above it. The nearest one applies whole: nothing merges in from a file further up, and there is no `extends` as in `tsconfig.json`. `check` reads only the `diagnostics` settings. `format`, `lsp`, `dap` and `help` do not read it, though the Formatter and the Language Server find it themselves.
@@ -948,8 +956,9 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 
 | Variable | What it does |
 | --- | --- |
-| `CI` | Turns off the progress display and the `watch` keys |
+| `CI` | Turns off the progress display, the pager and the `watch` keys |
 | `ESSENCE_KEYS` | Turns the `watch` keys on or off. They always need a terminal on stdin |
+| `ESSENCE_PAGER`, `PAGER` | Name the pager for long text, described under [`--no-pager`](/docs/reference/cli#global--no-pager) |
 | `ESSENCE_UNICODE` | Turns Unicode symbols on or off, whatever the locale says |
 | `FORCE_HYPERLINK` | Turns links on or off, whatever the terminal says about itself |
 | `ESSENCE_EDITOR` | The editor a click on a Diagnostic's location opens |
@@ -957,7 +966,7 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 
 </div>
 
-`0`, `off`, `false` or `no` turns one of the first four off, and any other value turns it on. An empty value counts as unset.
+`0`, `off`, `false` or `no` turns `CI`, `ESSENCE_KEYS`, `ESSENCE_UNICODE` or `FORCE_HYPERLINK` off, and any other value turns it on. An empty value counts as unset.
 
 In a terminal that draws links, a Diagnostic's code opens its entry in the [Diagnostics reference](/docs/reference/diagnostics), and its location, such as `greeting.es:3:27`, opens the file. iTerm2, WezTerm, Ghostty, kitty, Konsole, Windows Terminal, VS Code and the terminals built on VTE draw links. A pipe, CI and any other terminal get the same text without the link.
 

@@ -73,3 +73,97 @@ export async function within<Value>(
 		process.chdir(previous)
 	}
 }
+
+type Screen = {
+	// Everything written so far, with the escapes.
+	text: () => string
+	// Resolves once the text appears after what the last call found.
+	until: (text: string) => Promise<void>
+	type: (keys: string) => void
+	exitCode: Promise<number>
+}
+
+// Runs a command on a pseudo-terminal of its own, as a person would. The child is
+// killed when the body ends, so a pager that stayed open never outlives its test.
+export async function onTerminal<Value>(
+	command: Array<string>,
+	{
+		rows = 24,
+		columns = 80,
+		env = {},
+	}: {
+		rows?: number
+		columns?: number
+		env?: Record<string, string>
+	},
+	body: (screen: Screen) => Promise<Value>,
+): Promise<Value> {
+	let decoder = new TextDecoder()
+	let text = ""
+	let read = 0
+	let wake = () => {}
+	// Nothing about the pager or the colours comes from whoever runs the suite.
+	let {
+		CI: _ci,
+		PAGER: _pager,
+		ESSENCE_PAGER: _essencePager,
+		LESS: _less,
+		NO_COLOR: _noColor,
+		FORCE_COLOR: _forceColor,
+		...inherited
+	} = process.env
+	// The last output can arrive after the exit, and the end of the stream can not.
+	let drained = Promise.withResolvers<void>()
+	let child = Bun.spawn(command, {
+		env: { ...inherited, TERM: "xterm-256color", ...env },
+		terminal: {
+			rows,
+			cols: columns,
+			data: (_, chunk) => {
+				text += decoder.decode(chunk, { stream: true })
+				wake()
+			},
+			exit: () => drained.resolve(),
+		},
+	})
+	let hasEnded = false
+	let exitCode = Promise.all([child.exited, drained.promise]).then(
+		([code]) => {
+			hasEnded = true
+			wake()
+
+			return code
+		},
+	)
+
+	try {
+		return await body({
+			text: () => text,
+			until: async (wanted) => {
+				let found = text.indexOf(wanted, read)
+
+				while (found === -1) {
+					if (hasEnded) {
+						throw new Error(
+							`The command ended before it wrote ${JSON.stringify(wanted)}:\n${text}`,
+						)
+					}
+
+					await new Promise<void>((resolve) => {
+						wake = resolve
+					})
+					found = text.indexOf(wanted, read)
+				}
+
+				read = found + wanted.length
+			},
+			type: (keys) => {
+				child.terminal?.write(keys)
+			},
+			exitCode,
+		})
+	} finally {
+		child.kill("SIGKILL")
+		child.terminal?.close()
+	}
+}
