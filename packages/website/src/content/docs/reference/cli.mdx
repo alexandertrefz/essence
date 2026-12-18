@@ -707,10 +707,10 @@ essence test [file...] [options]
 
 With no file arguments, `test` searches the project. The project is the directory that holds the nearest `essence.json` at or above the working directory, or the working directory when there is none. The search skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and the directories that `exclude` names. Run from a subdirectory, it runs the same tests. With arguments, it runs those files, or every source under a directory you name. A file you name is compiled even inside an excluded directory.
 
-Each failed test opens with a red `FAIL`, its suites and its name. The line below it is the command that runs that test and no other, ready to paste into a shell:
+Each failed test opens with a red `FAIL`, its file, its suites and its name. Where two files of the run have the same name, as much of the path stands before it as tells them apart. The line below it is the command that runs that test and no other, ready to paste into a shell:
 
 ```
-  FAIL outcomes › calls a level score a draw
+  FAIL Points.es › outcomes › calls a level score a draw
   essence test Points.es -f "calls a level score a draw"
 ```
 

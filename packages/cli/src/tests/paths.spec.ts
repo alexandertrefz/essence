@@ -5,7 +5,7 @@ import path from "node:path"
 import { emptyOptions } from "../args"
 import { createContext } from "../context"
 import { toJSONReport } from "../json"
-import { abbreviateHome, shownPath, splitPath } from "../paths"
+import { abbreviateHome, shortestPaths, shownPath, splitPath } from "../paths"
 import type { CompileOutcome } from "../pipeline"
 import { renderBatchReport, renderSingleReport } from "../report"
 import { renderNoTests } from "../testReport"
@@ -89,6 +89,56 @@ describe("paths", () => {
 			expect(shownPath(path.resolve("src", "Main.es"))).toBe(
 				path.join("src", "Main.es"),
 			)
+		})
+	})
+
+	describe("the shortest name", () => {
+		let shortest = (...fileNames: Array<string>) => [
+			...shortestPaths(fileNames, path.posix).values(),
+		]
+
+		it("is the file's own where no other file has it", () => {
+			expect(shortest("src/Parse.es", "src/Format.es")).toEqual([
+				"Parse.es",
+				"Format.es",
+			])
+		})
+
+		it("gains the folders that tell two files apart", () => {
+			expect(
+				shortest("a/lib/Parse.es", "b/lib/Parse.es", "c/Parse.es"),
+			).toEqual(["a/lib/Parse.es", "b/lib/Parse.es", "c/Parse.es"])
+			expect(shortest("~/x/a/Parse.es", "~/x/b/Parse.es")).toEqual([
+				"a/Parse.es",
+				"b/Parse.es",
+			])
+		})
+
+		it("is the whole path where another path ends in it", () => {
+			expect(shortest("Parse.es", "lib/Parse.es")).toEqual([
+				"Parse.es",
+				"lib/Parse.es",
+			])
+			expect(shortest("/Parse.es", "/lib/Parse.es")).toEqual([
+				"/Parse.es",
+				"lib/Parse.es",
+			])
+		})
+
+		it("does not split a folder's name", () => {
+			expect(shortest("my-lib/Parse.es", "lib/Parse.es")).toEqual([
+				"my-lib/Parse.es",
+				"lib/Parse.es",
+			])
+		})
+
+		it("reads the separator of Windows", () => {
+			expect([
+				...shortestPaths(
+					["a\\Parse.es", "b\\Parse.es"],
+					path.win32,
+				).values(),
+			]).toEqual(["a\\Parse.es", "b\\Parse.es"])
 		})
 	})
 

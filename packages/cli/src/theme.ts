@@ -46,6 +46,8 @@ export type Theme = {
 		dotPending: string
 		bullet: string
 		arrow: string
+		// Between the parts of a test's place: its file, its suites and its name.
+		step: string
 		// Stand before how much a size went up or down.
 		grew: string
 		shrank: string
@@ -71,6 +73,7 @@ const unicodeSymbols: Theme["symbols"] = {
 	dotPending: "○",
 	bullet: "·",
 	arrow: "→",
+	step: "›",
 	grew: "▲",
 	shrank: "▼",
 	bar: "█",
@@ -93,6 +96,7 @@ const asciiSymbols: Theme["symbols"] = {
 	dotPending: "_",
 	bullet: "*",
 	arrow: "->",
+	step: ">",
 	grew: "^",
 	shrank: "v",
 	bar: "#",

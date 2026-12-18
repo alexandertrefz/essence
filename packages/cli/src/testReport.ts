@@ -21,7 +21,7 @@ import {
 import type { TestReporter } from "./args"
 import { diagnosticOptions } from "./diagnosticFormats"
 import { columns, spread, visibleLength, widest } from "./layout"
-import { shownPath } from "./paths"
+import { shortestPaths, shownPath } from "./paths"
 import type { ReportContext } from "./report"
 import {
 	formatDuration,
@@ -788,14 +788,22 @@ function withoutFrames(error: string): string {
 
 type SourceLookup = (module: string | null) => string | null
 
-// What opens a failed test: which one it is, and the command that runs it alone.
+// What opens a failed test: its file, which one it is, and the command that runs it
+// alone.
 function renderFailureHeading(
 	test: TestRecord,
-	{ palette }: ReportContext,
+	{ palette, theme }: ReportContext,
+	fileName: string | null,
 	command: string | null,
 ): Array<string> {
+	let { step } = theme.symbols
+	let file =
+		fileName === null
+			? ""
+			: `${palette.path(fileName)} ${palette.chrome(step)} `
+
 	return [
-		`${INDENT}${palette.badge.failed("FAIL")} ${palette.strong(testTitle(test))}`,
+		`${INDENT}${palette.badge.failed("FAIL")} ${file}${palette.strong(testTitle(test, step))}`,
 		...(command === null ? [] : [`${INDENT}${palette.typeable(command)}`]),
 	]
 }
@@ -810,11 +818,19 @@ export function renderTestFailures(
 	rerun: RerunOptions | null = null,
 ): Array<string> {
 	let commandOf = rerun === null ? () => null : createRerun(run.tests, rerun)
+	// Over every file of the run, so that a file has one name whichever tests fail.
+	let names = shortestPaths(
+		run.tests.flatMap(({ module }) =>
+			module === null ? [] : [shownPath(module)],
+		),
+	)
+	let nameOf = ({ module }: TestRecord): string | null =>
+		module === null ? null : (names.get(shownPath(module)) ?? null)
 
 	return run.tests
 		.filter((test) => test.state === "failed")
 		.flatMap((test) => [
-			renderFailureHeading(test, context, commandOf(test)),
+			renderFailureHeading(test, context, nameOf(test), commandOf(test)),
 			...renderFailedTest(test, context, sourceOf(test.module)),
 		])
 		.flatMap((block, index) => (index === 0 ? block : ["", ...block]))

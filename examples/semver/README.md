@@ -123,7 +123,7 @@ bump keeps the patch:
 ```
 $ essence test broken/Bump.es
 
-  FAIL a minor bump keeps the patch
+  FAIL Bump.es › a minor bump keeps the patch
   essence test broken/Bump.es -f "a minor bump keeps the patch"
 
 error[test-failed]: 'a minor bump keeps the patch' failed
@@ -302,7 +302,7 @@ $ essence test broken/Sorting.es
 
     ✗ versions rank the way their text does  7 cases
 
-  FAIL versions rank the way their text does
+  FAIL Sorting.es › versions rank the way their text does
   essence test broken/Sorting.es --seed 5e37e2 -f "versions rank the way their text does"
 
 error[test-failed]: 'versions rank the way their text does' failed

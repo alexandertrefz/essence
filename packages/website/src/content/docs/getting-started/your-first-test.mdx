@@ -119,7 +119,7 @@ Run the tests again:
   hello.es
     ✗ thirds add to one
 
-  FAIL thirds add to one
+  FAIL hello.es › thirds add to one
   essence test hello.es -f "thirds add to one"
 
 error[test-failed]: 'thirds add to one' failed
@@ -141,7 +141,7 @@ error[test-failed]: 'thirds add to one' failed
 
 The failure is an error with the code [`test-failed`](/docs/reference/diagnostics#test-failed), and the run exits with `1`. Read it from the top:
 
-- `FAIL` names the test that failed, and the command below it runs that test alone.
+- `FAIL` names the file and the test that failed, and the command below it runs that test alone.
 - The Error line opens the report of one assertion, and the line below it names its file and line.
 - The labels put values under the expressions that produced them. `sum` held `1/1`: a name gets a label when it is a side of the outermost `is`. The label under `is` marks where the `expect` failed.
 - The Note says what `is` compared: `1/1` on the left, `2` on the right.
@@ -250,7 +250,7 @@ constant #Value(count) = Integer.parse("three")
     ✓ thirds add to one
     ✗ three thirds make one
 
-  FAIL three thirds make one
+  FAIL hello.es › three thirds make one
   essence test hello.es -f "three thirds make one"
 
 error[test-failed]: 'three thirds make one' failed

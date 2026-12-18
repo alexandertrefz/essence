@@ -41,3 +41,35 @@ export function splitPath(
 
 	return { folder: fileName.slice(0, start), name: fileName.slice(start) }
 }
+
+// Each file by its name, with as many of its folders as no other of these paths
+// ends in. A path that another one ends in stays whole.
+export function shortestPaths(
+	fileNames: Iterable<string>,
+	{ sep }: Pick<typeof path, "sep"> = path,
+): Map<string, string> {
+	let split = new Map(
+		[...fileNames].map((fileName) => [fileName, fileName.split(sep)]),
+	)
+	let ends = new Map<string, number>()
+
+	for (let steps of split.values()) {
+		for (let start = 0; start < steps.length; start += 1) {
+			let end = steps.slice(start).join(sep)
+
+			ends.set(end, (ends.get(end) ?? 0) + 1)
+		}
+	}
+
+	return new Map(
+		[...split].map(([fileName, steps]) => {
+			let start = steps.length - 1
+
+			while (start > 0 && ends.get(steps.slice(start).join(sep)) !== 1) {
+				start -= 1
+			}
+
+			return [fileName, steps.slice(start).join(sep)]
+		}),
+	)
+}

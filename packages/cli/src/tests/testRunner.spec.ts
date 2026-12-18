@@ -47,7 +47,7 @@ import {
 	renderTestTree,
 	testFailureDiagnostic,
 } from "../testReport"
-import { createPalette, createTheme, type Verdict } from "../theme"
+import { createPalette, createTheme, stripAnsi, type Verdict } from "../theme"
 import { capture, withFiles as withProject } from "./harness"
 
 // This spec's own bundle and result caches, assigned into the environment and
@@ -1806,6 +1806,101 @@ describe("the test reporter", () => {
 		expect(testFailureDiagnostic(failed, failed.failures[0])!.message).toBe(
 			`'suite\\u{1B}[1A › ${spelled}' failed`,
 		)
+	})
+
+	describe("the FAIL line", () => {
+		function ended(
+			module: string | null,
+			name: string,
+			hasPassed: boolean,
+			suitePath: Array<string> = [],
+		): Array<TestEvent> {
+			let test = { schema: 1 as const, id: `${module}/${name}`, name }
+
+			return [
+				{ ...test, kind: "test-start", suitePath, module, row: null },
+				hasPassed
+					? {
+							...test,
+							kind: "test-pass",
+							duration: 1,
+							expectations: 1,
+						}
+					: {
+							...test,
+							kind: "test-fail",
+							duration: 1,
+							expectations: 1,
+							failures: [],
+							error: "stopped",
+						},
+			]
+		}
+
+		function failLines(
+			tests: Array<Array<TestEvent>>,
+			context = reportContext,
+		): Array<string> {
+			return renderTestFailures(
+				collectTestRun(tests.flat()),
+				context,
+				() => null,
+			).filter((line) => stripAnsi(line).includes("FAIL"))
+		}
+
+		it("starts with the file of the test", () => {
+			expect(
+				failLines([
+					ended("/app/Parse.es", "reads rc.1", false, ["words"]),
+					ended("/app/Format.es", "pads", false),
+				]),
+			).toEqual([
+				"  FAIL Parse.es › words › reads rc.1",
+				"  FAIL Format.es › pads",
+			])
+		})
+
+		it("tells files of one name apart, also where only one has failed", () => {
+			expect(
+				failLines([
+					ended("/app/new/Parse.es", "reads rc.1", false),
+					ended("/app/old/Parse.es", "reads rc.1", true),
+				]),
+			).toEqual(["  FAIL new/Parse.es › reads rc.1"])
+		})
+
+		it("names no file where the test has none", () => {
+			expect(failLines([ended(null, "reads rc.1", false)])).toEqual([
+				"  FAIL reads rc.1",
+			])
+		})
+
+		it("reads without Unicode", () => {
+			let theme = createTheme(false, false)
+
+			expect(
+				failLines(
+					[ended("/app/Parse.es", "reads rc.1", false, ["words"])],
+					{ ...reportContext, theme, palette: createPalette(theme) },
+				),
+			).toEqual(["  FAIL Parse.es > words > reads rc.1"])
+		})
+
+		it("has a dim folder, and the test in bold", () => {
+			let theme = createTheme(true, true)
+
+			expect(
+				failLines(
+					[
+						ended("/app/a/Parse.es", "reads", false),
+						ended("/app/b/Parse.es", "reads", true),
+					],
+					{ ...reportContext, theme, palette: createPalette(theme) },
+				),
+			).toEqual([
+				"  \u001B[31m\u001B[7m\u001B[1m FAIL \u001B[22m\u001B[27m\u001B[39m \u001B[2ma/\u001B[22mParse.es \u001B[90m›\u001B[39m \u001B[1mreads\u001B[22m",
+			])
+		})
 	})
 
 	// The rows of one table, each ended as its state says.

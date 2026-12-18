@@ -448,25 +448,30 @@ export function rowLabel(
 
 // A test's display path, with characters that act on the terminal spelled as
 // escapes, shared by the reporter and the Problems panel.
-export function testDisplayPath(steps: Array<string>): string {
-	return steps.map(printableText).join(" › ")
+export function testDisplayPath(
+	steps: Array<string>,
+	separator: string = "›",
+): string {
+	return steps.map(printableText).join(` ${separator} `)
 }
 
 // A test by its full path, which leaves out the template step a table test's rows
 // share.
 export function testTitle(
 	test: Pick<TestRecord, "name" | "suitePath" | "row">,
+	separator?: string,
 ): string {
-	return titleAround(test, (path) => path)
+	return titleAround(test, (path) => path, separator)
 }
 
 function titleAround(
 	test: Pick<TestRecord, "name" | "suitePath" | "row">,
 	around: (path: string) => string,
+	separator?: string,
 ): string {
 	let row = rowLabel(test)
 	let suites = row === null ? test.suitePath : test.suitePath.slice(0, -1)
-	let path = around(testDisplayPath([...suites, test.name]))
+	let path = around(testDisplayPath([...suites, test.name], separator))
 
 	return row === null ? path : `${path} (${row})`
 }
