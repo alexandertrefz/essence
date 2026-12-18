@@ -164,15 +164,6 @@
 			}
 		},
 		{
-			"files": ["packages/language-server/src/workspace.ts"],
-			"rules": {
-				"max-lines-per-function": [
-					"error",
-					{ "max": 443, "skipComments": true, "skipBlankLines": true }
-				]
-			}
-		},
-		{
 			"files": ["packages/runtime/src/Decoder.ts"],
 			"rules": { "max-params": ["error", { "max": 9 }] }
 		},

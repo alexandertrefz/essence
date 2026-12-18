@@ -1365,9 +1365,11 @@ function symbolAt(
 
 	let joined = joinComponent(
 		options.localOnly === true ? [filePath] : componentOf(filePath, state),
-		(filePath) => indexOf(filePath, state),
-		(filePath) => programOf(filePath, state),
-		(filePath) => dependenciesOf(filePath, state),
+		{
+			indexOf: (filePath) => indexOf(filePath, state),
+			programOf: (filePath) => programOf(filePath, state),
+			dependenciesOf: (filePath) => dependenciesOf(filePath, state),
+		},
 	)
 	// Asked by Position too: in `PI as Pi` and `squared as square`, one
 	// side is in no Scope and still renameable.
@@ -1420,9 +1422,7 @@ export function dispatchedDefinitionsAt(
 
 	return joinComponent(
 		workspace.componentOf(filePath),
-		workspace.indexOf,
-		workspace.programOf,
-		workspace.dependenciesOf,
+		workspace,
 	).definitionsAtPosition(filePath, call.position)
 }
 
@@ -1466,563 +1466,114 @@ type JoinedWorkspace = {
 	): Array<WorkspaceDefinition>
 }
 
-function joinComponent(
-	component: Array<string>,
-	indexOf: (filePath: string) => ProgramIndex | null,
-	programOf: (filePath: string) => parser.Program | null,
-	dependenciesOf: (filePath: string) => Map<string, string>,
-): JoinedWorkspace {
-	let sites = new Map<string, SiteData>()
-	let parents = new Map<string, string>()
-	let declarationKeys = new Map<string, Map<Declaration, string>>()
-	let indices = new Map<string, ProgramIndex>()
+// What the join reads of each file in a component.
+type ComponentFiles = Pick<
+	Workspace,
+	"indexOf" | "programOf" | "dependenciesOf"
+>
+
+// One join's sites and the union-find over them. See "The symbol join" in
+// DEVELOPMENT.md.
+type SymbolJoin = {
+	sites: Map<string, SiteData>
+	// Each site's parent in the union-find. A root is its own parent.
+	parents: Map<string, string>
+	declarationKeys: Map<string, Map<Declaration, string>>
+	indices: Map<string, ProgramIndex>
 	// An aliased entry's site to the site it stands for. The two rename apart,
 	// so only this map follows one to the other.
-	let aliases = new Map<string, string>()
+	aliases: Map<string, string>
+	// The same, by the group each alias stands in. See `groupAliases`.
+	aliasOfGroup: Map<string, string>
+	places: Places
+}
 
-	let find = (key: string): string => {
-		let parent = parents.get(key)
-
-		if (parent === undefined || parent === key) {
-			return key
-		}
-
-		let root = find(parent)
-
-		parents.set(key, root)
-
-		return root
+function joinComponent(
+	component: Array<string>,
+	files: ComponentFiles,
+): JoinedWorkspace {
+	let join: SymbolJoin = {
+		sites: new Map(),
+		parents: new Map(),
+		declarationKeys: new Map(),
+		indices: new Map(),
+		aliases: new Map(),
+		aliasOfGroup: new Map(),
+		places: new Map(),
 	}
-
-	let siteOf = (key: string, data: () => SiteData): SiteData => {
-		let site = sites.get(key)
-
-		if (site === undefined) {
-			site = data()
-			sites.set(key, site)
-			parents.set(key, key)
-		}
-
-		return site
-	}
-
-	let union = (left: string, right: string): void => {
-		let leftRoot = find(left)
-		let rightRoot = find(right)
-
-		if (leftRoot === rightRoot) {
-			return
-		}
-
-		parents.set(rightRoot, leftRoot)
-	}
-
-	let places: Places = new Map()
-
-	let addOccurrence = (
-		key: string,
-		occurrence: WorkspaceOccurrence,
-	): void => {
-		let site = sites.get(key)
-
-		if (site !== undefined) {
-			site.occurrences.push(occurrence)
-			notePlace(places, key, occurrence)
-		}
-	}
-
-	let exportKey = (filePath: string, name: string) =>
-		`export:${filePath}:${name}`
 
 	// Every Declaration first, so each entry finds both of its ends.
 	for (let filePath of component) {
-		let index = indexOf(filePath)
+		let index = files.indexOf(filePath)
 
-		if (index === null) {
-			continue
-		}
-
-		indices.set(filePath, index)
-
-		let keys = new Map<Declaration, string>()
-
-		declarationKeys.set(filePath, keys)
-
-		for (let occurrence of index.index) {
-			let { declaration } = occurrence
-			let key = keys.get(declaration)
-
-			if (key === undefined) {
-				key =
-					declaration.definition === null
-						? `local:${filePath}:${keys.size}`
-						: `decl:${filePath}:${positionKey(declaration.definition)}`
-				keys.set(declaration, key)
-
-				siteOf(key, () => ({
-					name: occurrence.name,
-					kind: declaration.kind,
-					labelled: declaration.labelled,
-					filePath,
-					definition: declaration.definition,
-					inNamedType: declaration.inNamedType,
-					occurrences: [],
-				}))
-			}
-
-			addOccurrence(key, {
-				filePath,
-				position: occurrence.position,
-				edits: occurrence.edits,
-				access: occurrence.access,
-			})
+		if (index !== null) {
+			joinDeclarations(filePath, index, join)
 		}
 	}
 
 	// A Record member joins the members of related shapes in every Module,
 	// as it does within one.
-	for (let [first, ...others] of relatedMemberKeys(
-		component,
-		indices,
-		declarationKeys,
-	)) {
+	for (let [first, ...others] of relatedMemberKeys(component, join)) {
 		for (let key of others) {
-			union(first, key)
+			union(first, key, join)
 		}
 	}
 
 	for (let filePath of component) {
-		let program = programOf(filePath)
-		let index = indices.get(filePath)
+		let program = files.programOf(filePath)
+		let index = join.indices.get(filePath)
 
 		if (program === null || index === undefined) {
 			continue
 		}
 
-		let dependencies = dependenciesOf(filePath)
-		let keys = declarationKeys.get(filePath)!
+		let dependencies = files.dependenciesOf(filePath)
 
-		for (let entry of program.imports?.entries ?? []) {
-			let dependencyPath = dependencies.get(entry.source.path)
-
-			if (dependencyPath === undefined) {
-				continue
-			}
-
-			let remote = exportKey(dependencyPath, entry.name.content)
-
-			siteOf(remote, () => ({
-				name: entry.name.content,
-				kind: null,
-				filePath: null,
-				definition: null,
-				occurrences: [],
-			}))
-
-			let local = occurrenceAt(
-				index.index,
-				cursorOf(entry.alias ?? entry.name),
-			)
-			let localKey =
-				local === null ? undefined : keys.get(local.declaration)
-
-			if (entry.alias === null) {
-				// One Identifier in both roles, merged so a rename writes it once.
-				if (localKey !== undefined) {
-					union(remote, localKey)
-				}
-			} else {
-				addOccurrence(remote, {
-					filePath,
-					position: entry.name.position,
-					access: "read",
-				})
-
-				if (localKey !== undefined) {
-					aliases.set(localKey, remote)
-				}
-			}
-		}
-
-		for (let entry of program.exports?.entries ?? []) {
-			let published = entry.alias ?? entry.name
-			let publicKey = exportKey(filePath, published.content)
-
-			siteOf(publicKey, () => ({
-				name: published.content,
-				kind: null,
-				filePath: null,
-				definition: null,
-				occurrences: [],
-			}))
-
-			let target: string | undefined
-
-			if (entry.source === null) {
-				// A Type and a Namespace of one name are one exported symbol.
-				for (let declaration of exportedDeclarations(
-					index,
-					entry.name,
-				)) {
-					let key = keys.get(declaration)
-
-					if (key === undefined) {
-						continue
-					}
-
-					if (target === undefined) {
-						target = key
-					} else {
-						union(target, key)
-					}
-				}
-			} else {
-				let dependencyPath = dependencies.get(entry.source.path)
-
-				if (dependencyPath !== undefined) {
-					target = exportKey(dependencyPath, entry.name.content)
-
-					siteOf(target, () => ({
-						name: entry.name.content,
-						kind: null,
-						filePath: null,
-						definition: null,
-						occurrences: [],
-					}))
-
-					addOccurrence(target, {
-						filePath,
-						position: entry.name.position,
-						access: "read",
-					})
-				}
-			}
-
-			if (target === undefined) {
-				addOccurrence(publicKey, {
-					filePath,
-					position: published.position,
-					access: "read",
-				})
-
-				continue
-			}
-
-			if (entry.alias === null) {
-				union(target, publicKey)
-			} else {
-				addOccurrence(publicKey, {
-					filePath,
-					position: entry.alias.position,
-					access: "read",
-				})
-				aliases.set(publicKey, target)
-			}
-		}
+		joinImports(filePath, program, index, dependencies, join)
+		joinExports(filePath, program, index, dependencies, join)
 	}
 
-	let topLevelBinding = (
-		filePath: string,
-		name: string,
-		space: "values" | "types",
-	): Declaration | undefined =>
-		indices
-			.get(filePath)
-			?.scopes.find((entry) => entry.range === null)
-			?.scope[space].get(name)
-
-	// Each alias by the group it stands in. No later union reaches one of
-	// these groups, since those merge Method Declarations alone.
-	let aliasOfGroup = new Map<string, string>()
-
-	for (let [from, to] of aliases) {
-		if (!aliasOfGroup.has(find(from))) {
-			aliasOfGroup.set(find(from), to)
-		}
-	}
-
-	// Follows every alias, of imports and forwarding exports alike, to the
-	// Module that declares the symbol.
-	let followAliases = (key: string): string => {
-		let current = key
-		let seen = new Set<string>()
-
-		while (!seen.has(find(current))) {
-			seen.add(find(current))
-
-			let next = aliasOfGroup.get(find(current))
-
-			if (next === undefined) {
-				break
-			}
-
-			current = next
-		}
-
-		return current
-	}
-
-	// The Declaration a name written in this file resolves to, wherever
-	// that is declared, and under the name it is declared with there. A Protocol
-	// is not a value, so its name binds among the Types.
-	let declaringSiteOf = (
-		filePath: string,
-		name: string,
-		space: "values" | "types",
-	): { filePath: string; name: string } | null => {
-		let binding = topLevelBinding(filePath, name, space)
-		let localKey =
-			binding === undefined || binding.builtin
-				? undefined
-				: declarationKeys.get(filePath)?.get(binding)
-
-		if (localKey === undefined) {
-			return null
-		}
-
-		let declaring = declaringSite(sites, find, followAliases(localKey))
-
-		return declaring === null || declaring.filePath === null
-			? null
-			: { filePath: declaring.filePath, name: declaring.name }
-	}
-
-	// A Protocol's member, looked for through the Protocols it extends,
-	// each resolved from the file whose `is` list names it.
-	let protocolMemberKey = (
-		filePath: string,
-		protocolName: string,
-		memberName: string,
-		visited: Set<string> = new Set(),
-	): string | typeof builtinMember | undefined => {
-		if (
-			topLevelBinding(filePath, protocolName, "types")?.builtin === true
-		) {
-			return isBuiltinProtocolMember(protocolName, memberName)
-				? builtinMember
-				: undefined
-		}
-
-		// A Protocol the file declares in a body is keyed by its
-		// Position as well as its name, and no top level name binds it.
-		let declaring =
-			declaringSiteOf(filePath, protocolName, "types") ??
-			(indices.get(filePath)?.protocolMembers.has(protocolName) === true
-				? { filePath, name: protocolName }
-				: null)
-
-		if (declaring === null) {
-			return undefined
-		}
-
-		let seen = `${declaring.filePath}:${declaring.name}`
-
-		if (visited.has(seen)) {
-			return undefined
-		}
-
-		visited.add(seen)
-
-		let declaringIndex = indices.get(declaring.filePath)
-		let member = declaringIndex?.protocolMembers
-			.get(declaring.name)
-			?.get(memberName)
-
-		if (member !== undefined) {
-			return declarationKeys.get(declaring.filePath)?.get(member)
-		}
-
-		for (let extended of declaringIndex?.protocolExtensions.get(
-			declaring.name,
-		) ?? []) {
-			let key = protocolMemberKey(
-				declaring.filePath,
-				extended,
-				memberName,
-				visited,
-			)
-
-			if (key !== undefined) {
-				return key
-			}
-		}
-
-		return undefined
-	}
-
-	// The same for a Protocol the typed tree names by identity, which
-	// names the Module that declares it. A bare identity is a standard library
-	// Protocol's, and no rename reaches its members.
-	let identityMemberKey = (
-		identity: string,
-		memberName: string,
-	): string | typeof builtinMember | undefined => {
-		let separator = identity.lastIndexOf("#")
-
-		if (separator === -1) {
-			return undefined
-		}
-
-		let modulePath = identity.slice(0, separator)
-		let name = protocolIdentityKey(identity)
-		let declaringIndex = indices.get(modulePath)
-		let member = declaringIndex?.protocolMembers.get(name)?.get(memberName)
-
-		if (member !== undefined) {
-			return declarationKeys.get(modulePath)?.get(member)
-		}
-
-		for (let extended of declaringIndex?.protocolExtensions.get(name) ??
-			[]) {
-			let key = protocolMemberKey(modulePath, extended, memberName)
-
-			if (key !== undefined) {
-				return key
-			}
-		}
-
-		return undefined
-	}
+	groupAliases(join)
 
 	// Last, since an imported member is found through its joined entry.
 	for (let filePath of component) {
-		let index = indices.get(filePath)
+		let index = join.indices.get(filePath)
 
-		if (index === undefined) {
-			continue
-		}
-
-		for (let reference of index.externalMembers) {
-			let memberKey: string | undefined
-
-			if (reference.protocol === true) {
-				let key = identityMemberKey(
-					reference.namespaceName,
-					reference.memberName,
-				)
-
-				memberKey = key === builtinMember ? undefined : key
-			} else {
-				let declaring = declaringSiteOf(
-					filePath,
-					reference.namespaceName,
-					"values",
-				)
-				let member =
-					declaring === null
-						? undefined
-						: indices
-								.get(declaring.filePath)
-								?.namespaceMembers.get(declaring.name)
-								?.get(reference.memberName)
-
-				memberKey =
-					declaring === null || member === undefined
-						? undefined
-						: declarationKeys.get(declaring.filePath)?.get(member)
-			}
-
-			if (memberKey === undefined) {
-				continue
-			}
-
-			addOccurrence(memberKey, {
-				filePath,
-				position: reference.position,
-				access: "read",
-			})
-		}
-
-		// A conformer's Method and the member it answers are one rename,
-		// whichever Modules the Namespace, the Protocol and its extensions are
-		// written in.
-		for (let link of index.conformances) {
-			let ownKey = declarationKeys.get(filePath)?.get(link.declaration)
-			let memberKey = protocolMemberKey(
-				filePath,
-				link.protocolName,
-				link.memberName,
-			)
-
-			if (ownKey === undefined || memberKey === undefined) {
-				continue
-			}
-
-			if (memberKey === builtinMember) {
-				sites.get(ownKey)!.answersBuiltin = true
-			} else {
-				union(memberKey, ownKey)
-			}
+		if (index !== undefined) {
+			joinExternalMembers(filePath, index, join)
+			joinConformances(filePath, index, join)
 		}
 	}
 
-	linkDispatchedCalls(component, indices, places, sites, union)
-
-	let symbolOf = (key: string): WorkspaceSymbol | null => {
-		let root = find(key)
-		let members = [...sites].filter(([siteKey]) => find(siteKey) === root)
-		let own = sites.get(key)
-		// A declaration answers for itself even where it renames with
-		// others: a conformer's Method is still where a call bound to it leads.
-		// A Record member leads to a named Type declaring it, from any file.
-		let anchor =
-			(own?.inNamedType === true ? own : null) ??
-			members.find(([, site]) => site.inNamedType === true)?.[1] ??
-			(own !== undefined && isDeclaration(own) ? own : null) ??
-			declaringSite(sites, find, key) ??
-			own ??
-			null
-
-		if (anchor === null) {
-			return null
-		}
-
-		return {
-			name: anchor.name,
-			kind: anchor.kind ?? "constant",
-			labelled: anchor.labelled,
-			filePath: anchor.filePath,
-			definition: anchor.definition,
-			declaredIn: [
-				...new Set(
-					members.flatMap(([, site]) =>
-						site.filePath !== null && isDeclaration(site)
-							? [site.filePath]
-							: [],
-					),
-				),
-			],
-			answersBuiltin: members.some(
-				([, site]) => site.answersBuiltin === true,
-			),
-			// A dispatched call is an occurrence of each Method it reaches,
-			// and is written once.
-			occurrences: uniqueOccurrences(
-				members.flatMap(([, site]) => site.occurrences),
-			),
-		}
-	}
+	linkDispatchedCalls(component, join)
 
 	return {
 		symbolFor(filePath, declaration) {
-			let key = declarationKeys.get(filePath)?.get(declaration)
+			let key = join.declarationKeys.get(filePath)?.get(declaration)
 
-			return key === undefined ? null : symbolOf(key)
+			return key === undefined ? null : symbolOf(key, join)
 		},
 
 		definitionsAtPosition(filePath, position) {
-			return keysAtPlace(places, filePath, position).flatMap((key) => {
-				let site = sites.get(key)!
+			return keysAtPlace(join.places, filePath, position).flatMap(
+				(key) => {
+					let site = join.sites.get(key)!
 
-				return isDeclaration(site)
-					? [{ filePath: site.filePath!, position: site.definition! }]
-					: []
-			})
+					return isDeclaration(site)
+						? [
+								{
+									filePath: site.filePath!,
+									position: site.definition!,
+								},
+							]
+						: []
+				},
+			)
 		},
 
 		// Hit-tested as `occurrenceAt` does.
 		symbolAtPosition(filePath, cursor) {
-			for (let [key, site] of sites) {
+			for (let [key, site] of join.sites) {
 				for (let occurrence of site.occurrences) {
 					if (
 						occurrence.filePath === filePath &&
@@ -2030,13 +1581,563 @@ function joinComponent(
 						occurrence.position.start.column <= cursor.column &&
 						cursor.column <= occurrence.position.end.column
 					) {
-						return symbolOf(key)
+						return symbolOf(key, join)
 					}
 				}
 			}
 
 			return null
 		},
+	}
+}
+
+// The root of a site's group, shortening the path on the way.
+function rootOf(key: string, join: SymbolJoin): string {
+	let parent = join.parents.get(key)
+
+	if (parent === undefined || parent === key) {
+		return key
+	}
+
+	let root = rootOf(parent, join)
+
+	join.parents.set(key, root)
+
+	return root
+}
+
+function union(left: string, right: string, join: SymbolJoin): void {
+	let leftRoot = rootOf(left, join)
+	let rightRoot = rootOf(right, join)
+
+	if (leftRoot === rightRoot) {
+		return
+	}
+
+	join.parents.set(rightRoot, leftRoot)
+}
+
+// The site under a key, made from `data` the first time it is asked for.
+function siteOf(key: string, data: () => SiteData, join: SymbolJoin): SiteData {
+	let site = join.sites.get(key)
+
+	if (site === undefined) {
+		site = data()
+		join.sites.set(key, site)
+		join.parents.set(key, key)
+	}
+
+	return site
+}
+
+// The site of a name a Module publishes, before anything names its declaration.
+function exportSiteOf(
+	filePath: string,
+	name: string,
+	join: SymbolJoin,
+): string {
+	let key = `export:${filePath}:${name}`
+
+	siteOf(
+		key,
+		() => ({
+			name,
+			kind: null,
+			filePath: null,
+			definition: null,
+			occurrences: [],
+		}),
+		join,
+	)
+
+	return key
+}
+
+function addOccurrence(
+	key: string,
+	occurrence: WorkspaceOccurrence,
+	join: SymbolJoin,
+): void {
+	let site = join.sites.get(key)
+
+	if (site !== undefined) {
+		site.occurrences.push(occurrence)
+		notePlace(join.places, key, occurrence)
+	}
+}
+
+// A file's Declarations become sites, each holding its occurrences.
+function joinDeclarations(
+	filePath: string,
+	index: ProgramIndex,
+	join: SymbolJoin,
+): void {
+	join.indices.set(filePath, index)
+
+	let keys = new Map<Declaration, string>()
+
+	join.declarationKeys.set(filePath, keys)
+
+	for (let occurrence of index.index) {
+		let { declaration } = occurrence
+		let key = keys.get(declaration)
+
+		if (key === undefined) {
+			key =
+				declaration.definition === null
+					? `local:${filePath}:${keys.size}`
+					: `decl:${filePath}:${positionKey(declaration.definition)}`
+			keys.set(declaration, key)
+
+			siteOf(
+				key,
+				() => ({
+					name: occurrence.name,
+					kind: declaration.kind,
+					labelled: declaration.labelled,
+					filePath,
+					definition: declaration.definition,
+					inNamedType: declaration.inNamedType,
+					occurrences: [],
+				}),
+				join,
+			)
+		}
+
+		addOccurrence(
+			key,
+			{
+				filePath,
+				position: occurrence.position,
+				edits: occurrence.edits,
+				access: occurrence.access,
+			},
+			join,
+		)
+	}
+}
+
+// Each import entry ties its local binding to the dependency's export site.
+function joinImports(
+	filePath: string,
+	program: parser.Program,
+	index: ProgramIndex,
+	dependencies: Map<string, string>,
+	join: SymbolJoin,
+): void {
+	let keys = join.declarationKeys.get(filePath)!
+
+	for (let entry of program.imports?.entries ?? []) {
+		let dependencyPath = dependencies.get(entry.source.path)
+
+		if (dependencyPath === undefined) {
+			continue
+		}
+
+		let remote = exportSiteOf(dependencyPath, entry.name.content, join)
+		let local = occurrenceAt(
+			index.index,
+			cursorOf(entry.alias ?? entry.name),
+		)
+		let localKey = local === null ? undefined : keys.get(local.declaration)
+
+		if (entry.alias === null) {
+			// One Identifier in both roles, merged so a rename writes it once.
+			if (localKey !== undefined) {
+				union(remote, localKey, join)
+			}
+		} else {
+			addOccurrence(
+				remote,
+				{ filePath, position: entry.name.position, access: "read" },
+				join,
+			)
+
+			if (localKey !== undefined) {
+				join.aliases.set(localKey, remote)
+			}
+		}
+	}
+}
+
+// Each export entry ties its export site to what it names.
+function joinExports(
+	filePath: string,
+	program: parser.Program,
+	index: ProgramIndex,
+	dependencies: Map<string, string>,
+	join: SymbolJoin,
+): void {
+	for (let entry of program.exports?.entries ?? []) {
+		let published = entry.alias ?? entry.name
+		let publicKey = exportSiteOf(filePath, published.content, join)
+		let target = exportTarget(filePath, entry, index, dependencies, join)
+
+		if (target === undefined) {
+			addOccurrence(
+				publicKey,
+				{ filePath, position: published.position, access: "read" },
+				join,
+			)
+
+			continue
+		}
+
+		if (entry.alias === null) {
+			union(target, publicKey, join)
+		} else {
+			addOccurrence(
+				publicKey,
+				{ filePath, position: entry.alias.position, access: "read" },
+				join,
+			)
+			join.aliases.set(publicKey, target)
+		}
+	}
+}
+
+// The site an export entry names: this file's Declaration, or the export site
+// of the Module it forwards from.
+function exportTarget(
+	filePath: string,
+	entry: parser.ExportNode,
+	index: ProgramIndex,
+	dependencies: Map<string, string>,
+	join: SymbolJoin,
+): string | undefined {
+	if (entry.source !== null) {
+		let dependencyPath = dependencies.get(entry.source.path)
+
+		if (dependencyPath === undefined) {
+			return undefined
+		}
+
+		let target = exportSiteOf(dependencyPath, entry.name.content, join)
+
+		addOccurrence(
+			target,
+			{ filePath, position: entry.name.position, access: "read" },
+			join,
+		)
+
+		return target
+	}
+
+	let keys = join.declarationKeys.get(filePath)!
+	let target: string | undefined
+
+	// A Type and a Namespace of one name are one exported symbol.
+	for (let declaration of exportedDeclarations(index, entry.name)) {
+		let key = keys.get(declaration)
+
+		if (key === undefined) {
+			continue
+		}
+
+		if (target === undefined) {
+			target = key
+		} else {
+			union(target, key, join)
+		}
+	}
+
+	return target
+}
+
+// Each alias by the group it stands in. No later union reaches one of
+// these groups, since those merge Method Declarations alone.
+function groupAliases(join: SymbolJoin): void {
+	for (let [from, to] of join.aliases) {
+		let group = rootOf(from, join)
+
+		if (!join.aliasOfGroup.has(group)) {
+			join.aliasOfGroup.set(group, to)
+		}
+	}
+}
+
+// Follows every alias, of imports and forwarding exports alike, to the
+// Module that declares the symbol.
+function followAliases(key: string, join: SymbolJoin): string {
+	let current = key
+	let seen = new Set<string>()
+
+	while (!seen.has(rootOf(current, join))) {
+		seen.add(rootOf(current, join))
+
+		let next = join.aliasOfGroup.get(rootOf(current, join))
+
+		if (next === undefined) {
+			break
+		}
+
+		current = next
+	}
+
+	return current
+}
+
+function topLevelBinding(
+	filePath: string,
+	name: string,
+	space: "values" | "types",
+	join: SymbolJoin,
+): Declaration | undefined {
+	return join.indices
+		.get(filePath)
+		?.scopes.find((entry) => entry.range === null)
+		?.scope[space].get(name)
+}
+
+// The Declaration a name written in this file resolves to, wherever
+// that is declared, and under the name it is declared with there. A Protocol
+// is not a value, so its name binds among the Types.
+function declaringSiteOf(
+	filePath: string,
+	name: string,
+	space: "values" | "types",
+	join: SymbolJoin,
+): { filePath: string; name: string } | null {
+	let binding = topLevelBinding(filePath, name, space, join)
+	let localKey =
+		binding === undefined || binding.builtin
+			? undefined
+			: join.declarationKeys.get(filePath)?.get(binding)
+
+	if (localKey === undefined) {
+		return null
+	}
+
+	let declaring = declaringSite(followAliases(localKey, join), join)
+
+	return declaring === null || declaring.filePath === null
+		? null
+		: { filePath: declaring.filePath, name: declaring.name }
+}
+
+// A Protocol's member, looked for through the Protocols it extends,
+// each resolved from the file whose `is` list names it.
+function protocolMemberKey(
+	filePath: string,
+	protocolName: string,
+	memberName: string,
+	join: SymbolJoin,
+	visited: Set<string> = new Set(),
+): string | typeof builtinMember | undefined {
+	if (
+		topLevelBinding(filePath, protocolName, "types", join)?.builtin === true
+	) {
+		return isBuiltinProtocolMember(protocolName, memberName)
+			? builtinMember
+			: undefined
+	}
+
+	// A Protocol the file declares in a body is keyed by its
+	// Position as well as its name, and no top level name binds it.
+	let declaring =
+		declaringSiteOf(filePath, protocolName, "types", join) ??
+		(join.indices.get(filePath)?.protocolMembers.has(protocolName) === true
+			? { filePath, name: protocolName }
+			: null)
+
+	if (declaring === null) {
+		return undefined
+	}
+
+	let seen = `${declaring.filePath}:${declaring.name}`
+
+	if (visited.has(seen)) {
+		return undefined
+	}
+
+	visited.add(seen)
+
+	let declaringIndex = join.indices.get(declaring.filePath)
+	let member = declaringIndex?.protocolMembers
+		.get(declaring.name)
+		?.get(memberName)
+
+	if (member !== undefined) {
+		return join.declarationKeys.get(declaring.filePath)?.get(member)
+	}
+
+	for (let extended of declaringIndex?.protocolExtensions.get(
+		declaring.name,
+	) ?? []) {
+		let key = protocolMemberKey(
+			declaring.filePath,
+			extended,
+			memberName,
+			join,
+			visited,
+		)
+
+		if (key !== undefined) {
+			return key
+		}
+	}
+
+	return undefined
+}
+
+// The same for a Protocol the typed tree names by identity, which
+// names the Module that declares it. A bare identity is a standard library
+// Protocol's, and no rename reaches its members.
+function identityMemberKey(
+	identity: string,
+	memberName: string,
+	join: SymbolJoin,
+): string | typeof builtinMember | undefined {
+	let separator = identity.lastIndexOf("#")
+
+	if (separator === -1) {
+		return undefined
+	}
+
+	let modulePath = identity.slice(0, separator)
+	let name = protocolIdentityKey(identity)
+	let declaringIndex = join.indices.get(modulePath)
+	let member = declaringIndex?.protocolMembers.get(name)?.get(memberName)
+
+	if (member !== undefined) {
+		return join.declarationKeys.get(modulePath)?.get(member)
+	}
+
+	for (let extended of declaringIndex?.protocolExtensions.get(name) ?? []) {
+		let key = protocolMemberKey(modulePath, extended, memberName, join)
+
+		if (key !== undefined) {
+			return key
+		}
+	}
+
+	return undefined
+}
+
+// The members a file reaches through another Module's Namespace or Protocol,
+// which its own index could not bind.
+function joinExternalMembers(
+	filePath: string,
+	index: ProgramIndex,
+	join: SymbolJoin,
+): void {
+	for (let reference of index.externalMembers) {
+		let memberKey: string | undefined
+
+		if (reference.protocol === true) {
+			let key = identityMemberKey(
+				reference.namespaceName,
+				reference.memberName,
+				join,
+			)
+
+			memberKey = key === builtinMember ? undefined : key
+		} else {
+			let declaring = declaringSiteOf(
+				filePath,
+				reference.namespaceName,
+				"values",
+				join,
+			)
+			let member =
+				declaring === null
+					? undefined
+					: join.indices
+							.get(declaring.filePath)
+							?.namespaceMembers.get(declaring.name)
+							?.get(reference.memberName)
+
+			memberKey =
+				declaring === null || member === undefined
+					? undefined
+					: join.declarationKeys.get(declaring.filePath)?.get(member)
+		}
+
+		if (memberKey === undefined) {
+			continue
+		}
+
+		addOccurrence(
+			memberKey,
+			{ filePath, position: reference.position, access: "read" },
+			join,
+		)
+	}
+}
+
+// A conformer's Method and the member it answers are one rename,
+// whichever Modules the Namespace, the Protocol and its extensions are
+// written in.
+function joinConformances(
+	filePath: string,
+	index: ProgramIndex,
+	join: SymbolJoin,
+): void {
+	for (let link of index.conformances) {
+		let ownKey = join.declarationKeys.get(filePath)?.get(link.declaration)
+		let memberKey = protocolMemberKey(
+			filePath,
+			link.protocolName,
+			link.memberName,
+			join,
+		)
+
+		if (ownKey === undefined || memberKey === undefined) {
+			continue
+		}
+
+		if (memberKey === builtinMember) {
+			join.sites.get(ownKey)!.answersBuiltin = true
+		} else {
+			union(memberKey, ownKey, join)
+		}
+	}
+}
+
+function symbolOf(key: string, join: SymbolJoin): WorkspaceSymbol | null {
+	let root = rootOf(key, join)
+	let members = [...join.sites].filter(
+		([siteKey]) => rootOf(siteKey, join) === root,
+	)
+	let own = join.sites.get(key)
+	// A declaration answers for itself even where it renames with
+	// others: a conformer's Method is still where a call bound to it leads.
+	// A Record member leads to a named Type declaring it, from any file.
+	let anchor =
+		(own?.inNamedType === true ? own : null) ??
+		members.find(([, site]) => site.inNamedType === true)?.[1] ??
+		(own !== undefined && isDeclaration(own) ? own : null) ??
+		declaringSite(key, join) ??
+		own ??
+		null
+
+	if (anchor === null) {
+		return null
+	}
+
+	return {
+		name: anchor.name,
+		kind: anchor.kind ?? "constant",
+		labelled: anchor.labelled,
+		filePath: anchor.filePath,
+		definition: anchor.definition,
+		declaredIn: [
+			...new Set(
+				members.flatMap(([, site]) =>
+					site.filePath !== null && isDeclaration(site)
+						? [site.filePath]
+						: [],
+				),
+			),
+		],
+		answersBuiltin: members.some(
+			([, site]) => site.answersBuiltin === true,
+		),
+		// A dispatched call is an occurrence of each Method it reaches,
+		// and is written once.
+		occurrences: uniqueOccurrences(
+			members.flatMap(([, site]) => site.occurrences),
+		),
 	}
 }
 
@@ -2067,17 +2168,11 @@ function keysAtPlace(
 // A dispatched call names each branch's Method by one name, wherever each is
 // declared, so they rename together. One beside a Method no index binds, a
 // standard library one, can not be renamed without breaking the call.
-function linkDispatchedCalls(
-	component: Array<string>,
-	indices: Map<string, ProgramIndex>,
-	places: Places,
-	sites: Map<string, SiteData>,
-	union: (left: string, right: string) => void,
-): void {
+function linkDispatchedCalls(component: Array<string>, join: SymbolJoin): void {
 	for (let filePath of component) {
-		for (let call of indices.get(filePath)?.dispatchedCalls ?? []) {
+		for (let call of join.indices.get(filePath)?.dispatchedCalls ?? []) {
 			let [first, ...others] = keysAtPlace(
-				places,
+				join.places,
 				filePath,
 				call.position,
 			)
@@ -2087,11 +2182,11 @@ function linkDispatchedCalls(
 			}
 
 			for (let other of others) {
-				union(first, other)
+				union(first, other, join)
 			}
 
 			if (others.length + 1 < call.targets) {
-				sites.get(first)!.answersBuiltin = true
+				join.sites.get(first)!.answersBuiltin = true
 			}
 		}
 	}
@@ -2101,15 +2196,14 @@ function linkDispatchedCalls(
 // the component's files.
 function relatedMemberKeys(
 	component: Array<string>,
-	indices: Map<string, ProgramIndex>,
-	declarationKeys: Map<string, Map<Declaration, string>>,
+	join: SymbolJoin,
 ): Array<Array<string>> {
 	let groups: Array<ShapeGroup<string>> = []
 
 	for (let filePath of component) {
-		let keys = declarationKeys.get(filePath)
+		let keys = join.declarationKeys.get(filePath)
 
-		for (let group of indices.get(filePath)?.recordMembers ?? []) {
+		for (let group of join.indices.get(filePath)?.recordMembers ?? []) {
 			let members = new Map<string, string>()
 
 			for (let [name, declaration] of group.members) {
@@ -2161,16 +2255,12 @@ function isDeclaration(site: SiteData): boolean {
 
 // The site of a joined symbol where it is written, preferred over an import
 // binding.
-function declaringSite(
-	sites: Map<string, SiteData>,
-	find: (key: string) => string,
-	key: string,
-): SiteData | null {
-	let root = find(key)
+function declaringSite(key: string, join: SymbolJoin): SiteData | null {
+	let root = rootOf(key, join)
 	let fallback: SiteData | null = null
 
-	for (let [siteKey, site] of sites) {
-		if (find(siteKey) !== root || site.definition === null) {
+	for (let [siteKey, site] of join.sites) {
+		if (rootOf(siteKey, join) !== root || site.definition === null) {
 			continue
 		}
 

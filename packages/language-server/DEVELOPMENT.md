@@ -426,6 +426,8 @@ The join runs in an order each step depends on:
    occurrence per Position, since the call is an occurrence of each Method. `dispatchedDefinitionsAt` answers Go to
    Definition on such a call with each Method's declaration.
 
+Each step is a function over one `SymbolJoin` record, which holds the sites and the union-find over them.
+
 A joined symbol reports where it is written as its declaration, not an import binding. A Record member reports a named
 Type's member, as "Record members" explains. A rename refuses a symbol
 written outside the workspace. With `localOnly`, the join covers one file, which is still a join: an unaliased entry
