@@ -11,6 +11,13 @@ The simplifier's last step is `eraseRefinements`, so the tree it hands on carrie
 The simplifier states what the Program says, not how it is tested. Fields such as `typeTest`, `memberTests`,
 `conditionIsRaw` and `finalHandlerIsElse` start empty or `false`, and optimiser passes fill them in.
 
+## One simplification's state
+
+Every function that needs to know where it stands takes a `Simplification`: whether it is inside a static Method, the
+lazy Parameters in scope, and the tests section being lowered. `simplify` starts from `atTopLevel`. A stretch of the
+walk that sets a mode hands down a copy that sets it, such as a static Method's body or a Match's Handlers, which lift
+the static barrier again. Nothing is restored afterwards, since the outer record was never changed.
+
 ## Overload slots
 
 An overloaded Method's emitted name carries its slot, `<name>__overload$N`, from
@@ -101,9 +108,8 @@ The lowering is also the one place that hands out instrumented points. Each poin
 Module's span table, `spans`, and carries the source text it covers. The text is sliced once here, so every
 reader of an event agrees on what was recorded without opening the file.
 
-`testLowering` holds one Module's state for the length of `simplifyTestsSection` and is restored in
-`finally`. A throw out of one Module's lowering then can not leave the next Module adding points to a table
-it is not part of.
+`simplifyTestsSection` makes one Module's `TestLowering` and hands it down on the `Simplification`. One Module's
+lowering can not reach another's table, even after a throw.
 
 A table test is one manifest entry per row and one emitted body that reads the running row. A property test
 is one entry and one body, which the runtime runs once per generated case.

@@ -229,8 +229,8 @@ Enricher, including `types/`:
 Validator: none. One validation's state is a `ValidationRun` (`validator/run.ts`), which `validate` makes and hands
 down as a parameter.
 
-Simplifier: `staticMethodDepth`, set by `withinStaticMethod` and `withoutStaticMethodBarrier`, and
-`testLowering`, set while a tests section is lowered. Both are restored in `finally`.
+Simplifier: `thunkOfRead`, a memo keyed by object identity. Where it stands in the walk travels as a
+`Simplification` parameter.
 
 Optimiser: the passes keep none. `CONTEXTS` in `mutation/index.ts` memoises one context per Program.
 

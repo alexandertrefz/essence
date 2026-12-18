@@ -36,6 +36,27 @@ export type SimplifyOptions = {
 	source?: string
 }
 
+// What the simplification of a node knows of where it stands. Each mode holds
+// for a stretch of the walk, handed down as a copy that sets it. See "One
+// simplification's state" in DEVELOPMENT.md.
+type Simplification = {
+	// Inside a static Method, emitted without a receiver, so `@` reaching the
+	// Simplifier there is a compiler bug.
+	inStaticMethod: boolean
+	// The lazy Parameters in scope, keyed by where each name was declared. A
+	// read of one calls it. See "Lazy Parameters" in
+	// packages/compiler/src/parser/DEVELOPMENT.md.
+	lazyParameters: ReadonlySet<string>
+	// The tests section being lowered, or null outside one.
+	testLowering: TestLowering | null
+}
+
+const atTopLevel: Simplification = {
+	inStaticMethod: false,
+	lazyParameters: new Set(),
+	testLowering: null,
+}
+
 // Refinements are erased last, since a Program has no run-time notion of a
 // checked refinement.
 // See "Erasing refinements" in packages/compiler/src/helpers/DEVELOPMENT.md.
@@ -43,17 +64,22 @@ export const simplify = (
 	program: common.typed.Program,
 	options: SimplifyOptions = {},
 ): common.typedSimple.Program => {
+	let simplification = atTopLevel
+
 	return eraseRefinements({
 		nodeType: "Program",
 		imports: simplifyImportSection(program.imports),
 		implementation: withExposedMethods(
-			simplifyImplementationSection(program.implementation),
+			simplifyImplementationSection(
+				program.implementation,
+				simplification,
+			),
 			program.exports,
 		),
 		tests:
 			program.tests === null
 				? null
-				: simplifyTestsSection(program.tests, options),
+				: simplifyTestsSection(program.tests, options, simplification),
 		// Coverage is instrumentation, not a lowering: only
 		// `instrumentCoverage` fills this.
 		coverage: null,
@@ -220,10 +246,13 @@ function exposedMethod(
 
 function simplifyImplementationSection(
 	implementation: common.typed.ImplementationSectionNode,
+	simplification: Simplification,
 ): common.typedSimple.ImplementationSectionNode {
 	return {
 		nodeType: "ImplementationSection",
-		nodes: implementation.nodes.flatMap(simplifyStatements),
+		nodes: implementation.nodes.flatMap((node) =>
+			simplifyStatements(node, simplification),
+		),
 	}
 }
 
@@ -232,10 +261,13 @@ function simplifyImplementationSection(
 // simplified through here.
 function simplifyStatements(
 	node: common.typed.ImplementationNode,
+	simplification: Simplification,
 ): Array<common.typedSimple.ImplementationNode> {
 	return node.nodeType === "PatternDeclarationStatement"
-		? writtenOutPattern(node).map(simplifyStatement)
-		: [simplifyImplementationNode(node)]
+		? writtenOutPattern(node).map((node) =>
+				simplifyStatement(node, simplification),
+			)
+		: [simplifyImplementationNode(node, simplification)]
 }
 
 function simplifyImplementationNode(
@@ -243,6 +275,7 @@ function simplifyImplementationNode(
 		common.typed.ImplementationNode,
 		common.typed.PatternDeclarationStatementNode
 	>,
+	simplification: Simplification,
 ): common.typedSimple.ImplementationNode {
 	switch (node.nodeType) {
 		case "MethodInvocation":
@@ -268,13 +301,13 @@ function simplifyImplementationNode(
 		case "RefusedValue":
 		case "MemberPath":
 		case "ExistentialValue":
-			return simplifyExpression(node)
+			return simplifyExpression(node, simplification)
 		// `constant _ = value` is the value evaluated for nothing, as a
 		// written Expression Statement is.
 		case "ConstantDeclarationStatement":
 			return node.name.content === "_"
-				? simplifyExpression(node.value)
-				: simplifyStatement(node)
+				? simplifyExpression(node.value, simplification)
+				: simplifyStatement(node, simplification)
 		case "VariableDeclarationStatement":
 		case "VariableAssignmentStatement":
 		case "NamespaceDefinitionStatement":
@@ -285,14 +318,14 @@ function simplifyImplementationNode(
 		case "IfStatement":
 		case "ReturnStatement":
 		case "FunctionStatement":
-			return simplifyStatement(node)
+			return simplifyStatement(node, simplification)
 		// Only a test body holds an assertion, and only a test compile
 		// carries a `tests` section.
 		case "ExpectStatement":
 		case "RequireStatement":
-			return simplifyAssertion(node)
+			return simplifyAssertion(node, simplification)
 		case "RefutableConstantStatement":
-			return simplifyRefutableConstant(node)
+			return simplifyRefutableConstant(node, simplification)
 	}
 }
 
@@ -300,20 +333,21 @@ function simplifyImplementationNode(
 
 function simplifyExpression(
 	node: common.typed.ExpressionNode,
+	simplification: Simplification,
 ): common.typedSimple.ExpressionNode {
 	switch (node.nodeType) {
 		case "MethodInvocation":
-			return simplifyMethodInvocation(node)
+			return simplifyMethodInvocation(node, simplification)
 		case "FunctionInvocation":
-			return simplifyFunctionInvocation(node)
+			return simplifyFunctionInvocation(node, simplification)
 		case "Combination":
-			return simplifyCombination(node)
+			return simplifyCombination(node, simplification)
 		case "RecordValue":
-			return simplifyRecordValue(node)
+			return simplifyRecordValue(node, simplification)
 		case "StringValue":
 			return simplifyStringValue(node)
 		case "InterpolatedStringValue":
-			return simplifyInterpolatedStringValue(node)
+			return simplifyInterpolatedStringValue(node, simplification)
 		case "IntegerValue":
 			return simplifyIntegerValue(node)
 		case "RationalValue":
@@ -321,56 +355,59 @@ function simplifyExpression(
 		case "BooleanValue":
 			return simplifyBooleanValue(node)
 		case "FunctionValue":
-			return simplifyFunctionValue(node)
+			return simplifyFunctionValue(node, simplification)
 		// Written out here, so every stage after reads the Function literal
 		// the author could have written.
 		case "MemberPath":
-			return simplifyFunctionValue(memberPathFunction(node))
+			return simplifyFunctionValue(
+				memberPathFunction(node),
+				simplification,
+			)
 		case "ListValue":
-			return simplifyListValue(node)
+			return simplifyListValue(node, simplification)
 		case "DictionaryValue":
-			return simplifyDictionaryValue(node)
+			return simplifyDictionaryValue(node, simplification)
 		case "Lookup":
-			return simplifyLookup(node)
+			return simplifyLookup(node, simplification)
 		case "ExistentialValue":
 			return {
 				nodeType: "ExistentialValue",
-				value: simplifyExpression(node.value),
+				value: simplifyExpression(node.value, simplification),
 				witness: conformanceExpression(node.conformance),
 				...(node.each === undefined ? {} : { each: node.each }),
 				type: node.type,
 				position: node.position,
 			}
 		case "Identifier":
-			return lazyRead(node) ?? simplifyIdentifier(node)
+			return lazyRead(node, simplification) ?? simplifyIdentifier(node)
 		case "Self":
-			return simplifySelf(node)
+			return simplifySelf(node, simplification)
 		case "Match":
-			return simplifyMatch(node)
+			return simplifyMatch(node, simplification)
 		case "Define":
-			return simplifyDefine(node)
+			return simplifyDefine(node, simplification)
 		case "CaseValue":
-			return simplifyCaseValue(node)
+			return simplifyCaseValue(node, simplification)
 		// Both survive whole. What each becomes depends on the run's context
 		// in the emitted JavaScript, which only the Rewriter knows.
 		case "Start":
 			return {
 				nodeType: "Start",
-				expression: simplifyExpression(node.expression),
+				expression: simplifyExpression(node.expression, simplification),
 				type: node.type,
 				position: node.position,
 			}
 		case "Complete":
 			return {
 				nodeType: "Complete",
-				expression: simplifyExpression(node.expression),
+				expression: simplifyExpression(node.expression, simplification),
 				type: node.type,
 				position: node.position,
 			}
 		// Never reached, since an Error Type stops code generation. The arm
 		// answers with what the refusal wraps rather than throw.
 		case "RefusedValue":
-			return simplifyExpression(node.base)
+			return simplifyExpression(node.base, simplification)
 	}
 }
 
@@ -378,6 +415,7 @@ function simplifyExpression(
 // payload. The empty tag is for the type checker: no Error Type gets here.
 function simplifyCaseValue(
 	node: common.typed.CaseValueNode,
+	simplification: Simplification,
 ): common.typedSimple.CaseValueNode {
 	return {
 		nodeType: "CaseValue",
@@ -389,10 +427,11 @@ function simplifyCaseValue(
 			node.value === null
 				? null
 				: fillCasePayloadDefault(
-						simplifyExpression(node.value),
+						simplifyExpression(node.value, simplification),
 						node.value,
 						node.type,
 						node.position,
+						simplification,
 					),
 		type: node.type,
 		position: node.position,
@@ -407,6 +446,7 @@ function fillCasePayloadDefault(
 	written: common.typed.ExpressionNode,
 	caseType: common.Type,
 	position: common.Position,
+	simplification: Simplification,
 ): common.typedSimple.ExpressionNode {
 	if (caseType.kind !== "Case" || value.nodeType !== "RecordValue") {
 		return value
@@ -425,7 +465,14 @@ function fillCasePayloadDefault(
 		}
 	}
 
-	return filledPayloadLevel(value, written, values, payloadType, position)
+	return filledPayloadLevel(
+		value,
+		written,
+		values,
+		payloadType,
+		position,
+		simplification,
+	)
 }
 
 // One level of the payload. A member a path key wrote, as in
@@ -437,6 +484,7 @@ function filledPayloadLevel(
 	values: Record<string, common.typed.ExpressionNode>,
 	type: common.RecordType,
 	position: common.Position,
+	simplification: Simplification,
 ): common.typedSimple.RecordValueNode {
 	let members = { ...value.members }
 	let filled = false
@@ -465,6 +513,7 @@ function filledPayloadLevel(
 				inner.members,
 				innerType,
 				position,
+				simplification,
 			)
 			filled = true
 		}
@@ -474,7 +523,10 @@ function filledPayloadLevel(
 
 	for (let [name, member] of Object.entries(values)) {
 		if (!Object.hasOwn(members, name)) {
-			members[name] = writtenAt(simplifyExpression(member), position)
+			members[name] = writtenAt(
+				simplifyExpression(member, simplification),
+				position,
+			)
 			defaulted.add(name)
 			filled = true
 		}
@@ -562,12 +614,17 @@ function writtenAt<Node>(node: Node, position: common.Position): Node {
 
 function simplifyMethodInvocation(
 	node: common.typed.MethodInvocationNode,
+	simplification: Simplification,
 ):
 	| common.typedSimple.MethodInvocationNode
 	| common.typedSimple.UnionMethodInvocationNode
 	| common.typedSimple.OpenedMethodInvocationNode {
 	if (node.dispatch !== null) {
-		return simplifyUnionMethodInvocation(node, node.dispatch)
+		return simplifyUnionMethodInvocation(
+			node,
+			node.dispatch,
+			simplification,
+		)
 	}
 
 	// The mangled name goes into the new node only. The typed Program is
@@ -582,10 +639,12 @@ function simplifyMethodInvocation(
 	if (existential !== undefined) {
 		return {
 			nodeType: "OpenedMethodInvocation",
-			receiver: simplifyExpression(node.base),
+			receiver: simplifyExpression(node.base, simplification),
 			member: memberName,
 			rewraps: existential.rewraps.includes(memberName),
-			arguments: node.arguments.map((arg) => simplifyArgument(arg)),
+			arguments: node.arguments.map((arg) =>
+				simplifyArgument(arg, simplification),
+			),
 			type: node.type,
 			position: node.position,
 		}
@@ -614,10 +673,12 @@ function simplifyMethodInvocation(
 					{
 						nodeType: "Argument",
 						name: "@",
-						value: simplifyExpression(node.base),
+						value: simplifyExpression(node.base, simplification),
 					},
 				],
-				node.arguments.map((arg) => simplifyArgument(arg)),
+				node.arguments.map((arg) =>
+					simplifyArgument(arg, simplification),
+				),
 				node.omittedParameterIndices,
 				simplifyConformanceArguments(node.conformances),
 			),
@@ -643,6 +704,7 @@ function simplifyMethodInvocation(
 function simplifyUnionMethodInvocation(
 	node: common.typed.MethodInvocationNode,
 	dispatch: Array<common.DispatchCase>,
+	simplification: Simplification,
 ): common.typedSimple.UnionMethodInvocationNode {
 	// Every branch holds back the same Arguments, or the validator refused.
 	let held = dispatchedLazyIndices(node) ?? new Set<number>()
@@ -650,7 +712,7 @@ function simplifyUnionMethodInvocation(
 		argument: common.typed.ArgumentNode,
 		index: number,
 	): common.typedSimple.ArgumentNode => {
-		let simplified = simplifyArgument(argument)
+		let simplified = simplifyArgument(argument, simplification)
 
 		return held.has(index)
 			? { ...simplified, value: heldBack(simplified.value) }
@@ -659,7 +721,7 @@ function simplifyUnionMethodInvocation(
 
 	return {
 		nodeType: "UnionMethodInvocation",
-		base: simplifyExpression(node.base),
+		base: simplifyExpression(node.base, simplification),
 		cases: dispatch.map((dispatchCase) => ({
 			memberType: dispatchCase.memberType,
 			argumentMembers: dispatchCase.argumentMembers,
@@ -712,14 +774,15 @@ function simplifyUnionMethodInvocation(
 
 function simplifyFunctionInvocation(
 	node: common.typed.FunctionInvocationNode,
+	simplification: Simplification,
 ): common.typedSimple.ExpressionNode {
 	if (node.construction !== undefined) {
-		return simplifyConstruction(node, node.construction)
+		return simplifyConstruction(node, node.construction, simplification)
 	}
 
 	// Mangled on the simplified callee, a fresh node, because the typed
 	// Program is simplified again elsewhere.
-	let name = simplifyExpression(node.name)
+	let name = simplifyExpression(node.name, simplification)
 
 	if (node.overloadedMethodIndex !== null) {
 		if (name.nodeType === "Lookup") {
@@ -745,7 +808,9 @@ function simplifyFunctionInvocation(
 			selectedSignature(node.name.type, node.overloadedMethodIndex),
 			expandOmittedArguments(
 				[],
-				node.arguments.map((arg) => simplifyArgument(arg)),
+				node.arguments.map((arg) =>
+					simplifyArgument(arg, simplification),
+				),
 				node.omittedParameterIndices,
 				simplifyConformanceArguments(node.conformances),
 			),
@@ -761,8 +826,9 @@ function simplifyFunctionInvocation(
 function simplifyConstruction(
 	node: common.typed.FunctionInvocationNode,
 	construction: common.typed.DistinctConstruction,
+	simplification: Simplification,
 ): common.typedSimple.ExpressionNode {
-	let value = simplifyExpression(node.arguments[0].value)
+	let value = simplifyExpression(node.arguments[0].value, simplification)
 
 	return construction.tags.length > 0
 		? {
@@ -900,11 +966,12 @@ function conformanceExpression(
 
 function simplifyCombination(
 	node: common.typed.CombinationNode,
+	simplification: Simplification,
 ): common.typedSimple.CombinationNode {
 	return {
 		nodeType: "Combination",
-		lhs: simplifyExpression(node.lhs),
-		rhs: simplifyExpression(node.rhs),
+		lhs: simplifyExpression(node.lhs, simplification),
+		rhs: simplifyExpression(node.rhs, simplification),
 		// A Dictionary update's key witness. A Record update has none.
 		...(node.keyConformance === undefined
 			? {}
@@ -918,11 +985,12 @@ function simplifyCombination(
 
 function simplifyRecordValue(
 	node: common.typed.RecordValueNode,
+	simplification: Simplification,
 ): common.typedSimple.RecordValueNode {
 	return {
 		nodeType: "RecordValue",
 		type: node.declaredType !== null ? node.declaredType : node.type,
-		members: simplifyMembers(node.members),
+		members: simplifyMembers(node.members, simplification),
 		position: node.position,
 	}
 }
@@ -951,6 +1019,7 @@ function simplifyStringValue(
 // Rewriter calls as `witness.toString(expression)`.
 function simplifyInterpolatedStringValue(
 	node: common.typed.InterpolatedStringValueNode,
+	simplification: Simplification,
 ): common.typedSimple.InterpolatedStringValueNode {
 	return {
 		nodeType: "InterpolatedStringValue",
@@ -961,7 +1030,10 @@ function simplifyInterpolatedStringValue(
 
 			return {
 				kind: "expression",
-				expression: simplifyExpression(segment.expression),
+				expression: simplifyExpression(
+					segment.expression,
+					simplification,
+				),
 				witness: conformanceExpression(segment.conformance),
 			}
 		}),
@@ -1006,10 +1078,11 @@ function simplifyBooleanValue(
 
 function simplifyFunctionValue(
 	node: common.typed.FunctionValueNode,
+	simplification: Simplification,
 ): common.typedSimple.FunctionValueNode {
 	return {
 		nodeType: "FunctionValue",
-		value: simplifyFunctionDefinition(node.value),
+		value: simplifyFunctionDefinition(node.value, simplification),
 		type: node.type,
 		position: node.position,
 	}
@@ -1017,10 +1090,13 @@ function simplifyFunctionValue(
 
 function simplifyListValue(
 	node: common.typed.ListValueNode,
+	simplification: Simplification,
 ): common.typedSimple.ListValueNode {
 	return {
 		nodeType: "ListValue",
-		values: node.values.map((expr) => simplifyExpression(expr)),
+		values: node.values.map((expr) =>
+			simplifyExpression(expr, simplification),
+		),
 		type: writtenValueType(node.type),
 		position: node.position,
 	}
@@ -1030,12 +1106,13 @@ function simplifyListValue(
 // since it holds no key to compare.
 function simplifyDictionaryValue(
 	node: common.typed.DictionaryValueNode,
+	simplification: Simplification,
 ): common.typedSimple.DictionaryValueNode {
 	return {
 		nodeType: "DictionaryValue",
 		entries: node.entries.map((entry) => ({
-			key: simplifyExpression(entry.key),
-			value: simplifyExpression(entry.value),
+			key: simplifyExpression(entry.key, simplification),
+			value: simplifyExpression(entry.value, simplification),
 		})),
 		keyConformance:
 			node.keyConformance === null
@@ -1048,10 +1125,11 @@ function simplifyDictionaryValue(
 
 function simplifyLookup(
 	node: common.typed.LookupNode,
+	simplification: Simplification,
 ): common.typedSimple.LookupNode {
 	return {
 		nodeType: "Lookup",
-		base: simplifyExpression(node.base),
+		base: simplifyExpression(node.base, simplification),
 		member: simplifyIdentifier(node.member),
 		type: node.type,
 		position: node.position,
@@ -1093,8 +1171,9 @@ function simplifyIdentifier(
 // compiler bug, thrown rather than emitted as a dangling name.
 function simplifySelf(
 	node: common.typed.SelfNode,
+	simplification: Simplification,
 ): common.typedSimple.IdentifierNode {
-	if (staticMethodDepth > 0) {
+	if (simplification.inStaticMethod) {
 		throw new Error(
 			"'@' reached the Simplifier inside a static Method, which is emitted without a receiver",
 		)
@@ -1108,62 +1187,38 @@ function simplifySelf(
 	}
 }
 
-// Module state, so the guard in `simplifySelf` needs no parameter threaded
-// through every simplify function. A count, so nesting restores exactly.
-let staticMethodDepth = 0
-
-function withinStaticMethod<Result>(run: () => Result): Result {
-	staticMethodDepth += 1
-
-	try {
-		return run()
-	} finally {
-		staticMethodDepth -= 1
-	}
-}
-
-function withoutStaticMethodBarrier<Result>(run: () => Result): Result {
-	let outerDepth = staticMethodDepth
-	staticMethodDepth = 0
-
-	try {
-		return run()
-	} finally {
-		staticMethodDepth = outerDepth
-	}
-}
-
 function simplifyMatch(
 	node: common.typed.MatchNode,
+	simplification: Simplification,
 ): common.typedSimple.MatchNode {
 	// `@` in the matched value is the enclosing Method's receiver, so it is
 	// simplified before the Handlers lift the static barrier.
-	let value = simplifyExpression(node.value)
+	let value = simplifyExpression(node.value, simplification)
+	// A Handler is a Function taking the matched value as `_self`, so `@`
+	// inside it is bound even within a static Method. The Enricher's Scope
+	// lifts the barrier the same way.
+	let inHandler = { ...simplification, inStaticMethod: false }
 
 	return {
 		nodeType: "Match",
 		value,
-		// A Handler is a Function taking the matched value as `_self`, so
-		// `@` inside it is bound even within a static Method. The Enricher's
-		// Scope lifts the barrier the same way.
 		// Each alternative is a Handler of its own, with its own bindings
 		// ahead of a fresh copy of the shared body.
 		// See "Alternatives" in packages/compiler/src/enricher/DEVELOPMENT.md.
-		handlers: withoutStaticMethodBarrier(() =>
-			node.handlers.flatMap((handler) =>
-				(handler.alternatives ?? [handler]).map((test) => ({
-					...simplifyTest(test),
-					guard:
-						test.guard === null
-							? null
-							: simplifyExpression(test.guard),
-					body: simplifyBody(
-						"bindings" in test
-							? [...test.bindings, ...handler.body]
-							: handler.body,
-					),
-				})),
-			),
+		handlers: node.handlers.flatMap((handler) =>
+			(handler.alternatives ?? [handler]).map((test) => ({
+				...simplifyTest(test, inHandler),
+				guard:
+					test.guard === null
+						? null
+						: simplifyExpression(test.guard, inHandler),
+				body: simplifyBody(
+					"bindings" in test
+						? [...test.bindings, ...handler.body]
+						: handler.body,
+					inHandler,
+				),
+			})),
 		),
 		// Every Handler is tested, and the chain ends in a fall-through that
 		// reports a compiler bug, until `elide-final-match-test` proves the last.
@@ -1176,6 +1231,7 @@ function simplifyMatch(
 // The test half of a Handler or an assertion's Matcher: no Guard, no body.
 function simplifyTest(
 	test: Omit<common.typed.AssertionMatcherNode, "alternatives">,
+	simplification: Simplification,
 ): Omit<common.typedSimple.MatchHandler, "guard" | "body"> {
 	return {
 		matcher: test.matcher,
@@ -1183,7 +1239,9 @@ function simplifyTest(
 		// cheaper test.
 		typeTest: null,
 		literal:
-			test.literal === null ? null : simplifyExpression(test.literal),
+			test.literal === null
+				? null
+				: simplifyExpression(test.literal, simplification),
 		memberLiterals:
 			test.memberLiterals === null
 				? null
@@ -1191,7 +1249,7 @@ function simplifyTest(
 						Object.entries(test.memberLiterals).map(
 							([name, literal]) => [
 								name,
-								simplifyExpression(literal),
+								simplifyExpression(literal, simplification),
 							],
 						),
 					),
@@ -1208,12 +1266,13 @@ function simplifyTest(
 // typed Program; `simplifierInput.spec.ts` checks this.
 function simplifyDefine(
 	node: common.typed.DefineNode,
+	simplification: Simplification,
 ): common.typedSimple.DefineNode {
 	return {
 		nodeType: "Define",
 		arms: node.arms.map((arm) => ({
-			value: simplifyExpression(arm.value),
-			condition: simplifyExpression(arm.condition),
+			value: simplifyExpression(arm.value, simplification),
+			condition: simplifyExpression(arm.condition, simplification),
 			// An Essence Boolean, until `unbox-conditions` finds a raw
 			// JavaScript one.
 			conditionIsRaw: false,
@@ -1223,7 +1282,7 @@ function simplifyDefine(
 			narrows: arm.narrows,
 			narrowsBelow: arm.narrowsBelow,
 		})),
-		otherwise: simplifyExpression(node.otherwise.value),
+		otherwise: simplifyExpression(node.otherwise.value, simplification),
 		type: node.type,
 		position: node.position,
 	}
@@ -1243,35 +1302,37 @@ function simplifyStatement(
 		| common.typed.RefutableConstantStatementNode
 		| common.typed.PatternDeclarationStatementNode
 	>,
+	simplification: Simplification,
 ): common.typedSimple.StatementNode {
 	switch (node.nodeType) {
 		case "ConstantDeclarationStatement":
-			return simplifyConstantDeclarationStatement(node)
+			return simplifyConstantDeclarationStatement(node, simplification)
 		case "VariableDeclarationStatement":
-			return simplifyVariableDeclarationStatement(node)
+			return simplifyVariableDeclarationStatement(node, simplification)
 		case "VariableAssignmentStatement":
-			return simplifyVariableAssignmentStatement(node)
+			return simplifyVariableAssignmentStatement(node, simplification)
 		case "NamespaceDefinitionStatement":
-			return simplifyNamespaceDefinitionStatement(node)
+			return simplifyNamespaceDefinitionStatement(node, simplification)
 		case "ProtocolDeclarationStatement":
-			return simplifyProtocolDeclarationStatement(node)
+			return simplifyProtocolDeclarationStatement(node, simplification)
 		case "TypeAliasStatement":
 			return simplifyTypeAliasStatement(node)
 		case "ChoiceDeclarationStatement":
 			return simplifyChoiceDeclarationStatement(node)
 		case "IfElseStatement":
-			return simplifyConditional(node)
+			return simplifyConditional(node, simplification)
 		case "IfStatement":
-			return simplifyConditional(node)
+			return simplifyConditional(node, simplification)
 		case "ReturnStatement":
-			return simplifyReturnStatement(node)
+			return simplifyReturnStatement(node, simplification)
 		case "FunctionStatement":
-			return simplifyFunctionStatement(node)
+			return simplifyFunctionStatement(node, simplification)
 	}
 }
 
 function simplifyConstantDeclarationStatement(
 	node: common.typed.ConstantDeclarationStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.VariableDeclarationStatementNode {
 	return {
 		nodeType: "VariableDeclarationStatement",
@@ -1281,11 +1342,12 @@ function simplifyConstantDeclarationStatement(
 		value:
 			node.synthesized === "subject"
 				? instrumentAssertion(
-						simplifyExpression(node.value),
+						simplifyExpression(node.value, simplification),
 						null,
+						simplification,
 						true,
 					).value
-				: simplifyExpression(node.value),
+				: simplifyExpression(node.value, simplification),
 		type: node.type,
 		isConstant: true,
 		// Every Constant keeps its Position, a Pattern's base included: its
@@ -1297,11 +1359,12 @@ function simplifyConstantDeclarationStatement(
 
 function simplifyVariableDeclarationStatement(
 	node: common.typed.VariableDeclarationStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.VariableDeclarationStatementNode {
 	return {
 		nodeType: "VariableDeclarationStatement",
 		name: simplifyIdentifier(node.name),
-		value: simplifyExpression(node.value),
+		value: simplifyExpression(node.value, simplification),
 		type: node.type,
 		isConstant: false,
 		position: node.position,
@@ -1310,31 +1373,34 @@ function simplifyVariableDeclarationStatement(
 
 function simplifyVariableAssignmentStatement(
 	node: common.typed.VariableAssignmentStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.VariableAssignmentStatementNode {
 	return {
 		nodeType: "VariableAssignmentStatement",
 		name: simplifyIdentifier(node.name),
-		value: simplifyExpression(node.value),
+		value: simplifyExpression(node.value, simplification),
 		position: node.position,
 	}
 }
 
 function simplifyNamespaceDefinitionStatement(
 	node: common.typed.NamespaceDefinitionStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.NamespaceDefinitionStatementNode {
 	return {
 		nodeType: "NamespaceDefinitionStatement",
 		name: simplifyIdentifier(node.name),
 		properties: Object.fromEntries(
 			Object.entries(node.properties).map(([key, value]) => {
-				return [key, simplifyExpression(value.value)]
+				return [key, simplifyExpression(value.value, simplification)]
 			}),
 		),
-		methods: simplifyMethods(node.methods, node.type),
+		methods: simplifyMethods(node.methods, node.type, simplification),
 		nativeShims: node.nativeShims.map((shim) =>
 			simplifyNativeShim(
 				shim,
 				node.type.targetType ?? { kind: "Unknown" },
+				simplification,
 			),
 		),
 		type: node.type,
@@ -1347,9 +1413,10 @@ function simplifyNamespaceDefinitionStatement(
 function simplifyNativeShim(
 	shim: common.typed.NativeShimNode,
 	targetType: common.Type,
+	simplification: Simplification,
 ): common.typedSimple.NativeShimNode {
 	let parameters = shim.parameters.map((parameter, index) =>
-		simplifyParameter(parameter, index),
+		simplifyParameter(parameter, index, simplification),
 	)
 
 	if (!shim.isStatic) {
@@ -1373,6 +1440,7 @@ function simplifyNativeShim(
 			? shim.parameters
 			: [receiverPlaceholder(targetType), ...shim.parameters],
 		parameters,
+		simplification,
 	)
 
 	// The hidden trailing witness Parameters, as `simplifyFunctionDefinition`
@@ -1425,17 +1493,22 @@ function receiverPlaceholder(
 // `simplifyMethods`, which also appends their hidden `Self__conformance`.
 function simplifyProtocolDeclarationStatement(
 	node: common.typed.ProtocolDeclarationStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.ProtocolDeclarationStatementNode {
 	return {
 		nodeType: "ProtocolDeclarationStatement",
 		name: simplifyIdentifier(node.name),
 		identity: node.protocolType.identity,
 		// `_self` is the bounded `Self`: whichever conformer called.
-		methods: simplifyMethods(node.methods, {
-			kind: "GenericUse",
-			name: "Self",
-			constraint: node.protocolType.identity,
-		}),
+		methods: simplifyMethods(
+			node.methods,
+			{
+				kind: "GenericUse",
+				name: "Self",
+				constraint: node.protocolType.identity,
+			},
+			simplification,
+		),
 		position: node.position,
 	}
 }
@@ -1466,6 +1539,7 @@ function simplifyChoiceDeclarationStatement(
 
 function simplifyConditional(
 	node: common.typed.IfElseStatementNode | common.typed.IfStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.ConditionalStatementNode {
 	let convertedNode: common.typed.IfElseStatementNode
 	if (node.nodeType === "IfStatement") {
@@ -1486,7 +1560,7 @@ function simplifyConditional(
 
 	return {
 		nodeType: "ConditionalStatement",
-		condition: simplifyExpression(convertedNode.condition),
+		condition: simplifyExpression(convertedNode.condition, simplification),
 		// The Enricher's verdicts, whose evidence does not survive
 		// simplification.
 		narrows: convertedNode.narrows,
@@ -1494,29 +1568,35 @@ function simplifyConditional(
 		// An Essence Boolean, until `unbox-conditions` finds a raw
 		// JavaScript one.
 		conditionIsRaw: false,
-		trueBody: convertedNode.trueBody.flatMap(simplifyStatements),
-		falseBody: convertedNode.falseBody.flatMap(simplifyStatements),
+		trueBody: convertedNode.trueBody.flatMap((node) =>
+			simplifyStatements(node, simplification),
+		),
+		falseBody: convertedNode.falseBody.flatMap((node) =>
+			simplifyStatements(node, simplification),
+		),
 		position: node.position,
 	}
 }
 
 function simplifyReturnStatement(
 	node: common.typed.ReturnStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.ReturnStatementNode {
 	return {
 		nodeType: "ReturnStatement",
-		expression: simplifyExpression(node.expression),
+		expression: simplifyExpression(node.expression, simplification),
 		position: node.position,
 	}
 }
 
 function simplifyFunctionStatement(
 	node: common.typed.FunctionStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.FunctionStatementNode {
 	return {
 		nodeType: "FunctionStatement",
 		name: simplifyIdentifier(node.name),
-		value: simplifyFunctionDefinition(node.value),
+		value: simplifyFunctionDefinition(node.value, simplification),
 		position: node.position,
 	}
 }
@@ -1527,11 +1607,12 @@ function simplifyFunctionStatement(
 
 function simplifyMembers(
 	members: Record<string, common.typed.ExpressionNode>,
+	simplification: Simplification,
 ): Record<string, common.typedSimple.ExpressionNode> {
 	let result: Record<string, common.typedSimple.ExpressionNode> = {}
 
 	for (let [memberKey, memberExpression] of Object.entries(members)) {
-		result[memberKey] = simplifyExpression(memberExpression)
+		result[memberKey] = simplifyExpression(memberExpression, simplification)
 	}
 
 	return result
@@ -1540,6 +1621,7 @@ function simplifyMembers(
 function simplifyMethods(
 	methods: common.typed.Methods,
 	type: common.Type,
+	simplification: Simplification,
 ): common.typedSimple.Methods {
 	let result: common.typedSimple.Methods = {}
 
@@ -1565,10 +1647,11 @@ function simplifyMethods(
 				let overloadIndex = memberValue.overloadIndices[index]!
 				let newMethod =
 					memberValue.nodeType === "OverloadedStaticMethod"
-						? withinStaticMethod(() =>
-								simplifyFunctionValue(method),
-							)
-						: simplifyFunctionValue(method)
+						? simplifyFunctionValue(method, {
+								...simplification,
+								inStaticMethod: true,
+							})
+						: simplifyFunctionValue(method, simplification)
 
 				if (memberValue.nodeType === "OverloadedMethod") {
 					newMethod.value.parameters.unshift({
@@ -1591,10 +1674,11 @@ function simplifyMethods(
 		} else {
 			let method =
 				memberValue.nodeType === "StaticMethod"
-					? withinStaticMethod(() =>
-							simplifyFunctionValue(memberValue.method),
-						)
-					: simplifyFunctionValue(memberValue.method)
+					? simplifyFunctionValue(memberValue.method, {
+							...simplification,
+							inStaticMethod: true,
+						})
+					: simplifyFunctionValue(memberValue.method, simplification)
 
 			if (memberValue.nodeType === "SimpleMethod") {
 				method.value.parameters.unshift({
@@ -1624,6 +1708,7 @@ function simplifyMethods(
 function simplifyParameter(
 	node: common.typed.ParameterNode,
 	index: number,
+	simplification: Simplification,
 ): common.typedSimple.ParameterNode {
 	let base = parameterBase(node)
 
@@ -1648,8 +1733,13 @@ function simplifyParameter(
 			node.defaultValue === null || hasRecordDefault(node)
 				? null
 				: node.lazy === true
-					? heldBack(simplifyExpression(node.defaultValue))
-					: simplifyExpression(node.defaultValue),
+					? heldBack(
+							simplifyExpression(
+								node.defaultValue,
+								simplification,
+							),
+						)
+					: simplifyExpression(node.defaultValue, simplification),
 	}
 }
 
@@ -1671,6 +1761,7 @@ function hasRecordDefault(node: common.typed.ParameterNode): boolean {
 function recordDefaultPrologue(
 	parameters: Array<common.typed.ParameterNode>,
 	simplified: Array<common.typedSimple.ParameterNode>,
+	simplification: Simplification,
 ): Array<common.typedSimple.ImplementationNode> {
 	if (!parameters.some(hasRecordDefault)) {
 		return []
@@ -1736,7 +1827,10 @@ function recordDefaultPrologue(
 
 		if (defaultValue.nodeType === "RecordValue") {
 			fallbackFor = (path) =>
-				simplifyExpression(defaultMemberAt(defaultValue, path))
+				simplifyExpression(
+					defaultMemberAt(defaultValue, path),
+					simplification,
+				)
 		} else {
 			let hoisted: common.typedSimple.IdentifierNode = {
 				nodeType: "Identifier",
@@ -1747,7 +1841,7 @@ function recordDefaultPrologue(
 			prologue.push({
 				nodeType: "VariableDeclarationStatement",
 				name: hoisted,
-				value: simplifyExpression(defaultValue),
+				value: simplifyExpression(defaultValue, simplification),
 				type: defaultValue.type,
 				isConstant: true,
 				position,
@@ -1884,8 +1978,11 @@ function expandOmittedArguments(
 // value, so the empty Record is returned explicitly.
 function simplifyBody(
 	body: Array<common.typed.ImplementationNode>,
+	simplification: Simplification,
 ): Array<common.typedSimple.ImplementationNode> {
-	let simplifiedBody = body.flatMap(simplifyStatements)
+	let simplifiedBody = body.flatMap((node) =>
+		simplifyStatements(node, simplification),
+	)
 
 	if (bodyDefinitelyReturns(body)) {
 		return simplifiedBody
@@ -1906,6 +2003,7 @@ function simplifyBody(
 
 function simplifyFunctionDefinition(
 	node: common.typed.FunctionDefinitionNode,
+	simplification: Simplification,
 ): common.typedSimple.FunctionDefinitionNode {
 	// Each Protocol-bounded Type Parameter appends a hidden trailing
 	// Parameter, such as `Item__conformance`, in declaration order.
@@ -1930,24 +2028,29 @@ function simplifyFunctionDefinition(
 	)
 
 	if (lazyNames.length > 0) {
-		lazyParameters.push(new Set(lazyNames))
-
-		try {
-			return simplifyFunctionDefinitionBody(node, conformanceParameters)
-		} finally {
-			lazyParameters.pop()
-		}
+		return simplifyFunctionDefinitionBody(node, conformanceParameters, {
+			...simplification,
+			lazyParameters: new Set([
+				...simplification.lazyParameters,
+				...lazyNames,
+			]),
+		})
 	}
 
-	return simplifyFunctionDefinitionBody(node, conformanceParameters)
+	return simplifyFunctionDefinitionBody(
+		node,
+		conformanceParameters,
+		simplification,
+	)
 }
 
 function simplifyFunctionDefinitionBody(
 	node: common.typed.FunctionDefinitionNode,
 	conformanceParameters: Array<common.typedSimple.ParameterNode>,
+	simplification: Simplification,
 ): common.typedSimple.FunctionDefinitionNode {
 	let parameters = node.parameters.map((param, index) =>
-		simplifyParameter(param, index),
+		simplifyParameter(param, index, simplification),
 	)
 
 	return {
@@ -1958,11 +2061,15 @@ function simplifyFunctionDefinitionBody(
 		// A Parameter's Pattern is written out after it, at the head of
 		// the body the author wrote.
 		body: [
-			...recordDefaultPrologue(node.parameters, parameters),
-			...simplifyBody([
-				...writtenOutParameterPatterns(node.parameters),
-				...node.body,
-			]),
+			...recordDefaultPrologue(
+				node.parameters,
+				parameters,
+				simplification,
+			),
+			...simplifyBody(
+				[...writtenOutParameterPatterns(node.parameters), ...node.body],
+				simplification,
+			),
 		],
 		returnType: node.returnType,
 		...(node.completing === true ? { completing: true as const } : {}),
@@ -1970,11 +2077,6 @@ function simplifyFunctionDefinitionBody(
 }
 
 // #region Lazy Parameters
-
-// The lazy Parameters in scope, one Set per Function that declares any, keyed
-// by where each name was declared. A read of one calls it. See "Lazy
-// Parameters" in packages/compiler/src/parser/DEVELOPMENT.md.
-let lazyParameters: Array<Set<string>> = []
 
 function positionKey(position: common.Position): string {
 	return `${position.start.line}:${position.start.column}`
@@ -1984,12 +2086,13 @@ function positionKey(position: common.Position): string {
 // other name.
 function lazyRead(
 	node: common.typed.IdentifierNode,
+	simplification: Simplification,
 ): common.typedSimple.FunctionInvocationNode | null {
 	let declaration = node.declaration
 
 	if (
 		declaration === undefined ||
-		!lazyParameters.some((names) => names.has(positionKey(declaration)))
+		!simplification.lazyParameters.has(positionKey(declaration))
 	) {
 		return null
 	}
@@ -2071,11 +2174,12 @@ function isOmitted(value: common.typedSimple.ExpressionNode): boolean {
 
 function simplifyArgument(
 	node: common.typed.ArgumentNode,
+	simplification: Simplification,
 ): common.typedSimple.ArgumentNode {
 	return {
 		nodeType: "Argument",
 		name: node.name,
-		value: simplifyExpression(node.value),
+		value: simplifyExpression(node.value, simplification),
 	}
 }
 // #endregion
@@ -2096,13 +2200,11 @@ type TestLowering = {
 	probed: Set<number>
 }
 
-let testLowering: TestLowering | null = null
-
 function simplifyTestsSection(
 	section: common.typed.TestsSectionNode,
 	options: SimplifyOptions,
+	simplification: Simplification,
 ): common.typedSimple.TestsSectionNode {
-	let previous = testLowering
 	let lowering: TestLowering = {
 		spans: [],
 		lines: options.source === undefined ? [] : options.source.split("\n"),
@@ -2115,21 +2217,18 @@ function simplifyTestsSection(
 		probed: new Set(),
 	}
 
-	testLowering = lowering
+	let tests: Array<common.typedSimple.TestManifestEntry> = []
+	let nodes = simplifyTestsNodes(section.nodes, tests, {
+		...simplification,
+		testLowering: lowering,
+	})
 
-	try {
-		let tests: Array<common.typedSimple.TestManifestEntry> = []
-		let nodes = simplifyTestsNodes(section.nodes, tests)
-
-		return {
-			nodeType: "TestsSection",
-			module: modulePathOfTests(section.nodes),
-			spans: lowering.spans,
-			tests,
-			nodes,
-		}
-	} finally {
-		testLowering = previous
+	return {
+		nodeType: "TestsSection",
+		module: modulePathOfTests(section.nodes),
+		spans: lowering.spans,
+		tests,
+		nodes,
 	}
 }
 
@@ -2156,6 +2255,7 @@ function modulePathOfTests(
 function simplifyTestsNodes(
 	nodes: Array<common.typed.TestsNode>,
 	tests: Array<common.typedSimple.TestManifestEntry>,
+	simplification: Simplification,
 ): Array<common.typedSimple.TestsNode> {
 	return nodes.flatMap<common.typedSimple.TestsNode>((node) => {
 		if (node.nodeType === "Test") {
@@ -2178,12 +2278,18 @@ function simplifyTestsNodes(
 					nodeType: "TestRows" as const,
 					first: index,
 					binding: node.table.binding,
-					rows: node.table.rows.map((row) => simplifyExpression(row)),
-					bindings: node.table.bindings.flatMap(simplifyStatements),
-					name: interpolated ? simplifyExpression(node.name) : null,
+					rows: node.table.rows.map((row) =>
+						simplifyExpression(row, simplification),
+					),
+					bindings: node.table.bindings.flatMap((node) =>
+						simplifyStatements(node, simplification),
+					),
+					name: interpolated
+						? simplifyExpression(node.name, simplification)
+						: null,
 					benchmark: node.form === "benchmark",
-					host: simplifyTestHost(node.host),
-					body: probeTestBody(node.body),
+					host: simplifyTestHost(node.host, simplification),
+					body: probeTestBody(node.body, simplification),
 					position: node.position,
 				}
 			}
@@ -2201,13 +2307,18 @@ function simplifyTestsNodes(
 				return {
 					nodeType: "TestProperties" as const,
 					index,
-					name: interpolated ? simplifyExpression(node.name) : null,
+					name: interpolated
+						? simplifyExpression(node.name, simplification)
+						: null,
 					parameters: node.properties.parameters.map((parameter) => ({
 						name: parameter.name,
-						generator: simplifyTestGenerator(parameter.generator),
+						generator: simplifyTestGenerator(
+							parameter.generator,
+							simplification,
+						),
 					})),
-					host: simplifyTestHost(node.host),
-					body: probeTestBody(node.body),
+					host: simplifyTestHost(node.host, simplification),
+					body: probeTestBody(node.body, simplification),
 					position: node.position,
 				}
 			}
@@ -2216,10 +2327,12 @@ function simplifyTestsNodes(
 				nodeType: "TestEntry" as const,
 				index,
 				// Only an interpolated name; a plain one is in the manifest.
-				name: interpolated ? simplifyExpression(node.name) : null,
+				name: interpolated
+					? simplifyExpression(node.name, simplification)
+					: null,
 				benchmark: node.form === "benchmark",
-				host: simplifyTestHost(node.host),
-				body: probeTestBody(node.body),
+				host: simplifyTestHost(node.host, simplification),
+				body: probeTestBody(node.body, simplification),
 				position: node.position,
 			}
 		}
@@ -2228,30 +2341,31 @@ function simplifyTestsNodes(
 			// Read off the manifest as it fills, since a table test pushes
 			// one entry per row.
 			let first = tests.length
-			let nodes = simplifyTestsNodes(node.nodes, tests)
+			let nodes = simplifyTestsNodes(node.nodes, tests, simplification)
 
 			return {
 				nodeType: "TestScope" as const,
 				first,
 				last: tests.length,
-				host: simplifyTestHost(node.host),
+				host: simplifyTestHost(node.host, simplification),
 				nodes,
 				position: node.position,
 			}
 		}
 
-		return simplifyStatements(node).map((statement) =>
-			probeStatement(statement),
+		return simplifyStatements(node, simplification).map((statement) =>
+			probeStatement(statement, simplification),
 		)
 	})
 }
 
 function simplifyTestHost(
 	host: Array<common.typed.TestHostBinding>,
+	simplification: Simplification,
 ): Array<common.typedSimple.TestHostBinding> {
 	return host.map((binding) => ({
 		name: binding.name,
-		value: simplifyExpression(binding.value),
+		value: simplifyExpression(binding.value, simplification),
 	}))
 }
 
@@ -2261,11 +2375,13 @@ function simplifyTestHost(
 // asks.
 function probeTestBody(
 	body: Array<common.typed.ImplementationNode>,
+	simplification: Simplification,
 ): Array<common.typedSimple.ImplementationNode> {
 	return body.flatMap((child) =>
-		simplifyStatements(child).map((statement) =>
+		simplifyStatements(child, simplification).map((statement) =>
 			probeStatement(
 				statement,
+				simplification,
 				child.nodeType === "ConstantDeclarationStatement" &&
 					child.synthesized === undefined,
 			),
@@ -2277,18 +2393,19 @@ function probeTestBody(
 // a `Generatable` call.
 function simplifyTestGenerator(
 	generator: common.typed.TestGenerator,
+	simplification: Simplification,
 ): common.typedSimple.TestGenerator {
 	switch (generator.kind) {
 		case "list":
 			return {
 				kind: "list",
-				item: simplifyTestGenerator(generator.item),
+				item: simplifyTestGenerator(generator.item, simplification),
 			}
 		case "dictionary":
 			return {
 				kind: "dictionary",
-				key: simplifyTestGenerator(generator.key),
-				value: simplifyTestGenerator(generator.value),
+				key: simplifyTestGenerator(generator.key, simplification),
+				value: simplifyTestGenerator(generator.value, simplification),
 				...(generator.keyConformance === undefined
 					? {}
 					: {
@@ -2300,35 +2417,41 @@ function simplifyTestGenerator(
 		case "record":
 			return {
 				kind: "record",
-				members: simplifyGeneratorMembers(generator.members),
+				members: simplifyGeneratorMembers(
+					generator.members,
+					simplification,
+				),
 			}
 		case "case":
 			return {
 				kind: "case",
 				tag: generator.tag,
-				members: simplifyGeneratorMembers(generator.members),
+				members: simplifyGeneratorMembers(
+					generator.members,
+					simplification,
+				),
 			}
 		case "union":
 			return {
 				kind: "union",
 				members: generator.members.map((member) =>
-					simplifyTestGenerator(member),
+					simplifyTestGenerator(member, simplification),
 				),
 			}
 		case "recursive":
 			return {
 				kind: "recursive",
 				name: generator.name,
-				body: simplifyTestGenerator(generator.body),
+				body: simplifyTestGenerator(generator.body, simplification),
 			}
 		case "refined":
 			return {
 				kind: "refined",
 				name: generator.name,
-				base: simplifyTestGenerator(generator.base),
+				base: simplifyTestGenerator(generator.base, simplification),
 				binding: generator.binding,
 				checks: generator.checks.map((check) =>
-					simplifyExpression(check),
+					simplifyExpression(check, simplification),
 				),
 				narrowing: generator.narrowing,
 			}
@@ -2337,9 +2460,9 @@ function simplifyTestGenerator(
 				kind: "generated",
 				name: generator.name,
 				binding: generator.binding,
-				call: simplifyExpression(generator.call),
+				call: simplifyExpression(generator.call, simplification),
 				shrinkBinding: generator.shrinkBinding,
-				shrink: simplifyExpression(generator.shrink),
+				shrink: simplifyExpression(generator.shrink, simplification),
 			}
 		default:
 			return generator
@@ -2348,10 +2471,11 @@ function simplifyTestGenerator(
 
 function simplifyGeneratorMembers(
 	members: Array<common.typed.TestGeneratorMember>,
+	simplification: Simplification,
 ): Array<common.typedSimple.TestGeneratorMember> {
 	return members.map((member) => ({
 		name: member.name,
-		generator: simplifyTestGenerator(member.generator),
+		generator: simplifyTestGenerator(member.generator, simplification),
 	}))
 }
 
@@ -2380,17 +2504,19 @@ function manifestEntry(
 // promises one value per line.
 function probeStatements(
 	nodes: Array<common.typedSimple.ImplementationNode>,
+	simplification: Simplification,
 ): Array<common.typedSimple.ImplementationNode> {
-	return nodes.map((node) => probeStatement(node))
+	return nodes.map((node) => probeStatement(node, simplification))
 }
 
 // `always` probes a written Constant of a test body even without a value
 // comment.
 function probeStatement(
 	node: common.typedSimple.ImplementationNode,
+	simplification: Simplification,
 	always = false,
 ): common.typedSimple.ImplementationNode {
-	let lowering = testLowering
+	let lowering = simplification.testLowering
 
 	if (lowering === null || (!always && lowering.valueComments.size === 0)) {
 		return node
@@ -2399,8 +2525,8 @@ function probeStatement(
 	if (node.nodeType === "ConditionalStatement") {
 		return {
 			...node,
-			trueBody: probeStatements(node.trueBody),
-			falseBody: probeStatements(node.falseBody),
+			trueBody: probeStatements(node.trueBody, simplification),
+			falseBody: probeStatements(node.falseBody, simplification),
 		}
 	}
 
@@ -2415,7 +2541,12 @@ function probeStatement(
 		node.nodeType === "VariableDeclarationStatement" ||
 		node.nodeType === "VariableAssignmentStatement"
 	) {
-		let point = probePoint(lowering, line, node.value.position)
+		let point = probePoint(
+			lowering,
+			line,
+			node.value.position,
+			simplification,
+		)
 
 		return point === null
 			? node
@@ -2434,7 +2565,7 @@ function probeStatement(
 
 	// Otherwise only an Expression Statement has a value to probe.
 	if (isSimpleExpression(node)) {
-		let point = probePoint(lowering, line, node.position)
+		let point = probePoint(lowering, line, node.position, simplification)
 
 		return point === null
 			? node
@@ -2456,6 +2587,7 @@ function probePoint(
 	lowering: TestLowering,
 	line: number,
 	position: common.Position | undefined,
+	simplification: Simplification,
 ): number | null {
 	if (position === undefined || lowering.probed.has(line)) {
 		return null
@@ -2463,7 +2595,7 @@ function probePoint(
 
 	lowering.probed.add(line)
 
-	return testPoint(position)
+	return testPoint(position, simplification)
 }
 
 function isSimpleExpression(
@@ -2504,8 +2636,11 @@ function spanOver(
 
 // One instrumented point in the Module's span table, with the source it
 // covers, so no reader has to open the file again.
-function testPoint(position: common.Position): number {
-	let lowering = testLowering
+function testPoint(
+	position: common.Position,
+	simplification: Simplification,
+): number {
+	let lowering = simplification.testLowering
 
 	// Unreachable outside a tests section. A compiler bug here costs a point
 	// with no span rather than the compile.
@@ -2545,6 +2680,7 @@ function sourceOfSpan(lines: Array<string>, position: common.Position): string {
 // the Constant in front of it.
 function simplifyAssertion(
 	node: common.typed.ExpectStatementNode | common.typed.RequireStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.TestAssertionStatementNode {
 	let form =
 		node.nodeType === "ExpectStatement"
@@ -2565,6 +2701,7 @@ function simplifyAssertion(
 						end: node.snapshot.position.end,
 					}
 				: node.value.position,
+		simplification,
 	)
 
 	// A snapshot records the rendered value, which the Enricher already
@@ -2574,12 +2711,12 @@ function simplifyAssertion(
 			nodeType: "TestAssertionStatement",
 			form,
 			point,
-			value: simplifyExpression(node.value),
+			value: simplifyExpression(node.value, simplification),
 			matcher: null,
 			snapshot: {
 				name: node.snapshot.name,
 				recorded: node.snapshot.recorded,
-				slot: testPoint(node.snapshot.valuePosition),
+				slot: testPoint(node.snapshot.valuePosition, simplification),
 			},
 			comparison: null,
 			position: node.position,
@@ -2591,13 +2728,14 @@ function simplifyAssertion(
 			nodeType: "TestAssertionStatement",
 			form,
 			point,
-			value: simplifyExpression(node.value),
-			matcher: assertionHandler(node.matcher),
+			value: simplifyExpression(node.value, simplification),
+			matcher: assertionHandler(node.matcher, simplification),
 			...(node.matcher.alternatives === undefined
 				? {}
 				: {
-						alternatives:
-							node.matcher.alternatives.map(assertionHandler),
+						alternatives: node.matcher.alternatives.map((matcher) =>
+							assertionHandler(matcher, simplification),
+						),
 					}),
 			snapshot: null,
 			comparison: null,
@@ -2606,8 +2744,9 @@ function simplifyAssertion(
 	}
 
 	let instrumented = instrumentAssertion(
-		simplifyExpression(node.value),
+		simplifyExpression(node.value, simplification),
 		operands,
+		simplification,
 	)
 
 	return {
@@ -2627,26 +2766,29 @@ function simplifyAssertion(
 // `constant MATCHER = EXPR else { … }`, whose test is a Match Handler's.
 function simplifyRefutableConstant(
 	node: common.typed.RefutableConstantStatementNode,
+	simplification: Simplification,
 ): common.typedSimple.RefutableConstantStatementNode {
 	return {
 		nodeType: "RefutableConstantStatement",
-		value: simplifyExpression(node.value),
-		matcher: assertionHandler(node.matcher),
+		value: simplifyExpression(node.value, simplification),
+		matcher: assertionHandler(node.matcher, simplification),
 		...(node.matcher.alternatives === undefined
 			? {}
 			: {
-					alternatives:
-						node.matcher.alternatives.map(assertionHandler),
+					alternatives: node.matcher.alternatives.map((matcher) =>
+						assertionHandler(matcher, simplification),
+					),
 				}),
-		otherwise: simplifyBody(node.otherwise),
+		otherwise: simplifyBody(node.otherwise, simplification),
 		position: node.position,
 	}
 }
 
 function assertionHandler(
 	matcher: Omit<common.typed.AssertionMatcherNode, "alternatives">,
+	simplification: Simplification,
 ): common.typedSimple.MatchHandler {
-	return { ...simplifyTest(matcher), guard: null, body: [] }
+	return { ...simplifyTest(matcher, simplification), guard: null, body: [] }
 }
 
 // Where the two operands of an asserted comparison were written. Any
@@ -2684,6 +2826,7 @@ function instrumentAssertion(
 	operands: TestOperands | null,
 	// Whether the outermost Expression gets a point. An asserted Boolean's
 	// value is the assertion's own answer; a Matcher's subject needs one.
+	simplification: Simplification,
 	traceRoot = false,
 ): {
 	value: common.typedSimple.ExpressionNode
@@ -2713,7 +2856,7 @@ function instrumentAssertion(
 			return walked
 		}
 
-		let point = testPoint(node.position ?? emptyPosition)
+		let point = testPoint(node.position ?? emptyPosition, simplification)
 
 		if (side === "left") {
 			left = point
