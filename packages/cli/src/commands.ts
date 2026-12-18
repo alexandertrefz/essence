@@ -1200,6 +1200,40 @@ export const commands: Array<CommandSpec> = [
 		acceptsFilesAfterSeparator: true,
 	},
 	{
+		name: "doctor",
+		aliases: [],
+		group: "Setup",
+		summary: "Check that everything is ready to build",
+		description: [
+			"Looks at what a build depends on: the toolchain and the runtime " +
+				"it runs on, the VS Code extension, the project file, the " +
+				"sources, the caches and the terminal. It also builds a small " +
+				"program in memory, which shows that the compiler works on " +
+				"this computer.",
+			"Each problem comes with what to do about it. The last line is " +
+				"READY TO BUILD where a build would work, also where there " +
+				"are warnings, and NOT READY TO BUILD where something would " +
+				"stop it. The exit code is 1 only then.",
+			"What a terminal can not do is no problem. It is listed with the " +
+				"reason, such as a variable that turns it off.",
+			"With --json, the report is made for a public bug report. It has " +
+				"no paths, no names out of the project and no values of " +
+				"variables. Nothing is sent anywhere.",
+		],
+		usage: [`${PROGRAM} doctor`],
+		options: [],
+		examples: [
+			{
+				command: `${PROGRAM} doctor`,
+				description: "See whether this project is ready to build",
+			},
+			{
+				command: `${PROGRAM} doctor --json`,
+				description: "Write what a bug report needs",
+			},
+		],
+	},
+	{
 		name: "cache",
 		aliases: [],
 		group: "Setup",

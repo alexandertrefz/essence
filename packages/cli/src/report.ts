@@ -63,6 +63,7 @@ export const verdicts = {
 	// Of a run whose tests passed, where `test.coverage.minimum` was not reached.
 	coverage: { worked: "TESTS PASSED", failed: "COVERAGE TOO LOW" },
 	clean: { worked: "CACHE CLEANED", failed: "CACHE NOT CLEANED" },
+	doctor: { worked: "READY TO BUILD", failed: "NOT READY TO BUILD" },
 	// Of any run in which the toolchain itself threw.
 	crash: { worked: "COMPILER CRASHED", failed: "COMPILER CRASHED" },
 } as const satisfies Record<string, VerdictWords>

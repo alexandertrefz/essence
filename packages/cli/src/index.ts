@@ -182,6 +182,12 @@ async function dispatch(
 			return runCache(context, command, files)
 		}
 
+		case "doctor": {
+			let { runDoctor } = await import("./doctor")
+
+			return runDoctor(context, command, files)
+		}
+
 		case "init":
 			return runInit(context, command, files)
 

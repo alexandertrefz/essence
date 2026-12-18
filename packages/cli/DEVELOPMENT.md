@@ -398,6 +398,26 @@ So `message` is the short of it and the text has everything. The suites of a fil
 the hosts flatten a nested `testsuite` in different ways. One character that XML 1.0 forbids makes a host refuse the
 whole file, so `escapeXML` spells those out. The spec reads every report with a strict reader of its own.
 
+## The doctor
+
+`src/doctor.ts` holds the checks of `essence doctor`, and `src/doctorReport.ts` draws them. A check returns a `Finding`:
+lines for the screen, problems, and `facts` for `--json`.
+
+- A problem needs a `help` that says what to do. `keepsFromBuilding` is only for what would stop every build, since it
+  makes the badge red and the exit code 1. Something that is absent or turned off on purpose is no problem.
+- `settle` runs one check, and turns a throw or a check past its `patience` into a warning. The checks run one after the
+  other, since the compiler keeps the thread busy and the others would seem late. A timer can not end a synchronous read.
+  So `checkProject` looks at each file before the reader of the settings opens it, as a pipe would hold it up for ever.
+  After a late check, `leave` ends the process, since what that check waits for keeps it alive. Node even waits for it in
+  `process.exit`, so there the process is replaced. `smoke.ts` tests that, as the specs run under Bun.
+- What `--json` writes can end up in public. So `facts` holds no path, no name from the project and no value of a variable,
+  and a problem is written as its `id` and its place, without its message. The spec plants a word wherever one could
+  come from, makes every check fail, and looks for the word. A new fact or check belongs in that spec.
+- `explainCapabilities` in `src/capabilities.ts` works out why something is off, beside the detection. A spec tries pairs of
+  settings, and holds each reason to the answer.
+- The version of the extension comes from the list that VS Code keeps in the home directory. An editor whose list is not known
+  is left out, and nothing is guessed from folder names.
+
 ## The help screens
 
 Every screen is drawn from the command table in `commands.ts`, which the parser

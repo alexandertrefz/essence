@@ -105,27 +105,15 @@ function renderVerdict(target: string, { palette }: HelpContext): string {
 	)}`
 }
 
-// What `essence test` will find, such as `5 sources · 4 with tests · 49 tests`.
-export function renderSurvey(
-	survey: TestSurvey,
+// What a project holds, such as `5 sources · 4 with tests · 49 tests`.
+export function renderCounts(
+	{ isWhole, sources, tests }: TestSurvey,
 	{ palette, theme }: Pick<ReportContext, "palette" | "theme">,
-	width: number,
 ): string {
-	let { isWhole, sources, tests } = survey
 	let counted = (count: number, noun: string): string =>
 		pluralise(count, noun).replace(/^\d+/, palette.measure)
-	let separator = ` ${palette.chrome(theme.symbols.bullet)} `
 
-	if (sources.length === 0) {
-		return isWhole
-			? [
-					`${INDENT}No Essence sources here yet. How to write a first program:`,
-					`${INDENT}${FIRST_PROGRAM}`,
-				].join("\n")
-			: `${INDENT}No Essence sources found in the first second`
-	}
-
-	let parts = [
+	return [
 		`${isWhole ? "" : "more than "}${counted(sources.length, "source")}`,
 		...(tests === null
 			? ["too many to count their tests here"]
@@ -138,8 +126,28 @@ export function renderSurvey(
 							? []
 							: [counted(tests.count, "test")]),
 					]),
-	]
-	let lines = [`${INDENT}${parts.join(separator)}`]
+	].join(` ${palette.chrome(theme.symbols.bullet)} `)
+}
+
+// What `essence test` will find, with what a new project may have to change.
+export function renderSurvey(
+	survey: TestSurvey,
+	context: Pick<ReportContext, "palette" | "theme">,
+	width: number,
+): string {
+	let { isWhole, sources, tests } = survey
+	let { palette, theme } = context
+
+	if (sources.length === 0) {
+		return isWhole
+			? [
+					`${INDENT}No Essence sources here yet. How to write a first program:`,
+					`${INDENT}${FIRST_PROGRAM}`,
+				].join("\n")
+			: `${INDENT}No Essence sources found in the first second`
+	}
+
+	let lines = [`${INDENT}${renderCounts(survey, context)}`]
 	let unparsed = tests?.unparsed ?? []
 
 	if (unparsed.length > 0) {

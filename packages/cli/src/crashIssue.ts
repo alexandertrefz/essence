@@ -32,7 +32,7 @@ const ERRORS = new Set([
 	"URIError",
 ])
 
-function errorName(trace: string): string {
+export function errorName(trace: string): string {
 	let name = /^\w+/.exec(headOf(trace))?.[0] ?? ""
 
 	return ERRORS.has(name) ? name : "Error"
@@ -54,7 +54,7 @@ function isOwnName({ name, fileName }: Frame): boolean {
 	}
 }
 
-function ownFrames(trace: string): Array<string> {
+export function ownFrames(trace: string): Array<string> {
 	// Those of the causes are in the report file.
 	let [first = ""] = trace.split("\nCaused by: ")
 

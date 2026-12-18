@@ -102,7 +102,7 @@ A long command is cut around the wrong word, and `…` stands for what is left o
 
 `essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. After a command, `-h` prints its options on one screen, and `--help` prints its manual, as `essence help build` does.
 
-Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init`, `cache` and `help` refuse it with exit code 2:
+Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init`, `doctor`, `cache` and `help` refuse it with exit code 2:
 
 <div class="error-output">
 
@@ -1081,6 +1081,58 @@ Formats one program read from standard input, and writes it to standard output. 
 
 The path that standard input should be read as, so that an editor can format an unsaved buffer under the path it belongs at. A parse error names this path instead of `<stdin>`. It only works with `--stdin`, and alone it is refused with exit code 2.
 
+## doctor
+
+Check that everything is ready to build.
+
+```sh
+essence doctor
+```
+
+`doctor` looks at what a build depends on, one line for each part:
+
+```
+  ✔ essence     0.6.0 on Bun 1.4.5, macOS arm64
+                ~/shop/node_modules/@essence-lang/cli
+  ✔ extension   0.7.0 in VS Code
+  ⚠ project     essence.json
+                essence.json:2:2 "exclud" is not a setting
+                A setting that can not be read keeps its default. They are
+                listed at
+                https://essencelang.org/docs/reference/project-file.
+  ✔ sources     5 sources · 4 with tests · 49 tests
+  ✔ caches      231.33 MB in all. essence cache lists them.
+  ✔ terminal    100 columns, 40 rows
+                on: 24-bit colour, Unicode, links, tab title, notifications
+                (osc9), pager, keys, live progress
+                off: tab progress (this terminal is not known to draw it)
+  ✔ compiler    built a test program in 139 ms
+
+  READY TO BUILD  1 warning
+```
+
+<div class="table-scroll">
+
+| Part | What is checked |
+| --- | --- |
+| `essence` | The version, the runtime and the folder it is installed in. Node has to be 22 or newer. |
+| `extension` | The version of the Essence extension in VS Code, and in the editors made from it that keep the same list: VS Code Insiders, VSCodium, Cursor and Windsurf. |
+| `project` | The [`essence.json`](/docs/reference/project-file) that applies, each setting in it that can not be read, and whether `build.out` can be written into. |
+| `sources` | What a bare `essence test` finds, and files whose tests can not run because they do not parse. It counts for at most a second. |
+| `caches` | How much they hold, and whether they can be written to. |
+| `terminal` | What it can do, and why something is off. |
+| `compiler` | Whether it can build a small program, in memory. |
+
+</div>
+
+Every problem comes with what to do about it. Something that is only missing, such as the extension or a project file, is no problem and has a `–`. The same goes for what a terminal can not do.
+
+The last line says whether a build would work. `READY TO BUILD` is green where nothing is wrong, and yellow with the number of warnings where something needs a look. `NOT READY TO BUILD` is red, and means that something would stop every build: a Node that is too old, a compiler that does not work, a `build.out` that can not be written into, or a pipe in place of the project file. The exit code is 1 only then, and 0 otherwise.
+
+A check that takes too long is given up, which counts as a warning, and the others still run. `doctor` changes nothing in the project and does not use the network.
+
+With [`--json`](#global--json), the report is made for a public bug report. Apart from the numbers and versions, it holds only texts of the toolchain itself. Paths, names from the project, its settings, and the messages of problems are left out. For the variables that the toolchain reads, it lists the names of those that are set, and never a value. `verdict` is `ready`, `ready-with-warnings` or `not-ready`, and `checks` has an entry for each part with its `problems`. A problem has an `id`, a `severity`, and the `line` and `column` where it is in the project file.
+
 ## cache
 
 Show what the caches hold, or empty them.
@@ -1190,7 +1242,7 @@ The first three codes mean the same thing under every command.
 | Code | Meaning |
 | --- | --- |
 | `0` | The command succeeded. |
-| `1` | The command ran and failed: an Error was reported, a file was not found, a test failed, `format --check` found an unformatted file, or the compiler itself crashed. |
+| `1` | The command ran and failed: an Error was reported, a file was not found, a test failed, `format --check` found an unformatted file, `doctor` found something that would stop every build, `cache clean` could not delete a file, or the compiler itself crashed. |
 | `2` | The command line was refused: an unknown command or option, a bad value, a missing file argument, contradictory flags, or a glob that matched nothing. The same holds for `--` given to a command other than `run`, `--execute` with several files, and `init` over an existing `essence.json`. `test` also exits with 2 for a leftover `focused` test. |
 | `3` | Only under `test`: every test passed, and the coverage is below `test.coverage.minimum`. |
 

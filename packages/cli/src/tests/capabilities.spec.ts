@@ -6,6 +6,8 @@ import {
 	type ColorChoice,
 	colorLevelFor,
 	detectCapabilities,
+	explainCapabilities,
+	explainedCapabilities,
 	isInteractive,
 	needsPager,
 	supportsUnicode,
@@ -492,6 +494,111 @@ describe("terminal capabilities", () => {
 			expect(
 				detect({}, { stdout: { isTTY: true, columns: 5 } }).width,
 			).toBe(20)
+		})
+	})
+
+	// `essence doctor` prints these. They are worked out beside the answers, so every
+	// mix of the variables and streams is tried.
+	describe("the reason why something is off", () => {
+		let variables = {
+			CI: ["true"],
+			TERM: ["dumb", "xterm-256color"],
+			TERM_PROGRAM: ["ghostty"],
+			NO_COLOR: ["1"],
+			FORCE_COLOR: ["0", "3"],
+			FORCE_HYPERLINK: ["0", "1"],
+			LANG: ["C"],
+			...Object.fromEntries(
+				[
+					"ESSENCE_UNICODE",
+					"ESSENCE_TAB_TITLE",
+					"ESSENCE_TAB_PROGRESS",
+					"ESSENCE_NOTIFICATIONS",
+					"ESSENCE_KEYS",
+				].map((name) => [name, ["off", "1"]]),
+			),
+			ESSENCE_PAGER: [""],
+		}
+		// Each pair of settings, since no answer depends on more than two.
+		let settings = Object.entries(variables).flatMap(([name, values]) =>
+			values.map((value): [string, string] => [name, value]),
+		)
+		let environments = [
+			{},
+			...settings.flatMap((first) =>
+				settings.map((second) => Object.fromEntries([first, second])),
+			),
+		]
+
+		it("is there exactly where it is off", () => {
+			let wrong: Array<unknown> = []
+
+			for (let env of environments) {
+				for (let streams of [
+					{ stdin: tty, stdout: tty, stderr: tty },
+					{ stdin: tty, stdout: pipe, stderr: tty },
+					{ stdin: pipe, stdout: tty, stderr: pipe },
+					{ stdin: pipe, stdout: pipe, stderr: pipe },
+				]) {
+					for (let choices of [
+						{},
+						{ color: "never", pager: false },
+						{ color: "always" },
+					] as const) {
+						let found = detect(env, { ...streams, ...choices })
+						let reasons = explainCapabilities(
+							found,
+							choices,
+							streams as unknown as Parameters<
+								typeof explainCapabilities
+							>[2],
+							env,
+						)
+
+						for (let name of explainedCapabilities) {
+							let isOn =
+								name === "color"
+									? found.colorLevel > 0
+									: name === "notifications"
+										? found.notifications !== null
+										: found[name]
+
+							if (isOn !== (reasons[name] === null)) {
+								wrong.push({ env, name, reason: reasons[name] })
+							}
+						}
+					}
+				}
+			}
+
+			expect(wrong).toEqual([])
+		})
+
+		it("names the variable or the stream behind it", () => {
+			let reasons = (env: NodeJS.ProcessEnv, streams = {}) =>
+				explainCapabilities(
+					detect(env, streams),
+					{},
+					{ stdin: tty, stdout: tty, stderr: tty, ...streams } as any,
+					env,
+				)
+
+			expect(reasons({ NO_COLOR: "1" }).color).toBe("NO_COLOR is set")
+			expect(reasons({ FORCE_COLOR: "0" }).color).toBe(
+				"FORCE_COLOR turns it off",
+			)
+			expect(reasons({ TERM: "dumb" }).color).toContain("dumb")
+			expect(reasons({}, { stderr: pipe }).color).toBe(
+				"stderr is not a terminal",
+			)
+			expect(reasons({ LANG: "C" }).unicode).toContain("not UTF-8")
+			expect(reasons({}).hyperlinks).toContain("not known to draw")
+			expect(reasons({ CI: "true" }).liveRegion).toBe("CI is set")
+			expect(reasons({ CI: "true" }).keys).toBe("CI is set")
+			expect(reasons({ PAGER: "" }).pager).toBe("PAGER is empty")
+			expect(reasons({}, { stdout: pipe }).pager).toBe(
+				"stdout is not a terminal",
+			)
 		})
 	})
 })

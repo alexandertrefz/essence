@@ -32,6 +32,7 @@ essence <file.es>              same as: essence build <file.es>
 | `test`    | Compile the tests a project writes and run them        |
 | `init`    | Write the file a project's settings live in            |
 | `format`  | Format Essence sources in place                        |
+| `doctor`  | Check that everything is ready to build                |
 | `cache`   | Show what the caches hold, or empty them               |
 | `lsp`     | Start the Essence Language Server over stdio           |
 | `dap`     | Start the Essence Debug Adapter over stdio             |
@@ -186,6 +187,12 @@ recorded a snapshot or a baseline are never remembered, and a focused run is
 not remembered at all; `--update`, `--coverage`, `--bench`, `--mutate`,
 `--seed` and `--cases` neither read nor write. `ESSENCE_RESULTS_CACHE` moves the directory
 and `ESSENCE_RESULTS_CACHE=off` turns it off, for a run that has to be live.
+
+`essence doctor` checks what a build depends on: the runtime, the project file,
+the caches, the terminal and the compiler itself. It says what to do about each
+problem, and exits with 1 only where nothing could be built. `essence doctor
+--json` writes the same for a bug report, without paths, names or settings of
+the project.
 
 `essence cache` lists the caches with their sizes and folders. `essence cache
 clean` empties them, or only the ones it is given, as in `essence cache clean

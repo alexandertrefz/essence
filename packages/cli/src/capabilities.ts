@@ -360,6 +360,107 @@ export function detectCapabilities(
 	}
 }
 
+// #region Why something is off
+
+// What is said of a terminal, in the order a reader is told.
+export const explainedCapabilities = [
+	"color",
+	"unicode",
+	"hyperlinks",
+	"tabTitle",
+	"tabProgress",
+	"notifications",
+	"pager",
+	"keys",
+	"liveRegion",
+] as const
+
+export type ExplainedCapability = (typeof explainedCapabilities)[number]
+
+// Why each thing is off, or null where it is on. A reason names a variable and never its
+// value, since `essence doctor --json` writes it for a public report.
+export function explainCapabilities(
+	capabilities: Capabilities,
+	choices: { color?: ColorChoice; pager?: boolean } = {},
+	{ stdin, stdout, stderr }: Streams = process,
+	env: NodeJS.ProcessEnv = process.env,
+): Record<ExplainedCapability, string | null> {
+	let quietStream = (
+		name: string,
+		stream: NodeJS.WriteStream,
+	): string | null =>
+		stream.isTTY !== true
+			? `${name} is not a terminal`
+			: runsInCI(env)
+				? "CI is set"
+				: env.TERM === "dumb"
+					? "TERM says that the terminal is dumb"
+					: null
+	let sequences = quietStream("stderr", stderr)
+	let unless = (isOn: boolean, reason: () => string): string | null =>
+		isOn ? null : reason()
+	let turnedOff = (variable: string): string | null =>
+		switchFor(env[variable]) === false ? `${variable} turns it off` : null
+	let unknown = "this terminal is not known to draw it"
+	// No switch gives these to a pipe.
+	let pipe = stderr.isTTY === true ? null : "stderr is not a terminal"
+	let pager = pagerVariable(env)
+
+	return {
+		color: unless(capabilities.colorLevel > 0, () =>
+			choices.color === "never"
+				? "--color never turns it off"
+				: env.NO_COLOR !== undefined && env.NO_COLOR !== ""
+					? "NO_COLOR is set"
+					: env.FORCE_COLOR !== undefined
+						? "FORCE_COLOR turns it off"
+						: (pipe ?? "TERM says that the terminal is dumb"),
+		),
+		unicode: unless(
+			capabilities.unicode,
+			() =>
+				turnedOff("ESSENCE_UNICODE") ??
+				"the locale is not UTF-8, or this console is not known to draw it",
+		),
+		hyperlinks: unless(
+			capabilities.hyperlinks,
+			() => turnedOff("FORCE_HYPERLINK") ?? sequences ?? unknown,
+		),
+		tabTitle: unless(
+			capabilities.tabTitle,
+			() =>
+				pipe ?? turnedOff("ESSENCE_TAB_TITLE") ?? sequences ?? unknown,
+		),
+		tabProgress: unless(
+			capabilities.tabProgress,
+			() => turnedOff("ESSENCE_TAB_PROGRESS") ?? sequences ?? unknown,
+		),
+		notifications: unless(
+			capabilities.notifications !== null,
+			() =>
+				pipe ??
+				turnedOff("ESSENCE_NOTIFICATIONS") ??
+				sequences ??
+				unknown,
+		),
+		pager: unless(capabilities.pager, () =>
+			choices.pager === false
+				? "--no-pager turns it off"
+				: pager !== null && env[pager]?.trim() === ""
+					? `${pager} is empty`
+					: (quietStream("stdout", stdout) ?? unknown),
+		),
+		keys: unless(capabilities.keys, () =>
+			stdin.isTTY === true
+				? (turnedOff("ESSENCE_KEYS") ?? "CI is set")
+				: "stdin is not a terminal",
+		),
+		liveRegion: unless(capabilities.liveRegion, () => sequences ?? unknown),
+	}
+}
+
+// #endregion
+
 // Whether a text should go through the pager rather than straight to stdout. A
 // line wider than the window takes a row for each time it wraps.
 export function needsPager(capabilities: Capabilities, text: string): boolean {

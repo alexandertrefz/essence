@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import {
 	cpSync,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
@@ -173,6 +174,30 @@ try {
 		`essence explain printed: ${explained}`,
 	)
 	console.log("smoke: essence explain works")
+
+	// Node waits for the threads that read files when it exits, and nothing is ever done
+	// reading this pipe.
+	let stuck = path.join(root, "stuck")
+
+	mkdirSync(stuck)
+	writeFileSync(path.join(stuck, "essence.json"), "{}\n")
+
+	if (process.platform !== "win32") {
+		run("mkfifo", [path.join(stuck, "Pipe.es")], stuck)
+	}
+
+	let doctor = spawnSync("node", [essence, "doctor"], {
+		cwd: stuck,
+		encoding: "utf8",
+		timeout: 60_000,
+		killSignal: "SIGKILL",
+	})
+
+	assert(
+		doctor.status === 0 && doctor.stdout.includes("READY TO BUILD"),
+		`essence doctor exited ${doctor.status}: ${doctor.stdout}${doctor.stderr}`,
+	)
+	console.log("smoke: essence doctor works, and ends beside a stuck file")
 
 	let esfmt = path.join(root, "packages", "formatter", "bin", "esfmt.js")
 	let formatted = spawnSync("node", [esfmt, "--stdin"], {
