@@ -588,10 +588,7 @@ $ essence test
  Money.tests.es
    ✓ reads back what it writes  (100 cases)
    ✓ splits into parts that add back up  (100 cases)
-   "{text}" is {failure}
-     ✓ " " is Blank
-     ✓ "twelve" is NotANumber
-     ✓ "12.505" is TooPrecise
+   ✓ "{text}" is {failure} · 3 rows
  Receipt.es
    examples
      ✓ itemise example
@@ -602,7 +599,7 @@ $ essence test
 - A file whose name ends in `.tests.es`, the counterpart of a sibling `money.test.ts`, holds tests for another file. `Money.tests.es` needs no `implementation` block: an `import` block and a `tests` block are the whole file. It imports `Money.es` as a caller would, so it reaches only what `Money.es` exports. A test that needs a private name, such as `wholeCents`, goes in a [`tests { … }`](/docs/reference/syntax-glossary#tests-block) block at the bottom of `Money.es` itself.
 - Every `@example` becomes a test in a suite called `examples`. The documentation from the last step is checked on every run.
 - [`for any`](/docs/reference/syntax-glossary#for-any) makes a property test, as fast-check's `fc.property` does: the body runs on 100 generated values. On its own, the runner derives a generator from a type's shape, and for `Money` that draws any `Integer` of cents, negative ones included. Only `Money.es` may make `Money` conform to [`Generatable`](/docs/library/protocols#Generatable), by the [orphan rule](/docs/language/modules#where-a-conformance-may-be-declared). So this file declares `Sale`, a record holding one amount, and `Sales` makes it `Generatable`, drawing amounts up to 500.00, the amounts a till takes. It is declared in the tests block, so no build of `Till` includes it.
-- [`across`](/docs/reference/syntax-glossary#across) makes a table test: the body runs once per row, and each row is reported as a test of its own.
+- [`across`](/docs/reference/syntax-glossary#across) makes a table test: the body runs once per row, and each row counts as a test of its own.
 
 [Tests](/docs/language/tests) covers every form, and [Running tests](/docs/guides/running-tests) covers the command.
 

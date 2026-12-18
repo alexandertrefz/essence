@@ -86,7 +86,7 @@ describe("examples/semver", () => {
 		expect(out).toContain("Version.es")
 		expect(out).toContain("Range.es")
 		expect(out).toContain("Semver.tests.es")
-		expect(out).toContain("Major takes 1.2.3 to 2.0.0")
+		expect(out).toContain("{bump} takes {start} to {result} · 4 rows")
 		expect(out).toContain("Version::parse example")
 		expect(out).toContain(
 			"skipped: npm's prerelease rule is not modelled here",

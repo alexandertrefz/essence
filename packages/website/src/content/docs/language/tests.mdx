@@ -580,18 +580,13 @@ tests {
 $ essence test Tables.es
 
  Tables.es
-   {scored}–{conceded} is worth {points}
-     ✓ 2–0 is worth 3
-     ✓ 1–1 is worth 1
-     ✓ 0–3 is worth 0
-   a parsed score is never negative
-     ✓ row 1
-     ✓ row 2
+   ✓ {scored}–{conceded} is worth {points} · 3 rows
+   ✓ a parsed score is never negative · 2 rows
 
  5 passed  ·  0.85 ms
 ```
 
-A table test runs its body once per row. It is written `across [rows] (row: Type)` after the name, and each row is a test of its own. The name is a template: each hole is filled from the row, and the report groups the rows under the template. A name without holes reports `row 1`, `row 2` and so on.
+A table test runs its body once per row. It is written `across [rows] (row: Type)` after the name, and each row is a test of its own. The name is a template: each hole is filled from the row. A table that passes is one line of the report, under the template. When a row fails, the report opens the table and lists every row with its filled name, such as `✗ 1–1 is worth 1`. A name without holes reports `row 1`, `row 2` and so on. [`--verbose`](/docs/reference/cli#global--verbose) opens every table.
 
 - **The list of rows is written in place, in brackets.** A row can be any expression, as `Integer.parse("2")` is. A list held in a constant is refused, because the compiler counts the rows before anything runs.
 - **There is one parameter, the whole row.** A record pattern can take it apart, as `({ scored, conceded, points }: Scoreline)` does.

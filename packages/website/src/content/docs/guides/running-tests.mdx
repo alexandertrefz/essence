@@ -135,10 +135,7 @@ $ essence test
      ✓ calls a level score a draw
    ✓ sums up two wins
  Season.tests.es
-   {scored}–{conceded} is worth {points}
-     ✓ 3–1 is worth 3
-     ✓ 2–2 is worth 1
-     ✓ 0–1 is worth 0
+   ✓ {scored}–{conceded} is worth {points} · 3 rows
    ✓ never gives more than three points  (100 cases)
 
  7 passed  ·  1.6 ms
@@ -153,7 +150,7 @@ A module's statements also read the run's input, as they do under `essence run`.
 The report lists each file, then its suites, then its tests. A suite is a named group of tests:
 
 - `✓` marks a test that passed, `✗` one that failed, and `–` one that is skipped, followed by `skipped:` and its reason.
-- A table test, written with [`across`](/docs/reference/syntax-glossary#across), runs once per written row. The report shows it as a group named by its template: the test's name as written, with its `{…}` holes. Below it comes one line per row, with the holes filled.
+- A table test, written with [`across`](/docs/reference/syntax-glossary#across), runs once per written row. The report shows it as one line, named by its template: the test's name as written, with its `{…}` holes. When a row fails, the table opens into one line per row, with the holes filled. `--verbose` opens every table. Each row still counts as a test of its own.
 - A property test, written with [`for any`](/docs/reference/syntax-glossary#for-any), runs once per generated value. Its line ends with how many generated values it ran, which the report calls cases.
 - Anything a failing test printed appears under its failure, not mixed into the report.
 

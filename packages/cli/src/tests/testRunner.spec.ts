@@ -1458,6 +1458,163 @@ describe("the test reporter", () => {
 		)
 	})
 
+	// The rows of one table, each ended as its state says.
+	function rowsOf(
+		name: string,
+		states: Array<"pass" | "fail" | "skip" | "filter">,
+		suitePath: Array<string> = [],
+	): Array<TestEvent> {
+		return states.flatMap((state, row): Array<TestEvent> => {
+			let test = {
+				schema: 1 as const,
+				id: `/Rows.es/${[...suitePath, name].join("/")}/${row}`,
+				name: `${name} filled ${row}`,
+			}
+			let place = {
+				suitePath: [...suitePath, name],
+				module: "/Rows.es",
+				row,
+			}
+
+			if (state === "skip") {
+				return [
+					{ ...test, ...place, kind: "test-skip", reason: "flaky" },
+				]
+			}
+
+			if (state === "filter") {
+				return [
+					{
+						...test,
+						...place,
+						kind: "test-deselected",
+						reason: "filter",
+					},
+				]
+			}
+
+			let outcome = { ...test, duration: 1, expectations: 1 }
+
+			return [
+				{ ...test, ...place, kind: "test-start" },
+				state === "pass"
+					? { ...outcome, kind: "test-pass" }
+					: {
+							...outcome,
+							kind: "test-fail",
+							failures: [],
+							error: null,
+						},
+			]
+		})
+	}
+
+	function treeOf(
+		events: Array<TestEvent>,
+		context: Partial<ReportContext> = {},
+	): Array<string> {
+		return renderTestTree(collectTestRun(events), {
+			...reportContext,
+			...context,
+		})
+	}
+
+	it("folds a table test that passed into one line", () => {
+		expect(
+			treeOf([
+				...rowsOf("{left} and {right}", ["pass", "pass", "pass"]),
+				...rowsOf("one row", ["pass"], ["adding"]),
+				...rowsOf("another table", ["skip", "skip"], ["adding"]),
+			]),
+		).toEqual([
+			" /Rows.es",
+			"   ✓ {left} and {right} · 3 rows",
+			"   adding",
+			"     ✓ one row · 1 row",
+			"     – another table · 2 rows  skipped: flaky",
+		])
+	})
+
+	it("opens the table of a failed row, and no other", () => {
+		expect(
+			treeOf([
+				...rowsOf("first", ["pass", "fail"]),
+				...rowsOf("second", ["pass", "pass"]),
+			]),
+		).toEqual([
+			" /Rows.es",
+			"   first",
+			"     ✓ first filled 0",
+			"     ✗ first filled 1",
+			"   ✓ second · 2 rows",
+		])
+	})
+
+	it("names the rows that a filter picked out of a table", () => {
+		expect(treeOf(rowsOf("sum", ["filter", "pass", "filter"]))).toEqual([
+			" /Rows.es",
+			"   sum",
+			"     ✓ sum filled 1",
+		])
+		expect(treeOf(rowsOf("sum", ["filter", "filter"]))).toEqual([])
+	})
+
+	it("opens every table under --verbose", () => {
+		expect(
+			treeOf(rowsOf("sum", ["pass", "pass"]), { verbose: true }),
+		).toEqual([
+			" /Rows.es",
+			"   sum",
+			"     ✓ sum filled 0  1.0 ms",
+			"     ✓ sum filled 1  1.0 ms",
+		])
+	})
+
+	// Two tables of one name can follow each other where two files share a Module.
+	it("keeps two tables apart whose names are the same", () => {
+		expect(
+			treeOf([
+				...rowsOf("sum", ["pass", "pass"]),
+				...rowsOf("sum", ["pass"]).map((event) => ({
+					...event,
+					...("id" in event ? { id: `${event.id}/again` } : {}),
+				})),
+			]),
+		).toEqual([" /Rows.es", "   ✓ sum · 2 rows", "   ✓ sum · 1 row"])
+	})
+
+	it("opens a table whose rows were measured", () => {
+		let events = rowsOf("sorts {size}", ["pass", "pass"]).flatMap(
+			(event): Array<TestEvent> =>
+				event.kind === "test-pass"
+					? [
+							{
+								schema: 1,
+								kind: "benchmark",
+								id: event.id,
+								name: event.name,
+								module: "/Rows.es",
+								key: event.id,
+								nanoseconds: 1_230_000,
+								iterations: 64,
+								samples: 7,
+								baseline: null,
+								ratio: null,
+								status: "written",
+							},
+							event,
+						]
+					: [event],
+		)
+
+		expect(treeOf(events)).toEqual([
+			" /Rows.es",
+			"   sorts {size}",
+			"     ✓ sorts {size} filled 0  · 1.23 ms",
+			"     ✓ sorts {size} filled 1  · 1.23 ms",
+		])
+	})
+
 	// A table row whose name interpolates nothing says which row it is, in the tree
 	// and in the Diagnostic.
 	it("names the row a name did not name", () => {

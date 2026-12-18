@@ -99,6 +99,13 @@ function deselectionWord(reason: string | null): string {
 	}
 }
 
+function skipReason(
+	{ reason }: TestRecord,
+	{ palette }: ReportContext,
+): string {
+	return palette.context(`  skipped: ${reason ?? "no reason given"}`)
+}
+
 function testLine(test: TestRecord, context: ReportContext): string {
 	let { palette } = context
 	let symbol = symbolFor(test, context)
@@ -112,9 +119,7 @@ function testLine(test: TestRecord, context: ReportContext): string {
 	let detail = ""
 
 	if (test.state === "skipped") {
-		detail = palette.context(
-			`  skipped: ${test.reason ?? "no reason given"}`,
-		)
+		detail = skipReason(test, context)
 	} else if (test.state === "not-focused" || test.state === "deselected") {
 		detail = palette.context(`  ${deselectionWord(test.reason)}`)
 	} else if (context.verbose) {
@@ -194,6 +199,67 @@ function commonPrefix(left: Array<string>, right: Array<string>): number {
 	return index
 }
 
+// The tests with the rows of each table test together. A table numbers its rows
+// in order, so a number that does not go up starts another table.
+function groupRows(tests: Array<TestRecord>): Array<Array<TestRecord>> {
+	let groups: Array<Array<TestRecord>> = []
+
+	for (let test of tests) {
+		let group = groups.at(-1)
+		let last = group?.at(-1)
+
+		if (
+			group !== undefined &&
+			last !== undefined &&
+			last.row !== null &&
+			test.row !== null &&
+			test.row > last.row &&
+			last.suitePath.length === test.suitePath.length &&
+			commonPrefix(last.suitePath, test.suitePath) ===
+				test.suitePath.length
+		) {
+			group.push(test)
+		} else {
+			groups.push([test])
+		}
+	}
+
+	return groups
+}
+
+// Whether a table is one line. That line can only stand for rows that all ended
+// alike. A failed or a measured row has something of its own to say, and so do
+// the few rows that a filter picked.
+function isFolded(rows: Array<TestRecord>, context: ReportContext): boolean {
+	let [first] = rows
+
+	return (
+		!context.verbose &&
+		first !== undefined &&
+		first.row !== null &&
+		(first.state === "passed" || first.state === "skipped") &&
+		rows.every(
+			(row) =>
+				row.state === first.state &&
+				row.reason === first.reason &&
+				row.benchmark === null,
+		)
+	)
+}
+
+// A whole table, under its name as it is written.
+function tableLine(rows: Array<TestRecord>, context: ReportContext): string {
+	let { palette, theme } = context
+	let [first] = rows as [TestRecord]
+	let written = printableText(first.suitePath.at(-1) ?? first.name)
+	let name = first.state === "passed" ? written : palette.context(written)
+	let reason = first.state === "passed" ? "" : skipReason(first, context)
+
+	return `${symbolFor(first, context)} ${name} ${palette.chrome(
+		theme.symbols.bullet,
+	)} ${palette.context(pluralise(rows.length, "row"))}${reason}`
+}
+
 // A Module's tests arrive in source order, so a suite heading is printed where
 // a test's suite path stops matching the previous one's.
 export function renderTestTree(
@@ -205,10 +271,6 @@ export function renderTestTree(
 	let modules = new Map<string, Array<TestRecord>>()
 
 	for (let test of run.tests) {
-		if (!isListed(test, context)) {
-			continue
-		}
-
 		let key = moduleLabel(test.module)
 		let existing = modules.get(key)
 
@@ -220,35 +282,50 @@ export function renderTestTree(
 	}
 
 	for (let [module, tests] of modules) {
+		if (!tests.some((test) => isListed(test, context))) {
+			continue
+		}
+
 		lines.push(` ${palette.path(module)}`)
 
 		let path: Array<string> = []
+		let add = (suitePath: Array<string>, line: string): void => {
+			let shared = commonPrefix(path, suitePath)
 
-		for (let test of tests) {
-			let shared = commonPrefix(path, test.suitePath)
-
-			for (
-				let depth = shared;
-				depth < test.suitePath.length;
-				depth += 1
-			) {
+			for (let depth = shared; depth < suitePath.length; depth += 1) {
 				lines.push(
-					`${" ".repeat(1 + INDENT.length * (depth + 1))}${palette.strong(
-						printableText(test.suitePath[depth] as string),
+					`${indentAt(depth)}${palette.strong(
+						printableText(suitePath[depth] as string),
 					)}`,
 				)
 			}
 
-			path = test.suitePath
-			lines.push(
-				`${" ".repeat(
-					1 + INDENT.length * (test.suitePath.length + 1),
-				)}${testLine(test, context)}`,
-			)
+			path = suitePath
+			lines.push(`${indentAt(suitePath.length)}${line}`)
+		}
+
+		for (let group of groupRows(tests)) {
+			if (isFolded(group, context)) {
+				let [first] = group as [TestRecord]
+
+				add(first.suitePath.slice(0, -1), tableLine(group, context))
+
+				continue
+			}
+
+			for (let test of group) {
+				if (isListed(test, context)) {
+					add(test.suitePath, testLine(test, context))
+				}
+			}
 		}
 	}
 
 	return lines
+}
+
+function indentAt(depth: number): string {
+	return " ".repeat(1 + INDENT.length * (depth + 1))
 }
 
 // #endregion

@@ -25,10 +25,7 @@ essence test --bench        # and how long a sort takes
    parsing
      ✓ reads a number only without a leading zero
      ✓ takes a parsed version apart
-     refuses "{text}"
-       ✓ refuses "1.2"
-       ✓ refuses "01.2.3"
-       …
+     ✓ refuses "{text}" · 9 rows
    precedence
      ✓ numeric identifiers order as their numbers  (100 cases · 1 replayed)
      ✓ a longer prerelease outranks its prefix  (100 cases)
