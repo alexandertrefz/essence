@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test"
 import { readFileSync } from "node:fs"
 import * as path from "node:path"
 
-import { projectFileTemplate } from "@essence-lang/cli/src/init.ts"
+import {
+	projectFileTemplate,
+	renderCreated,
+} from "@essence-lang/cli/src/init.ts"
+import { createPalette, createTheme } from "@essence-lang/cli/src/theme.ts"
 import {
 	projectSchema,
 	projectSettings,
@@ -25,6 +29,7 @@ const PROJECT_FILE_PAGE = path.join(
 	"reference/project-file.mdx",
 )
 const PROJECTS_GUIDE = path.join(DOCS_DIRECTORY, "guides/projects.mdx")
+const CLI_PAGE = path.join(DOCS_DIRECTORY, "reference/cli.mdx")
 
 describe("the served project-file Schema", () => {
 	it("is in sync with the reader's catalogue", () => {
@@ -75,17 +80,15 @@ function entryIds(page: string): Array<string> {
 	})
 }
 
-// The file a page shows `essence init` writing: the first `jsonc` fence
-// after the transcript that runs the command.
-function initBlock(page: string): string {
-	let command = page.indexOf("$ essence init")
-	let fence = command === -1 ? -1 : page.indexOf("```jsonc\n", command)
+// What a page shows between an opening line and the end of its fence.
+function shownAfter(page: string, opening: string): string {
+	let start = page.indexOf(opening)
 
-	if (fence === -1) {
-		throw new Error("Could not find the file `essence init` writes")
+	if (start === -1) {
+		throw new Error(`Could not find ${JSON.stringify(opening)}`)
 	}
 
-	let start = fence + "```jsonc\n".length
+	start += opening.length
 
 	return page.slice(start, page.indexOf("```", start))
 }
@@ -112,16 +115,28 @@ describe("the project-file reference", () => {
 	})
 })
 
-describe("the file `essence init` writes, as the pages show it", () => {
-	it("is the template on the project-file reference", () => {
-		expect(initBlock(readFileSync(PROJECT_FILE_PAGE, "utf8"))).toBe(
-			projectFileTemplate(),
+describe("what `essence init` does, as the pages show it", () => {
+	it.each([PROJECT_FILE_PAGE, PROJECTS_GUIDE])("prints it on %s", (page) => {
+		let printed = renderCreated(
+			{ target: path.resolve("essence.json"), outer: null },
+			{
+				palette: createPalette(createTheme(false, true)),
+				width: 80,
+				version: "0.0.0",
+				programName: "essence",
+			},
+		)
+
+		expect(shownAfter(readFileSync(page, "utf8"), "$ essence init\n")).toBe(
+			printed,
 		)
 	})
 
-	it("is the template on the Projects guide", () => {
-		expect(initBlock(readFileSync(PROJECTS_GUIDE, "utf8"))).toBe(
-			projectFileTemplate(),
-		)
+	it("writes the file on the command-line reference", () => {
+		let page = readFileSync(CLI_PAGE, "utf8")
+
+		expect(
+			shownAfter(page.slice(page.indexOf("\n## init\n")), "```jsonc\n"),
+		).toBe(projectFileTemplate())
 	})
 })

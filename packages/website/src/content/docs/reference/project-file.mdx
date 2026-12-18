@@ -601,24 +601,23 @@ warning[unreadable-project-file]: essence.json could not be read as JSON
 
 ## What `essence init` writes
 
-```sh
+```
 $ essence init
 
-  ✔ wrote essence.json
-```
+  PROJECT CREATED  essence.json
 
-```jsonc
-{
-	"$schema": "https://essencelang.org/schemas/essence.schema.json",
+    {
+      "$schema": "https://essencelang.org/schemas/essence.schema.json",
 
-	// Directories under this project that are not its sources.
-	"exclude": [],
+      // Directories whose sources are not this project's.
+      "exclude": [],
 
-	"test": {
-		// Tags an everyday `essence test` leaves out; `--tag` brings one back.
-		"skipTags": []
-	}
-}
+      "test": {
+        // Tags an everyday `essence test` leaves out.
+        // `--tag` brings one back.
+        "skipTags": []
+      }
+    }
 ```
 
 `essence init` writes this file into the working directory, which becomes a project root. The file holds `$schema` and two settings at their defaults, each under a comment that says what it is for. Every other key is left for a project to add from this page. The command takes no options of its own.
@@ -637,11 +636,11 @@ A directory that already holds an `essence.json` is left alone, and the command 
 
 </div>
 
-Inside another project, `essence init` writes the file and prints the full path of the outer file, which no longer reaches this directory:
+Inside another project, `essence init` writes the file and names the outer file under it, which no longer reaches this directory:
 
 ```
-  ✔ wrote essence.json
-  ~/shop/essence.json governs the directory above; nothing it says reaches this project now
+  This is a project of its own now. The settings of ~/shop/essence.json no longer
+  apply here.
 ```
 
 <SeeAlso

@@ -934,11 +934,12 @@ essence init
 {
 	"$schema": "https://essencelang.org/schemas/essence.schema.json",
 
-	// Directories under this project that are not its sources.
+	// Directories whose sources are not this project's.
 	"exclude": [],
 
 	"test": {
-		// Tags an everyday `essence test` leaves out; `--tag` brings one back.
+		// Tags an everyday `essence test` leaves out.
+		// `--tag` brings one back.
 		"skipTags": []
 	}
 }
@@ -958,7 +959,9 @@ A directory that already holds an `essence.json` is left alone, with exit code 2
 
 </div>
 
-An `essence.json` in a directory above does not stop `init`. The new file starts a project of its own. The outer file's settings no longer apply to the new project, and `init` prints the outer file's path to say so. `init` takes no options other than the global ones. The [essence.json reference](/docs/reference/project-file) lists every setting.
+An `essence.json` in a directory above does not stop `init`. The new file starts a project of its own. The outer file's settings no longer apply to the new project, and `init` prints the outer file's path to say so.
+
+`init` prints the file it wrote. [`--quiet`](#global--quiet) leaves one line of that, and [`--json`](#global--json) prints a document with the path as `file`, and the path of a project file further up as `outerFile`. A file that can not be written exits with code 1. `init` takes no names, and no options other than the global ones. The [essence.json reference](/docs/reference/project-file) lists every setting.
 
 ## format
 

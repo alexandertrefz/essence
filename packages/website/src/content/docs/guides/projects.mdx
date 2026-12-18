@@ -98,27 +98,26 @@ dist/
 
 Nothing so far needed a project file. When the same flags go on every run, write them down once. [`essence init`](/docs/reference/cli#init) writes the file to start from:
 
-```sh
+```
 $ essence init
 
-  ✔ wrote essence.json
+  PROJECT CREATED  essence.json
+
+    {
+      "$schema": "https://essencelang.org/schemas/essence.schema.json",
+
+      // Directories whose sources are not this project's.
+      "exclude": [],
+
+      "test": {
+        // Tags an everyday `essence test` leaves out.
+        // `--tag` brings one back.
+        "skipTags": []
+      }
+    }
 ```
 
-```jsonc
-{
-	"$schema": "https://essencelang.org/schemas/essence.schema.json",
-
-	// Directories under this project that are not its sources.
-	"exclude": [],
-
-	"test": {
-		// Tags an everyday `essence test` leaves out; `--tag` brings one back.
-		"skipTags": []
-	}
-}
-```
-
-That is the whole file: two settings at their defaults, each under a comment that says what it is for. `$schema` is for editors. Essence reads nothing from it and accepts any String there. The file is JSON with comments and trailing commas allowed. Run `essence init` a second time and it refuses with `✖ essence.json already exists.`, leaves the file alone, and exits with 2.
+The output shows the whole file: two settings at their defaults, each under a comment that says what it is for. `$schema` is for editors. Essence reads nothing from it and accepts any String there. The file is JSON with comments and trailing commas allowed. Run `essence init` a second time and it refuses with `✖ essence.json already exists.`, leaves the file alone, and exits with 2.
 
 The nearest [`essence.json`](/docs/reference/project-file) at or above the working directory marks the project root, and the editor finds the nearest one above each file; `check` never reads it, and `format` reads only `exclude`.
 
@@ -134,11 +133,12 @@ Settings sit at the top of the file or under `test` and `build`. This project le
 {
 	"$schema": "https://essencelang.org/schemas/essence.schema.json",
 
-	// Directories under this project that are not its sources.
+	// Directories whose sources are not this project's.
 	"exclude": [],
 
 	"test": {
-		// Tags an everyday `essence test` leaves out; `--tag` brings one back.
+		// Tags an everyday `essence test` leaves out.
+		// `--tag` brings one back.
 		"skipTags": ["slow"]
 	},
 

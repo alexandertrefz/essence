@@ -182,7 +182,7 @@ async function dispatch(
 		}
 
 		case "init":
-			return runInit(context, command)
+			return runInit(context, command, files)
 
 		case "run":
 			return runRun(context, command, files, programArguments)

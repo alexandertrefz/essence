@@ -2,12 +2,14 @@ import { afterAll, afterEach, describe, expect, it } from "bun:test"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -59,6 +61,7 @@ import {
 	wrap,
 } from "../help"
 import { debugAdapterCompile, run } from "../index"
+import { projectFileTemplate, renderCreated } from "../init"
 import {
 	defaultOutputFor,
 	looksLikeGlob,
@@ -66,7 +69,9 @@ import {
 	resolveOutputFiles,
 } from "../inputs"
 import { type JSONReport, toJSONReport } from "../json"
+import { highlightJSON } from "../jsonHighlight"
 import { visibleLength } from "../layout"
+import { shownPath } from "../paths"
 import {
 	type CompileOutcome,
 	compileFile,
@@ -4255,8 +4260,7 @@ describe("essence init", () => {
 				let written = path.join(root, "essence.json")
 
 				expect(code).toBe(EXIT_SUCCESS)
-				expect(out).toContain("wrote")
-				expect(out).toContain("essence.json")
+				expect(out).toContain("  PROJECT CREATED  essence.json\n")
 				expect(existsSync(written)).toBe(true)
 
 				let configuration = readProjectConfiguration(root)
@@ -4267,7 +4271,7 @@ describe("essence init", () => {
 				expect(configuration.test.skipTags).toEqual([])
 				expect(configuration.test.contracts).toBe(false)
 				expect(readFileSync(written, "utf8")).toContain(
-					"// Directories under this project that are not its sources.",
+					"// Directories whose sources are not this project's.",
 				)
 			}),
 		)
@@ -4313,11 +4317,173 @@ describe("essence init", () => {
 					expect(
 						existsSync(path.join(process.cwd(), "essence.json")),
 					).toBe(true)
-					expect(out).toContain("governs the directory above")
+					expect(out.replace(/\s+/g, " ")).toContain(
+						`The settings of ${shownPath(
+							path.join(process.cwd(), "../essence.json"),
+						)} no longer apply here.`,
+					)
 					expect(
 						readProjectConfiguration(process.cwd()).test.skipTags,
 					).toEqual([])
 				}),
+		)
+	})
+
+	// A file that can not be read governs nothing, so the search for one does not
+	// find it. A dead link would have the file written where it leads.
+	it("never writes over what is there under the file's name", async () => {
+		await withModules(
+			{ "unreadable/essence.json": "{}", "link/keep.txt": "" },
+			async (directory) => {
+				let unreadable = path.join(directory, "unreadable")
+				let link = path.join(directory, "link")
+
+				chmodSync(path.join(unreadable, "essence.json"), 0o200)
+				symlinkSync("elsewhere.json", path.join(link, "essence.json"))
+
+				for (let each of [unreadable, link]) {
+					let { code, err } = await within(each, () =>
+						capture(() =>
+							run(["init", "--color", "never"], "essence"),
+						),
+					)
+
+					expect(code).toBe(EXIT_USAGE)
+					expect(err).toContain("essence.json already exists.")
+				}
+
+				chmodSync(path.join(unreadable, "essence.json"), 0o600)
+				expect(
+					readFileSync(path.join(unreadable, "essence.json"), "utf8"),
+				).toBe("{}")
+				expect(existsSync(path.join(link, "elsewhere.json"))).toBe(
+					false,
+				)
+			},
+		)
+	})
+
+	// A name would otherwise be dropped, and the file written one level too high.
+	it("refuses a name, and writes nothing", async () => {
+		await withModules({ "keep.txt": "" }, async (directory) =>
+			within(directory, async () => {
+				let { code, err } = await capture(() =>
+					run(["init", "my-app", "--color", "never"], "essence"),
+				)
+
+				expect(code).toBe(EXIT_USAGE)
+				expect(err).toContain("essence init takes no names.")
+				expect(existsSync("essence.json")).toBe(false)
+			}),
+		)
+	})
+
+	// The specs may run as root, which may write anywhere. So the write fails for
+	// another reason: the directory is gone.
+	it("says on stderr that the file could not be written", async () => {
+		await withModules({ "gone/keep.txt": "" }, async (directory) =>
+			within(path.join(directory, "gone"), async () => {
+				rmSync(process.cwd(), { recursive: true })
+
+				let { code, out, err } = await capture(() =>
+					run(["init", "--color", "never"], "essence"),
+				)
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(out).toBe("")
+				expect(err).toContain("PROJECT NOT CREATED")
+				expect(err).not.toContain("Internal Compiler Error")
+			}),
+		)
+	})
+
+	it("prints one line under --quiet", async () => {
+		await withModules({ "keep.txt": "" }, async (directory) =>
+			within(directory, async () => {
+				let { out } = await capture(() =>
+					run(["init", "--quiet", "--color", "never"], "essence"),
+				)
+
+				expect(out.trimEnd().split("\n")).toHaveLength(1)
+				expect(out).toContain("essence.json")
+			}),
+		)
+	})
+
+	it("prints a document alone under --json", async () => {
+		await withModules(
+			{ "essence.json": "{}", "inner/keep.txt": "" },
+			async (directory) =>
+				within(path.join(directory, "inner"), async () => {
+					let { code, out, err } = await capture(() =>
+						run(["init", "--json"], "essence"),
+					)
+
+					expect(code).toBe(EXIT_SUCCESS)
+					expect(err).toBe("")
+					expect(JSON.parse(out)).toMatchObject({
+						command: "init",
+						ok: true,
+						file: "essence.json",
+						outerFile: path.join(process.cwd(), "../essence.json"),
+					})
+				}),
+		)
+	})
+})
+
+describe("the file `essence init` shows", () => {
+	let context = (color: boolean, width: number) => ({
+		palette: createPalette(createTheme(color, true)),
+		width,
+		version: "0.0.0",
+		programName: "essence",
+	})
+	let created = (color: boolean, width: number) =>
+		renderCreated(
+			{ target: path.resolve("essence.json"), outer: null },
+			context(color, width),
+		)
+
+	it("is the file as written, with its tabs drawn narrow", () => {
+		let shown = created(false, 80)
+			.split("\n")
+			.filter((line) => line.startsWith("    "))
+			.map((line) => line.trimStart())
+
+		expect(shown).toEqual(
+			projectFileTemplate()
+				.split("\n")
+				.map((line) => line.trim())
+				.filter((line) => line !== ""),
+		)
+	})
+
+	it("fits a narrow window", () => {
+		for (let line of created(true, 60).split("\n")) {
+			expect(visibleLength(line)).toBeLessThanOrEqual(60)
+		}
+	})
+
+	it("draws values and comments apart from keys", () => {
+		let palette = createPalette(createTheme(true, true))
+
+		expect(
+			highlightJSON(
+				`"url": "https://x", // why\n"a": [1, true]`,
+				palette,
+			),
+		).toBe(
+			`"url": ${palette.value(`"https://x"`)}, ${palette.context("// why")}\n` +
+				`"a": [${palette.value("1")}, ${palette.value("true")}]`,
+		)
+	})
+
+	it("styles every line of a comment on its own", () => {
+		let palette = createPalette(createTheme(true, true))
+
+		expect(highlightJSON("/* a\nb */", palette)).toBe(
+			`${palette.context("/* a")}\n${palette.context("b */")}`,
 		)
 	})
 })
