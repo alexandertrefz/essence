@@ -275,6 +275,19 @@ signal that ends the progress of a running build as well, since a build whose wo
 Bun and Node put back the terminal mode they started in when they end. So the keys are switched on before the first
 program starts, and `release` restores the terminal only after the program has ended.
 
+A session also ends when its terminal is gone, such as after its window was closed:
+
+- The system takes the terminal away once the shell that leads it has ended. Setting its mode then fails. An error in a
+  signal handler does not end the process under Bun, so both commands call `process.exit` whatever fails before it.
+- SIGHUP reaches only the job in the foreground. So `readKeys` listens for the end of the input as well, and calls
+  `hangUp`.
+- The timers of the watcher keep the process alive until it is closed. Bun keeps a core busy while a top-level `await`
+  waits and nothing else is left to wait for, as when the watched directory is deleted.
+
+A spec that starts a session has to end it even where the spec fails or its runner is killed. `onTerminal` kills
+everything that was started on its terminal, and a killed runner closes the terminal. A session on pipes gets no
+signal then, so it is started with `endWithRunner.ts`, which ends it with its stdin.
+
 ## Explaining a code
 
 `essence explain` prints an entry of the website's Diagnostics page. `src/explain.ts` reads the page itself, so there

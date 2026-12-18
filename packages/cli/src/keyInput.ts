@@ -68,6 +68,9 @@ export type KeyInput = {
 export type KeyHandlers = {
 	// `q` and Ctrl+C.
 	quit(): void
+	// The terminal is gone, such as a window that was closed. A signal says so too, but
+	// only to the job in the foreground.
+	hangUp(): void
 	// Any other single key, or `escape`. `isAlone` is false for one that came with others
 	// or was typed during a run, so before its reader saw how the run ended.
 	press(key: string, isAlone: boolean): void
@@ -221,6 +224,17 @@ export function readKeys(
 		take(decoder.decode(chunk, { stream: true }), false)
 	}
 
+	// Without a terminal, setting its mode is an error too. The listener stays to the end,
+	// since an error that nobody handles would keep the session from ending.
+	let onGone = (): void => {
+		if (state !== "ended") {
+			state = "ended"
+			handlers.hangUp()
+		}
+	}
+
+	stdin.on("end", onGone)
+	stdin.on("error", onGone)
 	stdin.setRawMode(true)
 	stdin.resume()
 	stdin.on("data", onData)

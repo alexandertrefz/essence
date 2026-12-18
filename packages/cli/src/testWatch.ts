@@ -352,7 +352,10 @@ export async function runTestWatch(
 		searchAgain: false,
 		input: null,
 		ended: new AbortController(),
-		stopOnSignal: signalStoppers(context, staging, display),
+		stopOnSignal: signalStoppers(staging, () => {
+			session.input?.end()
+			display.end()
+		}),
 		handlingSignals: false,
 	}
 
@@ -472,21 +475,21 @@ function filterLines({
 // for it. While the session waits, a handler removes the staging first; while
 // it compiles or runs tests, the next session's sweep does.
 function signalStoppers(
-	context: CLIContext,
 	staging: string,
-	display: WatchDisplay,
+	// Gives the terminal back.
+	release: () => void,
 ): Map<StopSignal, () => void> {
 	return new Map(
 		(["SIGINT", "SIGTERM", "SIGHUP"] as const).map((signal) => [
 			signal,
 			() => {
-				if (context.capabilities.keys) {
-					process.stdin.setRawMode(false)
+				// Whatever fails on a terminal that is gone, the session ends.
+				try {
+					release()
+				} finally {
+					removeStagingDirectory(staging)
+					process.exit(128 + constants.signals[signal])
 				}
-
-				display.end()
-				removeStagingDirectory(staging)
-				process.exit(128 + constants.signals[signal])
 			},
 		]),
 	)
@@ -1440,6 +1443,9 @@ function untilQuit(session: WatchSession): Promise<number> {
 		session.input = readKeys(context, {
 			quit: () => {
 				void quit()
+			},
+			hangUp: () => {
+				session.stopOnSignal.get("SIGHUP")?.()
 			},
 			press: (key, isAlone) => {
 				if (!ended.signal.aborted) {

@@ -39,6 +39,7 @@ import { emulateTerminal, onTerminal, type Screen, withFiles } from "./harness"
 // session is a child process, and every wait is for its output.
 
 const binary = fileURLToPath(import.meta.resolve("../../bin/essence"))
+const endWithRunner = fileURLToPath(import.meta.resolve("./endWithRunner"))
 const caches = mkdtempSync(path.join(tmpdir(), "essence-watch-streams-"))
 
 afterAll(() => {
@@ -151,11 +152,19 @@ async function inPipes<Value>(
 		let stdout = ""
 		let stderr = ""
 		let child = Bun.spawn(
-			[process.execPath, binary, ...commandLine, "--color", "never"],
+			[
+				process.execPath,
+				"--preload",
+				endWithRunner,
+				binary,
+				...commandLine,
+				"--color",
+				"never",
+			],
 			{
 				cwd: directory,
 				env: { ...environment(), ...variables },
-				stdin: "ignore",
+				stdin: "pipe",
 				stdout: "pipe",
 				stderr: "pipe",
 			},

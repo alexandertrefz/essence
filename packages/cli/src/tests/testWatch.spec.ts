@@ -21,6 +21,7 @@ import { createDependentsIndex, createSourceWatcher } from "../watcher"
 const essence = fileURLToPath(
 	new URL("../../bin/essence", import.meta.url).href,
 )
+const endWithRunner = fileURLToPath(import.meta.resolve("./endWithRunner"))
 
 let bundleCache = mkdtempSync(path.join(tmpdir(), "essence-watch-cache-"))
 // A watch session reads no result cache, but its children inherit this
@@ -671,6 +672,8 @@ function startSession(
 	let child = Bun.spawn(
 		[
 			process.execPath,
+			"--preload",
+			endWithRunner,
 			essence,
 			"test",
 			directory,
@@ -685,6 +688,7 @@ function startSession(
 		{
 			cwd: directory,
 			env: { ...process.env, ...environment },
+			stdin: "pipe",
 			stdout: "pipe",
 			stderr: "pipe",
 		},

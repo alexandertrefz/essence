@@ -327,6 +327,14 @@ export async function runWatch(
 			resolve(EXIT_SUCCESS)
 		}
 
+		// With the status a shell reports for the signal, whatever fails on a terminal that
+		// is gone.
+		let stop = (signal: "SIGTERM" | "SIGHUP"): void => {
+			void release().finally(() => {
+				process.exit(128 + constants.signals[signal])
+			})
+		}
+
 		let clear = (): void => {
 			display.clear(logStream)
 			display.sayReady()
@@ -340,6 +348,9 @@ export async function runWatch(
 		let input = readKeys(context, {
 			quit: () => {
 				void shutdown()
+			},
+			hangUp: () => {
+				stop("SIGHUP")
 			},
 			press: (key) => {
 				if (ended.signal.aborted) {
@@ -366,12 +377,9 @@ export async function runWatch(
 			void shutdown()
 		})
 
-		// With the status a shell reports for the signal.
 		for (let signal of ["SIGTERM", "SIGHUP"] as const) {
 			process.on(signal, () => {
-				void release().finally(() => {
-					process.exit(128 + constants.signals[signal])
-				})
+				stop(signal)
 			})
 		}
 

@@ -339,15 +339,13 @@ export function createSourceWatcher(
 		directorySignatures.get(directory) !== MISSING &&
 		![...trees].some((root) => isInside(directory, root))
 
-	// The timers never keep the process alive: the directory watchers do, until they
-	// are closed.
+	// The timers keep the process alive until the watcher is closed. A directory watcher
+	// ends with its directory, and Bun keeps a core busy while a top-level `await` waits
+	// and nothing else does.
 	let startTimers = (): void => {
 		let start = (interval: number, read: () => void): void => {
 			if (interval > 0) {
-				let ticker = setInterval(read, interval)
-
-				ticker.unref()
-				tickers.push(ticker)
+				tickers.push(setInterval(read, interval))
 			}
 		}
 

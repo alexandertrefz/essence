@@ -84,11 +84,43 @@ export type Screen = {
 	type: (keys: string) => void
 	resize: (size: { rows: number; columns: number }) => void
 	signal: (name: NodeJS.Signals) => void
+	// Closes the terminal, as its window does.
+	close: () => void
 	exitCode: Promise<number>
 }
 
-// Runs a command on a pseudo-terminal of its own, as a person would. The child is
-// killed when the body ends, so a pager that stayed open never outlives its test.
+// The processes that a process started, and those that they started.
+async function descendantsOf(id: number): Promise<Array<number>> {
+	let listed = Bun.spawn(["ps", "-axo", "pid=,ppid="], { stdout: "pipe" })
+	let parents = (await new Response(listed.stdout).text())
+		.trim()
+		.split("\n")
+		.map((line) => line.trim().split(/\s+/).map(Number))
+	let found = [id]
+
+	// It grows while it is walked.
+	for (let parent of found) {
+		for (let [child, its] of parents) {
+			if (its === parent) {
+				found.push(child!)
+			}
+		}
+	}
+
+	return found.slice(1)
+}
+
+function killNow(id: number): void {
+	try {
+		process.kill(id, "SIGKILL")
+	} catch {
+		// It has ended.
+	}
+}
+
+// Runs a command on a pseudo-terminal of its own, as a person would. Everything it has
+// started is killed when the body ends. So neither a pager that stayed open nor a
+// session under a shell outlives its test.
 export async function onTerminal<Value>(
 	command: Array<string>,
 	{
@@ -181,10 +213,17 @@ export async function onTerminal<Value>(
 			signal: (name) => {
 				child.kill(name)
 			},
+			close: () => {
+				child.terminal?.close()
+			},
 			exitCode,
 		})
 	} finally {
-		child.kill("SIGKILL")
+		// A shell puts each job into a group of its own. Where the shell has ended, what
+		// it left is still in the group of the child.
+		let started = hasEnded ? [] : await descendantsOf(child.pid)
+
+		;[child.pid, ...started, -child.pid].forEach(killNow)
 		child.terminal?.close()
 	}
 }
