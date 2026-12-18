@@ -408,8 +408,11 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 	const labelColor = (label: LabelInfo): Color | null =>
 		config.filterColor(label.label.color)
 
+	// A dim label is there to be passed over, so its text is not bold.
 	const labelTextColor = ({ label }: LabelInfo): Color | null =>
-		config.boldLabels ? Colors.bold(label.color) : label.color
+		config.boldLabels && label.color?.type !== "dim"
+			? Colors.bold(label.color)
+			: label.color
 
 	// --- Header ---
 

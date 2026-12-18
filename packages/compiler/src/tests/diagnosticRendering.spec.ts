@@ -705,6 +705,42 @@ describe("diagnostic rendering", () => {
 		expect(output).toStartWith("information[internal-error]: Nothing")
 	})
 
+	test("draws an aside and a quiet Label dim", () => {
+		let position = {
+			start: { line: 1, column: 1 },
+			end: { line: 1, column: 4 },
+		}
+		let output = renderDiagnostic(
+			{
+				severity: "warning",
+				code: "mutation-survived",
+				message: "Look.",
+				position,
+				labels: [
+					{ position, message: "seen", aside: "(twice)" },
+					{
+						position: {
+							start: { line: 2, column: 1 },
+							end: { line: 2, column: 4 },
+						},
+						message: "passed over",
+						isQuiet: true,
+					},
+				],
+				notes: [],
+				helps: [],
+			},
+			new Source("one\ntwo\n"),
+			"Test.es",
+			{ color: true, highlight: false },
+		)
+
+		expect(output).toContain("seen \x1b[2m(twice)\x1b[0m")
+		expect(output).toContain("\x1b[1;33mone\x1b[0m")
+		expect(output).toContain("\x1b[2mpassed over\x1b[0m")
+		expect(output).toContain("\x1b[2mtwo\x1b[0m")
+	})
+
 	test("links the code to its section of the reference", () => {
 		let render = (code: common.DiagnosticCode) =>
 			renderDiagnostic(
@@ -718,7 +754,7 @@ describe("diagnostic rendering", () => {
 			"error[<https://essencelang.org/docs/reference/diagnostics#missing-case|missing-case>]: Wrong.\n",
 		)
 		// The site leaves the experimental test modes out, so there is no section.
-		expect(render("mutation-survived" as common.DiagnosticCode)).toBe(
+		expect(render("mutation-survived")).toBe(
 			"error[mutation-survived]: Wrong.\n",
 		)
 	})

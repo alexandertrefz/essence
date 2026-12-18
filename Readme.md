@@ -193,9 +193,18 @@ counted apart and never compiled. The run draws from one seed throughout, so a p
 exactly what it asked the code, and two runs at one seed are the same report.
 
 ```
- 41 mutants  ·  36 killed  ·  3 survived  ·  2 on lines no test reaches  ·  92% caught
+warning[mutation-survived]: No test notices these 3 changes
+   ╭─┤ Grading.es:3:36 │
+   │
+ 3 │        <- score::isGreaterThanOrEqualTo(50)
+   │                  ───────────┬────────── ─┐
+   │                             │            ╰── swap 50 for 51 or 49 (reached by 3 tests)
+   │                             │
+   │                             ╰─────────────── swap ::isGreaterThanOrEqualTo for ::isGreaterThan (reached by 3 tests)
+───╯
 
- ✗ Standings.es:31  swap ::isGreaterThan for ::isGreaterThanOrEqualTo — every test still passes
+  25% CAUGHT  ██████░░░░░░░░░░░░░░░░░░  1 of 4 mutants
+  1 killed · 3 survived
 ```
 
 A score is information, so `--mutate` exits 0 whatever it found; `--strict` makes a survivor a failure, and

@@ -145,6 +145,11 @@ covering test passes, and `uncovered` when no test reaches its site.
 the limit. Sites past the limit are neither judged nor dropped. `mutation-end` counts every site, so the unjudged ones
 are the remainder, which the human report states. The run exits 0 unless `--strict` is given and a mutant survived.
 
+`src/mutationReport.ts` draws one report per file with the Compiler's Diagnostic renderer, though a survivor is no
+Diagnostic of the source. The mutants of one place that ended alike share a label, whose sentence `describeTogether`
+puts together. The score is the caught share of the judged mutants. It is rounded down, and its bar is never full
+while a mutant survived. The badge follows the exit code: yellow with survivors, and red where `--strict` fails them.
+
 Under `--json`, each verdict is streamed as it is reached. The baseline's events are written only on an early exit,
 before a `mutation-end` of zeros. They are not streamed live, because a passing test's event carries its duration, so
 two runs at one seed would write different streams.

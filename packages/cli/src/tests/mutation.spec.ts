@@ -21,9 +21,10 @@ import {
 	mutationScope,
 	runMutation,
 } from "../mutate"
+import { type MutantRecord, renderMutation } from "../mutationReport"
 import type { ReportContext } from "../report"
 import { remembersResults } from "../test"
-import { type MutantRecord, renderMutation } from "../testReport"
+import { createPalette, createTheme } from "../theme"
 import { capture, within, withFiles as withProject } from "./harness"
 
 // What `essence test --mutate` answers, driven like `testRunner.spec`: a
@@ -233,9 +234,12 @@ describe("essence test --mutate", () => {
 			let { code, out } = await mutate(directory)
 
 			expect(out).toContain(
-				"swap ::isGreaterThan for ::isGreaterThanOrEqualTo — every test still passes",
+				"warning[mutation-survived]: No test notices these",
 			)
-			expect(out).toContain("Grading.es:5")
+			expect(out).toContain(
+				"swap ::isGreaterThan for ::isGreaterThanOrEqualTo (reached by 1 test)",
+			)
+			expect(out).toMatch(/Grading\.es:3:20 │/)
 			expect(code).toBe(EXIT_SUCCESS)
 		})
 	})
@@ -248,16 +252,51 @@ describe("essence test --mutate", () => {
 
 			expect(counts.survived).toBe(0)
 			expect(counts.killed).toBeGreaterThan(0)
-			expect(out).toContain("100% caught")
+			expect(out).toContain("100% CAUGHT")
 			expect(code).toBe(EXIT_SUCCESS)
 		})
 	})
 
 	it("makes a survivor a failure under --strict", async () => {
 		await withFiles({ "Grading.es": WEAK }, async (directory) => {
-			expect((await mutate(directory, ["--strict"])).code).toBe(
-				EXIT_FAILURE,
+			let { code, out, err } = await mutate(directory, ["--strict"])
+
+			expect(code).toBe(EXIT_FAILURE)
+			// A run that fails goes to stderr as a whole.
+			expect(err).toContain("warning[mutation-survived]")
+			expect(err).toMatch(/\d+% CAUGHT/)
+			expect(out).toBe("")
+		})
+	})
+
+	it("says so where the code holds nothing to change", async () => {
+		let source =
+			'tests {\n\ttest "adds" {\n\t\texpect 1::add(1)::is(2)\n\t}\n}\n'
+
+		await withFiles({ "Sum.es": source }, async (directory) => {
+			let { code, out } = await mutate(directory)
+
+			expect(out).toBe(
+				"\n  NO MUTANTS RAN  nothing in the code to change\n\n",
 			)
+			expect(code).toBe(EXIT_SUCCESS)
+		})
+	})
+
+	it("reports a survivor in an imported file under that file", async () => {
+		let files = {
+			"Limit.es":
+				"implementation {\n\tfunction limit() -> Integer {\n\t\t<- 50\n\t}\n}\n\nexport {\n\tlimit\n}\n",
+			"Main.tests.es":
+				'import {\n\tfrom "./Limit.es" { limit }\n}\n\ntests {\n\ttest "has a limit" {\n\t\texpect limit()::isGreaterThan(-1)\n\t}\n}\n',
+		}
+
+		await withFiles(files, async (directory) => {
+			let { out } = await mutate(directory)
+
+			expect(out).toMatch(/Limit\.es:3:6 │/)
+			expect(out).toContain("swap 50 for 51, 49 or 0")
+			expect(out).not.toContain("Main.tests.es")
 		})
 	})
 
@@ -429,8 +468,8 @@ describe("essence test --mutate", () => {
 		await withFiles({ "Grading.es": WEAK }, async (directory) => {
 			let { out } = await mutate(directory, ["--mutation-limit", "2"])
 
-			expect(out).toContain("limit reached after 2 mutants")
-			expect(out).toContain("left unjudged")
+			expect(out).toMatch(/of 2 mutants$/m)
+			expect(out).toMatch(/\d+ left by --mutation-limit/)
 		})
 	})
 
@@ -628,7 +667,7 @@ describe("essence test --mutate", () => {
 
 			expect(code).toBe(EXIT_FOCUSED)
 			expect(err).toContain("grades a score")
-			expect(out).not.toContain("mutants")
+			expect(out).not.toContain("CAUGHT")
 		})
 	})
 
@@ -752,17 +791,35 @@ describe("The mutant timeout", () => {
 })
 
 describe("The mutation report", () => {
-	let reportContext = (verbose: boolean): ReportContext =>
-		createContext({ ...emptyOptions, color: "never", verbose }, "essence")
-			.report
+	let reportContext = ({
+		verbose = false,
+		color = false,
+		unicode = true,
+		width = 80,
+	} = {}): ReportContext => {
+		let { report } = createContext(
+			{ ...emptyOptions, color: "never", verbose },
+			"essence",
+		)
+		let theme = createTheme(color, unicode)
+
+		return {
+			...report,
+			theme,
+			palette: createPalette(theme),
+			terminal: { ...report.terminal, width },
+		}
+	}
+	// `columns` holds for both ends, so a mutant stands on one line.
 	let mutant = (
 		status: MutantRecord["status"],
 		description = "swap ::isLessThan for ::isGreaterThan",
+		[line, from, to]: [number, number, number] = [5, 1, 9],
 	): MutantRecord => ({
 		module: "Spinning.es",
 		position: {
-			start: { line: 5, column: 1 },
-			end: { line: 5, column: 9 },
+			start: { line, column: from },
+			end: { line, column: to },
 		},
 		operator: "comparison",
 		description,
@@ -770,33 +827,154 @@ describe("The mutation report", () => {
 		killedBy: null,
 		tests: 1,
 	})
-	let rendered = (mutants: Array<MutantRecord>, verbose = false): string =>
-		renderMutation(mutants, reportContext(verbose), () => null).join("\n")
+	let many = (
+		count: number,
+		status: MutantRecord["status"],
+	): Array<MutantRecord> =>
+		Array.from({ length: count }, () => mutant(status))
+	let render = (
+		mutants: Array<MutantRecord>,
+		context = reportContext(),
+		details: Parameters<typeof renderMutation>[3] = {},
+		source: string | null = null,
+	): string =>
+		renderMutation(mutants, context, () => source, details).join("\n")
 
 	// A hang counts as caught, so three killed and one hung of four judged scores
 	// fully.
 	it("counts a hung mutant as caught", () => {
-		expect(
-			rendered([
-				mutant("killed"),
-				mutant("killed"),
-				mutant("killed"),
-				mutant("hung"),
-			]),
-		).toContain("100% caught")
+		let rendered = render([...many(3, "killed"), mutant("hung")])
+
+		expect(rendered).toContain("100% CAUGHT")
+		expect(rendered).toContain("4 of 4 mutants")
 	})
 
 	it("names the hung ones only where there were any", () => {
-		expect(rendered([mutant("killed"), mutant("hung")])).toContain("1 hung")
-		expect(rendered([mutant("killed")])).not.toContain("hung")
+		expect(render([mutant("killed"), mutant("hung")])).toContain("1 hung")
+		expect(render([mutant("killed")])).not.toContain("hung")
 	})
 
 	// Only this line says which site hung.
 	it("names where a mutant hung under --verbose", () => {
-		expect(rendered([mutant("hung")], true)).toContain(
-			"the run never came back, and was stopped",
+		expect(
+			render([mutant("hung")], reportContext({ verbose: true })),
+		).toContain("the run never came back, and was stopped")
+		expect(render([mutant("hung")])).not.toContain("never came back")
+	})
+
+	it("gives the mutants of one place one label, and one line two", () => {
+		let source = "implementation {\n\tconstant a = 0::add(1)\n}\n"
+		let rendered = render(
+			[
+				mutant("survived", "swap 0 for 1", [2, 15, 16]),
+				mutant("survived", "swap 0 for -1", [2, 15, 16]),
+				mutant("killed", "swap 1 for 2", [2, 22, 23]),
+				mutant("survived", "swap ::add for ::subtract", [2, 18, 21]),
+			],
+			reportContext(),
+			{},
+			source,
 		)
-		expect(rendered([mutant("hung")])).not.toContain("never came back")
+
+		expect(
+			rendered
+				.split("\n")
+				.map((line) => line.trimEnd())
+				.join("\n"),
+		).toBe(
+			[
+				"",
+				"warning[mutation-survived]: No test notices these 3 changes",
+				"   ╭─┤ Spinning.es:2:15 │",
+				"   │",
+				" 2 │     constant a = 0::add(1)",
+				"   │                  ▲  ─┬─",
+				"   │                  │   ╰─── swap ::add for ::subtract (reached by 1 test)",
+				"   │                  │",
+				"   │                  ╰─────── swap 0 for 1 or -1 (reached by 1 test)",
+				"───╯",
+				"",
+				"  25% CAUGHT  ██████░░░░░░░░░░░░░░░░░░  1 of 4 mutants",
+				"  1 killed · 3 survived",
+				"",
+			].join("\n"),
+		)
+	})
+
+	it("shows the lines no test reaches under --verbose, and dim", () => {
+		let source = "implementation {\n\tconstant a = 0\n}\n"
+		let mutants = [
+			mutant("uncovered", "swap 0 for 1", [2, 15, 16]),
+			mutant("killed", "swap 0 for -1", [2, 15, 16]),
+		]
+		let verbose = { verbose: true }
+
+		expect(render(mutants, reportContext(), {}, source)).not.toContain(
+			"swap",
+		)
+		expect(render(mutants, reportContext(verbose), {}, source)).toContain(
+			"information[mutation-unjudged]: No test reaches this change",
+		)
+		expect(
+			render(
+				mutants,
+				reportContext({ ...verbose, color: true }),
+				{},
+				source,
+			),
+		).toContain(
+			"\x1b[2mswap 0 for 1\x1b[0m \x1b[2m(no test reaches it)\x1b[0m",
+		)
+	})
+
+	// The badge says what the exit code does, which only `--strict` changes.
+	it("draws the badge in the colour of the outcome", () => {
+		let context = reportContext({ color: true })
+		let { badge } = context.palette
+		let survived = [mutant("killed"), mutant("survived")]
+
+		expect(render(survived, context)).toContain(
+			badge.lookHere("50% CAUGHT"),
+		)
+		expect(render(survived, context, { strict: true })).toContain(
+			badge.failed("50% CAUGHT"),
+		)
+		expect(render([mutant("killed")], context, { strict: true })).toContain(
+			badge.worked("100% CAUGHT"),
+		)
+		expect(render([mutant("uncovered")], context)).toContain(
+			badge.lookHere("NO MUTANTS RAN"),
+		)
+	})
+
+	it("never rounds a survivor away, in the score or in the bar", () => {
+		let mutants = [...many(1999, "killed"), mutant("survived")]
+
+		expect(render(mutants)).toContain("99% CAUGHT")
+		expect(render(mutants)).toContain(`${"█".repeat(23)}▉  1999 of 2000`)
+		expect(render(mutants, reportContext({ unicode: false }))).toContain(
+			`${"#".repeat(23)}.  1999 of 2000`,
+		)
+		expect(render(many(3, "killed"))).toContain("█".repeat(24))
+	})
+
+	it("fits the score into a narrow window", () => {
+		let mutants = [
+			...many(120, "killed"),
+			...many(30, "survived"),
+			...many(200, "uncovered"),
+			...many(2, "invalid"),
+		]
+		let rendered = render(mutants, reportContext({ width: 60 }), {
+			unjudged: 4,
+		})
+
+		expect(rendered.split("\n").slice(-4)).toEqual([
+			"  80% CAUGHT  ███████████████████▎░░░░  120 of 150 mutants",
+			"  120 killed · 30 survived · 200 not reached by a test",
+			"  2 did not compile · 4 left by --mutation-limit",
+			"",
+		])
 	})
 })
 

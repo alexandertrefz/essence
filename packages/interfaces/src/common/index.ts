@@ -80,6 +80,10 @@ export type DiagnosticLabel = {
 	// Whether the message is what the span held while the Program ran, rather than
 	// words about it.
 	isValue?: boolean
+	// What follows the message and matters less, such as a count. It is dim.
+	aside?: string
+	// Whether the whole Label matters less than those beside it. It is dim.
+	isQuiet?: boolean
 }
 
 // `code`, `notes` and `helps` are required, and a positioned Diagnostic
@@ -339,6 +343,9 @@ export type DiagnosticCode =
 	| "benchmark-for-any"
 	| "snapshot-in-property"
 	| "value-comment-outside-tests"
+	// What a mutation run says of a file. No source is refused with them.
+	| "mutation-survived"
+	| "mutation-unjudged"
 	// Names declared twice, never declared, or not what the position wants.
 	| "duplicate-variable"
 	| "duplicate-type"

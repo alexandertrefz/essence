@@ -492,19 +492,22 @@ time, and runs the tests that reach the lie to see whether any of them notices.
 ```
 $ essence test --mutate
 
-  ✗ Range.es:58  swap true for false — every test still passes
-    case #Any { <- true }
-    reached by 16 tests
+warning[mutation-survived]: No test notices these 3 changes
+    ╭─┤ Range.es:58:20 │
+    │
+ 58 │           case #Any { <- true }
+    │                          ──┬─
+    │                            ╰─── swap true for false (reached by 16 tests)
+    │
+ 75 │                  as upToMinor if base.minor::isGreaterThan(0)
+    │                                              ──────┬────── ▲
+    │                                                    │       ╰── swap 0 for -1 (reached by 16 tests)
+    │                                                    │
+    │                                                    ╰────────── swap ::isGreaterThan for ::isGreaterThanOrEqualTo (reached by 16 tests)
+────╯
 
-  ✗ Range.es:75  swap 0 for -1 — every test still passes
-    as upToMinor if base.minor::isGreaterThan(0)
-    reached by 16 tests
-
-  ✗ Range.es:75  swap ::isGreaterThan for ::isGreaterThanOrEqualTo — every test still passes
-    as upToMinor if base.minor::isGreaterThan(0)
-    reached by 16 tests
-
-55 mutants  ·  52 killed  ·  3 survived  ·  95% caught
+  94% CAUGHT  ██████████████████████▊░  52 of 55 mutants
+  52 killed · 3 survived
 ```
 
 That is 55 compiles and test runs in about three seconds, with nothing

@@ -126,17 +126,30 @@ mutant still typechecks; a site no test reaches is counted apart and never
 compiled. A mutant that crashes counts as killed, and one whose run never comes
 back is stopped and counted as hung, which counts as caught; only a mutant that
 would not compile is left out of the score. The whole run draws from one seed,
-so two runs at one seed are the same report. A survivor is named with the
-sentence that says what was changed:
+so two runs at one seed are the same report. The survivors of a file share one
+report, which underlines what was changed and says how many tests reach it.
+`--verbose` adds the places that no test reaches, in dim text:
 
 ```
- 41 mutants  ·  36 killed  ·  3 survived  ·  2 on lines no test reaches  ·  92% caught
+warning[mutation-survived]: No test notices these 3 changes
+   ╭─┤ Grading.es:3:36 │
+   │
+ 3 │        <- score::isGreaterThanOrEqualTo(50)
+   │                  ───────────┬────────── ─┐
+   │                             │            ╰── swap 50 for 51 or 49 (reached by 3 tests)
+   │                             │
+   │                             ╰─────────────── swap ::isGreaterThanOrEqualTo for ::isGreaterThan (reached by 3 tests)
+───╯
 
- ✗ Standings.es:31  swap ::isGreaterThan for ::isGreaterThanOrEqualTo — every test still passes
+  25% CAUGHT  ██████░░░░░░░░░░░░░░░░░░  1 of 4 mutants
+  1 killed · 3 survived
 ```
 
-A score is information, so the run exits 0 whatever it found. `--strict` makes a
-survivor exit 1, and `--mutation-limit` caps how many mutants are compiled.
+The score is the share of the mutants that were caught, rounded down, so 100%
+means all of them. Its badge is green at 100% and yellow below. A score is
+information, so the run exits 0 whatever it found. `--strict` makes a survivor
+exit 1, which turns the badge red, and `--mutation-limit` caps how many mutants
+are compiled.
 
 The exit code is 0 when everything that ran passed, 1 when a test failed, and 2
 when a run nobody narrowed still holds a `focused` test.

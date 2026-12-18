@@ -46,8 +46,11 @@ async function essence(
 			process.execPath,
 			ESSENCE,
 			...essenceArguments,
-			// CI gets dots otherwise.
-			...(essenceArguments[0] === "test" ? ["--reporter", "tree"] : []),
+			// CI gets dots otherwise. A mutation run takes no reporter.
+			...(essenceArguments[0] === "test" &&
+			!essenceArguments.includes("--mutate")
+				? ["--reporter", "tree"]
+				: []),
 			"--color",
 			"never",
 		],
@@ -142,6 +145,21 @@ describe("examples/semver", () => {
 
 		expect(out).toContain("Range::admits › case #Any")
 		expect(out).toContain("Choice Range: #Any never constructed by a test")
+		expect(code).toBe(0)
+	})
+
+	it("prints the mutation report the README quotes", async () => {
+		let { code, out } = await essence(EXAMPLE, ["test", "--mutate"])
+		let readme = readFileSync(path.join(EXAMPLE, "README.md"), "utf8")
+		let quoted = /\$ essence test --mutate\n([\s\S]*?)```/.exec(readme)
+
+		expect(quoted?.[1]?.trim()).toBe(
+			out
+				.split("\n")
+				.map((line) => line.trimEnd())
+				.join("\n")
+				.trim(),
+		)
 		expect(code).toBe(0)
 	})
 

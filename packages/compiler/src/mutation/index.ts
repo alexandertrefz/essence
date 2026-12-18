@@ -123,6 +123,57 @@ function withinLineCap(sites: Array<MutationSite>): Array<MutationSite> {
 
 // #endregion
 
+// #region Descriptions
+
+// The mutants of one site in one sentence, such as "swap 0 for 1 or -1". It reads
+// only what this file writes, which is always "swap … for …" or stands alone.
+export function describeTogether(descriptions: Array<string>): string {
+	let swaps: Array<{ from: string; to: Array<string> }> = []
+	let others: Array<string> = []
+
+	for (let description of descriptions) {
+		let [, from, to] = /^swap (.+) for (.+)$/.exec(description) ?? []
+
+		if (from === undefined || to === undefined) {
+			others.push(description)
+
+			continue
+		}
+
+		let held = swaps.find((swap) => swap.from === from)
+
+		if (held === undefined) {
+			swaps.push({ from, to: [to] })
+		} else {
+			held.to.push(to)
+		}
+	}
+
+	// The arms of a `define` are all swapped for the same answer.
+	let merged = new Map<string, Array<string>>()
+
+	for (let { from, to } of swaps) {
+		let target = joinedWithOr(to)
+
+		merged.set(target, [...(merged.get(target) ?? []), from])
+	}
+
+	return [
+		...[...merged].map(
+			([to, from]) => `swap ${joinedWithOr(from)} for ${to}`,
+		),
+		...others,
+	].join(", or ")
+}
+
+function joinedWithOr(words: Array<string>): string {
+	return words.length < 2
+		? words.join("")
+		: `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`
+}
+
+// #endregion
+
 // #region The walk
 
 // What the walk offers. The id is a running count over the whole walk.

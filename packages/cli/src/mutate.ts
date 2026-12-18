@@ -34,6 +34,11 @@ import type {
 	MutantWorkerRequest,
 	MutantWorkerResponse,
 } from "./mutantWorker"
+import {
+	type MutantRecord,
+	renderMutation,
+	tallyMutants,
+} from "./mutationReport"
 import type { CompileOutcome } from "./pipeline"
 import { workerFileName } from "./pool"
 import { redirectStdout, rendered } from "./running"
@@ -47,14 +52,7 @@ import {
 	resolveFilters,
 	runSuites,
 } from "./test"
-import {
-	collectTestRun,
-	type MutantRecord,
-	renderFocusedTests,
-	renderMutation,
-	renderNoTests,
-	tallyMutants,
-} from "./testReport"
+import { collectTestRun, renderFocusedTests, renderNoTests } from "./testReport"
 
 // The driver of `essence test --mutate`. Coverage says a line ran; a mutation
 // run says whether a bug there would be caught. See "Mutation runs" in
@@ -646,22 +644,25 @@ export async function runMutation(
 
 		emit({ schema: 1, kind: "mutation-end", ...counts })
 
+		// A score is information, so only `--strict` fails a run with survivors.
+		let hasFailed = context.options.strict && counts.survived > 0
+
 		// Under `--json`, stdout carries only the event stream.
 		if (!context.options.json && !context.options.quiet) {
-			for (let line of renderMutation(
-				mutants,
-				context.report,
-				sourceOf,
-				unjudged === 0 ? null : { after: compiled, unjudged },
-			)) {
-				context.terminal.out(line)
+			let report = renderMutation(mutants, context.report, sourceOf, {
+				unjudged,
+				strict: context.options.strict,
+			}).join("\n")
+
+			// A run that fails goes to stderr as a whole, as any `essence test`.
+			if (hasFailed) {
+				context.terminal.err(report)
+			} else {
+				context.terminal.out(report)
 			}
 		}
 
-		// A score is information, so only `--strict` fails a run with survivors.
-		return context.options.strict && counts.survived > 0
-			? EXIT_FAILURE
-			: EXIT_SUCCESS
+		return hasFailed ? EXIT_FAILURE : EXIT_SUCCESS
 	} finally {
 		await runner?.dispose()
 		await plan.dispatcher.dispose()

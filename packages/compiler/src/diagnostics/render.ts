@@ -79,6 +79,9 @@ const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
 // the excerpt is drawn. Values share it, since no arrow crosses another.
 const valueColor = Colors.magenta
 
+// What a reader can pass over, as the CLI's palette draws a context.
+const asideColor = Colors.dim
+
 // The two sides of a difference. Readers know these colors from every other diff,
 // so here alone red and green are no verdict.
 const differenceColors = { left: Colors.red, right: Colors.green }
@@ -294,17 +297,28 @@ export function renderDiagnostic(
 
 	// A Diagnostic with a Position always has a Label, as its Type requires.
 	for (let label of diagnostic.labels) {
-		let isPrimary = !isSecondary(label)
-		let isValue = label.isValue === true
+		let isPrimary = !isSecondary(label) && label.isQuiet !== true
+		// The color of the arrow, and of the message where it shares it.
+		let color = label.isQuiet
+			? asideColor
+			: label.isValue
+				? valueColor
+				: (labelColors.get(label) ?? severityColor)
+		let message =
+			label.isQuiet || label.isValue
+				? paint(label.message, config.filterColor(color))
+				: label.message
 
 		labels.push(
 			new Label(toSpan(source, label.position), {
-				message: isValue
-					? paint(label.message, config.filterColor(valueColor))
-					: label.message,
-				color: isValue
-					? valueColor
-					: (labelColors.get(label) ?? severityColor ?? undefined),
+				message:
+					label.aside === undefined
+						? message
+						: `${message} ${paint(
+								label.aside,
+								config.filterColor(asideColor),
+							)}`,
+				color: color ?? undefined,
 				// The primary Label wins where spans overlap.
 				priority: isPrimary ? 1 : 0,
 			}),

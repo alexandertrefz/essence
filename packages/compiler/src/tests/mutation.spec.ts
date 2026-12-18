@@ -6,6 +6,7 @@ import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import {
 	applyMutation,
+	describeTogether,
 	type MutationSite,
 	enumerateMutations,
 } from "../mutation/index"
@@ -131,6 +132,28 @@ function siteFor(description: string, source: string = SOURCE): MutationSite {
 
 	return site as MutationSite
 }
+
+describe("The description of a site", () => {
+	it("names what every mutant of it swaps in one sentence", () => {
+		expect(describeTogether(["swap 2 for 3"])).toBe("swap 2 for 3")
+		expect(
+			describeTogether(["swap 2 for 3", "swap 2 for 1", "swap 2 for 0"]),
+		).toBe("swap 2 for 3, 1 or 0")
+		expect(describeTogether(["swap the branches of this if"])).toBe(
+			"swap the branches of this if",
+		)
+	})
+
+	it("names the arms of a define together", () => {
+		expect(
+			describeTogether(
+				sitesOf(DEFINE_SOURCE)
+					.filter((site) => site.operator === "branch")
+					.map((site) => site.description),
+			),
+		).toBe("swap arm 1's answer or arm 2's answer for the 'otherwise' one")
+	})
+})
 
 describe("Mutation sites", () => {
 	it("finds every comparison rotation, one step at a time", () => {

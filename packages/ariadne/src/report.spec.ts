@@ -1678,6 +1678,25 @@ describe("ariadne colors", () => {
 		expect(message).toContain("\x1b[31m╰\x1b[0m")
 	})
 
+	test("boldLabels leaves the text of a dim label alone", () => {
+		let message = new Report({
+			kind: "error",
+			span: { start: 0, end: 0 },
+			labels: [
+				new Label(
+					{ start: 4, end: 7 },
+					{ message: "m", color: Colors.dim },
+				),
+			],
+			config: new Config({
+				boldLabels: true,
+				colors: { unimportant: null },
+			}),
+		}).render("one two")
+
+		expect(message).toContain("one \x1b[2mtwo\x1b[0m\n")
+	})
+
 	test("highlight colors what no label covers, a run at a time", () => {
 		let offsets: Array<number> = []
 		let render = (indexType: "char" | "utf16", color = true) =>
