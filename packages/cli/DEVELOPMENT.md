@@ -193,3 +193,32 @@ say the same thing. `resolveContracts` and `resolveFilters` in `src/test.ts` do 
 `--coverage` itself has no setting. Collecting coverage is a choice about one run, while the report's format and
 directory are facts about the project. A configured format is what a `--coverage` run writes, and turns nothing on by
 itself.
+
+## Live output
+
+A command that takes a while draws lines at the bottom of the screen and redraws them in place. They settle: when the
+run ends, the report takes their place with the same rows and columns, and no line moves. Three files share the work:
+
+- `src/terminal.ts` holds `LiveRegion`, the lines on the screen. A terminal has one, `terminal.live`.
+- `src/spinner.ts` holds `Progress`, which decides when a frame is drawn. A run shows nothing until it proves slow.
+- `src/compileProgress.ts` draws a compile. Its rows come from `src/report.ts`, where the report takes them too.
+
+`LiveRegion` keeps these rules:
+
+- Everything printed through `terminal.out` and `terminal.err` goes above the live lines. Nothing has to take them down
+  first. A child process that writes to the same screen does not go through them, so clear the region before one starts.
+- `render` replaces the live lines. Its second argument leaves the region in the same frame and is never redrawn.
+- `pin` keeps lines at the very bottom, under whatever `render` draws, as a status line needs.
+- `hold` takes the region down while its body prints, and draws what is left once afterwards. `Progress.replace` ends a
+  run this way, so there is no empty frame before the report.
+- `room` is how many rows `render` may fill. A line wider than the window wraps, and `rowsOf` counts the rows it takes.
+  Lines that do not fit are dropped from the top, so draw no more than `room`.
+- The cursor stays visible. Hiding it would need a signal handler to bring it back. A handler can not run while the
+  main thread compiles, so Ctrl+C would do nothing until the compile is over.
+- To clear the whole screen while lines are up, do it in the body of `hold`.
+- A pipe, a CI log and a dumb terminal get no live lines. What is printed goes to them unchanged.
+
+To add a live report, render its rows with the function the report uses, and fix the width of every column before the
+first frame. A batch taller than the screen lets the rows at the top go, but only once they can not change. Then the
+report prints the rest. `liveOutput.spec.ts` holds both to it: it plays random batches on an emulated terminal and
+compares the last screen with the report alone.

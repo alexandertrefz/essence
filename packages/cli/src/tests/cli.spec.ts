@@ -94,7 +94,7 @@ import {
 	verdicts,
 } from "../report"
 import { createCompileSession, groupEntries } from "../session"
-import type { Terminal } from "../terminal"
+import { createTerminal, type Terminal } from "../terminal"
 import {
 	createPalette,
 	createTheme,
@@ -1298,19 +1298,28 @@ describe("CLI", () => {
 				verdict = verdicts.check,
 				workers = 1,
 				groups = null,
+				heading = null,
 			}: {
 				context?: typeof report
 				verdict?: VerdictWords | null
 				workers?: number
 				groups?: Array<Array<string>> | null
+				heading?: string | null
 			} = {},
-		) =>
-			renderBatchReport(outcomes, context, {
+		): Array<string> => {
+			let { rows, closing } = renderBatchReport(outcomes, context, {
 				groups,
+				heading,
 				workers,
 				duration: 113,
 				verdict,
-			}).split("\n")
+			})
+
+			return [
+				...(rows.length === 0 ? [] : [...rows, ""]),
+				...closing.split("\n"),
+			]
+		}
 
 		it("is one line for a check that found nothing", () => {
 			expect(render([checked("A.es"), checked("B.es")])).toEqual([
@@ -1335,6 +1344,20 @@ describe("CLI", () => {
 			])
 		})
 
+		it("keeps the counts of a check near its short names", () => {
+			let long = `${"folder/".repeat(12)}Long.es`
+
+			expect(
+				render([
+					broken("Broken.es", [error]),
+					broken(long, [error]),
+				]).slice(0, 2),
+			).toEqual([
+				`    ✖ ${"Broken.es".padEnd(40)}  1 error`,
+				`    ✖ ${long}  1 error`,
+			])
+		})
+
 		it("names every file a build wrote", () => {
 			expect(
 				render(
@@ -1350,11 +1373,29 @@ describe("CLI", () => {
 					{ verdict: verdicts.build },
 				),
 			).toEqual([
-				"    ✔ Source.es  → Source.js   2.0 kB",
-				"    ⚠ Other.es   → Other.js   12.3 kB  1 warning",
+				"    ✔ Source.es  → Source.js    2.0 kB     512 B gzip",
+				"    ⚠ Other.es   → Other.js    12.3 kB     512 B gzip  1 warning",
 				"",
 				"  BUILD SUCCESSFUL  2 files · 14.4 kB · 113 ms · 1 warning",
 			])
+		})
+
+		it("has the command over its rows, and not over a verdict alone", () => {
+			let heading = "essence check"
+
+			expect(
+				render([checked("A.es"), broken("B.es", [error])], { heading }),
+			).toEqual([
+				"  essence check · 2 files",
+				"",
+				"    ✖ B.es  1 error",
+				"    ✔ 1 clean file",
+				"",
+				"  CHECK FAILED  1 error in 1 of 2 files · 113 ms",
+			])
+			expect(
+				render([checked("A.es"), checked("B.es")], { heading }),
+			).toHaveLength(1)
 		})
 
 		it("is the verdict alone under --quiet", () => {
@@ -1624,7 +1665,7 @@ describe("CLI", () => {
 
 				expect(two.err).not.toContain("─── 1 error")
 				expect(two.err).toMatch(
-					/╯\n\n +✖ \S*Broken\.es +1 error\n +✔ 1 clean file\n\n +CHECK FAILED +1 error in 1 of 2 files · .*$/,
+					/^ +essence check · 2 files\n\n +✖ \S*Broken\.es +1 error\n +✔ 1 clean file\n\nerror[^]*╯\n\n +CHECK FAILED +1 error in 1 of 2 files · .*$/,
 				)
 				expect(two.out).toBe("")
 			},
@@ -2173,10 +2214,7 @@ function captureTerminal(): {
 		lines,
 		errors,
 		terminal: {
-			stdout: process.stdout,
-			stderr: process.stderr,
-			isInteractive: false,
-			width: 80,
+			...createTerminal(process.stdout, process.stderr, { CI: "true" }),
 			out: (text: string) => {
 				lines.push(text)
 			},

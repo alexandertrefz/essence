@@ -18,7 +18,7 @@ import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
 import { pluralise, renderWatchFooter } from "./report"
 import { redirectStdout } from "./running"
-import { clearScreen, SHOW_CURSOR } from "./terminal"
+import { clearScreen } from "./terminal"
 import {
 	claimRegistries,
 	createStagingDirectory,
@@ -269,10 +269,6 @@ function signalStoppers(
 			() => {
 				if (context.capabilities.keys) {
 					process.stdin.setRawMode(false)
-				}
-
-				if (process.stderr.isTTY) {
-					process.stderr.write(SHOW_CURSOR)
 				}
 
 				removeStagingDirectory(staging)

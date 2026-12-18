@@ -71,15 +71,21 @@ export function columns(
 	{
 		gap = GAP,
 		alignEnd = [],
+		least = [],
 	}: {
 		gap?: number
+		// The least width of each column, for rows that are drawn one at a time.
+		least?: Array<number>
 		// The columns set against their right edge, as numbers are.
 		alignEnd?: Array<number>
 	} = {},
 ): Array<string> {
 	let count = rows.reduce((most, row) => Math.max(most, row.length), 0)
 	let widths = Array.from({ length: count }, (_, column) =>
-		widest(rows.map((row) => row[column] ?? "")),
+		Math.max(
+			least[column] ?? 0,
+			widest(rows.map((row) => row[column] ?? "")),
+		),
 	)
 
 	return rows.map((row) =>

@@ -7,7 +7,15 @@ import {
 	renderDiagnosticFiles,
 } from "./diagnosticFormats"
 import type { LocationTarget } from "./editor"
-import { bar, columns, link, padEnd } from "./layout"
+import {
+	bar,
+	columns,
+	link,
+	padEnd,
+	truncate,
+	visibleLength,
+	widest,
+} from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
@@ -489,15 +497,67 @@ function stageVerb(stage: StageName): string {
 
 // A file with nothing to report. `check` folds these into one line, and a build
 // still says what it wrote.
-function isClean(outcome: CompileOutcome): boolean {
+export function isClean(outcome: CompileOutcome): boolean {
 	return outcome.ok && outcome.diagnostics.length === 0
 }
 
-// One file of a batch, as the cells `columns` aligns.
-function batchRow(
+type BatchFile = Pick<CompileOutcome, "inputFileName" | "outputFileName">
+
+// How wide each column of a batch is. It follows from the names alone, so a row
+// drawn while the batch compiles stands where the report will put it.
+export type BatchLayout = { emits: boolean; widths: Array<number> }
+
+// The widest text `formatBytes` writes, such as `999.9 kB`.
+const SIZE_WIDTH = 8
+const GZIP = " gzip"
+// Only some files of a `check` have a row. So a long path that may have none does
+// not push the counts of the others off the screen.
+const CHECKED_NAME_WIDTH = 40
+
+export function batchLayout(
+	files: Array<BatchFile>,
+	{ theme }: ReportContext,
+): BatchLayout {
+	let emits = files.some((file) => file.outputFileName !== null)
+	let mark = visibleLength(`${theme.symbols.success} `)
+	let names = widest(files.map((file) => shownPath(file.inputFileName)))
+
+	if (!emits) {
+		return {
+			emits,
+			widths: [mark + Math.min(names, CHECKED_NAME_WIDTH)],
+		}
+	}
+
+	let outputs = widest(
+		files.map(({ outputFileName }) =>
+			outputFileName === null ? "" : shownPath(outputFileName),
+		),
+	)
+
+	return {
+		emits,
+		widths: [
+			mark + names,
+			visibleLength(`${theme.symbols.arrow} `) + outputs,
+			SIZE_WIDTH,
+			SIZE_WIDTH + GZIP.length,
+		],
+	}
+}
+
+function batchLine(cells: Array<string>, { widths }: BatchLayout): string {
+	let [line = ""] = columns([cells], { alignEnd: [2, 3], least: widths })
+
+	return `${INDENT}${INDENT}${line}`
+}
+
+// The row of a file that has compiled.
+export function renderBatchRow(
 	outcome: CompileOutcome,
 	context: ReportContext,
-): Array<string> {
+	layout: BatchLayout,
+): string {
 	let { palette, theme } = context
 	let name = `${outcomeSymbol(outcome, context)} ${palette.path(
 		shownPath(outcome.inputFileName),
@@ -505,55 +565,128 @@ function batchRow(
 	let counts = renderCounts(outcome.diagnostics, context)
 
 	if (!outcome.ok) {
-		return [name, counts === "" ? palette.failed("failed") : counts]
+		let detail = counts === "" ? palette.failed("failed") : counts
+
+		return batchLine([name, detail], layout)
 	}
 
 	if (outcome.outputFileName === null) {
-		return [name, counts]
+		return batchLine([name, counts], layout)
 	}
 
 	let output = palette.path(shownPath(outcome.outputFileName))
+	let { bytes, gzipBytes } = outcome
 
-	return [
-		name,
-		`${palette.context(theme.symbols.arrow)} ${output}`,
-		palette.measure(
-			outcome.bytes === null ? "" : formatBytes(outcome.bytes),
-		),
-		counts,
-	]
+	return batchLine(
+		[
+			name,
+			`${palette.context(theme.symbols.arrow)} ${output}`,
+			bytes === null ? "" : palette.measure(formatBytes(bytes)),
+			gzipBytes === null
+				? ""
+				: palette.context(`${formatBytes(gzipBytes)}${GZIP}`),
+			counts,
+		],
+		layout,
+	)
+}
+
+// The row of a file that is still to compile. `activity` is what is happening to
+// it now, and null while it waits.
+export function renderPendingRow(
+	inputFileName: string,
+	activity: { spinner: string; text: string } | null,
+	{ palette, theme }: ReportContext,
+	layout: BatchLayout,
+): string {
+	let name = shownPath(inputFileName)
+
+	return batchLine(
+		activity === null
+			? [palette.chrome(`${theme.symbols.pending} ${name}`)]
+			: [
+					`${palette.context(activity.spinner)} ${palette.path(name)}`,
+					palette.context(activity.text),
+				],
+		layout,
+	)
+}
+
+// The clean files of a `check`, which have no row of their own.
+export function renderCleanFiles(
+	count: number,
+	{ palette, theme }: ReportContext,
+): string {
+	return `${INDENT}${INDENT}${palette.worked(
+		theme.symbols.success,
+	)} ${palette.context(pluralise(count, "clean file"))}`
+}
+
+// The line over the rows, and the blank one under it.
+export function renderBatchHeading(
+	heading: string | null,
+	count: number,
+	{ palette, theme }: ReportContext,
+): Array<string> {
+	return heading === null
+		? []
+		: [
+				`${INDENT}${palette.strong(heading)} ${palette.chrome(
+					theme.symbols.bullet,
+				)} ${palette.context(pluralise(count, "file"))}`,
+				"",
+			]
+}
+
+// The line a batch has while it compiles, where its verdict will stand.
+export function renderProgressBar(
+	{
+		done,
+		total,
+		share,
+		activity,
+	}: {
+		done: number
+		total: number
+		// How much of the work is done, which moves between two files too.
+		share: number
+		activity: string
+	},
+	context: ReportContext,
+): string {
+	let { palette, terminal, theme } = context
+	let filled = bar(theme, share, BAR_WIDTH)
+	let empty = theme.symbols.barEmpty.repeat(BAR_WIDTH - filled.length)
+	let count = `${palette.measure(`${done} of ${total}`)} files`
+	let line = `${INDENT}${palette.bar(filled)}${palette.chrome(empty)}  ${count}`
+
+	return truncate(
+		activity === "" ? line : `${line}  ${activity}`,
+		terminal.width,
+	)
 }
 
 // The rows of a batch: every file of a build, and the files of a `check` that
 // failed or have something to say. The clean files of a `check` share the last.
+// Empty where no file has a row, since the verdict then counts them all.
 function batchRows(
 	outcomes: Array<CompileOutcome>,
+	heading: string | null,
 	context: ReportContext,
 ): Array<string> {
-	let { palette, theme } = context
-	let emits = outcomes.some((outcome) => outcome.outputFileName !== null)
-	let named = outcomes.filter((outcome) => emits || !isClean(outcome))
+	let layout = batchLayout(outcomes, context)
+	let named = outcomes.filter((outcome) => layout.emits || !isClean(outcome))
 	let folded = outcomes.length - named.length
 
-	// Without a file to set them against, the verdict counts the clean ones.
-	if (named.length === 0) {
-		return []
-	}
-
-	let rows = columns(
-		named.map((outcome) => batchRow(outcome, context)),
-		{ alignEnd: [2] },
-	)
-
-	if (folded > 0) {
-		rows.push(
-			`${palette.worked(theme.symbols.success)} ${palette.context(
-				pluralise(folded, "clean file"),
-			)}`,
-		)
-	}
-
-	return rows.map((row) => `${INDENT}${INDENT}${row}`)
+	return named.length === 0
+		? []
+		: [
+				...renderBatchHeading(heading, outcomes.length, context),
+				...named.map((outcome) =>
+					renderBatchRow(outcome, context, layout),
+				),
+				...(folded === 0 ? [] : [renderCleanFiles(folded, context)]),
+			]
 }
 
 // The line a batch ends with, and all that `--quiet` prints. A failure counts
@@ -651,26 +784,31 @@ type BatchDetails = {
 	groups?: Array<Array<string>> | null
 	// The badge. Without one a mark takes its place.
 	verdict?: VerdictWords | null
+	// The command, as the line over the rows names it.
+	heading?: string | null
 }
 
-// The report of a batch: the files that need a look, then the verdict.
+// The report of a batch: the rows of its files, and what closes it. Its
+// Diagnostics go between the two, so the rows stay where they were drawn while
+// it compiled.
 export function renderBatchReport(
 	outcomes: Array<CompileOutcome>,
 	context: ReportContext,
 	details: BatchDetails,
-): string {
+): { rows: Array<string>; closing: string } {
 	let verdict = batchVerdict(outcomes, context, details)
 
 	if (context.quiet) {
-		return verdict
+		return { rows: [], closing: verdict }
 	}
 
-	return [
-		batchRows(outcomes, context),
-		details.groups ? graphTimes(outcomes, details.groups, context) : [],
-		[verdict],
-	]
-		.filter((block) => block.length > 0)
-		.map((block) => block.join("\n"))
-		.join("\n\n")
+	let { groups = null, heading = null } = details
+	let times = groups === null ? [] : graphTimes(outcomes, groups, context)
+
+	return {
+		rows: batchRows(outcomes, heading, context),
+		closing: [...times, ...(times.length === 0 ? [] : [""]), verdict].join(
+			"\n",
+		),
+	}
 }

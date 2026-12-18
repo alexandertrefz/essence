@@ -158,13 +158,14 @@ export function runsInCI(env: NodeJS.ProcessEnv = process.env): boolean {
 	return switchFor(env.CI) === true
 }
 
-// CI often looks like a TTY, but its logs keep every redraw as a line, so
-// animation is off there.
+// Whether a stream is a screen whose lines can be redrawn. CI often looks like a
+// TTY, but its logs keep every redraw as a line. A dumb terminal prints an escape
+// sequence as text.
 export function isInteractive(
 	stream: NodeJS.WriteStream,
 	env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-	return stream.isTTY === true && !runsInCI(env)
+	return stream.isTTY === true && !runsInCI(env) && env.TERM !== "dumb"
 }
 
 const HYPERLINK_PROGRAMS = new Set([
@@ -232,6 +233,18 @@ export function terminalWidth(
 	)
 }
 
+export function terminalHeight(
+	{ stdout, stderr }: Pick<Streams, "stdout" | "stderr">,
+	env: NodeJS.ProcessEnv = process.env,
+): number {
+	return (
+		stdout.rows ||
+		stderr.rows ||
+		positiveInteger(env.LINES) ||
+		DEFAULT_HEIGHT
+	)
+}
+
 export function detectCapabilities(
 	choices: { color?: ColorChoice; pager?: boolean } = {},
 	streams: Streams = process,
@@ -240,8 +253,7 @@ export function detectCapabilities(
 ): Capabilities {
 	let { stdin, stdout, stderr } = streams
 	let ci = runsInCI(env)
-	// A dumb terminal prints an escape sequence as text.
-	let readsSequences = isInteractive(stderr, env) && env.TERM !== "dumb"
+	let readsSequences = isInteractive(stderr, env)
 	let colorLevel = colorLevelFor(choices.color ?? "auto", stderr, env)
 	let pager = pagerVariable(env)
 
@@ -263,18 +275,17 @@ export function detectCapabilities(
 		pager:
 			choices.pager !== false &&
 			(pager === null || env[pager]?.trim() !== "") &&
-			isInteractive(stdout, env) &&
-			env.TERM !== "dumb",
+			isInteractive(stdout, env),
 		// No switch can give a pipe raw mode.
 		keys: stdin.isTTY === true && (switchFor(env.ESSENCE_KEYS) ?? !ci),
-		liveRegion: isInteractive(stderr, env),
+		liveRegion: readsSequences,
 		ci,
 		githubActions: env.GITHUB_ACTIONS === "true",
 		get width() {
 			return terminalWidth(streams, env)
 		},
 		get height() {
-			return stdout.rows || positiveInteger(env.LINES) || DEFAULT_HEIGHT
+			return terminalHeight(streams, env)
 		},
 	}
 }

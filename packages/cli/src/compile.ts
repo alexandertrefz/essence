@@ -2,18 +2,14 @@ import { type CompileMode, modeOf } from "@essence-lang/compiler/compileMode"
 
 import { optimiserOptionsFor } from "./args"
 import type { CommandSpec } from "./commands"
+import { CompileProgress } from "./compileProgress"
 import type { CLIContext } from "./context"
 import {
 	resolveInputFiles,
 	resolveOutputFiles,
 	totalSourceBytes,
 } from "./inputs"
-import { shownPath } from "./paths"
-import {
-	attributeDiagnostics,
-	type CompileOutcome,
-	stageLabels,
-} from "./pipeline"
+import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
 import {
 	type CompileDispatcher,
 	createInlineDispatcher,
@@ -28,7 +24,6 @@ import {
 	renderSingleReport,
 	type VerdictWords,
 } from "./report"
-import { Progress, type Task } from "./spinner"
 
 // build, check and watch differ only in what they do with the result, so the
 // shared work happens here.
@@ -50,6 +45,10 @@ export type CompilationResult = {
 	workers: number
 	// See `CompileDispatcher.groups`.
 	groups: Array<Array<string>> | null
+	heading: string | null
+	// The progress that is still on the screen, for `printCompilationResult` to
+	// replace. Null for a run that ends in another report.
+	progress: CompileProgress | null
 }
 
 export async function planCompilation(
@@ -104,34 +103,28 @@ export async function planCompilation(
 export async function runCompilation(
 	context: CLIContext,
 	plan: CompilationPlan,
-	options?: { cacheOutput?: boolean; sourcemapMode?: "linked" | "inline" },
+	options?: {
+		cacheOutput?: boolean
+		sourcemapMode?: "linked" | "inline"
+		// Given by a run that passes its result to `printCompilationResult`. Its
+		// progress stays up until then. `heading` is the line over a batch's rows.
+		report?: { heading: string | null }
+	},
 ): Promise<CompilationResult> {
 	let started = performance.now()
-	let progress = new Progress({
-		terminal: context.terminal,
-		theme: context.theme,
-		palette: context.palette,
-		enabled: !context.options.json && !context.options.quiet,
+	let heading = options?.report?.heading ?? null
+	let progress = new CompileProgress(context, plan.inputFileNames, {
+		outputs: plan.outputs,
+		emits: plan.outputs !== null || options?.cacheOutput === true,
+		reports: options?.report !== undefined,
+		heading,
 	})
 
 	// All entries begin before any request, since overlapping graphs decide how
 	// often each file is read.
 	plan.dispatcher.begin(plan.inputFileNames, plan)
 
-	let tasks = plan.inputFileNames.map<Task>((fileName) => ({
-		id: fileName,
-		label: shownPath(fileName),
-		status: "waiting",
-	}))
-
-	progress.start(
-		tasks,
-		plan.inputFileNames.length > 1
-			? `  ${context.palette.context(
-					`compiling ${plan.inputFileNames.length} files`,
-				)}`
-			: null,
-	)
+	progress.start()
 
 	let outcomes = await Promise.all(
 		plan.inputFileNames.map(async (inputFileName) => {
@@ -155,24 +148,22 @@ export async function runCompilation(
 						context.configuration,
 					),
 				},
-				(stage) => {
-					progress.update(inputFileName, {
-						status: "active",
-						detail: stageLabels[stage],
-					})
-				},
+				(stage) => progress.stage(inputFileName, stage),
 			)
 
-			progress.update(inputFileName, {
-				status: outcome.ok ? "success" : "error",
-				detail: undefined,
-			})
+			progress.finish(outcome)
 
 			return outcome
 		}),
-	)
+	).catch((error: unknown) => {
+		progress.stop()
 
-	progress.stop()
+		throw error
+	})
+
+	if (options?.report === undefined) {
+		progress.stop()
+	}
 
 	return {
 		// A file two entries reach is reported by one of them, so a shared dependency's
@@ -181,6 +172,8 @@ export async function runCompilation(
 		duration: performance.now() - started,
 		workers: plan.dispatcher.size,
 		groups: plan.dispatcher.groups,
+		heading,
+		progress: options?.report === undefined ? null : progress,
 	}
 }
 
@@ -238,36 +231,56 @@ export function printCompilationResult(
 
 	let close =
 		hasFailures(result) && verdict !== null ? context.terminal.err : print
+	// A pipe never saw the lines that are on the screen, so it gets all of them.
+	let isOnScreen =
+		close === context.terminal.err || context.terminal.stdout.isTTY === true
+	let printReport = (printed: number): void => {
+		let [outcome] = result.outcomes
 
-	if (result.outcomes.length === 1) {
-		let outcome = result.outcomes[0]
+		if (result.outcomes.length === 1 && outcome !== undefined) {
+			printCountedDiagnostics(context, outcome)
+			close(
+				renderSingleReport(outcome, context.report, {
+					outputInCache,
+					verdict: verdict?.failed ?? null,
+				}),
+			)
 
-		printCountedDiagnostics(context, outcome)
-		close(
-			renderSingleReport(outcome, context.report, {
-				outputInCache,
-				verdict: verdict?.failed ?? null,
-			}),
+			return
+		}
+
+		let { rows, closing } = renderBatchReport(
+			result.outcomes,
+			context.report,
+			{
+				workers: result.workers,
+				duration: result.duration,
+				verdict,
+				heading: result.heading,
+				groups:
+					context.options.verbose &&
+					context.options.jobs !== undefined
+						? result.groups
+						: null,
+			},
 		)
 
-		return
+		if (rows.length > 0) {
+			close([...rows.slice(isOnScreen ? printed : 0), ""].join("\n"))
+		}
+
+		for (let outcome of result.outcomes) {
+			printCountedDiagnostics(context, outcome)
+		}
+
+		close(closing)
 	}
 
-	for (let outcome of result.outcomes) {
-		printCountedDiagnostics(context, outcome)
+	if (result.progress === null) {
+		printReport(0)
+	} else {
+		result.progress.replace(printReport)
 	}
-
-	close(
-		renderBatchReport(result.outcomes, context.report, {
-			workers: result.workers,
-			duration: result.duration,
-			verdict,
-			groups:
-				context.options.verbose && context.options.jobs !== undefined
-					? result.groups
-					: null,
-		}),
-	)
 }
 
 export function hasFailures(result: CompilationResult): boolean {

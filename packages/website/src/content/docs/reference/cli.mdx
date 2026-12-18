@@ -242,15 +242,19 @@ A build runs nine stages, and the report times each one: `read`, `parse`, `enric
 
 Building an unchanged source again reuses the bundle it emitted last time, from the cache described under Caches and environment variables. The report then leaves out the rows from `simplify` to `bundle`.
 
-Given several files, the report has a row for each output, and one line for the whole build:
+Given several files, the report has a row for each output, with its size, and one line for the whole build:
 
 ```sh
 $ essence build greeting.es Settings.es -o dist/
-    ✔ greeting.es  → dist/greeting.js  7.2 kB
-    ✔ Settings.es  → dist/Settings.js   716 B
+  essence build · 2 files
 
-  BUILD SUCCESSFUL  2 files · 7.9 kB · 74 ms
+    ✔ greeting.es  → dist/greeting.js    7.2 kB    2.3 kB gzip
+    ✔ Settings.es  → dist/Settings.js     716 B     343 B gzip
+
+  BUILD SUCCESSFUL  2 files · 7.9 kB · 158 ms
 ```
+
+In a terminal, the rows are there while the files compile. Each one fills in when its file is written, and a bar takes the place of the last line until the build is done. The progress goes to stderr, and the finished report to stdout. A pipe, a CI log and a terminal with `TERM=dumb` get the report alone.
 
 ### <span id="build--out">`-o`, `--out <path>`</span>
 
@@ -471,18 +475,25 @@ Every stage ran, so the report is the whole of what is wrong with the file. The 
 
 `essence build` ends with `BUILD FAILED` in the same way. It writes nothing for a file that does not compile, and says `stopped before building` below the counts. The line goes to stderr with the Diagnostics it counts, so `essence check greeting.es > report.txt` still shows the whole report, and leaves `report.txt` empty when the check fails. `--quiet` leaves out the count per code.
 
-Given several files, the report names those that failed or have warnings, and counts the rest in one line. The last line says how many errors there are and in how many files. When nothing is wrong, that line is the whole report:
+Given several files, the report names those that failed or have warnings, and counts the rest in one line. The Diagnostics follow, and the last line says how many errors there are and in how many files:
 
 <div class="error-output">
 
 ```
+  essence check · 3 files
+
     ✖ greeting.es  1 error
     ✔ 2 clean files
+
+error[no-matching-overload]: No overload of 'is' accepts these Arguments
+…
 
   CHECK FAILED  1 error in 1 of 3 files · 33 ms
 ```
 
 </div>
+
+When nothing is wrong, that line is the whole report: `CHECK PASSED  3 files · 33 ms`.
 
 `essence check greeting.es` exits with 1, and `essence build greeting.es` still writes `greeting.js` and exits with 0.
 

@@ -1,14 +1,10 @@
-import { isInteractive, terminalWidth } from "./capabilities"
-import { truncate } from "./layout"
+import { isInteractive, terminalHeight, terminalWidth } from "./capabilities"
+import { visibleLength } from "./layout"
 
 // Progress is drawn to stderr, so stdout carries only data, as pipes and
 // `--json` need.
 
-const HIDE_CURSOR = "\x1b[?25l"
-export const SHOW_CURSOR = "\x1b[?25h"
-const CLEAR_LINE = "\x1b[2K"
-const CURSOR_UP = "\x1b[1A"
-const CURSOR_START = "\x1b[G"
+const CLEAR_BELOW = "\r\x1b[J"
 const CLEAR_SCREEN = "\x1b[2J\x1b[H"
 
 export type Terminal = {
@@ -16,6 +12,9 @@ export type Terminal = {
 	stderr: NodeJS.WriteStream
 	isInteractive: boolean
 	width: number
+	// The lines redrawn at the bottom of the screen. `out` and `err` print above
+	// them, so a report never has to take them down first.
+	live: LiveRegion
 	out: (text: string) => void
 	err: (text: string) => void
 }
@@ -25,18 +24,32 @@ export function createTerminal(
 	stderr: NodeJS.WriteStream = process.stderr,
 	env: NodeJS.ProcessEnv = process.env,
 ): Terminal {
+	let screen: Screen = {
+		stream: stderr,
+		isInteractive: isInteractive(stderr, env),
+		// The window's own size, however small, since the rows have to be counted.
+		get width() {
+			return stderr.columns || terminalWidth({ stdout, stderr }, env)
+		},
+		get height() {
+			return stderr.rows || terminalHeight({ stdout, stderr }, env)
+		},
+	}
+	let live = new LiveRegion(screen)
+
 	return {
 		stdout,
 		stderr,
-		isInteractive: isInteractive(stderr, env),
+		isInteractive: screen.isInteractive,
 		get width() {
 			return terminalWidth({ stdout, stderr }, env)
 		},
+		live,
 		out: (text: string) => {
-			stdout.write(`${text}\n`)
+			live.print(text, stdout)
 		},
 		err: (text: string) => {
-			stderr.write(`${text}\n`)
+			live.print(text, stderr)
 		},
 	}
 }
@@ -52,72 +65,150 @@ export function clearScreen(
 	}
 }
 
-// A block of lines redrawn in place. Each frame is one `write`, since a frame
-// split across writes flickers.
-export class LiveRegion {
-	private terminal: Terminal
-	private renderedLines = 0
-	private cursorHidden = false
+export type Screen = {
+	// Where the live lines are drawn.
+	stream: NodeJS.WriteStream
+	isInteractive: boolean
+	readonly width: number
+	readonly height: number
+}
 
-	constructor(terminal: Terminal) {
-		this.terminal = terminal
+// The lines at the bottom of the screen that are redrawn in place, of which a
+// terminal has one block. See "Live output" in DEVELOPMENT.md. Each change is
+// one `write`, since a frame split across writes flickers.
+//
+// The cursor stays visible. Hiding it would need a signal handler to bring it
+// back, and one can not run while the main thread compiles, so Ctrl+C would wait.
+export class LiveRegion {
+	private screen: Screen
+	private lines: Array<string> = []
+	private pinned: Array<string> = []
+	// What the screen shows now, which the next frame erases.
+	private drawn: Array<string> = []
+	private isHeld = false
+
+	constructor(screen: Screen) {
+		this.screen = screen
 	}
 
 	get isActive(): boolean {
-		return this.renderedLines > 0
+		return this.drawn.length > 0
 	}
 
-	render(lines: Array<string>): void {
-		if (!this.terminal.isInteractive) {
-			return
-		}
-
-		let width = this.terminal.width
-		let frame = ""
-
-		if (!this.cursorHidden) {
-			frame += HIDE_CURSOR
-			this.cursorHidden = true
-		}
-
-		frame += this.eraseSequence()
-
-		for (let line of lines) {
-			frame += `${CLEAR_LINE}${truncate(line, width)}\n`
-		}
-
-		this.renderedLines = lines.length
-		this.terminal.stderr.write(frame)
+	// The rows `render` may fill. The cursor stands on a row of its own.
+	get room(): number {
+		return Math.max(1, this.screen.height - 1 - this.rowsOf(this.pinned))
 	}
 
-	// Erases without redrawing, so scrollback never keeps a half-drawn frame.
-	clear(): void {
-		if (!this.terminal.isInteractive || this.renderedLines === 0) {
-			this.showCursor()
+	// The rows some lines take, a line wider than the window more than one.
+	rowsOf(lines: Array<string>): number {
+		let { width } = this.screen
 
-			return
-		}
-
-		this.terminal.stderr.write(this.eraseSequence())
-		this.renderedLines = 0
-		this.showCursor()
-	}
-
-	private eraseSequence(): string {
-		if (this.renderedLines === 0) {
-			return ""
-		}
-
-		return (
-			`${CURSOR_UP}${CLEAR_LINE}`.repeat(this.renderedLines) +
-			CURSOR_START
+		return lines.reduce(
+			(sum, line) =>
+				sum + Math.max(1, Math.ceil(visibleLength(line) / width)),
+			0,
 		)
 	}
 
-	private showCursor(): void {
-		if (this.cursorHidden) {
-			this.terminal.stderr.write(SHOW_CURSOR)
-			this.cursorHidden = false
+	// Replaces the live lines. `above` leaves the region in the same frame: it is
+	// printed over it for good, as by `print`.
+	render(lines: Array<string>, above: Array<string> = []): void {
+		this.lines = lines
+		this.write(above.map((line) => `${line}\n`).join(""))
+	}
+
+	// Lines that stay under whatever `render` draws, such as a status line.
+	pin(lines: Array<string>): void {
+		this.pinned = lines
+		this.write("")
+	}
+
+	// Prints a text for good, above the live lines.
+	print(text: string, stream: NodeJS.WriteStream = this.screen.stream): void {
+		this.write(`${text}\n`, stream)
+	}
+
+	clear(): void {
+		this.render([])
+	}
+
+	// Takes the region down while `body` prints, and draws it once afterwards. So
+	// a report can replace the live lines without a frame in between.
+	hold(body: () => void): void {
+		if (this.isHeld) {
+			body()
+
+			return
 		}
+
+		if (this.isActive) {
+			this.screen.stream.write(this.eraseSequence())
+			this.drawn = []
+		}
+
+		this.isHeld = true
+
+		try {
+			body()
+		} finally {
+			this.isHeld = false
+			this.write("")
+		}
+	}
+
+	private write(
+		above: string,
+		stream: NodeJS.WriteStream = this.screen.stream,
+	): void {
+		let live = this.screen.stream
+		let lines =
+			this.screen.isInteractive && !this.isHeld ? this.fittingLines() : []
+		// A pipe shares no screen with the region, and a held one is not on it.
+		let standsApart =
+			this.isHeld || (stream !== live && stream.isTTY !== true)
+
+		if (standsApart || (lines.length === 0 && !this.isActive)) {
+			if (above !== "") {
+				stream.write(above)
+			}
+
+			return
+		}
+
+		let erase = this.eraseSequence()
+		let frame = lines.map((line) => `${line}\n`).join("")
+
+		if (stream === live || above === "") {
+			live.write(`${erase}${above}${frame}`)
+		} else {
+			live.write(erase)
+			stream.write(above)
+			live.write(frame)
+		}
+
+		this.drawn = lines
+	}
+
+	// The last lines that fit, since one that scrolls away can not be erased.
+	private fittingLines(): Array<string> {
+		let lines = [...this.lines, ...this.pinned]
+
+		while (
+			lines.length > 0 &&
+			this.rowsOf(lines) > this.screen.height - 1
+		) {
+			lines.shift()
+		}
+
+		return lines
+	}
+
+	// Counted at the width the window has now, since a terminal wraps what it shows
+	// again when it is resized.
+	private eraseSequence(): string {
+		return this.isActive
+			? `\x1b[${this.rowsOf(this.drawn)}A${CLEAR_BELOW}`
+			: ""
 	}
 }

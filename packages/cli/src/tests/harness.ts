@@ -167,3 +167,91 @@ export async function onTerminal<Value>(
 		child.terminal?.close()
 	}
 }
+
+export type Emulator = {
+	write: (text: string) => void
+	// Every line so far, those that scrolled away among them. A line that wraps
+	// takes several.
+	lines: () => Array<string>
+	// The rows the window shows now.
+	window: () => Array<string>
+}
+
+// The part of a terminal that live output depends on. Lines wrap and scroll, and
+// the cursor can not go back to one that scrolled away. An unknown sequence throws.
+export function emulateTerminal({
+	rows,
+	columns,
+}: {
+	rows: number
+	columns: number
+}): Emulator {
+	let lines = [""]
+	let row = 0
+	let column = 0
+	let top = () => Math.max(0, lines.length - rows)
+	let newLine = () => {
+		row += 1
+		column = 0
+
+		if (row === lines.length) {
+			lines.push("")
+		}
+	}
+	let control = (sequence: string): void => {
+		// oxlint-disable-next-line no-control-regex
+		let up = /^\x1b\[(\d+)A$/.exec(sequence)
+
+		if (up !== null) {
+			row = Math.max(top(), row - Number(up[1]))
+		} else if (sequence === "\x1b[J") {
+			lines[row] = lines[row]!.slice(0, column)
+			lines.fill("", row + 1)
+		} else if (sequence === "\x1b[2J") {
+			lines.fill("", top())
+		} else if (sequence === "\x1b[H") {
+			row = top()
+			column = 0
+		} else if (!sequence.endsWith("m")) {
+			throw new Error(`Unknown sequence ${JSON.stringify(sequence)}`)
+		}
+	}
+
+	return {
+		write: (text) => {
+			for (let [token] of text.matchAll(
+				// oxlint-disable-next-line no-control-regex
+				/\x1b\[[?\d;]*[a-zA-Z]|[\s\S]/g,
+			)) {
+				if (token.length > 1) {
+					control(token)
+				} else if (token === "\n") {
+					newLine()
+				} else if (token === "\r") {
+					column = 0
+				} else {
+					// A full row wraps only once another character follows.
+					if (column === columns) {
+						newLine()
+					}
+
+					let line = lines[row]!.padEnd(column)
+
+					lines[row] =
+						line.slice(0, column) + token + line.slice(column + 1)
+					column += 1
+				}
+			}
+		},
+		lines: () => {
+			let shown = lines.map((line) => line.trimEnd())
+
+			while (shown.at(-1) === "") {
+				shown.pop()
+			}
+
+			return shown
+		},
+		window: () => lines.slice(top()).map((line) => line.trimEnd()),
+	}
+}

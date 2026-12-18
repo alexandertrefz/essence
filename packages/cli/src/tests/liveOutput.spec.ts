@@ -1,0 +1,646 @@
+import { describe, expect, it } from "bun:test"
+import { writeFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+import type { common } from "@essence-lang/interfaces"
+
+import { emptyOptions } from "../args"
+import { type CompilationResult, printCompilationResult } from "../compile"
+import { CompileProgress } from "../compileProgress"
+import { type CLIContext, createContext } from "../context"
+import { attributeDiagnostics, type CompileOutcome } from "../pipeline"
+import { verdicts } from "../report"
+import { Progress } from "../spinner"
+import { createTerminal, LiveRegion, type Terminal } from "../terminal"
+import { createPalette, createTheme } from "../theme"
+import {
+	type Emulator,
+	emulateTerminal,
+	onTerminal,
+	withFiles,
+} from "./harness"
+
+// What a person sees while a command runs, read off an emulated screen. The badge
+// keeps its block without colour, so its words are padded.
+
+// Draws at every change and never on its own, so a spec decides when.
+const EVERY_CHANGE = { delay: 0, interval: 1_000_000, minimum: 0 }
+
+type Window = {
+	terminal: Terminal
+	screen: Emulator
+	// What each stream was given, escapes included.
+	written: { out: Array<string>; err: Array<string> }
+}
+
+// A terminal with both streams on one screen, or with stdout in a pipe.
+function openWindow({
+	rows = 24,
+	columns = 80,
+	pipesOut = false,
+	env = {},
+}: {
+	rows?: number
+	columns?: number
+	pipesOut?: boolean
+	env?: NodeJS.ProcessEnv
+} = {}): Window {
+	let screen = emulateTerminal({ rows, columns })
+	let written: Window["written"] = { out: [], err: [] }
+	let stream = (name: "out" | "err", isTTY: boolean) =>
+		({
+			isTTY,
+			...(isTTY ? { rows, columns } : {}),
+			write: (text: string) => {
+				written[name].push(text)
+
+				if (isTTY) {
+					screen.write(text)
+				}
+
+				return true
+			},
+		}) as unknown as NodeJS.WriteStream
+
+	return {
+		terminal: createTerminal(
+			stream("out", !pipesOut),
+			stream("err", true),
+			env,
+		),
+		screen,
+		written,
+	}
+}
+
+// The theme follows the window alone. On a CI machine the badge would lose its block
+// otherwise.
+function contextOn(terminal: Terminal): CLIContext {
+	let context = createContext(
+		{ ...emptyOptions, color: "never", diagnostics: "short" },
+		"essence",
+		terminal,
+	)
+	let theme = createTheme(false, true, terminal.stdout.isTTY === true)
+	let palette = createPalette(theme)
+
+	return {
+		...context,
+		theme,
+		palette,
+		report: { ...context.report, theme, palette },
+	}
+}
+
+function diagnostic(severity: common.DiagnosticSeverity): common.Diagnostic {
+	return {
+		severity,
+		message: "m",
+		position: null,
+		labels: [],
+		notes: [],
+		helps: [],
+		code: "unknown-name",
+	} as common.Diagnostic
+}
+
+type Module = { fileName: string; found?: Array<common.DiagnosticSeverity> }
+
+function compiled(
+	inputFileName: string,
+	outputFileName: string | null,
+	modules: Array<Module>,
+): CompileOutcome {
+	let compiledModules = modules.map(({ fileName, found = [] }) => ({
+		fileName,
+		sourceText: "",
+		diagnostics: found.map(diagnostic),
+	}))
+	let diagnostics = compiledModules.flatMap((module) => module.diagnostics)
+	let ok = diagnostics.every(({ severity }) => severity !== "error")
+	let bytes =
+		ok && outputFileName !== null ? inputFileName.length * 997 : null
+
+	return {
+		inputFileName,
+		outputFileName,
+		ok,
+		sourceText: "",
+		modules: compiledModules,
+		diagnostics,
+		timings: [],
+		duration: 5,
+		bytes,
+		gzipBytes: bytes === null ? null : Math.round(bytes / 3),
+		failedStage: null,
+		cached: false,
+	}
+}
+
+const real = (name: string) => path.resolve(name)
+
+// A batch that a spec drives one step at a time, and ends with its report.
+function startBatch(
+	window: Window,
+	names: Array<string>,
+	{ emits }: { emits: boolean },
+) {
+	let context = contextOn(window.terminal)
+	let heading = emits ? "essence build" : "essence check"
+	let outputs = emits
+		? new Map(
+				names.map((name) => [
+					name,
+					`dist/${name.replace(/\.es$/, ".js")}`,
+				]),
+			)
+		: null
+	let progress = new CompileProgress(context, names, {
+		outputs,
+		emits,
+		reports: true,
+		heading,
+		pace: EVERY_CHANGE,
+	})
+	let outcomes = new Map<string, CompileOutcome>()
+	let report = (target: CLIContext, shown: CompileProgress | null) => {
+		let result: CompilationResult = {
+			outcomes: attributeDiagnostics(
+				names.map((name) => outcomes.get(name)!),
+			),
+			duration: 113,
+			workers: 1,
+			groups: null,
+			heading,
+			progress: shown,
+		}
+
+		printCompilationResult(target, result, {
+			verdict: emits ? verdicts.build : verdicts.check,
+		})
+	}
+
+	progress.start()
+
+	return {
+		stage: (name: string, stage: "enrich" | "bundle" = "enrich") =>
+			progress.stage(name, stage),
+		finish: (
+			name: string,
+			modules: Array<Module> = [{ fileName: real(name) }],
+		) => {
+			let outcome = compiled(name, outputs?.get(name) ?? null, modules)
+
+			outcomes.set(name, outcome)
+			progress.finish(outcome)
+		},
+		end: () => report(context, progress),
+		// The report alone, as a terminal that showed no progress draws it.
+		expected: ({ rows = 24, columns = 80 } = {}) => {
+			let plain = openWindow({ rows, columns })
+
+			report(contextOn(plain.terminal), null)
+
+			return plain.screen.lines()
+		},
+	}
+}
+
+describe("the progress of a batch", () => {
+	it("draws the rows of a build, which settle in place", () => {
+		let window = openWindow()
+		let batch = startBatch(window, ["Main.es", "Table.es", "Season.es"], {
+			emits: true,
+		})
+
+		batch.stage("Main.es")
+		batch.stage("Table.es", "bundle")
+
+		expect(window.screen.lines()).toEqual([
+			"  essence build · 3 files",
+			"",
+			"    ⠋ Main.es    inferring types",
+			"    ⠋ Table.es   bundling",
+			"    ◌ Season.es",
+			"",
+			"  ████████▉░░░░░░░░░░░░░░░  0 of 3 files".replace(
+				/[█▉░]+/,
+				window.screen.lines().at(-1)!.trim().split(" ")[0]!,
+			),
+		])
+
+		batch.finish("Table.es")
+
+		expect(window.screen.lines().slice(2, 5)).toEqual([
+			"    ⠋ Main.es    inferring types",
+			"    ✔ Table.es   → dist/Table.js     8.0 kB    2.7 kB gzip",
+			"    ◌ Season.es",
+		])
+
+		batch.finish("Main.es")
+		batch.finish("Season.es")
+
+		let live = window.screen.lines()
+
+		batch.end()
+
+		let settled = window.screen.lines()
+
+		// Only the line of the bar changes.
+		expect(settled.slice(0, -1)).toEqual(live.slice(0, -1))
+		expect(live.at(-1)).toContain("3 of 3 files")
+		expect(settled).toEqual([
+			"  essence build · 3 files",
+			"",
+			"    ✔ Main.es    → dist/Main.js      7.0 kB    2.3 kB gzip",
+			"    ✔ Table.es   → dist/Table.js     8.0 kB    2.7 kB gzip",
+			"    ✔ Season.es  → dist/Season.js    9.0 kB    3.0 kB gzip",
+			"",
+			"   BUILD SUCCESSFUL   3 files · 23.9 kB · 113 ms",
+		])
+	})
+
+	it("is one line for a check, until a file has something to say", () => {
+		let window = openWindow()
+		let batch = startBatch(window, ["A.es", "B.es", "C.es"], {
+			emits: false,
+		})
+
+		batch.stage("A.es")
+		expect(window.screen.lines()).toHaveLength(1)
+		expect(window.screen.lines()[0]).toEndWith(
+			"  0 of 3 files  A.es inferring types",
+		)
+
+		batch.finish("A.es")
+		batch.stage("C.es")
+		batch.finish("B.es", [{ fileName: real("B.es"), found: ["error"] }])
+		expect(window.screen.lines().slice(0, -1)).toEqual([
+			"  essence check · 3 files",
+			"",
+			"    ✖ B.es  1 error",
+			"    ✔ 1 clean file",
+			"",
+		])
+
+		batch.finish("C.es")
+
+		let live = window.screen.lines()
+
+		batch.end()
+		// The rows stay, and the Diagnostics go between them and the verdict.
+		expect(window.screen.lines()).toEqual([
+			...live.slice(0, -1),
+			"B.es: error[unknown-name]: m",
+			"   CHECK FAILED   1 error in 1 of 3 files · 113 ms",
+		])
+	})
+
+	it("ends a clean check on the line its bar was on", () => {
+		let window = openWindow()
+		let batch = startBatch(window, ["A.es", "B.es"], { emits: false })
+
+		batch.finish("A.es")
+		batch.finish("B.es")
+		batch.end()
+
+		expect(window.screen.lines()).toEqual([
+			"   CHECK PASSED   2 files · 113 ms",
+		])
+	})
+
+	it("prints the rows at the top for good when a batch is too tall", () => {
+		let rows = 12
+		let window = openWindow({ rows })
+		let names = Array.from({ length: 40 }, (_, index) => `File${index}.es`)
+		let batch = startBatch(window, names, { emits: true })
+
+		batch.stage("File0.es")
+		expect(window.screen.lines()).toHaveLength(rows - 1)
+		expect(window.screen.lines()).toContain("    … 34 more")
+
+		for (let name of names.slice(1, 30)) {
+			batch.finish(name)
+		}
+
+		// Nothing leaves before the file above it is done.
+		expect(window.screen.lines()).toHaveLength(rows - 1)
+
+		batch.finish("File0.es")
+		expect(window.screen.lines().slice(0, 3)).toEqual([
+			"  essence build · 40 files",
+			"",
+			"    ✔ File0.es   → dist/File0.js     8.0 kB    2.7 kB gzip",
+		])
+
+		for (let name of names.slice(30)) {
+			batch.finish(name)
+		}
+
+		batch.end()
+		expect(window.screen.lines()).toEqual(batch.expected({ rows }))
+	})
+
+	it("gives a pipe the whole report, whatever the screen showed", () => {
+		let names = Array.from({ length: 30 }, (_, index) => `File${index}.es`)
+		let window = openWindow({ rows: 10, pipesOut: true })
+		let batch = startBatch(window, names, { emits: true })
+
+		for (let name of names) {
+			batch.finish(name)
+		}
+
+		batch.end()
+
+		let piped = window.written.out.join("")
+
+		expect(piped).not.toContain("\x1b")
+		expect(piped.match(/✔ File\d+\.es/g)).toHaveLength(30)
+		expect(piped).toStartWith(
+			"  essence build · 30 files\n\n    ✔ File0.es",
+		)
+	})
+
+	// Files that share a broken Module report it once, which is settled only when
+	// the last of them is done. A row that left the region can not change.
+	it("ends as the report alone would look, in any order of events", () => {
+		// A fixed sequence, so a failure comes back.
+		let state = 7
+		let pick = (count: number) => {
+			state = (state * 48_271) % 2_147_483_647
+
+			return state % count
+		}
+
+		for (let round = 0; round < 100; round += 1) {
+			let size = { rows: 6 + pick(20), columns: 34 + pick(60) }
+			let window = openWindow(size)
+			let names = Array.from(
+				{ length: 2 + pick(30) },
+				(_, index) => `${"d/".repeat(pick(4))}File${index}.es`,
+			)
+			let shared = ["Shared.es", names[pick(names.length)]!].map(real)
+			let found = [[], [], ["warning"], ["error", "warning"]] as Array<
+				Array<common.DiagnosticSeverity>
+			>
+			let perModule = new Map(
+				[...shared, ...names.map(real)].map((name) => [
+					name,
+					found[pick(found.length)]!,
+				]),
+			)
+			let batch = startBatch(window, names, { emits: pick(2) === 0 })
+			let left = [...names]
+
+			while (left.length > 0) {
+				let [name] = left.splice(pick(Math.min(6, left.length)), 1)
+				let modules = [
+					...shared.filter(
+						(module) => module !== real(name!) && pick(3) === 0,
+					),
+					real(name!),
+				]
+
+				batch.stage(name!, pick(2) === 0 ? "enrich" : "bundle")
+				batch.finish(
+					name!,
+					modules.map((fileName) => ({
+						fileName,
+						found: perModule.get(fileName),
+					})),
+				)
+			}
+
+			batch.end()
+			expect({ round, lines: window.screen.lines() }).toEqual({
+				round,
+				lines: batch.expected(size),
+			})
+		}
+	})
+
+	it("shows the bar alone before a report that is not the batch's", () => {
+		let window = openWindow()
+		let progress = new CompileProgress(
+			contextOn(window.terminal),
+			["A.es", "B.es"],
+			{
+				outputs: null,
+				emits: true,
+				reports: false,
+				heading: null,
+				pace: EVERY_CHANGE,
+			},
+		)
+
+		progress.start()
+		progress.stage("B.es", "bundle")
+		expect(window.screen.lines()).toHaveLength(1)
+		expect(window.screen.lines()[0]).toEndWith(
+			"  0 of 2 files  B.es bundling",
+		)
+
+		progress.stop()
+		expect(window.screen.lines()).toEqual([])
+	})
+})
+
+describe("the live region", () => {
+	it("keeps pinned lines under everything that is printed", () => {
+		let { screen, terminal } = openWindow()
+
+		terminal.out("before")
+		terminal.live.pin(["status"])
+		terminal.out("to stdout")
+		terminal.err("to stderr")
+		expect(screen.lines()).toEqual([
+			"before",
+			"to stdout",
+			"to stderr",
+			"status",
+		])
+
+		terminal.live.render(["working"])
+		expect(screen.lines().slice(-2)).toEqual(["working", "status"])
+		expect(terminal.live.room).toBe(22)
+
+		terminal.live.clear()
+		terminal.out("after")
+		terminal.live.pin(["new status"])
+		expect(screen.lines()).toEqual([
+			"before",
+			"to stdout",
+			"to stderr",
+			"after",
+			"new status",
+		])
+
+		terminal.live.pin([])
+		expect(screen.lines()).toHaveLength(4)
+	})
+
+	it("draws each change in one write", () => {
+		let { terminal, written } = openWindow()
+
+		terminal.live.render(["one"])
+		terminal.err("log")
+		terminal.live.render(["two"], ["done"])
+
+		expect(written.err).toHaveLength(3)
+	})
+
+	it("draws nothing between the lines it held and what is printed", () => {
+		let { screen, terminal, written } = openWindow()
+
+		terminal.live.pin(["status"])
+		terminal.live.render(["working"])
+		terminal.live.hold(() => {
+			terminal.live.clear()
+			terminal.out("one")
+			terminal.err("two")
+		})
+
+		expect(screen.lines()).toEqual(["one", "two", "status"])
+		expect(written.err.join("").match(/working/g)).toHaveLength(1)
+	})
+
+	it("comes back when the body it was held for throws", () => {
+		let { screen, terminal } = openWindow()
+
+		terminal.live.pin(["status"])
+		expect(() =>
+			terminal.live.hold(() => {
+				throw new Error("stop")
+			}),
+		).toThrow("stop")
+		expect(screen.lines()).toEqual(["status"])
+	})
+
+	it("erases a line that wrapped whole, and never draws past the top", () => {
+		let { screen, terminal } = openWindow({ rows: 5, columns: 10 })
+
+		terminal.err("log")
+		terminal.live.render(["0123456789", "0123456789abc"])
+		terminal.live.render(["short"])
+		expect(screen.lines()).toEqual(["log", "short"])
+
+		terminal.live.render(["1", "2", "3", "4", "5", "6"])
+		terminal.live.clear()
+		expect(screen.lines()).toEqual(["log"])
+	})
+
+	it("counts the rows of its lines at the width the window has now", () => {
+		let width = 20
+		let frames: Array<string> = []
+		let region = new LiveRegion({
+			stream: {
+				write: (text: string) => frames.push(text) > 0,
+			} as unknown as NodeJS.WriteStream,
+			isInteractive: true,
+			get width() {
+				return width
+			},
+			height: 24,
+		})
+
+		region.render(["x".repeat(20)])
+		width = 10
+		region.clear()
+		expect(frames.at(-1)).toStartWith("\x1b[2A")
+	})
+
+	it("writes no escape to a pipe, in CI or on a dumb terminal", () => {
+		for (let env of [{ CI: "true" }, { TERM: "dumb" }]) {
+			let { terminal, written } = openWindow({ env })
+
+			terminal.live.pin(["status"])
+			terminal.live.render(["working"], ["done"])
+			terminal.out("text")
+			terminal.live.clear()
+
+			expect(written).toEqual({ out: ["text\n"], err: ["done\n"] })
+		}
+
+		let { terminal, written } = openWindow({ pipesOut: true })
+
+		terminal.live.pin(["status"])
+		terminal.out("text")
+		expect(written.out).toEqual(["text\n"])
+		terminal.live.pin([])
+	})
+
+	// The main thread compiles here, so nothing but the signal itself can end it.
+	it("ends at once on Ctrl+C, and leaves the cursor visible", () =>
+		withFiles({}, async (directory) => {
+			let script = path.join(directory, "live.ts")
+			let source = fileURLToPath(import.meta.resolve("../terminal"))
+
+			writeFileSync(
+				script,
+				`import { createTerminal } from ${JSON.stringify(source)}\n` +
+					"createTerminal().live.render(['working'])\n" +
+					"for (;;) {}\n",
+			)
+
+			await onTerminal([process.execPath, script], {}, async (screen) => {
+				await screen.until("working")
+				screen.type("\u0003")
+
+				expect(await screen.exitCode).toBe(130)
+				expect(screen.text()).not.toContain("\x1b[?25l")
+			})
+		}))
+})
+
+describe("the clock of the progress", () => {
+	let start = (pace: ConstructorParameters<typeof Progress>[0]["pace"]) => {
+		let window = openWindow()
+		let progress = new Progress({
+			terminal: window.terminal,
+			theme: createTheme(false, true),
+			enabled: true,
+			draw: () => ({ lines: ["working"] }),
+			pace,
+		})
+
+		progress.start()
+
+		return { ...window, progress }
+	}
+
+	it("shows nothing for a run that ends before the delay", () => {
+		let { progress, written } = start({
+			delay: 1_000_000,
+			interval: 1_000_000,
+			minimum: 0,
+		})
+
+		progress.update()
+		progress.stop()
+		expect(written.err).toEqual([])
+	})
+
+	// A compile on the main thread may never let a timer run.
+	it("shows the first frame without the timer once the delay is over", () => {
+		let { progress, screen } = start(EVERY_CHANGE)
+
+		expect(screen.lines()).toEqual([])
+		progress.update()
+		expect(screen.lines()).toEqual(["working"])
+		progress.stop()
+	})
+
+	it("draws at most one frame in the least time between two", () => {
+		let { progress, written } = start({
+			...EVERY_CHANGE,
+			minimum: 1_000_000,
+		})
+
+		progress.update()
+		progress.update()
+		progress.update()
+		expect(written.err).toHaveLength(1)
+		progress.stop()
+	})
+})

@@ -346,6 +346,12 @@ describe("terminal capabilities", () => {
 			})
 		})
 
+		// It would print every redraw, escapes included.
+		it("is no different from a dumb terminal there", () => {
+			expect(isInteractive(tty, { TERM: "dumb" })).toBe(false)
+			expect(detect({ TERM: "dumb" }).liveRegion).toBe(false)
+		})
+
 		it("knows GitHub Actions", () => {
 			expect(detect({ GITHUB_ACTIONS: "true" }).githubActions).toBe(true)
 			expect(detect({ CI: "true" }).githubActions).toBe(false)
@@ -365,6 +371,16 @@ describe("terminal capabilities", () => {
 
 			expect(capabilities.width).toBe(90)
 			expect(capabilities.height).toBe(20)
+		})
+
+		it("falls back to stderr, then LINES, then 24", () => {
+			let tall = { isTTY: true, rows: 50 }
+			let height = (stderr: object, env: NodeJS.ProcessEnv = {}) =>
+				detect(env, { stdout: pipe, stderr }).height
+
+			expect(height(tall, { LINES: "30" })).toBe(50)
+			expect(height(pipe, { LINES: "30" })).toBe(30)
+			expect(height(pipe)).toBe(24)
 		})
 
 		it("falls back to stderr, then COLUMNS, then 80", () => {

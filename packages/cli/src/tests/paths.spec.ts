@@ -140,13 +140,12 @@ describe("paths", () => {
 		})
 
 		it("keep the columns of a batch in line", () => {
-			let rendered = renderBatchReport(
+			let { rows } = renderBatchReport(
 				[outcome, { ...outcome, inputFileName: "a.es" }],
 				reportIn("never"),
 				{ workers: 1, duration: 5 },
 			)
-			let arrows = rendered
-				.split("\n")
+			let arrows = rows
 				.filter((line) => line.includes("→"))
 				.map((line) => line.indexOf("→"))
 

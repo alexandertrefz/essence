@@ -11,7 +11,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { clearScreen } from "../terminal"
-import { withFiles } from "./harness"
+import { emulateTerminal, withFiles } from "./harness"
 
 // Which stream a watching command writes to, and where it clears the screen. A
 // session is a child process, and every wait is for its output.
@@ -323,69 +323,11 @@ const COLUMNS = 120
 // What a terminal shows once the escape codes are applied. It knows the codes
 // the CLI writes without colour, and refuses any other.
 function screenOf(output: string): string {
-	let lines = Array.from({ length: ROWS }, () => "")
-	let row = 0
-	let column = 0
-	let put = (character: string): void => {
-		if (column === COLUMNS) {
-			breakLine()
-			column = 0
-		}
+	let screen = emulateTerminal({ rows: ROWS, columns: COLUMNS })
 
-		let line = lines[row]!.padEnd(column)
+	screen.write(output)
 
-		lines[row] = line.slice(0, column) + character + line.slice(column + 1)
-		column += 1
-	}
-	let breakLine = (): void => {
-		if (row === ROWS - 1) {
-			lines.push("")
-			lines.shift()
-		} else {
-			row += 1
-		}
-	}
-	let apply: Record<string, () => void> = {
-		"[2J": () => lines.fill(""),
-		"[H": () => {
-			row = 0
-			column = 0
-		},
-		"[2K": () => {
-			lines[row] = ""
-		},
-		"[1A": () => {
-			row = Math.max(0, row - 1)
-		},
-		"[G": () => {
-			column = 0
-		},
-		"[?25l": () => {},
-		"[?25h": () => {},
-	}
-
-	for (let [text, code] of output.matchAll(
-		// oxlint-disable-next-line no-control-regex
-		/\x1b(\[[?0-9;]*[A-Za-z])|[^]/gu,
-	)) {
-		if (code !== undefined) {
-			let change = apply[code]
-
-			if (change === undefined) {
-				throw new Error(`the screen does not know ${code}`)
-			}
-
-			change()
-		} else if (text === "\n") {
-			breakLine()
-		} else if (text === "\r") {
-			column = 0
-		} else {
-			put(text)
-		}
-	}
-
-	return lines.map((line) => line.trimEnd()).join("\n")
+	return screen.window().join("\n")
 }
 
 describe("the screen of `essence test --watch`", () => {

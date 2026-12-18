@@ -169,7 +169,10 @@ export async function runWatch(
 		)}`,
 	)
 
-	let initial = await runCompilation(context, plan)
+	// It has no heading of its own, since the session has just printed one.
+	let initial = await runCompilation(context, plan, {
+		report: { heading: null },
+	})
 
 	printCompilationResult(context, initial, { print: log })
 

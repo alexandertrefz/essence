@@ -29,6 +29,7 @@ import { discoverTestFiles, namesTests } from "../discovery"
 import { run } from "../index"
 import { resolveProjectOptions } from "../projectOptions"
 import type { ReportContext } from "../report"
+import { createTerminal } from "../terminal"
 import { resolveContracts, resolveFilters } from "../test"
 import {
 	collectTestRun,
@@ -79,14 +80,7 @@ const testCommand = findCommand("test") as NonNullable<
 >
 
 const reportContext: ReportContext = {
-	terminal: {
-		stdout: process.stdout,
-		stderr: process.stderr,
-		isInteractive: false,
-		width: 80,
-		out: () => {},
-		err: () => {},
-	},
+	terminal: createTerminal(),
 	theme: createTheme(false, true),
 	palette: createPalette(createTheme(false, true)),
 	hyperlinks: false,

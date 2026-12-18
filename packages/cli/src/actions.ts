@@ -60,6 +60,7 @@ async function compileAll(
 		return await runCompilation(context, plan, {
 			cacheOutput: options.cacheOutput,
 			sourcemapMode: options.sourcemapMode,
+			report: { heading: `${context.programName} ${command.name}` },
 		})
 	} finally {
 		await plan.dispatcher.dispose()
