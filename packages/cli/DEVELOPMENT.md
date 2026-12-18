@@ -193,6 +193,18 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
 - The watch starts before the status line appears, or before a log in a pipe says `watching for changes`. A save made on
   reading that would otherwise become the baseline and never be reported.
 
+`essence watch` watches the files of its entries. `test --watch` also watches every directory and every file that the
+search for tests looked at, since the next test may be written into any of them. That can be thousands of places:
+
+- On macOS and Windows, one recursive watcher covers a project. A watcher per directory took a minute to start for 5,000
+  directories on macOS, since each new one sets up all of them again. Elsewhere a recursive watcher is made of one per
+  directory anyway, `node_modules` among them, so there the searched directories get one each.
+- An event only makes the watcher read the directory it is about. Events about places the search leaves out read nothing.
+- The short timer reads the files that the tests reach. `PROJECT_POLL` is for everything else, where reading it all
+  twice a second would keep a processor busy.
+- A search asks `watch` whether anything moved since it began, and then runs again. So a file written before its
+  directory was watched is not lost.
+
 In `src/testWatch.ts`, everything a test watch session keeps between cycles is a `WatchSession` record. The cycle, the
 watcher's callbacks and the key handler are functions that take it.
 

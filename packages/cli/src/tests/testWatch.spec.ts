@@ -3,6 +3,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs"
@@ -224,6 +225,245 @@ describe("The source watcher", () => {
 	const silent = (): { close(): void; on(): void } => ({
 		close() {},
 		on() {},
+	})
+
+	// One watcher for a whole project, or one for each of its directories.
+	for (let recursive of [true, false]) {
+		describe(`of a project, ${recursive ? "as one" : "by the directory"}`, () => {
+			// A project with a directory that a search leaves out.
+			async function inProject(
+				body: (project: {
+					root: string
+					place: (...names: Array<string>) => string
+					project: Parameters<
+						ReturnType<typeof createSourceWatcher>["watch"]
+					>[1] & {}
+				}) => Promise<void>,
+			): Promise<void> {
+				let root = realpathSync(
+					mkdtempSync(path.join(tmpdir(), "essence-watcher-")),
+				)
+				let place = (...names: Array<string>) =>
+					path.join(root, ...names)
+
+				mkdirSync(place("docs", "notes"), { recursive: true })
+				mkdirSync(place("node_modules"))
+				writeFileSync(place("docs", "Plain.es"), "one")
+
+				try {
+					await body({
+						root,
+						place,
+						project: {
+							roots: [root],
+							directories: [
+								root,
+								place("docs"),
+								place("docs", "notes"),
+							],
+							files: [place("docs", "Plain.es")],
+							since: Date.now() + 60_000,
+						},
+					})
+				} finally {
+					rmSync(root, { recursive: true, force: true })
+				}
+			}
+
+			it("sees a new file and a changed one, wherever they are", async () => {
+				await inProject(async ({ place, project }) => {
+					let appeared = arrival()
+					let changed = arrival()
+					let changes: Array<string> = []
+					let watcher = createSourceWatcher({
+						recursive,
+						projectPoll: 200,
+						onActivity: appeared.arrive,
+						onChange: (fileNames) => {
+							changes.push(...fileNames)
+							changed.arrive()
+						},
+					})
+
+					try {
+						expect(await watcher.watch([], project)).toBe(false)
+						writeFileSync(place("docs", "notes", "New.es"), "one")
+						await within(DEADLINE, appeared.arrived, "the activity")
+						writeFileSync(place("docs", "Plain.es"), "one and two")
+						await within(DEADLINE, changed.arrived, "the change")
+						expect(changes).toEqual([place("docs", "Plain.es")])
+					} finally {
+						watcher.close()
+					}
+				})
+			})
+
+			it("opens no more watchers than it needs", async () => {
+				await inProject(async ({ root, project }) => {
+					let opened: Array<[string, boolean]> = []
+					let watcher = createSourceWatcher({
+						recursive,
+						onChange: () => {},
+						watchDirectory: (directory, options) => {
+							opened.push([directory, options.recursive])
+
+							return { close: () => {}, on: () => {} }
+						},
+					})
+
+					try {
+						await watcher.watch([], project)
+						await watcher.watch([], project)
+						expect(opened).toEqual(
+							recursive
+								? [[root, true]]
+								: expect.arrayContaining(
+										project.directories.map((each) => [
+											each,
+											false,
+										]),
+									),
+						)
+						expect(opened).toHaveLength(
+							recursive ? 1 : project.directories.length,
+						)
+					} finally {
+						watcher.close()
+					}
+				})
+			})
+		})
+	}
+
+	it("reads nothing for an event about a place that is left out", async () => {
+		let root = realpathSync(
+			mkdtempSync(path.join(tmpdir(), "essence-watcher-")),
+		)
+		let notify = (_event: string, _name: string | null) => {}
+		let { arrived, arrive } = arrival()
+		let reports = 0
+		let watcher = createSourceWatcher({
+			recursive: true,
+			poll: 0,
+			projectPoll: 0,
+			onChange: () => {},
+			onActivity: () => {
+				reports += 1
+				arrive()
+			},
+			watchDirectory: (_, _options, listener) => {
+				notify = listener
+
+				return { close: () => {}, on: () => {} }
+			},
+		})
+
+		mkdirSync(path.join(root, "node_modules", "package"), {
+			recursive: true,
+		})
+
+		try {
+			await watcher.watch([], {
+				roots: [root],
+				directories: [root],
+				files: [],
+				since: Date.now() + 60_000,
+			})
+			writeFileSync(path.join(root, "New.es"), "one")
+			notify("rename", path.join("node_modules", "package", "a.js"))
+			// Reads run in order, so a report of the first would be here by then.
+			notify("rename", "New.es")
+			await within(DEADLINE, arrived, "the activity")
+			expect(reports).toBe(1)
+		} finally {
+			watcher.close()
+			rmSync(root, { recursive: true, force: true })
+		}
+	})
+
+	it("says that a project changed while it was searched", async () => {
+		let root = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
+		let watcher = createSourceWatcher({ onChange: () => {} })
+		let project = {
+			roots: [root],
+			directories: [root],
+			files: [],
+			since: Date.now(),
+		}
+
+		writeFileSync(path.join(root, "New.es"), "one")
+
+		try {
+			expect(await watcher.watch([], project)).toBe(true)
+			// It is known by now, so the watchers tell of the next change.
+			expect(await watcher.watch([], project)).toBe(false)
+		} finally {
+			watcher.close()
+			rmSync(root, { recursive: true, force: true })
+		}
+	})
+
+	it("reports activity for a file that appears together with a change", async () => {
+		let directory = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
+		let watched = path.join(directory, "Watched.es")
+		let { arrived, arrive } = arrival()
+		let changes: Array<string> = []
+		let watcher = createSourceWatcher({
+			onChange: (changed) => {
+				changes.push(...changed)
+			},
+			onActivity: arrive,
+			// The timer alone, which sees both at once.
+			watchDirectory: () => ({ close: () => {}, on: () => {} }),
+			poll: 20,
+		})
+
+		writeFileSync(watched, "one")
+
+		try {
+			await watcher.watch([watched])
+			writeFileSync(watched, "one and two")
+			writeFileSync(path.join(directory, "New.es"), "one")
+			await within(DEADLINE, arrived, "the activity")
+			expect(changes).toEqual([watched])
+		} finally {
+			watcher.close()
+			rmSync(directory, { recursive: true, force: true })
+		}
+	})
+
+	it("watches a directory again that was deleted and made anew", async () => {
+		let parent = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
+		let directory = path.join(parent, "inner")
+		let closed = arrival()
+		let returned = arrival()
+		let opened: Array<string> = []
+		let watcher = createSourceWatcher({
+			onChange: () => {},
+			onActivity: returned.arrive,
+			recursive: false,
+			watchDirectory: (name) => {
+				opened.push(name)
+
+				return { close: closed.arrive, on: () => {} }
+			},
+			poll: 20,
+		})
+
+		mkdirSync(directory)
+
+		try {
+			await watcher.watch([path.join(directory, "A.es")])
+			rmSync(directory, { recursive: true })
+			await within(DEADLINE, closed.arrived, "the end of the watcher")
+			mkdirSync(directory)
+			await within(DEADLINE, returned.arrived, "the activity")
+			await watcher.watch([])
+			expect(opened).toEqual([directory, directory])
+		} finally {
+			watcher.close()
+			rmSync(parent, { recursive: true, force: true })
+		}
 	})
 
 	it("starts no directory watcher once it is closed", async () => {
@@ -797,6 +1037,192 @@ describe("essence test --watch", () => {
 			}
 		})
 	}, 60_000)
+
+	describe("in a project without tests", () => {
+		// Writes what `write` does once the session has said that there are no tests,
+		// and answers the names of the tests that then ran.
+		async function firstTests(
+			files: Record<string, string>,
+			write: (directory: string) => void,
+			extra: Array<string> = [],
+		): Promise<Array<string>> {
+			return withProject(files, async (directory) => {
+				let session = startSession(directory, extra)
+
+				try {
+					let [first] = await session.waitForRuns(1)
+
+					expect(first?.map((event) => event.kind)).toEqual([
+						"run-start",
+						"run-end",
+					])
+					write(directory)
+					await session.waitForEvent("test-start")
+
+					return namesOf((await session.waitForRuns(2)).flat())
+				} finally {
+					await session.stop()
+				}
+			})
+		}
+
+		it("runs the first tests file that appears", async () => {
+			expect(
+				await firstTests({}, (directory) => {
+					writeFileSync(path.join(directory, "First.tests.es"), other)
+				}),
+			).toEqual(["adds"])
+		}, 60_000)
+
+		it("finds it in a directory that is new as well", async () => {
+			expect(
+				await firstTests({ "Library.es": library }, (directory) => {
+					let nested = path.join(directory, "tests", "numbers")
+
+					mkdirSync(nested, { recursive: true })
+					writeFileSync(path.join(nested, "First.tests.es"), other)
+				}),
+			).toEqual(["adds"])
+		}, 60_000)
+
+		it("finds a `tests` block written into a file that had none", async () => {
+			expect(
+				await firstTests({ "src/Library.es": library }, (directory) => {
+					writeFileSync(
+						path.join(directory, "src", "Library.es"),
+						`${library}\n${other}`,
+					)
+				}),
+			).toEqual(["adds"])
+		}, 60_000)
+
+		it("starts again at none when the last tests file is deleted", async () => {
+			await withProject({ "Only.tests.es": other }, async (directory) => {
+				let session = startSession(directory)
+				let only = path.join(directory, "Only.tests.es")
+
+				try {
+					await session.waitForRuns(1)
+					rmSync(only)
+
+					let runs = await session.waitForRuns(2)
+
+					expect(runs[1]?.map((event) => event.kind)).toEqual([
+						"run-start",
+						"run-end",
+					])
+					mkdirSync(path.join(directory, "later"))
+					writeFileSync(
+						path.join(directory, "later", "Next.tests.es"),
+						other.replace('"adds"', '"adds later"'),
+					)
+
+					expect(namesOf((await session.waitForRuns(3))[2]!)).toEqual(
+						["adds later"],
+					)
+				} finally {
+					await session.stop()
+				}
+			})
+		}, 60_000)
+	})
+
+	describe("in a project with tests", () => {
+		// Starts with a test in `src` and does what `change` does. The answer is the
+		// names of the tests that then run, up to the one that is waited for.
+		async function testsAfter(
+			files: Record<string, string>,
+			change: (directory: string) => void,
+			awaited: string,
+		): Promise<Array<string>> {
+			let project = { "src/Other.tests.es": other, ...files }
+
+			return withProject(project, async (directory) => {
+				let session = startSession(directory)
+
+				try {
+					await session.waitForRuns(1)
+					change(directory)
+
+					for (let count = 2; ; count += 1) {
+						let runs = await session.waitForRuns(count)
+						let names = namesOf(runs.slice(1).flat())
+
+						if (names.includes(awaited) || runs.length < count) {
+							return names
+						}
+					}
+				} finally {
+					await session.stop()
+				}
+			})
+		}
+		let named = (name: string) => other.replace('"adds"', `"${name}"`)
+		let write = (source: string, ...place: Array<string>) => {
+			mkdirSync(path.dirname(path.join(...place)), { recursive: true })
+			writeFileSync(path.join(...place), source)
+		}
+
+		it("runs a new tests file in a directory that no test reaches", async () => {
+			expect(
+				await testsAfter(
+					{ "docs/notes/Plain.es": library },
+					(directory) => {
+						write(
+							named("adds late"),
+							directory,
+							"docs/notes/Late.tests.es",
+						)
+					},
+					"adds late",
+				),
+			).toEqual(["adds late"])
+		}, 60_000)
+
+		it("finds a `tests` block written into a file that no test reaches", async () => {
+			expect(
+				await testsAfter(
+					{ "lib/Library.es": library },
+					(directory) => {
+						write(
+							`${library}\n${named("doubles")}`,
+							directory,
+							"lib/Library.es",
+						)
+					},
+					"doubles",
+				),
+			).toEqual(["doubles"])
+		}, 60_000)
+
+		it("looks into no directory that the project leaves out", async () => {
+			expect(
+				await testsAfter(
+					{
+						"essence.json": '{ "exclude": ["generated"] }',
+						"generated/Plain.es": library,
+						"node_modules/package/Plain.es": library,
+						"lib/Plain.es": library,
+					},
+					(directory) => {
+						for (let place of [
+							"generated",
+							"node_modules/package",
+							"lib",
+						]) {
+							write(
+								named(`in ${place}`),
+								directory,
+								place,
+								"New.tests.es",
+							)
+						}
+					},
+					"in lib",
+				),
+			).toEqual(["in lib"])
+		}, 60_000)
+	})
 
 	// A session ends by signal as often as by keypress: SIGHUP from a closing
 	// terminal, SIGTERM from a supervisor. It stages into this test's own directory.

@@ -725,14 +725,22 @@ function badgeFor(verdict: Verdict | null, { palette }: ReportContext): string {
 export function renderNoTests(
 	patterns: Array<string>,
 	context: ReportContext,
-	{ hasBadge = true }: { hasBadge?: boolean } = {},
+	{
+		hasBadge = true,
+		isWaiting = false,
+	}: {
+		hasBadge?: boolean
+		// Whether the command stays up for the first one.
+		isWaiting?: boolean
+	} = {},
 ): string {
 	let { palette } = context
 	let where = patterns.map((pattern) => palette.path(pattern)).join(", ")
+	let none = isWaiting ? "no tests yet" : "no tests"
 	let words =
 		patterns.length === 0
-			? palette.context("no tests under the working directory")
-			: `${palette.context("no tests in")} ${where}`
+			? palette.context(`${none} under the working directory`)
+			: `${palette.context(`${none} in`)} ${where}`
 
 	return `${INDENT}${badgeFor(hasBadge ? "lookHere" : null, context)}${words}`
 }

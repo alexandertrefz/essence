@@ -736,6 +736,8 @@ Each file the run compiles is an entry, with a bundle of its own. An entry whose
 
 Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again. Each of those runs clears the screen first and prints the whole report. A line under its header names the saved file, such as `✎ Points.es changed → re-running Season.tests.es`. When a file does not compile, its Diagnostics stay above the report until a save fixes it. The report keeps the results of its last run, and the last line says so: `2 passed · 1 from an earlier run · 1 file did not compile · 8.1 ms`. A `focused` test never fails a watching run.
 
+It watches every directory it searches for tests, so a new test file runs as soon as you save it, wherever it is in the project. So do the first tests you write into an existing file. The directories that the search skips, and those that `exclude` names, are not watched. In a project without tests, it says `no tests yet under the working directory` and waits for the first one.
+
 In a terminal, one line stays at the bottom between two runs, as under [`watch`](/docs/reference/cli#watch):
 
 ```

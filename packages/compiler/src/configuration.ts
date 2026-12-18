@@ -141,12 +141,20 @@ export function isExcludedPath(
 	)
 }
 
-// Every `.es` file under a directory, outside skipped and excluded ones. A
-// symlinked directory is not descended into, so a link can not loop the walk.
+// Every `.es` file under a directory, outside skipped and excluded ones.
 export async function essenceFilesUnder(
 	directory: string,
 	exclude: Array<string> = [],
 ): Promise<Array<string>> {
+	return (await essenceTreeUnder(directory, exclude)).files
+}
+
+// The same files with every directory the walk read, the first one included. A
+// symlinked directory is not descended into, so a link can not loop the walk.
+export async function essenceTreeUnder(
+	directory: string,
+	exclude: Array<string> = [],
+): Promise<{ files: Array<string>; directories: Array<string> }> {
 	let found: Array<string> = []
 	let directories = [directory]
 
@@ -178,7 +186,7 @@ export async function essenceFilesUnder(
 		}
 	}
 
-	return found
+	return { files: found, directories }
 }
 
 // ---------------------------------------------------------------------------

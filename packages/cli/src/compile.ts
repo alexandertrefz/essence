@@ -63,13 +63,15 @@ export async function planCompilation(
 		emit: boolean
 		cacheOutput?: boolean
 		enumerateMutations?: boolean
+		// Whether a search found the files. None is then no mistake on the command
+		// line, as for a watch session that waits for the first one.
+		discovered?: boolean
 	},
 ): Promise<CompilationPlan> {
-	let inputFileNames = await resolveInputFiles(
-		patterns,
-		command,
-		context.programName,
-	)
+	let inputFileNames =
+		options.discovered === true
+			? patterns
+			: await resolveInputFiles(patterns, command, context.programName)
 	// A compile into the bundle cache has no output name until it has emitted.
 	// Defaulting one would leave a `.js` beside every file `esc run` was given.
 	let outputs =

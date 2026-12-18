@@ -15,7 +15,7 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
-import { discoverTestFiles } from "./discovery"
+import { searchForTestFiles, type TestSearch } from "./discovery"
 import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
 import {
 	pluralise,
@@ -120,12 +120,12 @@ type StopSignal = "SIGINT" | "SIGTERM" | "SIGHUP"
 // the key handler all change it, so every step takes it.
 type WatchSession = {
 	context: CLIContext
-	command: CommandSpec
-	// The paths the command was given, searched again when a file appears.
+	// The paths the command was given.
 	files: Array<string>
 	filters: TestFilters
-	contracts: boolean
 	plan: CompilationPlan
+	// Looks for the test files, as when a file appears.
+	search: () => Promise<TestSearch & { since: number }>
 	// One staging root per session, with a fresh directory per cycle. See
 	// `stageBundle`.
 	staging: string
@@ -153,7 +153,9 @@ type WatchSession = {
 	restoreOutput: (() => void) | null
 	// What a change reached while a cycle ran.
 	pending: PendingWork
-	// Whether a file appeared while a cycle ran.
+	// Whether the project is being searched for test files.
+	searching: boolean
+	// Whether a file appeared while a cycle or a search ran.
 	searchAgain: boolean
 	// Whether the keys work, which the status line lists.
 	listening: boolean
@@ -185,12 +187,25 @@ export async function runTestWatch(
 		configuration.test.contracts,
 	)
 	let writeEvent = process.stdout.write.bind(process.stdout)
-	let inputFileNames = await findTestFiles(context, command, files, contracts)
+	let search = async () => {
+		let since = Date.now()
+		let found = await searchForTestFiles(files, command, {
+			programName: context.programName,
+			root: configuration.root,
+			exclude: configuration.exclude,
+			contracts,
+		})
+
+		return { ...found, since }
+	}
+	let found = await search()
+	let inputFileNames = found.tests
 	let plan = await planCompilation(context, command, inputFileNames, {
 		emit: true,
 		cacheOutput: true,
 		tests: true,
 		contracts,
+		discovered: true,
 	})
 	let staging = await createStagingDirectory("essence-test-watch-")
 	let display = createWatchDisplay(context, {
@@ -199,13 +214,13 @@ export async function runTestWatch(
 		again: "re-run",
 		log: terminal.out,
 	})
+	let hasWarned = false
 	let session: WatchSession = {
 		context,
-		command,
 		files,
 		filters,
-		contracts,
 		plan,
+		search,
 		staging,
 		writeEvent,
 		inputFileNames,
@@ -217,6 +232,11 @@ export async function runTestWatch(
 				if (reach.entries.length > 0) {
 					void cycle(reach, session)
 				}
+
+				// A file that no entry reaches may hold tests now.
+				if (reach.changed.length < changed.length) {
+					void rediscover(session)
+				}
 			},
 			// Activity no watched file accounts for may be a new source, so the
 			// project is searched again.
@@ -224,6 +244,12 @@ export async function runTestWatch(
 				void rediscover(session)
 			},
 			onError: (directory, error) => {
+				// What stops one often stops thousands, such as a limit of the system.
+				if (hasWarned) {
+					return
+				}
+
+				hasWarned = true
 				warn(
 					context,
 					`Could not watch ${directory}: ${
@@ -244,6 +270,7 @@ export async function runTestWatch(
 		restoreStdout: null,
 		restoreOutput: null,
 		pending: createPendingWork(),
+		searching: false,
 		searchAgain: false,
 		listening: false,
 		ended: new AbortController(),
@@ -251,31 +278,12 @@ export async function runTestWatch(
 		handlingSignals: false,
 	}
 
-	if (inputFileNames.length === 0 && !context.options.json) {
-		terminal.out("")
-		terminal.out(renderNoTests(files, context.report, { hasBadge: false }))
-	}
-
-	await session.watcher.watch(
-		inputFileNames.map((fileName) => path.resolve(fileName)),
-	)
+	// A file may have been written before its directory was watched. The first report
+	// does not wait for that.
+	session.searchAgain = await session.watcher.watch(inputFileNames, found)
 	await cycle({ entries: inputFileNames, changed: [] }, session)
 
 	return untilQuit(session)
-}
-
-function findTestFiles(
-	context: CLIContext,
-	command: CommandSpec,
-	files: Array<string>,
-	contracts: boolean,
-): Promise<Array<string>> {
-	return discoverTestFiles(files, command, {
-		programName: context.programName,
-		root: context.configuration.root,
-		exclude: context.configuration.exclude,
-		contracts,
-	})
 }
 
 // A warning line on stderr, shaped like every other warning the command prints.
@@ -390,30 +398,57 @@ function recordGraphs(result: CompilationResult, session: WatchSession): void {
 	}
 }
 
+// The test files there are now. Every directory of the search is watched, since a new
+// test file may appear in any of them.
+async function searchAndWatch({
+	search,
+	watcher,
+}: WatchSession): Promise<Array<string>> {
+	let found = await search()
+
+	// A file may have been written into a new directory before it was watched.
+	while (await watcher.watch([], found)) {
+		found = await search()
+	}
+
+	return found.tests
+}
+
 async function rediscover(session: WatchSession): Promise<void> {
 	if (session.ended.signal.aborted) {
 		return
 	}
 
 	// Remembered, since nothing else would ever notice a file written while
-	// a cycle runs.
-	if (session.running) {
+	// a cycle or a search runs.
+	if (session.running || session.searching) {
 		session.searchAgain = true
 
 		return
 	}
 
+	session.searching = true
+
+	let found: Array<string>
+
+	try {
+		found = await searchAndWatch(session)
+	} finally {
+		session.searching = false
+	}
+
 	let { inputFileNames } = session
-	let found = await findTestFiles(
-		session.context,
-		session.command,
-		session.files,
-		session.contracts,
-	)
 	let added = found.filter((fileName) => !inputFileNames.includes(fileName))
 	let removed = inputFileNames.filter((fileName) => !found.includes(fileName))
 
 	if (added.length === 0 && removed.length === 0) {
+		// A cycle that started meanwhile searches again itself.
+		if (session.searchAgain && !session.running) {
+			session.searchAgain = false
+
+			await rediscover(session)
+		}
+
 		return
 	}
 
@@ -648,6 +683,8 @@ async function testAndReport(
 
 	if (context.options.json) {
 		writeRunEnd(current, session)
+	} else if (session.inputFileNames.length === 0) {
+		printNoTests(session)
 	} else {
 		printReport(context, run, session.sources, {
 			coverage,
@@ -849,6 +886,22 @@ function printCompileProblems(
 			)
 		}
 	}
+}
+
+function printNoTests({ context, display, files }: WatchSession): void {
+	if (context.options.quiet) {
+		return
+	}
+
+	context.terminal.out("")
+	context.terminal.out(
+		renderNoTests(files, context.report, {
+			// The badge of a session is in the status line under its log.
+			hasBadge: !display.isLive,
+			isWaiting: true,
+		}),
+	)
+	context.terminal.out("")
 }
 
 function writeRunEnd(run: TestRun, session: WatchSession): void {

@@ -1572,6 +1572,50 @@ describe("the status line", () => {
 			)
 		})
 
+		it("starts without tests, and runs the first one that appears", async () => {
+			await session({}, ["test", "--watch"], async (shown) => {
+				await shown.shows("NO TESTS RAN")
+				expect(shown.lines().join("\n")).toContain(
+					"\n  no tests yet under the working directory",
+				)
+				expect(shown.lines().join("\n")).not.toContain("0 passed")
+
+				// Its import goes first, so no run sees the one without the other.
+				save(shown.directory, table("1"), "Table.es")
+				save(shown.directory, tests("first", 1), "First.tests.es")
+				await shown.shows(PASSED)
+
+				rmSync(path.join(shown.directory, "First.tests.es"))
+				await shown.shows("NO TESTS RAN")
+				shown.type("q")
+				expect(await shown.exitCode).toBe(0)
+			})
+		})
+
+		it("waits for the first test in a pipe too", async () => {
+			await inPipes(
+				{ "src/Table.es": table("1") },
+				["test", "--watch", "src"],
+				async ({ directory, stdout, stderr, ready, end }) => {
+					await ready()
+					expect(stdout()).toContain(
+						"NO TESTS RAN  no tests yet in src",
+					)
+
+					save(directory, tests("first", 1), "src/First.tests.es")
+					await until(
+						() => stdout().includes("1 passed"),
+						"the first test",
+					)
+					await end()
+
+					expect(stdout()).toContain("✎ src/First.tests.es")
+					expect(stdout()).toContain("TESTS PASSED  1 passed")
+					expect(stdout() + stderr()).not.toContain("\x1b")
+				},
+			)
+		})
+
 		it("says what failed, and that nothing ran", () => {
 			const compiles = {
 				verdict: "worked",

@@ -1,7 +1,7 @@
 import { glob, readFile, stat } from "node:fs/promises"
 import * as path from "node:path"
 
-import { essenceFilesUnder } from "@essence-lang/compiler/configuration"
+import { essenceTreeUnder } from "@essence-lang/compiler/configuration"
 import { containsErrors } from "@essence-lang/compiler/diagnostics"
 import {
 	canonicalPath,
@@ -16,7 +16,7 @@ import { type CommandSpec, DEFAULT_PROGRAM_NAME } from "./commands"
 import { isGlob } from "./inputs"
 
 // `esc build` compiles the files it is given. `essence test` walks a project with
-// the Compiler's `essenceFilesUnder`, the walk the Formatter shares.
+// the Compiler's `essenceTreeUnder`, the walk the Formatter shares.
 
 // A `.tests.es` file holds imports and a `tests` block for the Module it is
 // named after. It is kept by name, so one that does not parse still reports.
@@ -39,22 +39,6 @@ async function isDirectory(target: string): Promise<boolean> {
 		return (await stat(target)).isDirectory()
 	} catch {
 		return false
-	}
-}
-
-async function collectEssenceFiles(
-	directory: string,
-	found: Set<string>,
-	// Whether a standard library source counts. A project walk never keeps one, but a
-	// walk started inside the library keeps its `@example` tests.
-	allowStdlib: boolean,
-	// The project's `exclude`. Empty for a caller that read no project file.
-	exclude: Array<string> = [],
-): Promise<void> {
-	for (let filePath of await essenceFilesUnder(directory, exclude)) {
-		if (allowStdlib || !isStdlibDocument(filePath)) {
-			found.add(canonicalPath(filePath))
-		}
 	}
 }
 
@@ -107,90 +91,137 @@ async function keepsFile(
 	)
 }
 
-// Every file `essence test` will compile. Nothing typed means the project, a
-// directory means every source under it, and anything else is a named file or glob.
-export async function discoverTestFiles(
+type SearchOptions = {
+	programName?: string
+	workingDirectory?: string
+	// Where a walk with nothing typed starts: the project file's directory, or the
+	// working directory without one. It moves only the walk, since a typed path means
+	// what the shell's directory says.
+	root?: string | null
+	// The project's `exclude`. It narrows only the walk: a file named on the command
+	// line was asked about by name.
+	exclude?: Array<string>
+}
+
+// The files and directories that a command line names, with its globs expanded.
+// Typed patterns are read against `workingDirectory` rather than `process.cwd()`,
+// so specs and nested runs can say where.
+async function typedPaths(
 	patterns: Array<string>,
 	command: CommandSpec,
 	{
 		programName = DEFAULT_PROGRAM_NAME,
 		workingDirectory = process.cwd(),
 		root = null,
-		exclude = [],
-		contracts = false,
-	}: {
-		programName?: string
-		workingDirectory?: string
-		// Where a walk with nothing typed starts: the project file's directory, or the
-		// working directory without one. It moves only the walk, since a typed path means
-		// what the shell's directory says.
-		root?: string | null
-		// The project's `exclude`. It narrows only the walk: a file named on the command
-		// line was asked about by name.
-		exclude?: Array<string>
+	}: SearchOptions,
+): Promise<Array<string>> {
+	if (patterns.length === 0) {
+		return [root ?? workingDirectory]
+	}
+
+	let typed: Array<string> = []
+
+	for (let pattern of patterns) {
+		if (!(await isGlob(pattern, workingDirectory))) {
+			typed.push(path.resolve(workingDirectory, pattern))
+
+			continue
+		}
+
+		let matches: Array<string> = []
+
+		for await (let match of glob(pattern, { cwd: workingDirectory })) {
+			matches.push(path.resolve(workingDirectory, match))
+		}
+
+		if (matches.length === 0) {
+			throw new UsageError(
+				`No files match "${pattern}".`,
+				command,
+				`Check the pattern, or run ${programName} ${command.name} ` +
+					"with no arguments to find every test.",
+			)
+		}
+
+		typed.push(...matches.sort())
+	}
+
+	return typed
+}
+
+export type TestSearch = {
+	// Every file `essence test` will compile.
+	tests: Array<string>
+	// Where a test could be found later on: the files that were looked at, and the
+	// directories a new one may appear in.
+	files: Array<string>
+	directories: Array<string>
+	// The directories the search started in.
+	roots: Array<string>
+}
+
+// Nothing typed means the project, a directory means every source under it, and
+// anything else is a named file or glob.
+export async function searchForTestFiles(
+	patterns: Array<string>,
+	command: CommandSpec,
+	options: SearchOptions & {
 		// Whether this run tests declarations. See `keepsFile`.
 		contracts?: boolean
 	} = {},
-): Promise<Array<string>> {
+): Promise<TestSearch> {
+	let { contracts = false } = options
+	// Compared by their real paths, since a directory may be typed through a link.
+	let exclude = (options.exclude ?? []).map(canonicalPath)
 	let walked = new Set<string>()
 	let named = new Set<string>()
-	// Typed patterns are read against `workingDirectory` rather than
-	// `process.cwd()`, so specs and nested runs can say where.
-	let against = (target: string): string =>
-		path.resolve(workingDirectory, target)
+	let directories = new Set<string>()
+	let roots: Array<string> = []
 
-	if (patterns.length === 0) {
-		let from = root ?? workingDirectory
+	for (let typed of await typedPaths(patterns, command, options)) {
+		if (!(await isDirectory(typed))) {
+			named.add(canonicalPath(typed))
 
-		await collectEssenceFiles(from, walked, isStdlibWalk(from), exclude)
-	}
-
-	for (let pattern of patterns) {
-		let matches: Array<string> = [against(pattern)]
-
-		if (await isGlob(pattern, workingDirectory)) {
-			matches = []
-
-			for await (let match of glob(pattern, { cwd: workingDirectory })) {
-				matches.push(against(match))
-			}
-
-			if (matches.length === 0) {
-				throw new UsageError(
-					`No files match "${pattern}".`,
-					command,
-					`Check the pattern, or run ${programName} ${command.name} ` +
-						"with no arguments to find every test.",
-				)
-			}
-
-			matches.sort()
+			continue
 		}
 
-		for (let match of matches) {
-			if (await isDirectory(match)) {
-				await collectEssenceFiles(
-					match,
-					walked,
-					isStdlibWalk(match),
-					exclude,
-				)
+		let root = canonicalPath(typed)
+		let tree = await essenceTreeUnder(root, exclude)
+		// A project walk never keeps a standard library source, but a walk started
+		// inside the library keeps its `@example` tests.
+		let allowStdlib = isStdlibWalk(typed)
 
-				continue
+		for (let filePath of tree.files) {
+			if (allowStdlib || !isStdlibDocument(filePath)) {
+				walked.add(canonicalPath(filePath))
 			}
+		}
 
-			named.add(canonicalPath(match))
+		roots.push(root)
+
+		// The walk follows no link, so they are as canonical as the first one.
+		for (let directory of tree.directories) {
+			directories.add(directory)
 		}
 	}
 
-	let candidates = [...new Set([...named, ...walked])].sort()
+	let files = [...new Set([...named, ...walked])].sort()
 	// Every candidate is checked at once, since each is an independent read. The
 	// answers keep the sorted candidates' order.
 	let answers = await Promise.all(
-		candidates.map((candidate) =>
-			keepsFile(candidate, named.has(candidate), contracts),
-		),
+		files.map((file) => keepsFile(file, named.has(file), contracts)),
 	)
 
-	return candidates.filter((_, index) => answers[index] === true)
+	return {
+		tests: files.filter((_, index) => answers[index] === true),
+		files,
+		directories: [...directories],
+		roots,
+	}
+}
+
+export async function discoverTestFiles(
+	...search: Parameters<typeof searchForTestFiles>
+): Promise<Array<string>> {
+	return (await searchForTestFiles(...search)).tests
 }
