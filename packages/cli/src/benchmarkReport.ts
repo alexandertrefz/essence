@@ -7,10 +7,13 @@ import {
 	REGRESSION_RATIO,
 	rowLabel,
 	type TestRecord,
+	testDisplayPath,
 	type TestRun,
 } from "@essence-lang/compiler/testing"
+import type { TestEvent } from "@essence-lang/runtime/Testing"
 
 import { bar, columns, padEnd, visibleLength, widest } from "./layout"
+import { shownPath } from "./paths"
 import {
 	pluralise,
 	type ReportContext,
@@ -26,8 +29,9 @@ import {
 } from "./testReport"
 import type { Theme } from "./theme"
 
-// What `essence test --bench` says of its benchmarks: the badge, and the table of
-// their times. The runner has judged each time already. Here it is only shown.
+// What `essence test --bench` says of its benchmarks: the badge, the table of their
+// times, and how the suites that hold the same one compare. The runner has judged
+// each time against its baseline already. Here it is only shown.
 
 const INDENT = "  "
 const GAP = 2
@@ -306,6 +310,7 @@ export function renderBenchmarks(
 			]
 		}),
 		...renderLegend(results, scale !== null, context),
+		...renderComparisons(run, context),
 	]
 }
 
@@ -369,6 +374,178 @@ function renderLegend(
 	let lines = [...notes, ...hint]
 
 	return lines.length === 0 ? [] : ["", ...lines]
+}
+
+// #endregion
+
+// #region The same benchmark in several suites
+
+type Comparison = Extract<TestEvent, { kind: "benchmark-comparison" }>
+
+// A table's rows share a last step, which is the table's name and not a suite.
+function suitesOf({ row, suitePath }: TestRecord): Array<string> {
+	return row === null ? suitePath : suitePath.slice(0, -1)
+}
+
+// The benchmarks that several suites of one file hold under one name, each with the
+// fastest first. Two files may use a name for different things, so nothing is
+// compared across them.
+export function compareBenchmarks({ tests }: TestRun): Array<Comparison> {
+	let groups = new Map<string, Array<Measured>>()
+
+	for (let test of tests.filter(isMeasured)) {
+		// Outside every suite there is nothing to call it by.
+		if (suitesOf(test).length === 0) {
+			continue
+		}
+
+		let key = JSON.stringify([test.module, test.name, rowLabel(test)])
+		let group = groups.get(key)
+
+		if (group === undefined) {
+			groups.set(key, [test])
+		} else {
+			group.push(test)
+		}
+	}
+
+	return [...groups.values()].flatMap((group): Array<Comparison> => {
+		let suites = new Set(
+			group.map((test) => JSON.stringify(suitesOf(test))),
+		)
+		let [fastest, ...others] = group.toSorted(
+			(one, other) =>
+				one.benchmark.nanoseconds - other.benchmark.nanoseconds,
+		)
+
+		// Rows of one table may render alike, and then no suite has one answer.
+		if (
+			fastest === undefined ||
+			others.length === 0 ||
+			suites.size < group.length
+		) {
+			return []
+		}
+
+		return [
+			{
+				schema: 1,
+				kind: "benchmark-comparison",
+				module: fastest.module,
+				name: fastest.name,
+				row: rowLabel(fastest) === null ? null : fastest.row,
+				fastest: comparedOf(fastest),
+				others: others.map((test) => {
+					let ratio =
+						test.benchmark.nanoseconds /
+						fastest.benchmark.nanoseconds
+
+					return {
+						...comparedOf(test),
+						ratio,
+						status: ratio > REGRESSION_RATIO ? "slower" : "similar",
+					}
+				}),
+			},
+		]
+	})
+}
+
+function comparedOf(test: Measured): Comparison["fastest"] {
+	return {
+		id: test.id,
+		suitePath: suitesOf(test),
+		nanoseconds: test.benchmark.nanoseconds,
+	}
+}
+
+// The suites by name, without the outer ones that they all are in.
+function suiteNames(paths: Array<Array<string>>): Array<string> {
+	let [first = []] = paths
+	let most = Math.min(...paths.map((path) => path.length)) - 1
+	let shared = 0
+
+	while (
+		shared < most &&
+		paths.every((path) => path[shared] === first[shared])
+	) {
+		shared += 1
+	}
+
+	return paths.map((path) => testDisplayPath(path.slice(shared)))
+}
+
+// A sentence for each suite but the fastest. Within the band that a baseline may
+// move in, it names no winner.
+function sentencesOf(
+	{ fastest, others }: Comparison,
+	{ palette }: ReportContext,
+): Array<string> {
+	let [winner = "", ...losers] = suiteNames(
+		[fastest, ...others].map(({ suitePath }) => suitePath),
+	).map(palette.strong)
+
+	return others.map(({ ratio, status }, index) =>
+		status === "similar"
+			? `${winner} is about as fast as ${losers[index]}`
+			: `${winner} is ${palette.measure(
+					`${formatTimes(ratio)} faster`,
+				)} than ${losers[index]}`,
+	)
+}
+
+function renderComparisons(
+	run: TestRun,
+	context: ReportContext,
+): Array<string> {
+	let { palette, terminal } = context
+	let comparisons = compareBenchmarks(run)
+
+	if (comparisons.length === 0) {
+		return []
+	}
+
+	// The table names the file already, unless it has several.
+	let hasFiles =
+		new Set(run.tests.filter(isMeasured).map(({ module }) => module)).size >
+		1
+	let blocks = comparisons.map((comparison, index) => ({
+		heading:
+			hasFiles && comparison.module !== comparisons[index - 1]?.module
+				? [
+						`${INDENT}${palette.path(
+							comparison.module === null
+								? "(no module)"
+								: shownPath(comparison.module),
+						)}`,
+					]
+				: [],
+		name: `${indentAt(0)}${printableText(comparison.name)}${
+			comparison.row === null ? "" : ` (row ${comparison.row + 1})`
+		}`,
+		sentences: sentencesOf(comparison, context),
+	}))
+	let names = widest(blocks.map(({ name }) => name))
+	let isStacked =
+		names + GAP + widest(blocks.flatMap(({ sentences }) => sentences)) >
+		terminal.width
+
+	return [
+		"",
+		`${INDENT}${palette.context("The same benchmark in several suites")}`,
+		...blocks.flatMap(({ heading, name, sentences }) => [
+			...heading,
+			...(isStacked
+				? [name, ...sentences.map((line) => `${indentAt(1)}${line}`)]
+				: columns(
+						sentences.map((line, index) => [
+							index === 0 ? name : "",
+							line,
+						]),
+						{ least: [names] },
+					)),
+		]),
+	]
 }
 
 // #endregion

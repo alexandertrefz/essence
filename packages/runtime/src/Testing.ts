@@ -1674,6 +1674,23 @@ export type TestEvent =
 	// That the events which follow were replayed from a cached run. The
 	// command line writes it, never the runtime.
 	| { schema: 1; kind: "results-cached"; entry: string; tests: number }
+	// One benchmark that several suites of a Module hold. The command line writes it,
+	// before `run-end`, with the slower ones in order.
+	| {
+			schema: 1
+			kind: "benchmark-comparison"
+			module: string | null
+			name: string
+			row: number | null
+			fastest: ComparedBenchmark
+			others: Array<
+				ComparedBenchmark & {
+					ratio: number
+					// `similar` is within the band a baseline may move in.
+					status: "slower" | "similar"
+				}
+			>
+	  }
 	// One mutant and what became of it. The command line writes it. See "The
 	// event stream" in DEVELOPMENT.md.
 	| {
@@ -1708,6 +1725,13 @@ export type TestEvent =
 			duration: number
 			focused: boolean
 	  }
+
+// One suite's measurement of a benchmark that others hold too.
+export type ComparedBenchmark = {
+	id: string
+	suitePath: Array<string>
+	nanoseconds: number
+}
 
 // A consumer should tolerate a reason it does not know.
 export type DeselectionReason = "not-focused" | "tag" | "filter" | "bench"

@@ -859,6 +859,29 @@ describe("essence test --watch", () => {
 		)
 	}, 60_000)
 
+	it("compares the suites that hold one benchmark", async () => {
+		let held = (suite: string) =>
+			`\tsuite "${suite}" {\n\t\tbenchmark "adding" {\n\t\t\texpect 2::is(2)\n\t\t}\n\t}\n`
+
+		await withProject(
+			{ "Adding.tests.es": `tests {\n${held("A")}\n${held("B")}}\n` },
+			async (directory) => {
+				let session = startSession(directory, ["--bench"])
+
+				try {
+					let [first = []] = await session.waitForRuns(1)
+
+					expect(first.slice(-2)).toMatchObject([
+						{ kind: "benchmark-comparison", name: "adding" },
+						{ kind: "run-end", passed: 2 },
+					])
+				} finally {
+					await session.stop()
+				}
+			},
+		)
+	}, 60_000)
+
 	it("keeps the stream going and reports a test that started failing", async () => {
 		await withProject({ "Other.tests.es": other }, async (directory) => {
 			let session = startSession(directory)

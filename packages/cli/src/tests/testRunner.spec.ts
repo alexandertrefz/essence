@@ -3541,6 +3541,51 @@ describe("essence test — benchmarks", () => {
 		})
 	})
 
+	// Which suite is the faster belongs to the machine, so only the shape is asked for.
+	it("compares the suites that hold one benchmark", async () => {
+		let twice = [
+			"tests {",
+			...["small", "large"].flatMap((suite) => [
+				`\tsuite "${suite}" {`,
+				'\t\tbenchmark "adding" {',
+				"\t\t\texpect 2::add(2)::is(4)",
+				"\t\t}",
+				"\t}",
+				"",
+			]),
+			"}",
+			"",
+		].join("\n")
+
+		await withFiles({ "Adding.tests.es": twice }, async (directory) => {
+			let { out } = await runTests(directory, ["--bench"])
+
+			expect(out).toMatch(
+				/adding {2}(small|large) is (about as fast as|\S+× faster than) (small|large)/,
+			)
+
+			let events = (
+				await runTests(directory, ["--bench", "--json", "--update"])
+			).out
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line))
+			let compared = events.at(-2)
+
+			expect(events.at(-1).kind).toBe("run-end")
+			expect(compared).toMatchObject({
+				kind: "benchmark-comparison",
+				name: "adding",
+				row: null,
+			})
+			expect(
+				[compared.fastest, ...compared.others]
+					.map(({ suitePath }) => suitePath.join("/"))
+					.sort(),
+			).toEqual(["large", "small"])
+		})
+	})
+
 	// A table benchmark's rows share their suites and name, and only a row's stored
 	// heading ends in the row. That heading records one row.
 	it("re-records the one row of a table benchmark its heading names", async () => {

@@ -268,6 +268,10 @@ the report only shows that status. Never compare a time here: the limits in the 
   line of their own, then the bars go, and last every name stands over its numbers.
 - `testWords` picks the words of the badge, and the verdict alone picks its colour. `BASELINES RECORDED` is for a run where
   no benchmark had a baseline, since nothing was compared.
+- `compareBenchmarks` pairs the benchmarks of one name in several suites of one file. Two files may use a name for
+  different things, so it never pairs across them. The fastest is held against each other one, by this run's times.
+- Two suites within `REGRESSION_RATIO` of each other are `similar`, and the report names no winner. `--json` writes each
+  comparison as a `benchmark-comparison` event before `run-end`.
 
 ## Settings and flags
 

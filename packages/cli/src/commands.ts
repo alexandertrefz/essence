@@ -624,7 +624,9 @@ export const commands: Array<CommandSpec> = [
 				"in __benchmarks__ beside the source; later runs compare " +
 				"against it, and one a quarter slower FAILS. Accept a new " +
 				"time with --bench --update. A table under the report shows " +
-				"each time beside its baseline, with a bar on a log scale.",
+				"each time beside its baseline, with a bar on a log scale. " +
+				"Where several suites of a file hold a benchmark of one " +
+				"name, it also says which suite is faster, and by how much.",
 			"--contracts tests what the declarations themselves promise: one " +
 				"generated goal per Namespace Method, calling it with values " +
 				"drawn from the declared Types and expecting the answer to " +

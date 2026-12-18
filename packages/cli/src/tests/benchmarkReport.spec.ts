@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test"
 
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 
-import { renderBenchmarks, testWords } from "../benchmarkReport"
+import {
+	compareBenchmarks,
+	renderBenchmarks,
+	testWords,
+} from "../benchmarkReport"
 import type { ReportContext } from "../report"
 import { createTerminal } from "../terminal"
 import {
@@ -112,7 +116,7 @@ const entries: Array<Entry> = [
 		status: "improved",
 	},
 	{ suite: "Dictionary", name: "prints", time: 488_000 },
-	{ suite: "List", name: "reads", time: 40_000_000, baseline: 36_000_000 },
+	{ suite: "List", name: "walks", time: 40_000_000, baseline: 36_000_000 },
 ]
 
 describe("the table of the benchmarks", () => {
@@ -126,7 +130,7 @@ describe("the table of the benchmarks", () => {
 			"      ✓ sets    812    ns   1.90 µs  2.3× faster  █████▌",
 			"      ✓ prints  488.00 µs   –           recorded  ██████ ██████ ██████ ████▏",
 			"    List",
-			"      ✓ reads    40.00 ms  36.00 ms         +11%  ██████ ██████ ██████ ██████ ██████ ███▋",
+			"      ✓ walks    40.00 ms  36.00 ms         +11%  ██████ ██████ ██████ ██████ ██████ ███▋",
 			"",
 			"  A change from -20% to +25% counts as noise.",
 			"  The bars are on a log scale: each step is 10× the time.",
@@ -388,5 +392,178 @@ describe("the badge of a run with benchmarks", () => {
 		})
 
 		expect(summary).toStartWith("  BENCHMARKS PASSED  1 passed")
+	})
+})
+
+describe("the same benchmark in several suites", () => {
+	const linesOf = (
+		run: Array<Entry>,
+		options?: Parameters<typeof contextOf>[0],
+	) => {
+		let lines = renderBenchmarks(runOf(run), contextOf(options))
+		let start = lines.indexOf("  The same benchmark in several suites")
+
+		return start === -1 ? [] : lines.slice(start + 1)
+	}
+	const pair: Array<Entry> = [
+		{ suite: "Dictionary", name: "reads", time: 50_000 },
+		{ suite: "A List of entries", name: "reads", time: 3_700_000 },
+	]
+
+	it("says which suite is faster, and by how much", () => {
+		expect(linesOf(pair)).toEqual([
+			"    reads  Dictionary is 74× faster than A List of entries",
+		])
+		// The order in the file does not matter.
+		expect(linesOf(pair.toReversed())).toEqual(linesOf(pair))
+	})
+
+	it("names no winner within the noise", () => {
+		expect(
+			linesOf([
+				{ suite: "A", name: "reads", time: 1_000 },
+				{ suite: "B", name: "reads", time: 1_250 },
+			]),
+		).toEqual(["    reads  A is about as fast as B"])
+		expect(
+			linesOf([
+				{ suite: "A", name: "reads", time: 1_000 },
+				{ suite: "B", name: "reads", time: 1_260 },
+			]),
+		).toEqual(["    reads  A is 1.3× faster than B"])
+	})
+
+	it("holds the fastest of several against each other one", () => {
+		let run = [
+			{ suite: "Scan-path keys", name: "builds", time: 28_000 },
+			{ suite: "Record keys", name: "builds", time: 220 },
+			{ suite: "Choice keys", name: "builds", time: 200 },
+			...pair,
+		]
+
+		expect(linesOf(run)).toEqual([
+			"    builds  Choice keys is about as fast as Record keys",
+			"            Choice keys is 140× faster than Scan-path keys",
+			"    reads   Dictionary is 74× faster than A List of entries",
+		])
+		expect(linesOf(run, { width: 50 })).toEqual([
+			"    builds",
+			"      Choice keys is about as fast as Record keys",
+			"      Choice keys is 140× faster than Scan-path keys",
+			"    reads",
+			"      Dictionary is 74× faster than A List of entries",
+		])
+	})
+
+	it("compares nothing across files, or outside a suite", () => {
+		expect(
+			linesOf([
+				{ suite: "A", name: "reads", time: 1_000 },
+				{
+					suite: "B",
+					name: "reads",
+					time: 9_000,
+					module: "/Other.es",
+				},
+				{ name: "reads", time: 9_000 },
+			]),
+		).toEqual([])
+	})
+
+	it("names the file where the run measured several", () => {
+		expect(
+			linesOf([
+				...pair,
+				...pair.map((entry) => ({ ...entry, module: "/Other.es" })),
+			]),
+		).toEqual([
+			"  /Store.es",
+			"    reads  Dictionary is 74× faster than A List of entries",
+			"  /Other.es",
+			"    reads  Dictionary is 74× faster than A List of entries",
+		])
+	})
+
+	it("matches the rows of two tables by what they render as", () => {
+		let table = (suite: string, time: number) =>
+			["reads 10", "reads 20"].flatMap((name, row) => {
+				let id = `/Store.es/${suite}/reads {size}/${row}`
+				let head = { schema: 1 as const, id, name }
+
+				return [
+					{
+						...head,
+						kind: "test-start" as const,
+						suitePath: [suite, "reads {size}"],
+						module: "/Store.es",
+						row,
+					},
+					{
+						...head,
+						kind: "benchmark" as const,
+						module: "/Store.es",
+						key: id,
+						nanoseconds: time * (row + 1),
+						iterations: 1,
+						samples: 7,
+						baseline: null,
+						ratio: null,
+						status: "written" as const,
+					},
+					{
+						...head,
+						kind: "test-pass" as const,
+						duration: 1,
+						expectations: 1,
+					},
+				]
+			})
+		let lines = renderBenchmarks(
+			collectTestRun([...table("A", 1_000), ...table("B", 3_000)]),
+			contextOf(),
+		)
+
+		expect(lines.slice(-2)).toEqual([
+			"    reads 10  A is 3.0× faster than B",
+			"    reads 20  A is 3.0× faster than B",
+		])
+	})
+
+	it("leaves the outer suites that all are in out of the names", () => {
+		let run = runOf(pair)
+
+		for (let test of run.tests) {
+			test.suitePath = ["containers", ...test.suitePath]
+		}
+
+		expect(renderBenchmarks(run, contextOf()).at(-1)).toBe(
+			"    reads  Dictionary is 74× faster than A List of entries",
+		)
+	})
+
+	it("tells a tool the same as an event", () => {
+		expect(compareBenchmarks(runOf(pair))).toEqual([
+			{
+				schema: 1,
+				kind: "benchmark-comparison",
+				module: "/Store.es",
+				name: "reads",
+				row: null,
+				fastest: {
+					id: "/Store.es/Dictionary/reads/",
+					suitePath: ["Dictionary"],
+					nanoseconds: 50_000,
+				},
+				others: [
+					{
+						id: "/Store.es/A List of entries/reads/",
+						suitePath: ["A List of entries"],
+						nanoseconds: 3_700_000,
+						ratio: 74,
+						status: "slower",
+					},
+				],
+			},
+		])
 	})
 })

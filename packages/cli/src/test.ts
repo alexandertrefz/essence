@@ -39,7 +39,11 @@ import {
 	EXIT_USAGE,
 } from "./actions"
 import type { TestReporter } from "./args"
-import { renderBenchmarks, testWords } from "./benchmarkReport"
+import {
+	compareBenchmarks,
+	renderBenchmarks,
+	testWords,
+} from "./benchmarkReport"
 import type { CommandSpec } from "./commands"
 import {
 	type CompilationResult,
@@ -1479,6 +1483,10 @@ async function testFiles(
 			isFocused: focused,
 			hasBroken: hasFailures(compilation),
 		})
+
+		for (let comparison of compareBenchmarks(run)) {
+			emit(comparison)
+		}
 
 		if (coverage !== null) {
 			emit(coverageTotalEvent(coverage.check))

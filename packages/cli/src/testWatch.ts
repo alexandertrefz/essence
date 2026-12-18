@@ -6,7 +6,7 @@ import { removeStagingDirectory } from "@essence-lang/compiler/testing"
 import { randomSeed, type TestEvent } from "@essence-lang/runtime/Testing"
 
 import { EXIT_SUCCESS } from "./actions"
-import { testWords } from "./benchmarkReport"
+import { compareBenchmarks, testWords } from "./benchmarkReport"
 import type { CommandSpec } from "./commands"
 import {
 	type CompilationPlan,
@@ -700,6 +700,11 @@ async function testAndReport(
 	handleSignals(true, session)
 
 	if (context.options.json) {
+		// As the other events do, they cover the files that ran this time.
+		for (let comparison of compareBenchmarks(collectTestRun(cycled))) {
+			session.writeEvent(`${JSON.stringify(comparison)}\n`)
+		}
+
 		if (coverage !== null) {
 			session.writeEvent(
 				`${JSON.stringify(coverageTotalEvent(coverage.check))}\n`,
