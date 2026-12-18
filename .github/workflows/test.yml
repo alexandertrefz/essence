@@ -1,5 +1,5 @@
-# The gate runs the root scripts a contributor runs, cheapest first, so
-# the quickest failure to read is the first one reported.
+# The gate runs the root scripts a contributor runs. The jobs run side by
+# side, so the whole takes as long as its slowest part.
 name: Test
 
 on:
@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  # Cheapest first, so the quickest failure to read is the first one reported.
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,15 +42,28 @@ jobs:
 
       - run: bun run typecheck
 
-      # Through the script rather than as `bun test` spelled out, so that
-      # what CI runs is what a contributor runs — the script is where the
-      # flags live, and a flag added there is added here without anybody
-      # remembering to. What it carries today is `--parallel`: a worker per
-      # core, each file in a global of its own, which is a third of the wall
-      # time on this runner and no change to what passes — a file that only
-      # passed because of what an earlier one left behind would have been a
-      # bug here, not a feature.
-      - run: bun run test
+  # Each job runs a third of the spec files, and Bun deals them out so that
+  # every file runs in exactly one. The other jobs finish when one fails, so a
+  # single push shows every failure.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile
+
+      # Through the script rather than as `bun test` spelled out, so that a
+      # flag added there is added here. It carries `--parallel`, a worker per
+      # core with each file in a global of its own.
+      - run: bun run test --shard=${{ matrix.shard }}/3
 
   # The Netlify deploy's own build and link check, so a broken link fails
   # the pull request rather than the deploy after it.
