@@ -3389,8 +3389,8 @@ describe("Helpers", () => {
 			})
 
 			// A pending predicate is a declaration read too early, which the
-			// hoist's rounds retry. Past the hoist it is a Compiler bug.
-			it("should ask the rounds to retry a pending predicate read", () => {
+			// hoist keeps back. Past the hoist it is a Compiler bug.
+			it("should keep back a declaration that reads a pending predicate", () => {
 				let thrownBy = (read: () => unknown): unknown => {
 					try {
 						read()
@@ -3451,8 +3451,8 @@ describe("Helpers", () => {
 			})
 
 			// A crash reporter prints what it caught with `String` unless it
-			// is an `Error`, and a retry that escapes the rounds is not one.
-			it("should read as its message when a retry escapes the rounds", () => {
+			// is an `Error`, and a refusal that escapes the hoist is not one.
+			it("should read as its message when a refusal escapes the hoist", () => {
 				let message = "Protocol 'Named' has not been hoisted yet"
 
 				expect(String(new NotHoistedYet(message))).toBe(message)

@@ -49,7 +49,7 @@ import {
 	unbindType,
 } from "./scope"
 import {
-	type HoistRound,
+	type HoistView,
 	pendingRefinementIn,
 	refinementPredicateScope,
 	resolveNamespaceDefinitionStatementType,
@@ -59,9 +59,9 @@ import {
 	settleConformanceClauses,
 } from "./typeDeclarations"
 
-// A pass of the hoist: one of the rounds, or the final pass after them. The
+// A pass of the hoist: the one that hoists, or the final pass after it. The
 // final pass reports what is still unbound or unread, since no later one comes.
-export type HoistPass = "round" | "final"
+export type HoistPass = "hoisting" | "final"
 
 // A Program's Nodes and the Enrichment they hoist in. Each Module has its own
 // Scope, so a group's Modules see only what they import from each other.
@@ -104,35 +104,24 @@ type PendingPredicate = {
 	refinement: common.RefinementType
 }
 
-// A reading that checks a value against a refinement still unread waits,
-// and is retried once a pass settles something. In the final call the readings
-// still waiting wait on each other, and each cycle among them is reported.
+// Reads the predicates still unread once the hoist ends. A reading that checks
+// a value against a refinement still unread waits, and is read again once
+// another has settled. Once only waiting readings are left, they wait on each
+// other, and each cycle among them is reported.
 function fillPendingPredicates(
 	pending: Array<PendingPredicate>,
 	sink: HoistDiagnosticSink,
 	hoistedTypes: HoistedTypes,
-	pass: HoistPass,
-	unread?: (conjunct: common.PredicateConjunct) => boolean,
 ): void {
 	for (;;) {
 		let unsettled = pending.length
-		let waiting = readPendingPredicates(
-			pending,
-			sink,
-			hoistedTypes,
-			pass,
-			unread,
-		)
+		let waiting = readPendingPredicates(pending, sink, hoistedTypes)
 
 		if (waiting.size === 0) {
 			return
 		}
 
 		if (pending.length === unsettled) {
-			if (pass === "round") {
-				return
-			}
-
 			reportPredicateCycle(pending, waiting, sink, hoistedTypes)
 		}
 	}
@@ -146,8 +135,6 @@ function readPendingPredicates(
 	pending: Array<PendingPredicate>,
 	sink: HoistDiagnosticSink,
 	hoistedTypes: HoistedTypes,
-	pass: HoistPass,
-	unread?: (conjunct: common.PredicateConjunct) => boolean,
 ): Map<PendingPredicate, common.RefinementType | null> {
 	let waiting = new Map<PendingPredicate, common.RefinementType | null>()
 
@@ -158,7 +145,7 @@ function readPendingPredicates(
 			continue
 		}
 
-		let reading = readPredicate(entry, sink, hoistedTypes, pass, unread)
+		let reading = readPredicate(entry, sink, hoistedTypes, "final")
 
 		if (reading === "settled") {
 			pending.splice(pending.indexOf(entry), 1)
@@ -171,7 +158,7 @@ function readPendingPredicates(
 }
 
 // One attempt at reading a pending predicate. It is settled once filled, or
-// abandoned in the final pass. A round keeps one with an Error or an unread
+// abandoned in the final pass. While hoisting, one with an Error or an unread
 // leaf. A reading that throws `NotHoistedYet` waits on the refinement named.
 function readPredicate(
 	entry: PendingPredicate,
@@ -204,16 +191,16 @@ function readPredicate(
 	}
 
 	if (
-		pass === "round" &&
+		pass === "hoisting" &&
 		(trial.diagnostics.containsErrors() || result === null)
 	) {
 		return "kept"
 	}
 
-	// Conjuncts are written once, so a leaf naming an unread alias waits for a
-	// later round.
+	// Conjuncts are written once, so a leaf naming an unread alias waits for the
+	// final fill.
 	if (
-		pass === "round" &&
+		pass === "hoisting" &&
 		result !== null &&
 		result.some(unread ?? (() => false))
 	) {
@@ -369,7 +356,7 @@ function poisonRefinementToBase(refinement: common.RefinementType): void {
 	forgetNamespaceTargets()
 }
 
-// A declaration waiting for a round, with the Enrichment it reads in. A round
+// A declaration waiting to hoist, with the Enrichment it reads in. The hoist
 // spans every unit, so the Enrichment travels with the Node.
 export type PendingDeclaration = {
 	node: HoistableStatementNode
@@ -377,8 +364,8 @@ export type PendingDeclaration = {
 }
 
 // Where the hoist's own Diagnostics go: the collector a declaration was read
-// in, with the Node it belongs to. Each declaration is read in a trial, since a
-// round may keep it back. A group hands what it kept to each Program in its
+// in, with the Node it belongs to. Each declaration is read in a trial, since
+// the hoist may keep it back. A group hands what it kept to each Program in its
 // Nodes' order.
 export type HoistDiagnosticSink = (
 	node: parser.ImplementationNode,
@@ -679,7 +666,7 @@ function defaultNamesAny(node: HoistableTypeNode, names: Set<string>): boolean {
 	)
 }
 
-// A cycle through a Type Parameter's default leaves the rounds, each member
+// A cycle through a Type Parameter's default leaves the hoist, each member
 // seeded as an Error, once per Scope. The seed bypasses `declareTypeInScope`,
 // which would report a duplicate. Any other cycle joins `groups`, each member
 // resolved against back edges.
@@ -724,9 +711,10 @@ function findRecursiveDeclarations(
 	return recursiveNodes
 }
 
-// Every Protocol that extends itself, directly or through others, reported
-// before the rounds and handed back so the hoist resolves it to its own
-// surface. See "Recursive declarations" in DEVELOPMENT.md.
+// Every Protocol that extends itself, directly or through others. Each is
+// reported before the hoist reads anything, and handed back so the hoist
+// resolves it to its own surface. See "Recursive declarations" in
+// DEVELOPMENT.md.
 function reportRecursiveProtocolDeclarations(
 	nodes: Array<parser.ProtocolDeclarationStatementNode>,
 	scope: enricher.Scope,
@@ -874,33 +862,26 @@ function pendingProtocolNames(
 export function hoistDeclarations(
 	units: Array<HoistUnit>,
 	sink: HoistDiagnosticSink,
-	seedRound?: (pass: HoistPass) => boolean,
+	bindHoistedImports?: (pass: HoistPass) => void,
 ): HoistedTypes {
-	return hoistInRounds(
+	return hoistAll(
 		units.map((unit) => ({
 			...unit,
 			enrichment: unit.enrichment.whileHoisting(),
 		})),
 		sink,
-		seedRound,
+		bindHoistedImports,
 	)
 }
 
 // The Namespaces and Protocols whose Methods could not all be read as
 // predicate aliases yet, because a body named something still to come. Each
-// is read again once the generation moves, and before the final fill.
+// is read again before the final fill.
 class UnreadAliases {
-	// Moves whenever a Namespace hoists, a predicate fills or an import binds.
-	#generation = 0
 	#entries: Array<{
 		blocks: (conjunct: common.PredicateConjunct) => boolean
 		reread: () => boolean
-		attemptedAt: number
 	}> = []
-
-	advance(): void {
-		this.#generation++
-	}
 
 	// Reads a declaration's aliases, keeping it for later if any is unread.
 	read(
@@ -908,26 +889,12 @@ class UnreadAliases {
 		blocks: (conjunct: common.PredicateConjunct) => boolean,
 	): void {
 		if (!reread()) {
-			this.#entries.push({
-				blocks,
-				reread,
-				attemptedAt: this.#generation,
-			})
+			this.#entries.push({ blocks, reread })
 		}
 	}
 
-	// A round skips an entry tried in this generation. The final pass reads
-	// every entry again.
-	rereadAll(pass: HoistPass): void {
-		this.#entries = this.#entries.filter((entry) => {
-			if (pass === "round" && entry.attemptedAt === this.#generation) {
-				return true
-			}
-
-			entry.attemptedAt = this.#generation
-
-			return !entry.reread()
-		})
+	rereadAll(): void {
+		this.#entries = this.#entries.filter((entry) => !entry.reread())
 	}
 
 	// Whether a leaf could still be read further. An unread Namespace blocks
@@ -937,17 +904,17 @@ class UnreadAliases {
 		this.#entries.some((entry) => entry.blocks(conjunct))
 }
 
-// What the rounds share, and what a declaration hoisted on demand reads.
+// What the hoist shares between the declarations it reads.
 type Hoist = {
 	sink: HoistDiagnosticSink
-	seedRound: ((pass: HoistPass) => boolean) | undefined
+	bindHoistedImports: ((pass: HoistPass) => void) | undefined
 	groups: RecursiveGroups
 	// The Protocols whose extensions form a cycle.
 	cyclicProtocols: ReadonlySet<parser.ProtocolDeclarationStatementNode>
 	hoistedTypes: HoistedTypes
 	pendingPredicates: Array<PendingPredicate>
-	// The predicates a reader may fill where it meets them, until the rounds
-	// end. A reading inside a fill never fills its own predicate again.
+	// The predicates a reader may fill where it meets them, until the pass
+	// ends. A reading inside a fill never fills its own predicate again.
 	fillsWhenRead: Array<common.RefinementPredicate>
 	filling: Set<PendingPredicate>
 	aliases: UnreadAliases
@@ -958,22 +925,23 @@ type Hoist = {
 	pendingProtocols: Map<enricher.Scope, Set<string>>
 	// The declarations being read, which a demand never enters again.
 	reading: Set<PendingDeclaration>
-	// What this round demanded, so a declaration kept back is not read again
-	// before the next round. The same for the names whose imports it seeded.
+	// What a demand has read, so a declaration kept back is not read again
+	// on demand. And per name, how many of its declarations had hoisted when
+	// a demand last seeded the imports.
 	demanded: Set<PendingDeclaration>
-	seededFor: Set<string>
+	seededFor: Map<string, number>
 	// The Modules hoisted together.
 	group: ReadonlySet<string | null>
 	unsettled: Set<common.NamespaceType>
 }
 
-// Each round hoists what it can resolve, until every declaration is hoisted or
-// a round makes no progress. A lookup that misses a name hoists its
-// declaration on demand. See "Declarations on demand" in DEVELOPMENT.md.
-function hoistInRounds(
+// Reads each declaration once, in source order. A lookup that misses a name
+// hoists its declaration on demand, so a declaration's names have hoisted by
+// the time it is read. See "Hoisting" in DEVELOPMENT.md.
+function hoistAll(
 	units: Array<HoistUnit>,
 	sink: HoistDiagnosticSink,
-	seedRound: ((pass: HoistPass) => boolean) | undefined,
+	bindHoistedImports: ((pass: HoistPass) => void) | undefined,
 ): HoistedTypes {
 	let pendingNodes: Array<PendingDeclaration> = units.flatMap((unit) =>
 		unit.nodes
@@ -981,7 +949,7 @@ function hoistInRounds(
 			.map((node) => ({ node, enrichment: unit.enrichment })),
 	)
 
-	// A refused cycle leaves the rounds, and any other is resolved against
+	// A refused cycle leaves the hoist, and any other is resolved against
 	// back edges. See `findRecursiveDeclarations`.
 	let groups = recursiveGroups()
 	let recursiveNodes = findRecursiveDeclarations(
@@ -1001,7 +969,7 @@ function hoistInRounds(
 		)
 	}
 
-	// Protocol extension cycles, per Scope. They stay in the rounds.
+	// Protocol extension cycles, per Scope. They stay in the hoist.
 	let cyclicProtocols = new Set<parser.ProtocolDeclarationStatementNode>()
 
 	for (let scope of new Set(units.map((unit) => unit.enrichment.scope))) {
@@ -1024,7 +992,7 @@ function hoistInRounds(
 
 	let hoist: Hoist = {
 		sink,
-		seedRound,
+		bindHoistedImports,
 		groups,
 		cyclicProtocols,
 		hoistedTypes: new Map(),
@@ -1039,7 +1007,7 @@ function hoistInRounds(
 		pendingProtocols: pendingProtocolNames(pendingNodes),
 		reading: new Set(),
 		demanded: new Set(),
-		seededFor: new Set(),
+		seededFor: new Map(),
 		group: new Set(
 			units.map((unit) => modulePathOf(unit.enrichment.scope)),
 		),
@@ -1050,10 +1018,10 @@ function hoistInRounds(
 	try {
 		pendingNodes = withDeclarationDemands(
 			declarationDemands(hoist, units, pendingNodes),
-			() => hoistRounds(hoist, pendingNodes),
+			() => hoistInOrder(hoist, pendingNodes),
 		)
 	} finally {
-		// Past the rounds, a reader meeting an unread predicate is refused.
+		// Past the pass, a reader meeting an unread predicate is refused.
 		for (let predicate of hoist.fillsWhenRead) {
 			fillWhenRead(predicate, null)
 		}
@@ -1061,16 +1029,16 @@ function hoistInRounds(
 
 	// The last declarations to hoist were never offered to the seeding, and
 	// an import naming one still has to bind before the bodies.
-	seedRound?.("final")
+	bindHoistedImports?.("final")
 	hoistRefusedDeclarations(pendingNodes, sink, hoistedTypes)
 
 	// The final reading, after the seeding, since an answering Namespace may
 	// arrive through an import. Nothing past hoisting meets `conjuncts: null`.
-	aliases.rereadAll("final")
-	fillPendingPredicates(pendingPredicates, sink, hoistedTypes, "final")
+	aliases.rereadAll()
+	fillPendingPredicates(pendingPredicates, sink, hoistedTypes)
 
 	// After the final seeding, so a clause is dropped only where its Protocol
-	// never arrives. The rounds solved against unsettled clauses, so every
+	// never arrives. The hoist solved against unsettled clauses, so every
 	// Scope's memo is dropped.
 	let settledAny = false
 
@@ -1102,7 +1070,7 @@ function hoistInRounds(
 	}
 
 	// Each recursive declaration is resolved once against the seeded Errors,
-	// after the rounds so what else it names has hoisted. Its Diagnostics are
+	// after the hoist so what else it names has hoisted. Its Diagnostics are
 	// reported, so a typo inside a cycle still surfaces.
 	finishGroups(groups, sink)
 
@@ -1165,76 +1133,50 @@ function hoistInRounds(
 	return hoistedTypes
 }
 
-// The rounds, until every declaration hoists or a round makes no progress.
-// Answers the declarations that never hoisted.
-function hoistRounds(
+// Reads every declaration in source order, each one it names first, on
+// demand. Answers the declarations that never hoisted.
+function hoistInOrder(
 	hoist: Hoist,
 	pendingNodes: Array<PendingDeclaration>,
 ): Array<PendingDeclaration> {
-	let { aliases, pendingPredicates } = hoist
-
-	while (pendingNodes.length > 0) {
-		// Seeded first, so an import the previous round made bindable is in
-		// Scope while this round resolves.
-		let seeded = hoist.seedRound?.("round") ?? false
-
-		if (seeded) {
-			aliases.advance()
+	for (let pending of pendingNodes) {
+		// A declaration may have hoisted on demand already.
+		if (hoist.unhoisted.has(pending)) {
+			hoistDeclaration(hoist, pending)
 		}
-
-		// Filled before the declarations, so whatever reads conjuncts in
-		// this round finds them written in.
-		aliases.rereadAll("round")
-
-		let unfilled = pendingPredicates.length
-
-		fillPendingPredicates(
-			pendingPredicates,
-			hoist.sink,
-			hoist.hoistedTypes,
-			"round",
-			aliases.blocks,
-		)
-
-		// A filled predicate counts as progress even if nothing hoists.
-		let filled = pendingPredicates.length < unfilled
-
-		if (filled) {
-			aliases.advance()
-		}
-
-		hoist.demanded.clear()
-		hoist.seededFor.clear()
-
-		for (let pending of pendingNodes) {
-			// A declaration may have hoisted on demand already.
-			if (hoist.unhoisted.has(pending)) {
-				hoistDeclaration(hoist, pending)
-			}
-		}
-
-		let remainingNodes = pendingNodes.filter((pending) =>
-			hoist.unhoisted.has(pending),
-		)
-		// A stall may only wait on a group that a member never settles.
-		if (
-			remainingNodes.length === pendingNodes.length &&
-			!seeded &&
-			!filled &&
-			!releaseStalledGroups(hoist.groups)
-		) {
-			break
-		}
-
-		pendingNodes = remainingNodes
 	}
 
-	return pendingNodes
+	// A group with a member that never settled binds the others unchecked.
+	// `finishGroups` checks them once the hoist ends.
+	releaseStalledGroups(hoist.groups)
+
+	// What no reader asked for is read too, before the declarations still
+	// pending are read once more against it.
+	hoist.aliases.rereadAll()
+	fillUnread(hoist)
+
+	return pendingNodes.filter((pending) => hoist.unhoisted.has(pending))
+}
+
+// Fills the predicates no reader met, as far as they can be read while
+// hoisting. One filled may let another be read, so it goes on until a pass
+// fills nothing.
+function fillUnread(hoist: Hoist): void {
+	for (;;) {
+		let unfilled = hoist.pendingPredicates.length
+
+		for (let entry of [...hoist.pendingPredicates].reverse()) {
+			fillOnRead(hoist, entry)
+		}
+
+		if (hoist.pendingPredicates.length === unfilled) {
+			return
+		}
+	}
 }
 
 // Reads one declaration in a trial of its own and binds it, answering whether
-// it hoisted. An Error, a taken name or `NotHoistedYet` keeps it back for a
-// later round.
+// it hoisted. An Error, a taken name or `NotHoistedYet` keeps it back.
 function hoistDeclaration(hoist: Hoist, pending: PendingDeclaration): boolean {
 	let { node, enrichment } = pending
 	let { scope } = enrichment
@@ -1264,12 +1206,12 @@ function hoistDeclaration(hoist: Hoist, pending: PendingDeclaration): boolean {
 		}
 
 		// Any other throw is a compiler bug, reported against the
-		// declaration, which leaves the rounds.
+		// declaration, which is not read again.
 		let refusal = new Diagnostics()
 
 		refusal.reportInternalError(error, node.position)
 		hoist.sink(node, refusal)
-		leaveRounds(hoist, pending)
+		stopPending(hoist, pending)
 
 		return false
 	} finally {
@@ -1287,15 +1229,15 @@ function hoistDeclaration(hoist: Hoist, pending: PendingDeclaration): boolean {
 
 	hoist.sink(node, trial.diagnostics)
 	// Before the binding, whose alias reading may demand names again.
-	leaveRounds(hoist, pending)
+	stopPending(hoist, pending)
 	bindHoisted(hoist, pending, result)
 
 	return true
 }
 
-// A declaration leaves the rounds once it hoists, or once a compiler bug stops
-// its reading.
-function leaveRounds(hoist: Hoist, pending: PendingDeclaration): void {
+// A declaration stops pending once it hoists, or once a compiler bug stops its
+// reading.
+function stopPending(hoist: Hoist, pending: PendingDeclaration): void {
 	let { node, enrichment } = pending
 
 	hoist.unhoisted.delete(pending)
@@ -1331,7 +1273,7 @@ function bindHoisted(
 			sink,
 		)
 	} else {
-		// A bodied static Property is enriched during the rounds, so a hoisted
+		// A bodied static Property is enriched while hoisting, so a hoisted
 		// value is counted as a Type is.
 		bindDeclaredValue(scope, node.name, result as common.Type)
 		countTypeDeclaration()
@@ -1351,7 +1293,6 @@ function bindHoisted(
 	if (node.nodeType === "NamespaceDefinitionStatement") {
 		let namespaceType = result as common.NamespaceType
 
-		aliases.advance()
 		aliases.read(
 			() =>
 				sunk(node, enrichment, sink, (again) =>
@@ -1390,8 +1331,7 @@ function bindHoisted(
 	hoist.hoistedTypes.set(node, result)
 }
 
-// Fills a predicate a reader met unread, if it can be read now. A filled one
-// counts as an arrival, as a round's fill does.
+// Fills a predicate a reader met unread, if it can be read now.
 function fillOnRead(hoist: Hoist, entry: PendingPredicate): void {
 	if (hoist.filling.has(entry)) {
 		return
@@ -1404,7 +1344,7 @@ function fillOnRead(hoist: Hoist, entry: PendingPredicate): void {
 			entry,
 			hoist.sink,
 			hoist.hoistedTypes,
-			"round",
+			"hoisting",
 			hoist.aliases.blocks,
 		)
 
@@ -1413,7 +1353,6 @@ function fillOnRead(hoist: Hoist, entry: PendingPredicate): void {
 				hoist.pendingPredicates.indexOf(entry),
 				1,
 			)
-			hoist.aliases.advance()
 		}
 	} finally {
 		hoist.filling.delete(entry)
@@ -1465,16 +1404,14 @@ function declarationDemands(
 					demandDeclaration(hoist, other)
 				}
 
-				// Once one has hoisted, an import of the name may bind.
-				if (
-					!hoist.seededFor.has(key) &&
-					elsewhere.some((other) => !hoist.unhoisted.has(other))
-				) {
-					hoist.seededFor.add(key)
+				// Each time another has hoisted, an import of the name may bind.
+				let hoisted = elsewhere.filter(
+					(other) => !hoist.unhoisted.has(other),
+				).length
 
-					if (hoist.seedRound?.("round") === true) {
-						hoist.aliases.advance()
-					}
+				if (hoisted > (hoist.seededFor.get(key) ?? 0)) {
+					hoist.seededFor.set(key, hoisted)
+					hoist.bindHoistedImports?.("hoisting")
 				}
 			},
 		]),
@@ -1482,7 +1419,7 @@ function declarationDemands(
 }
 
 // Hoists a declaration a lookup asked for, unless it has hoisted, is being
-// read, or was asked for in this round already. A member of a recursive group
+// read, or was asked for already. A member of a recursive group
 // binds only once every member has settled, so asking for one asks for all.
 function demandDeclaration(hoist: Hoist, pending: PendingDeclaration): void {
 	let group = hoist.groups.of.get(pending.node)
@@ -1528,7 +1465,7 @@ function isTaken(
 	return scopeTable(scope, kind)[name] != null
 }
 
-// One round's reading of a declaration. A refined Alias reads only its
+// The hoist's reading of a declaration. A refined Alias reads only its
 // skeleton, since the fill reads the predicate later. See "Reading a refined
 // Alias" in DEVELOPMENT.md.
 function hoistedTypeOf(
@@ -1537,7 +1474,7 @@ function hoistedTypeOf(
 	// Where a Type declaration reads its names: its Scope with the back edges
 	// of its recursive group, if any.
 	resolving: enricher.Scope,
-	round: HoistRound,
+	hoist: HoistView,
 	// The Protocols whose extensions form a cycle.
 	cyclic: ReadonlySet<parser.ProtocolDeclarationStatementNode>,
 ): common.Type | common.ProtocolType {
@@ -1558,14 +1495,14 @@ function hoistedTypeOf(
 			return resolveOverloadedFunctionStatementType(node, enrichment)
 		case "ProtocolDeclarationStatement":
 			return resolveProtocolDeclarationStatementType(node, enrichment, {
-				deferOnPendingProtocols: round.pendingProtocols,
+				deferOnPendingProtocols: hoist.pendingProtocols,
 				ignoreExtensions: cyclic.has(node),
 			})
 		case "NamespaceDefinitionStatement":
 			return resolveNamespaceDefinitionStatementType(
 				node,
 				enrichment,
-				round,
+				hoist,
 			)
 	}
 }

@@ -11,15 +11,15 @@ one group at a time with `linkGroup`, so every Module outside the group is alrea
 `ExportSurface` is final. A group of one Module binds its whole import block before anything is resolved. A
 cycle can not: an entry naming a Module of the same group names a declaration that has not hoisted yet.
 
-So the linker hands the enricher a `seedRound` callback. It runs once before the hoist and at the start of every hoist
-round in `enricher/hoist.ts`. It runs once more with `final` set after the last round. Each call runs `seedImports`
-over every Module of the group, which binds whatever entries can be bound now. A round that bound something counts as
-progress, so the hoist keeps going while a cycle still feeds it names. The final call also runs
+So the linker hands the enricher a `bindHoistedImports` callback. It runs once before the hoist. A demand in
+`enricher/hoist.ts` calls it again whenever it hoists a declaration that another Module of the group names. It runs
+once more with `final` set after the hoist. Each call runs `seedImports` over every Module of the group, which binds
+whatever entries can be bound now. The final call also runs
 `refuseUnboundImports`, which binds the name of every entry still pending to an Error. Such an entry names an export
 that never resolved, and its own Module reports why.
 
 `surfaceOf` answers what a dependency offers. A linked Module's surface is read back. A Module of the group
-builds one from whatever its Scope holds at that moment, so the surface grows from round to round. The
+builds one from whatever its Scope holds at that moment, so the surface grows as the hoist goes on. The
 `visiting` set stops a re-export chain that leads back into the group.
 
 `seedImports` takes each entry in turn:
@@ -32,15 +32,15 @@ builds one from whatever its Scope holds at that moment, so the surface grows fr
 - Otherwise the entry binds whatever tables the surface offers the name, counted by `tablesOffered`.
 
 One name can live in several tables, such as a `type NonEmptyList` beside a `namespace NonEmptyList`, and the
-halves need not hoist in the same round. A refined Alias hoists as a skeleton, and the Namespace that targets
+halves need not hoist together. A refined Alias hoists as a skeleton, and the Namespace that targets
 it arrives only once the predicate is filled. A bound entry is therefore offered its dependency's surface
 again, as long as that dependency is in the group and a table is still missing. Without that, `::` calls on
 the Type in the importing file would dispatch through the base Namespace. There are three tables, so each
-entry binds at most three times and the rounds terminate.
+entry binds at most three times.
 
 A refused entry's name is bound to an Error by `bindAsError`, so that its uses stay quiet. One refusal then
 reads as one mistake rather than an `unknown-name` at every use. An entry whose specifier the graph refused, or
-whose Module it could not load, stays pending until the final round. There `refuseUnboundImports` binds it to
+whose Module it could not load, stays pending until the final call. There `refuseUnboundImports` binds it to
 Error unless the Module or a loaded entry holds the name, so the order the entries are written in decides
 nothing. A self-import binds nothing: its names are the Module's own, and one it never declares is unknown.
 
@@ -57,16 +57,16 @@ not be part of.
 
 ### Constants across a cycle
 
-A Constant enters its Module's Scope only when the in-order enrichment reaches its Statement, after every hoist
-round. So an entry naming a Constant of another Module of the group is left `waiting` rather than refused, and
+A Constant enters its Module's Scope only when the in-order enrichment reaches its Statement, after the hoist. So an
+entry naming a Constant of another Module of the group is left `waiting` rather than refused, and
 `refuseUnboundImports` passes it over.
 
-A Constant written with its Type is known up front. Each `seedRound` reads the annotation of every Constant a Module
-of a cycle exports into `writtenConstantTypes`, once it resolves without an Error (`readWrittenConstantTypes` in
-`writtenConstants.ts`). An annotation naming a Type not in Scope yet is passed over unresolved, since spelling an
-`unknown-type` remedy is costly. `surfaceOf` offers the Type until the Statement puts the Constant in Scope, so an
-entry naming it binds in the seeding. An annotation may name a Type that the seeding just bound, so the reading and
-the seeding repeat until no new annotation resolves.
+A Constant written with its Type is known up front. Each call of `bindHoistedImports` reads the annotation of every
+Constant a Module of a cycle exports into `writtenConstantTypes`, once it resolves without an Error
+(`readWrittenConstantTypes` in `writtenConstants.ts`). An annotation naming a Type not in Scope yet is passed over
+unresolved, since spelling an `unknown-type` remedy is costly. `surfaceOf` offers the Type until the Statement puts the
+Constant in Scope, so an entry naming it binds in the seeding. An annotation may name a Type that the seeding just
+bound, so the reading and the seeding repeat until no new annotation resolves.
 
 The hoist fills a refinement's predicate only after its last seeding, and a Union of refinements reads the
 predicates. So once the hoist is over, `begin` reads the annotations again. One that still does not resolve binds its
@@ -106,8 +106,8 @@ with no import. A plain Method does not travel, so `make()::shifted()` still nee
 included. `travellingNamespacesOf` walks the Module's dependency closure and names each such Namespace
 `$conformance_<declared name>`, which no source can spell. A counter tells two of one declared name apart. The
 table goes on the Module's top level Scope as `travellingNamespaces`. A Namespace of the Module's own group has not
-hoisted when the table is built, so its entry starts empty. `seedTravelling` fills it from the group's Scopes each
-round, and an entry that arrives drops what the Scope memoised about conformances.
+hoisted when the table is built, so its entry starts empty. `seedTravelling` fills it from the group's Scopes on each
+call of `bindHoistedImports`, and an entry that arrives drops what the Scope memoised about conformances.
 
 Only `getAllNamespacesInScope` reads the table. It adds a copy of each travelling Namespace after the Module's own
 names (`addTravellingNamespaces`), so no name resolves through it and no Completion, rename or Help offers it. The

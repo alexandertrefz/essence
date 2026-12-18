@@ -518,8 +518,7 @@ function bindInto(
 
 // Binds a reported entry's name to an Error in both tables, so that its uses
 // stay quiet rather than each reporting `unknown-name`. The Protocol table
-// takes no Error Type, and needs none, since a Protocol always hoists in the
-// first round.
+// takes no Error Type, and needs none, since a Protocol always hoists.
 function bindAsError(
 	scope: enricher.Scope,
 	localName: string,
@@ -956,8 +955,8 @@ export function bindLibraryImports(
 	}
 }
 
-// One group is one hoisting pass. Entries naming a Module of the same cycle
-// are offered again between hoist rounds. See "Linking a cycle" in
+// One group is one hoist. Entries naming a Module of the same cycle are
+// offered again as its declarations hoist. See "Linking a cycle" in
 // DEVELOPMENT.md.
 function linkGroup(
 	group: Array<Module>,
@@ -1084,39 +1083,25 @@ function linkGroup(
 		return read
 	}
 
-	let seedEach = (pass: HoistPass): boolean => {
-		let bound = false
-
+	let seedEach = (pass: HoistPass): void => {
 		for (let state of states.values()) {
-			bound = seedTravelling(state, states, surfaces) || bound
-
-			bound =
-				seedImports(
-					state,
-					states,
-					declares,
-					surfaceFor,
-					state.diagnostics,
-				) || bound
+			seedTravelling(state, states, surfaces)
+			seedImports(state, states, declares, surfaceFor, state.diagnostics)
 
 			if (pass === "final") {
 				refuseUnboundImports(state)
 			}
 		}
-
-		return bound
 	}
 
-	let seedRound = (pass: HoistPass): boolean => {
-		let bound = seedEach(pass)
+	let bindHoistedImports = (pass: HoistPass): void => {
+		seedEach(pass)
 
 		// An annotation may name what the seeding bound, and the Constant it
 		// types is offered at once.
-		while (readWrittenConstants("round")) {
-			bound = seedEach(pass) || bound
+		while (readWrittenConstants("hoisting")) {
+			seedEach(pass)
 		}
-
-		return bound
 	}
 
 	// The hoist's last fill may complete a refinement an annotation names. An
@@ -1127,9 +1112,9 @@ function linkGroup(
 		}
 	}
 
-	// Once before the hoist, which binds a lone Module's whole block, and then
-	// between the hoist rounds for what a cycle leaves pending.
-	seedRound("round")
+	// Once before the hoist, which binds a lone Module's whole block. The hoist
+	// calls it again for what a cycle leaves pending.
+	bindHoistedImports("hoisting")
 
 	let annotationsIndex = [...states.values()].findIndex(
 		(state) => state.module.filePath === options.annotationsFor,
@@ -1145,7 +1130,7 @@ function linkGroup(
 		})),
 		{
 			...modeOf(options),
-			seedRound,
+			bindHoistedImports,
 			lateNames: lateNamesOf(
 				states,
 				declares,
@@ -1572,12 +1557,12 @@ function travellingNamespacesOf(
 const travellingNamePrefix = "$conformance_"
 
 // Takes up each travelling conformance whose declaring Module has hoisted it
-// since the last round. Answers whether any arrived, which counts as progress.
+// since the last seeding.
 function seedTravelling(
 	state: ModuleState,
 	states: Map<string, ModuleState>,
 	surfaces: Map<string, ExportSurface>,
-): boolean {
+): void {
 	let arrived = false
 
 	for (let entry of state.travelling) {
@@ -1602,8 +1587,6 @@ function seedTravelling(
 	if (arrived) {
 		invalidateScopeMemos(state.scope)
 	}
-
-	return arrived
 }
 
 // How many tables a surface offers a name. A rise tells a bound entry that its
@@ -1616,8 +1599,8 @@ function tablesOffered(surface: ExportSurface, exportedName: string): number {
 	)
 }
 
-// Binds every entry that can be bound now, and answers whether any was. A
-// bound entry is offered a growing surface again. See "Linking a cycle" in
+// Binds every entry that can be bound now. A bound entry is offered a growing
+// surface again. See "Linking a cycle" in
 // DEVELOPMENT.md.
 function seedImports(
 	state: ModuleState,
@@ -1627,9 +1610,7 @@ function seedImports(
 	diagnostics: Diagnostics,
 	// The entries to offer, where not every one is.
 	only?: ReadonlySet<ImportBinding>,
-): boolean {
-	let bound = false
-
+): void {
 	for (let binding of state.imports) {
 		if (
 			binding.state === "refused" ||
@@ -1754,10 +1735,7 @@ function seedImports(
 		}
 		binding.state = "bound"
 		binding.boundTables = tables
-		bound = true
 	}
-
-	return bound
 }
 
 // Counts the surfaces built to bind waiting Constants, for a spec that holds

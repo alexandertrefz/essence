@@ -14,7 +14,7 @@ import { enrichExpression } from "./enrichers"
 import type { Enrichment } from "./enrichment"
 import { resolveType } from "./resolvers"
 import { modulePathOf } from "./scope"
-import type { HoistRound } from "./typeDeclarations"
+import type { HoistView } from "./typeDeclarations"
 
 // The Properties the hoist typed by their annotations or left untyped, keyed
 // by the Property map of their Namespace's Type.
@@ -31,7 +31,7 @@ export function typeBodiedProperties(
 	properties: Record<string, common.Type>,
 	selfScope: enricher.Scope,
 	enrichment: Enrichment,
-	round: HoistRound | null,
+	hoist: HoistView | null,
 ): void {
 	for (let [memberKey, memberValue] of Object.entries(node.properties)) {
 		let value = memberValue.value
@@ -42,7 +42,7 @@ export function typeBodiedProperties(
 
 		let trial = enrichment.within(selfScope).trial()
 
-		if (round === null) {
+		if (hoist === null) {
 			properties[memberKey] = enrichExpression(value, trial).type
 			enrichment.diagnostics.keep(trial.diagnostics)
 
@@ -67,7 +67,7 @@ export function typeBodiedProperties(
 					selfScope,
 					name: memberValue.name.position,
 					modulePath: modulePathOf(enrichment.scope),
-					group: round.group,
+					group: hoist.group,
 					typing: false,
 					typedOnRead: null,
 					settledType: null,

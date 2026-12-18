@@ -4,8 +4,8 @@ import { modulePathOf } from "./scope"
 
 // The Types written in a source, paired with what each resolved to. Only the
 // language server reads them, so an enrichment nobody asks about records none.
-// Hoisting resolves an annotation once per round and enrichment again; keyed by
-// the parser Node, the last resolution wins and the repeats collapse.
+// Hoisting resolves an annotation, and enrichment does again; keyed by the
+// parser Node, the last resolution wins and the repeats collapse.
 export class Annotations {
 	readonly #resolved = new Map<
 		parser.TypeDeclarationNode,

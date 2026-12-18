@@ -34,8 +34,8 @@ import { boundNamespaceGenerics } from "./typeParameters"
 import { whereBoundsByGeneric } from "./whereGenerics"
 
 // What a Type Alias means, `where` clause included. The predicate is enriched
-// on every call and never kept, since an early hoisting round may read it
-// before the Namespace answering it exists.
+// on every call and never kept, since the hoist may read it before the
+// Namespace answering it exists.
 
 export function resolveTypeAliasStatementType(
 	node: parser.TypeAliasStatementNode,
@@ -476,26 +476,26 @@ export function scopeWithNamespaceSelf(
 	})
 }
 
-// What a declaration read in one of the hoist's rounds is told, and what a
-// Namespace tells back. See "Hoisting" in DEVELOPMENT.md.
-export type HoistRound = {
+// What a declaration read by the hoist is told, and what a Namespace tells
+// back. See "Hoisting" in DEVELOPMENT.md.
+export type HoistView = {
 	// The Protocols of the Scope not hoisted yet. A clause naming one throws,
-	// for a later round.
+	// which keeps the Namespace back.
 	pendingProtocols: ReadonlySet<string>
 	// The Modules hoisted together, which a static Property left untyped
 	// records. See "Static Properties while hoisting" in DEVELOPMENT.md.
 	group: ReadonlySet<string | null>
 	// The Namespaces whose clauses named a Protocol that had not arrived.
-	// `settleConformanceClauses` reads them again after the rounds.
+	// `settleConformanceClauses` reads them again after the hoist.
 	unsettled: Set<common.NamespaceType>
 }
 
 export function resolveNamespaceDefinitionStatementType(
 	node: parser.NamespaceDefinitionStatementNode,
 	enrichment: Enrichment,
-	// Set only by the hoist's rounds. It turns on the silent bound weave, so
-	// earlier use sites see the bounds.
-	round: HoistRound | null = null,
+	// Set only by the hoist. It turns on the silent bound weave, so earlier use
+	// sites see the bounds.
+	hoist: HoistView | null = null,
 ): common.NamespaceType {
 	let { scope } = enrichment
 
@@ -548,8 +548,8 @@ export function resolveNamespaceDefinitionStatementType(
 		...(node.associatedTypes.length === 0 ? {} : { associatedTypes }),
 	}
 
-	if (clauses.unsettled && round !== null) {
-		round.unsettled.add(resultType)
+	if (clauses.unsettled && hoist !== null) {
+		hoist.unsettled.add(resultType)
 	}
 
 	// Native Properties first: the runtime answers them, so any Property may
@@ -612,10 +612,10 @@ export function resolveNamespaceDefinitionStatementType(
 		properties,
 		scopeWithNamespaceSelf(node, resultType, scope),
 		enrichment,
-		round,
+		hoist,
 	)
 
-	if (round !== null) {
+	if (hoist !== null) {
 		weaveMethodBounds(
 			node,
 			resultType,
@@ -623,7 +623,7 @@ export function resolveNamespaceDefinitionStatementType(
 				node,
 				resultType,
 				enrichment,
-				round.pendingProtocols,
+				hoist.pendingProtocols,
 			),
 			enrichment,
 			"silent",

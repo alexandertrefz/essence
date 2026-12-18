@@ -76,16 +76,12 @@ export function bindHoistedType(
 	}
 }
 
-// At a stall, every group still holding members releases them. Answers
-// whether any did, so the rounds go on.
-export function releaseStalledGroups(groups: RecursiveGroups): boolean {
-	let released = false
-
+// Once the hoist has read every declaration, every group still holding
+// members releases them.
+export function releaseStalledGroups(groups: RecursiveGroups): void {
 	for (let group of groups.all) {
-		released = releaseHeldMembers(group) || released
+		releaseHeldMembers(group)
 	}
-
-	return released
 }
 
 export function finishGroups(
@@ -211,11 +207,11 @@ function bindGroup(group: RecursiveGroup, sink: HoistDiagnosticSink): void {
 	}
 }
 
-// Where the rounds stall on a member that never settles, the others bind as
-// they are, so what names them can hoist. Answers whether any bound.
-function releaseHeldMembers(group: RecursiveGroup): boolean {
+// Where a member never settles, the others bind as they are, so what names
+// them can hoist.
+function releaseHeldMembers(group: RecursiveGroup): void {
 	if (group.bound || group.held.size === 0) {
-		return false
+		return
 	}
 
 	group.bound = true
@@ -223,11 +219,9 @@ function releaseHeldMembers(group: RecursiveGroup): boolean {
 	for (let [name, type] of group.held) {
 		bindType(group.scope, name, type)
 	}
-
-	return true
 }
 
-// After the rounds, a member that never resolved leaves its back edges as
+// After the hoist, a member that never resolved leaves its back edges as
 // Errors, and a group released unchecked is checked now.
 function finishGroup(group: RecursiveGroup, sink: HoistDiagnosticSink): void {
 	for (let definition of group.definitions.values()) {

@@ -6,7 +6,7 @@ export type ScopeTable = "type" | "protocol" | "value"
 // Resolves the pending declaration of a name, if the hoist holds one.
 export type DeclarationDemand = (table: ScopeTable, name: string) => void
 
-// The hoist's demand for each Scope it hoists into, while its rounds run. See
+// The hoist's demand for each Scope it hoists into, while its pass runs. See
 // "Declarations on demand" in DEVELOPMENT.md.
 const demands = new WeakMap<enricher.Scope, DeclarationDemand>()
 

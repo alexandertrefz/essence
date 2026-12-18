@@ -70,9 +70,9 @@ export class Enrichment {
 	// Property read inside it failed. See "Static Properties while hoisting"
 	// in DEVELOPMENT.md.
 	readonly untypedCauses: Set<UntypedReadCause> | null
-	// Whether this types a static Property's value while the rounds resolve
+	// Whether this types a static Property's value while the hoist resolves
 	// its Namespace. A read there that can not type an untyped Property
-	// throws, so the Namespace waits.
+	// throws, so the value counts as unresolved.
 	readonly typingHoistedValue: boolean
 
 	constructor(
@@ -176,7 +176,7 @@ export class Enrichment {
 		return this.reading({ untypedCauses: causes })
 	}
 
-	// Types a static Property's value in the hoist's rounds. See
+	// Types a static Property's value while hoisting. See
 	// `typingHoistedValue`.
 	forHoistedValue(): Enrichment {
 		return this.reading({ typingHoistedValue: true })

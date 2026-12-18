@@ -92,7 +92,7 @@ function declarationNames(
 	].map((name) => name.content)
 }
 
-// Puts each declaration still waiting once the rounds end into Scope holding
+// Puts each declaration still waiting once the hoist's pass ends into Scope holding
 // its Error, where that Error is final. See "Declarations that never resolve"
 // in DEVELOPMENT.md.
 export function hoistRefusedDeclarations(

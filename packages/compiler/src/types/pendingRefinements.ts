@@ -2,8 +2,8 @@ import type { common } from "@essence-lang/interfaces"
 
 // What a reading throws where it meets what the hoist has not resolved yet.
 // That may be a refinement whose predicate is unread, or a Protocol still to
-// hoist. The rounds retry its reader. Not an `Error`, so `toString` gives
-// crash reports text. See "Pending refinement copies" in
+// hoist. It keeps the reading's declaration back. Not an `Error`, so
+// `toString` gives crash reports text. See "Pending refinement copies" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export class NotHoistedYet {
 	name = "NotHoistedYet"
@@ -36,7 +36,7 @@ const pendingCopies = new WeakMap<
 const fills = new WeakMap<common.RefinementPredicate, () => void>()
 
 // Lets a reader that meets the predicate unread fill it there and then. Null
-// takes the fill away once the rounds end.
+// takes the fill away once the hoist's pass ends.
 export function fillWhenRead(
 	predicate: common.RefinementPredicate,
 	fill: (() => void) | null,
@@ -49,9 +49,9 @@ export function fillWhenRead(
 }
 
 // The conjuncts of a predicate a reader met unread. The hoist fills it on the
-// spot where it can be read now. Otherwise this throws `NotHoistedYet`, and
-// the rounds run the reader again once the predicate is filled. Past the hoist
-// every predicate is read, so the throw reaching a compile is a Compiler bug.
+// spot where it can be read now. Otherwise this throws `NotHoistedYet`, which
+// keeps the reader's declaration back. Past the hoist every predicate is read,
+// so the throw reaching a compile is a Compiler bug.
 export function pendingConjuncts(
 	refinement: common.RefinementType,
 ): Array<common.PredicateConjunct> {

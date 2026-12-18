@@ -917,8 +917,8 @@ implementation {
 			}`
 		}
 
-		// The Protocol is declared after the Namespace, so the Namespace defers
-		// to the next hoist round rather than losing its bound.
+		// The Protocol is declared after the Namespace, so the Namespace demands
+		// it first rather than losing its bound.
 		it("should weave the bound when the Protocol hoists after the Namespace", async () => {
 			expect(await run(sortable(true))).toEqual(['"Less"', '"Greater"'])
 		})

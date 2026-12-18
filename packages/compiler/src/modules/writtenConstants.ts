@@ -53,7 +53,7 @@ export function readWrittenConstantTypes(
 
 		let type = writtenType(annotation, enrichment)
 
-		if (type === "throws" || (type === null && pass === "round")) {
+		if (type === "throws" || (type === null && pass === "hoisting")) {
 			continue
 		}
 

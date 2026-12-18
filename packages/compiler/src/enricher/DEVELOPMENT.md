@@ -1414,8 +1414,8 @@ Each reading of a literal reads the calls in its body again, and those read thei
 same under the same Parameter Types wherever the bindings around its call that its body reads hold the same Types.
 So its readings are kept per Program, keyed by the spelling of those Types and checked against the Types themselves
 (`sharedReadings`). Where each binding a literal reads has one Type per reading around it, nested calls add reads
-level by level rather than multiplying them. A hoist shares nothing, since a name it misses may arrive in a later
-round.
+level by level rather than multiplying them. A hoist shares nothing, since a name it misses may arrive before it
+ends.
 
 That has a limit. A literal reading the Parameters of several enclosing literals, each read under several
 Parameter Types, has one context per combination of their Types, and the combinations multiply with the depth.
@@ -1720,10 +1720,10 @@ applies its Arguments through the wrapper. Its Type Parameters are in scope as o
 read (`refinementPredicateScope`). So a predicate about the items, such as `@::contains(0)`, fails ordinary type
 checking, and the conjuncts that survive ask nothing a Type Argument could change.
 
-`resolveRefinementConjuncts` reads the predicate with `@` bound to the base as a Constant. Hoisting calls it once
-per round until the answering Namespace is in scope, and a Diagnostic means "not this round". Nothing read in an
-early round is kept, since that round may report `unknown-method` for a Namespace that has not hoisted yet. A
-refused clause leaves the Alias meaning what it would without one, keeping a generic Alias' wrapper.
+`resolveRefinementConjuncts` reads the predicate with `@` bound to the base as a Constant. While hoisting, a
+Diagnostic means "not yet": nothing read with one is kept, since the reading may report `unknown-method` for a
+Namespace that has not hoisted. The final fill reads it once more and keeps what it reads. A refused clause leaves the
+Alias meaning what it would without one, keeping a generic Alias' wrapper.
 
 A refinement may be written on an Integer, a Rational, a String, an applied List or an applied Dictionary
 (`isRefinableBase`). A bare `List` never reaches it, since an annotation refuses it (`wrong-type-argument-count`). Each base is a promise, because
@@ -1744,12 +1744,12 @@ contrary of any leaf is the same leaf with `negated` flipped. No table names Met
 the bodies say it, and a Program's own Methods of that shape are read the same way. The written spelling rides
 along for Diagnostics and decides nothing.
 
-`derivePredicateAliases` reads a Namespace's Methods as it reaches Scope, before the hoisting round that reads
-pending predicates. A refinement written on an alias then resolves with the alias known. The bodies are enriched
-silently, which answers which Namespace each call lands on; the real enrichment later reports. Candidates are found
-by shape first, so a Namespace without such Methods costs one walk of its names. `deriveProvidedPredicateAliases`
-reads a Protocol's provided bodies the same way, with `@` as `Self` bounded by the Protocol. Such a leaf records no
-Namespace, and the witness that reaches the Method fills its own in.
+`derivePredicateAliases` reads a Namespace's Methods as it reaches Scope, before anything reads the pending predicates
+that may name them. A refinement written on an alias then resolves with the alias known. The bodies are enriched
+silently, which answers which Namespace each call lands on; the real enrichment later reports. Candidates are found by
+shape first, so a Namespace without such Methods costs one walk of its names. `deriveProvidedPredicateAliases` reads a
+Protocol's provided bodies the same way, with `@` as `Self` bounded by the Protocol. Such a leaf records no Namespace,
+and the witness that reaches the Method fills its own in.
 
 One shape is read, the canonical form: `<- @::method(…)`, with an optional `::negate()` that must resolve to
 `Boolean`'s own `negate`. Nothing else proves anything. An `if` answering a written Boolean in each branch is an
@@ -1757,10 +1757,10 @@ ordinary body, and so is a call written the other way round, such as `<- other::
 meaning keeps a proof from hanging on how a body happens to be spelled. The Case test of "Case tests" is the
 canonical form a Choice's question takes.
 
-Each Argument must be a literal or a Parameter forwarded whole. A Method with a
-defaulted Parameter is not read, because a template slot is a declared position while a call site counts written
-Arguments. A body that names a Namespace not hoisted yet, or a refinement whose predicate is pending, is unresolved
-and offered again in a later round.
+Each Argument must be a literal or a Parameter forwarded whole. A Method with a defaulted Parameter is not read, because
+a template slot is a declared position while a call site counts written Arguments. A body that names a Namespace not
+hoisted yet, or a refinement whose predicate is pending, is unresolved and offered again once the hoist has read every
+declaration.
 
 `writePredicateAliases` collapses each candidate to the primitive it names, however many Methods stand between. It
 writes the result onto the Method Type every use site already holds. A target in the same declaration is collapsed
@@ -2025,13 +2025,13 @@ hoisted (`isHoistable`). Its Type reaches Scope before the in-order enrichment, 
 each other in any order. Functions may call each other recursively. Any other Declaration is in scope inside its
 block, from its own position on.
 
-`hoistDeclarations` (`hoist.ts`) resolves the hoistable declarations in rounds. A round tries every declaration
-still pending, each in a collector of its own. A declaration it names hoists first, on demand (see "Declarations on
-demand"). A resolution without an Error enters Scope, unless the name is taken already. One with an Error, or one that
-throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. The rounds stop at the
-first that makes no progress, where nothing hoisted, no import was seeded and no predicate filled. A declaration
-that never hoists is left to the in-order enrichment, which reports it, apart from those of
-"Declarations that never resolve".
+`hoistDeclarations` (`hoist.ts`) reads each hoistable declaration once, in source order, in a collector of its own. A
+declaration it names hoists first, on demand (see "Declarations on demand"). So by the time a declaration is read,
+what it names has hoisted wherever that can. A resolution without an Error enters Scope, unless the name is taken
+already. One with an Error, or one that throws `NotHoistedYet`, is kept back. Once every declaration has been read, a
+recursive group whose member never settled releases the others (see "Recursive declarations"). The predicates no
+reader asked for are filled then too (see "Pending predicates during the hoist"). A declaration that never hoists is
+left to the in-order enrichment, which reports it, apart from those of "Declarations that never resolve".
 
 Only an Error keeps a declaration back. A Warning, such as one about its documentation, says nothing about
 whether the Type resolved. The Warnings of a kept resolution are reported then, since a hoisted Type is reused
@@ -2045,7 +2045,7 @@ written in, in the order of the Program's Nodes. A lone Program's hoist keeps it
 
 The hoist binds through `bindValue`, `bindType` and `bindProtocol` in `scope.ts`, as a declaration does. Those
 are the only writes to a Scope's tables. They count Type declarations and drop the memo of the Namespaces a Scope
-sees. Both matter during the rounds, because a bodied static Property's value is enriched while its Namespace
+sees. Both matter while hoisting, because a bodied static Property's value is enriched while its Namespace
 resolves.
 
 A hoisted value is bound through `bindDeclaredValue`, which also records its name's Position in the Scope's
@@ -2054,8 +2054,8 @@ written read carries it as its `declaration`, which the language server checks i
 
 ### Declarations on demand
 
-A declaration names others, and the rounds alone would read it again in each round until those had hoisted. So while
-the rounds run, each unit Scope holds a demand (`withDeclarationDemands` in `declarationDemand.ts`). The lookups
+A declaration names others, which have to hoist before it can. So while the hoist reads its declarations, each unit
+Scope holds a demand (`withDeclarationDemands` in `declarationDemand.ts`). The lookups
 `findTypeInScope`, `protocolNamed`, `findVariableOrBarredName` and the named branch of `getAllNamespacesInScope` ask
 `bindsName`. When the Scope's own table misses the name, it asks the Scope's demand, then reads the table again. The
 demand hoists the Scope's pending declaration of the name there and then, inside the reading that missed it. A
@@ -2063,37 +2063,37 @@ member of a recursive group binds only once every member has settled (see "Recur
 one hoists the whole group.
 
 A name the Scope declares nowhere may come from another Module of the group through an import. The demand then hoists
-every pending declaration of the name in the group. Once one has hoisted, it seeds the imports, so the import binds
-before the lookup reads the table again.
+every pending declaration of the name in the group. Each time one more of them has hoisted, it seeds the imports
+(`Hoist.seededFor`), so the import binds before the lookup reads the table again.
 
 A demand never enters a declaration being read already (`Hoist.reading`), so a cycle misses as it would without
-demands. A declaration kept back is not demanded again in the same round (`Hoist.demanded`). The rounds stay as the
-fallback, and the next round tries again whatever a demand could not hoist. In the standard library nearly every
-declaration hoists in the first round.
+demands. A declaration kept back is not demanded again (`Hoist.demanded`), though its own turn in source order still
+reads it.
 
-### Seeding imports between rounds
+### Seeding imports while hoisting
 
-Each round starts with `seedRound`, which binds the imports that became bindable since the last one. An import across
-a cycle of Modules can only be bound once the declaration it names has hoisted. Seeding first means a Module has the
-import in Scope while its own declarations resolve. After the last round, `seedRound(true)` binds what the last
-declarations to hoist made bindable. It is the last moment an import may be bound before the bodies are enriched,
+The linker binds every import it can before the hoist (`bindHoistedImports`). An import across a cycle of Modules can
+only be bound once the declaration it names has hoisted, so a demand that hoists one calls it again (see "Declarations
+on demand"). After the hoist, `bindHoistedImports("final")` binds what the last declarations to hoist made
+bindable. It is the last moment an import may be bound before the bodies are enriched,
 save for a Constant of another Module of the cycle. One declared by name with its Type binds by the time the turns
 begin, unless reading the annotation throws. Any other binds once its Statement is enriched, as "Enriching a group in
 turns" says.
 
-A Namespace conforming to a Protocol that has not hoisted yet waits too (`HoistRound.pendingProtocols`). It has to
-reach Scope with its conditional bounds woven in, or a use site before it would solve against an unbounded Method.
-A clause naming a Protocol that has not arrived marks its Namespace in `HoistRound.unsettled`.
-`settleConformanceClauses` reads each marked Namespace's clauses again after the final seeding, so a clause is
-dropped only where its Protocol never arrives. The Namespace memos of every Scope are then dropped, since the
-rounds solved against the unsettled clauses.
+A Namespace conforming to a Protocol of its Scope that has not hoisted is kept back too
+(`HoistView.pendingProtocols`). It has to reach Scope with its conditional bounds woven in, or a use site before it
+would solve against an unbounded Method. Reading the clause demands the Protocol first, so only a Protocol that can
+not hoist keeps a Namespace back. A clause naming a Protocol that has not arrived marks its Namespace in
+`HoistView.unsettled`. `settleConformanceClauses` reads each marked Namespace's clauses again after the final seeding,
+so a clause is dropped only where its Protocol never arrives. The Namespace memos of every Scope are then dropped,
+since the hoist solved against the unsettled clauses.
 
 ### Declarations that never resolve
 
-A declaration whose own Types name something nothing declares resolves with an Error in every round, so it never
-hoists. A use written above it would read an undeclared name, and report `unknown-name`, `unknown-type` or
-`unknown-protocol` after the declaration's own `unknown-type`. Once the rounds end and the final seeding has run, a
-name it lacks arrives only if a declaration still waiting in its Scope declares it. Where it names no such
+A declaration whose own Types name something nothing declares resolves with an Error, so it never hoists. A use
+written above it would read an undeclared name, and report `unknown-name`, `unknown-type` or `unknown-protocol` after
+the declaration's own `unknown-type`. Once the hoist has read every declaration and the final seeding has run, a name
+it lacks arrives only if a declaration still waiting in its Scope declares it. Where it names no such
 declaration, its Error is final. It is resolved once more and put into Scope holding the Error, with its Diagnostics
 handed to the sink. A use above it measures nothing against the hole.
 
@@ -2138,11 +2138,11 @@ of a cycle never binds it.
 
 So the hoist settles such a Property at once (`typeBodiedProperties`). A Property whose value does not resolve while
 hoisting takes its annotation, and its Namespace hoists. One without an annotation is left untyped, and its Namespace
-hoists all the same. A value reading a declaration still to hoist demands it (see "Declarations on demand"), so it
-keeps its own Type wherever that declaration can hoist. Once the in-order enrichment reaches the value, `settleProperty` gives the
-Property the value's Type. Code below the Namespace reads the Type it would read from a Namespace resolved in order.
-A Property of another Namespace whose value read a settled one while hoisting holds the annotation's Type too, so it
-is settled with it and given its value's Type the same way.
+hoists all the same. A value reading a declaration still to hoist demands it (see "Declarations on demand"), so it keeps
+its own Type wherever that declaration can hoist. Once the in-order enrichment reaches the value, `settleProperty` gives
+the Property the value's Type. Code below the Namespace reads the Type it would read from a Namespace resolved in order.
+A Property of another Namespace whose value read a settled one while hoisting holds the annotation's Type too, so it is
+settled with it and given its value's Type the same way.
 
 An untyped Property is typed at the first read where its value types. `namespaceMemberType`, which `lookupTypeOf`
 asks for every member of a Namespace, enriches the value in the Scope it was written in, as that Scope stands at
@@ -2181,43 +2181,44 @@ above it may then resolve to it rather than to a Namespace for the refinement's 
 
 ### Pending predicates during the hoist
 
-A refined Alias hoists as its skeleton (see "Reading a refined Alias") and joins the pending predicates.
-`fillPendingPredicates` reads them at the top of each round, before the declarations, so whatever reads conjuncts
-in that round finds them written in. Until the rounds end, a reader that meets one still unread also fills it on the
-spot (`fillWhenRead`, `fillOnRead`). A fill never enters its own predicate again, so a predicate that checks a value
-against itself still waits. A reading with an Error waits for a later round. So does one with a leaf that
-names a Namespace whose predicate aliases are still unread, or a Method of such a Protocol. Conjuncts are written
-once, and such a leaf would keep a name that later asks a different question.
+A refined Alias hoists as its skeleton (see "Reading a refined Alias") and joins the pending predicates. While the
+hoist reads its declarations, a reader that meets one still unread fills it on the spot (`fillWhenRead`,
+`fillOnRead`). A fill never enters its own predicate again, so a predicate that checks a value against itself still
+waits. A reading with an Error waits too. So does one with a leaf that names a Namespace whose predicate aliases are
+still unread, or a Method of such a Protocol. Conjuncts are written once, and such a leaf would keep a name that later
+asks a different question. Once every declaration has been read, `fillUnread` reads the predicates no reader met, as
+far as they can be read. The declarations still kept back are read once more after that.
 
 A copy is what a signature holds after applying a generic refined Alias whose predicate was still unread. It
 shares the Alias' predicate, so reading the predicate once completes every copy (see "Pending refinement copies").
 
-A reading that checks a value against a refinement still unread throws `NotHoistedYet` naming it, and waits. In
-the final pass the readings still waiting wait on each other, and `reportPredicateCycle` reports each cycle as a
-`recursive-type-declaration`. A predicate that still does not resolve is poisoned. Signatures already hold the
-registered object, so `poisonRefinementToBase` turns that object into its base in place, and every copy into its
-own instantiated base. A generic Alias keeps its wrapper over the poisoned object. The Alias is unregistered
-without a report, and the in-order enrichment reports it with the Program's Constants in Scope.
+After the hoist, `fillPendingPredicates` reads what is left. A reading that checks a value against a refinement still
+unread throws `NotHoistedYet` naming it, and waits for another to settle. Once only waiting readings are left, they wait
+on each other, and `reportPredicateCycle` reports each cycle as a `recursive-type-declaration`. A predicate that still
+does not resolve is poisoned. Signatures already hold the registered object, so `poisonRefinementToBase` turns that
+object into its base in place, and every copy into its own instantiated base. A generic Alias keeps its wrapper over the
+poisoned object. The Alias is unregistered without a report, and the in-order enrichment reports it with the Program's
+Constants in Scope.
 
-A Namespace or Protocol whose Methods could not all be read as predicate aliases is offered again at the top of a
-later round. That happens only once something it could have waited for has arrived: a Namespace hoisting, an
-import binding or a predicate filling. `UnreadAliases` counts those arrivals as its generation.
+A Namespace or Protocol whose Methods could not all be read as predicate aliases is offered again once the hoist has
+read every declaration, and again before the final fill (`UnreadAliases`).
 
 ### Recursive declarations
 
-Before the rounds, `reportRecursiveTypeDeclarations` finds the Type declarations that name themselves, directly or
-through others. Most cycles are recursive Types (see "Recursive Types" in packages/compiler/src/types/DEVELOPMENT.md).
-A cycle through a Type Parameter's default is refused, since a default resolves before its declaration. So is one
-holding a refinement or a distinct Type. Each member of a refused cycle is reported once, as
-`recursive-type-declaration`, and its name is seeded as an Error. The declarations that name it then still hoist,
-and nothing reports it as undeclared. After the rounds each member is resolved once against the seeded Errors.
+Before the hoist reads anything, `reportRecursiveTypeDeclarations` finds the Type declarations that name themselves,
+directly or through others. Most cycles are recursive Types (see "Recursive Types" in
+packages/compiler/src/types/DEVELOPMENT.md). A cycle through a Type Parameter's default is refused, since a default
+resolves before its declaration. So is one holding a refinement or a distinct Type. Each member of a refused cycle is
+reported once, as `recursive-type-declaration`, and its name is seeded as an Error. The declarations that name it then
+still hoist, and nothing reports it as undeclared. After the hoist each member is resolved once against the seeded
+Errors.
 
-Any other cycle becomes a `RecursiveGroup` (`recursiveTypes.ts`). Each member resolves in the rounds like any
+Any other cycle becomes a `RecursiveGroup` (`recursiveTypes.ts`). Each member resolves in the hoist like any
 declaration, but in `backEdgeScope`, where every name of the cycle is a back edge to its definition. A member that
 resolves writes its body into the definition (`settleMember`). It binds only once every member has settled and the
 group is checked, so nothing outside the group reads a member that a refusal is about to poison. A declaration
-naming one demands the whole group, so it need not wait a round. Where the rounds stall on a member that never settles, the others bind unchecked
-(`releaseHeldMembers`), and `finishGroup` checks them after the rounds.
+naming one demands the whole group. Where a member never settles, the others bind unchecked once every declaration
+has been read (`releaseHeldMembers`), and `finishGroup` checks them after the hoist.
 
 The check refuses three shapes, deciding every refusal before poisoning any member. A member that reaches itself
 through `|` alone is `unguarded-recursive-type`. A back edge whose Type Arguments build on the declaration's own, as
@@ -2230,7 +2231,7 @@ declare two Types. A name the Scope already holds is no node, because the hoist 
 Of two declarations of one name only the first counts. The cycles are reported in declaration order.
 
 `reportRecursiveProtocolDeclarations` does the same for a Protocol that extends itself, as `recursive-protocol`.
-Such a Protocol stays in the rounds and resolves to its own surface with its extensions skipped, so its conformers
+Such a Protocol still hoists, and resolves to its own surface with its extensions skipped, so its conformers
 are still read against it.
 
 ## Derived conformances
@@ -2474,11 +2475,11 @@ The Argument tried is the union of the members each side requires (`parameterOve
 
 ## Pending refinement copies
 
-The Enricher hoists declarations in rounds. A declaration that reads something not hoisted yet throws
-`NotHoistedYet`, the one throw the rounds retry. A reader meeting a refinement whose predicate is still unread asks
-`pendingConjuncts`. The hoist fills the predicate there and then where it can be read now, and otherwise the throw
-sends the reader back to a later round. Past the hoist every predicate is read, so the same throw reaching a compile
-is an internal error.
+A declaration the hoist reads may meet something not hoisted yet. It then throws `NotHoistedYet`, the one throw that
+keeps a declaration back rather than failing the compile. A reader meeting a refinement whose predicate is still
+unread asks `pendingConjuncts`. The hoist fills the predicate there and then where it can be read now, and otherwise
+the throw keeps the reader's declaration back. Past the hoist every predicate is read, so the same throw reaching a
+compile is an internal error.
 
 A refinement holds its predicate as a `RefinementPredicate`, an object holding its conjuncts, which every copy of
 the refinement shares. A copy is a spread of the refinement, so it takes the reference along. The fill writes the
@@ -2492,16 +2493,16 @@ predicate travels by reference, unsubstituted. A predicate that typechecks again
 mention it, so the Type Arguments live only in the base.
 
 A copy may be taken while the predicate is still unread. `namespace List` answers `hasItems`, the predicate of
-`NonEmptyList`, and also promises `append(_ item) -> NonEmptyList<ItemType>`. Refusing that copy would send the
-Namespace back into the rounds, and the fill would then look for `hasItems` on a Namespace that never hoisted. Each
+`NonEmptyList`, and also promises `append(_ item) -> NonEmptyList<ItemType>`. Refusing that copy would keep the
+Namespace back, and the fill would then look for `hasItems` on a Namespace that never hoisted. Each
 would wait for the other. So the copy is taken, and the fill completes it with the Alias.
 
 A predicate that never resolves turns the Alias and each copy into its own base, so every copy has to be found.
 `trackedRefinementCopy` lists each copy taken of an unread predicate in `pendingCopies`, keyed by the predicate, and
 the fill or the abandonment takes the list (`takePendingCopies`). A copy of a copy shares the same predicate, so one
 list holds every generation. The list stays out of the Type, since a walk over a Type would follow it into the
-other copies and meet their Type Parameters. A copy taken in a round that failed to hoist stays listed until the
-fill, which costs an entry. That is cheaper than tracking what a discarded round left behind.
+other copies and meet their Type Parameters. A copy taken by a reading kept back stays listed until the fill, which
+costs an entry. That is cheaper than tracking what a discarded reading left behind.
 
 A reading made during the hoist runs under the `hoisting` mode of its `Enrichment`, which the hoist sets on each
 unit it is handed. The literal readings shared between calls (`sharedReadings`) skip such a reading, since a name it

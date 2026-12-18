@@ -336,8 +336,8 @@ type AliasContainer = {
 	canonicalTarget?: (methodName: string) => common.BaseFunction | null
 }
 
-// What one body came to. `Unresolved` is offered again in a later round; `None`
-// is settled.
+// What one body came to. `Unresolved` is offered again before the final fill;
+// `None` is settled.
 type AliasReading =
 	| { kind: "Alias"; candidate: AliasCandidate }
 	| { kind: "None" }

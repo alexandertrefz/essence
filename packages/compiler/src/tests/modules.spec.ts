@@ -8896,6 +8896,51 @@ export {
 		)
 	})
 
+	// No reader asks for `Small`'s predicate while hoisting, so the end of the
+	// hoist fills it. Read once more after that, `Tiny` is refused for its base
+	// alone, and its predicate is never read against `Integer`.
+	it("fills the predicates no reader met before reading what was kept back", () => {
+		withProject(
+			{
+				"Main.es": `implementation {
+	function make() -> Small {
+		<- 3
+	}
+
+	type Small = Integer where @::isSmall()
+
+	type Tiny = Small where @::isTiny()
+
+	namespace Checks for Integer {
+		isSmall() -> Boolean {
+			<- @::isLessThan(10)
+		}
+	}
+
+	namespace TinyChecks for Small {
+		isTiny() -> Boolean {
+			<- @::isLessThan(5)
+		}
+
+		halve() -> Tiny {
+			<- 2
+		}
+	}
+}
+
+export {
+	make
+}
+`,
+			},
+			(directory) => {
+				expect(
+					codesOf(analysedAt(directory, "Main.es", "Main.es")),
+				).toEqual(["invalid-refinement-predicate"])
+			},
+		)
+	})
+
 	// The same without the annotation. `Game.es` calls a Method, which needs no
 	// Type of the Property.
 	describe("a Namespace whose unannotated static Property reads a Constant", () => {

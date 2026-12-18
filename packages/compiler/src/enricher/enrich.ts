@@ -374,12 +374,11 @@ export type EnrichedProgramInput = {
 
 // The mode covers every Program of the group.
 export type EnrichProgramsOptions = CompileMode & {
-	// Called before every hoist round and once after the last, to seed the
-	// imports a cycle of Modules can bind only once their declarations hoist.
-	// `true` means something new was bound, which keeps the rounds going.
-	// The `"final"` pass is the last chance to bind a hoisted name before the
-	// bodies.
-	seedRound?: (pass: HoistPass) => boolean
+	// Called while hoisting, whenever a declaration another Module imports
+	// has hoisted, and once after the hoist. It binds the imports a cycle of
+	// Modules can bind only once their declarations hoist. The `"final"` pass
+	// is the last chance to bind a hoisted name before the bodies.
+	bindHoistedImports?: (pass: HoistPass) => void
 	// The names a Module of a cycle reads before another Module declares
 	// them. Left out, each Program is enriched whole, one after another.
 	lateNames?: LateNames
@@ -446,7 +445,7 @@ const enrichProgramsInner = (
 				diagnostics,
 			])
 		},
-		options.seedRound,
+		options.bindHoistedImports,
 	)
 
 	let enriched = inputs.map((input, index) => {

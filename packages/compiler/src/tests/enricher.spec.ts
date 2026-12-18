@@ -2392,9 +2392,9 @@ implementation {
 			).toEqual([])
 		})
 
-		// `Proper` hoists with its predicate still unread, so the first
-		// round's reading of `greet("Ada")` has to wait for the fill.
-		it("should retry a declaration that reads a predicate not filled yet", () => {
+		// `Proper` hoists with its predicate still unread, so reading
+		// `greet("Ada")` fills it first.
+		it("should fill a predicate a declaration reads before it is filled", () => {
 			expect(
 				diagnosticsFor(`implementation {
 					type Proper = String where @::isProper()

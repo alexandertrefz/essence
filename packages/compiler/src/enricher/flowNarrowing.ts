@@ -741,7 +741,7 @@ function provenLiteralReceiverType(
 
 	for (let refinement of refinementsFor(declared, base.type)) {
 		// A predicate not read yet is no candidate. This runs while
-		// declarations hoist, where throwing would escape the hoisting round.
+		// declarations hoist, where throwing would keep the declaration back.
 		if (refinement.predicate.conjuncts !== null && admits(refinement)) {
 			admitted.push(refinement)
 
