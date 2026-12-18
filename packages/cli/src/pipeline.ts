@@ -48,6 +48,7 @@ import {
 	bundleCacheDirectory,
 	bundleKey,
 	type CachedBundle,
+	holdBundle,
 	readBundle,
 	scratchBundlePath,
 	writeBundle,
@@ -98,11 +99,11 @@ type StageTiming = {
 export type CompileRequest = CompileMode & {
 	inputFileName: string
 	// Null for a compile that emits nothing, as `check` does. `esc run` without
-	// `--out` asks for `cacheOutput` instead.
+	// `--out` names a `holdIn` instead.
 	outputFileName: string | null
-	// Writes the bundle into the bundle cache under its sources' key, so a
-	// repeat run of unchanged sources writes nothing.
-	cacheOutput?: boolean
+	// Writes the bundle into the bundle cache under its sources' key, and holds it in
+	// this directory of the caller's own. See `holdBundle`.
+	holdIn?: string
 	minify: boolean
 	sourcemap: boolean
 	// `linked` writes the map beside the output, `inline` inside it. Read only
@@ -149,7 +150,11 @@ export type CompiledModule = {
 // `ownDiagnostics` reads that tail.
 export type CompileOutcome = {
 	inputFileName: string
+	// The cache's own file for a compile that holds its bundle.
 	outputFileName: string | null
+	// The bundle in the directory `holdIn` named, which is the one to load or run. The
+	// cached one may be gone by then.
+	heldFileName?: string | null
 	ok: boolean
 	sourceText: string
 	modules: Array<CompiledModule>
@@ -666,7 +671,7 @@ function runsOnStandardHost(request: CompileRequest): boolean {
 	return (
 		request.embed !== true &&
 		request.tests !== true &&
-		(request.outputFileName !== null || request.cacheOutput === true)
+		(request.outputFileName !== null || request.holdIn !== undefined)
 	)
 }
 
@@ -765,6 +770,13 @@ export async function compileFile(
 		failedStage: StageName | null,
 		extras: Partial<CompileOutcome> = {},
 	): CompileOutcome => outcome(false, failedStage, extras)
+	let held = async (
+		fileName: string,
+		contents: Uint8Array,
+	): Promise<string | null> =>
+		request.holdIn === undefined
+			? null
+			: await holdBundle(request.holdIn, fileName, contents)
 
 	try {
 		let front = await (isStdlibDocument(request.inputFileName)
@@ -788,7 +800,7 @@ export async function compileFile(
 		}
 
 		// `check` stops here: the rest only produces a file.
-		if (request.outputFileName === null && request.cacheOutput !== true) {
+		if (request.outputFileName === null && request.holdIn === undefined) {
 			return succeeded()
 		}
 
@@ -834,6 +846,7 @@ export async function compileFile(
 
 			return succeeded({
 				outputFileName: target ?? cached.path,
+				heldFileName: await held(cached.path, cached.contents),
 				bytes: cached.contents.byteLength,
 				gzipBytes: gzipBytesOf(request, cached.contents),
 				sizeChange: await recordOutputSize(
@@ -971,6 +984,7 @@ export async function compileFile(
 
 		return succeeded({
 			outputFileName,
+			heldFileName: await held(outputFileName, emitted.contents),
 			bytes: emitted.contents.byteLength,
 			gzipBytes: gzipBytesOf(request, emitted.contents),
 			sizeChange: await recordOutputSize(

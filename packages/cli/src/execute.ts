@@ -139,6 +139,9 @@ export function execute(
 	context: CLIContext,
 	fileName: string,
 	programArguments: Array<string>,
+	// Called as soon as the program has ended. A signal that stopped it ends this process
+	// too, and nothing after the returned Promise is then sure to run.
+	onEnd: () => void = () => {},
 ): Promise<ExecutionResult> {
 	return new Promise((resolve) => {
 		let { terminal } = context
@@ -176,6 +179,7 @@ export function execute(
 
 			settled = true
 			signals.release()
+			onEnd()
 
 			if (framed) {
 				// The terminal has written `^C` without ending its line.

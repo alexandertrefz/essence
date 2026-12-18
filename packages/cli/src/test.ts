@@ -1,12 +1,4 @@
-import {
-	copyFile,
-	link,
-	mkdir,
-	readFile,
-	rm,
-	writeFile,
-} from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -26,8 +18,6 @@ import {
 	readSnapshots,
 	type SnapshotStore,
 	type SnapshotWrites,
-	stagingDirectoryIn,
-	sweepStagingDirectories,
 	writeBenchmarks,
 	writeCorpus,
 	writeSnapshots,
@@ -69,6 +59,7 @@ import {
 	writeResult,
 } from "./resultCache"
 import { redirectOutput, redirectStdout } from "./running"
+import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
 import { type PlannedTest, TestProgress } from "./testProgress"
 import {
@@ -243,62 +234,18 @@ export function focusedTests(suites: Array<LoadedSuite>): Array<FocusedTest> {
 	)
 }
 
-// A run's staging directory, named for its process. A run a signal ended
-// may not reach the code that removes its directory, so every run first sweeps
-// the ones whose process has stopped.
-export async function createStagingDirectory(prefix: string): Promise<string> {
-	await sweepStagingDirectories(tmpdir(), prefix)
-
-	let staging = stagingDirectoryIn(tmpdir(), prefix)
-
-	await mkdir(staging)
-
-	return staging
-}
-
-// Each bundle is imported from a fresh directory of its own. Bun's resolver
-// remembers a directory's files once it resolves from it, so a file written
-// there later is "Cannot find module". `import()` also caches by URL. Cache
-// entries are never written to, so a hard link is safe.
-async function stageBundle(
-	staging: string,
-	bundle: string,
-	index: number,
-): Promise<string> {
-	let directory = path.join(staging, String(index))
-
-	await mkdir(directory, { recursive: true })
-
-	let staged = path.join(directory, "tests.mjs")
-
-	// WARNING: an existing staged name may be a hard link to a cache entry, and
-	// `copyFile` onto it would overwrite that entry. Removing it first keeps the
-	// cache intact.
-	await rm(staged, { force: true })
-
-	try {
-		await link(bundle, staged)
-	} catch {
-		await copyFile(bundle, staged)
-	}
-
-	return staged
-}
-
+// Imports the bundles that a run holds in its own directory. `import()` caches by URL,
+// and Bun's resolver remembers a directory's files once it resolves from it. So every
+// bundle of a run is in the directory before the first import, and no directory is
+// used for two runs.
 export async function loadBundles(
-	staging: string,
-	outputFileNames: Array<{ inputFileName: string; bundle: string }>,
+	held: Array<{ inputFileName: string; bundle: string }>,
 ): Promise<Array<LoadedBundle>> {
 	let bundles: Array<LoadedBundle> = []
-	let index = 0
 
-	for (let { inputFileName, bundle } of outputFileNames) {
-		let staged = await stageBundle(staging, bundle, index)
-
-		index += 1
-
+	for (let { inputFileName, bundle } of held) {
 		let loaded = (await import(
-			pathToFileURL(staged).href
+			pathToFileURL(bundle).href
 		)) as LoadedTestBundle
 		let tests = loaded.$tests
 
@@ -1052,14 +999,17 @@ export async function runTest(
 	files: Array<string>,
 ): Promise<number> {
 	let progress: TestProgress | null = null
+	let staging = await createStagingDirectory("essence-test-")
 
 	try {
-		return await testFiles(context, command, files, (started) => {
+		return await testFiles(context, command, files, staging, (started) => {
 			progress = started
 		})
 	} finally {
 		// Whatever ended the run, nothing is left on the screen that still moves.
 		;(progress as TestProgress | null)?.stop()
+		// The cache entries its files link to stay.
+		await rm(staging, { recursive: true, force: true })
 	}
 }
 
@@ -1100,6 +1050,8 @@ async function testFiles(
 	invoked: CLIContext,
 	command: CommandSpec,
 	files: Array<string>,
+	// Holds the bundles until the run ends.
+	staging: string,
 	onProgress: (progress: TestProgress) => void,
 ): Promise<number> {
 	let { json, quiet } = invoked.options
@@ -1202,7 +1154,7 @@ async function testFiles(
 
 	try {
 		compilation = await runCompilation(context, plan, {
-			cacheOutput: true,
+			holdIn: staging,
 			sourcemapMode: "inline",
 			// A tool that reads the JSON gets every error.
 			foldsFollowOn: !context.options.json,
@@ -1273,15 +1225,21 @@ async function testFiles(
 		: null
 	// The entries that have a bundle.
 	let loadable = compilation.outcomes.flatMap((outcome) =>
-		outcome.outputFileName === null
+		outcome.outputFileName === null || !outcome.heldFileName
 			? []
-			: [{ ...outcome, outputFileName: outcome.outputFileName }],
+			: [
+					{
+						...outcome,
+						outputFileName: outcome.outputFileName,
+						heldFileName: outcome.heldFileName,
+					},
+				],
 	)
 	let ordered = loadable.map((outcome) => outcome.inputFileName)
 	let bundleOf = new Map(
 		loadable.map((outcome) => [
 			outcome.inputFileName,
-			outcome.outputFileName,
+			outcome.heldFileName,
 		]),
 	)
 	let keys = new Map<string, string>()
@@ -1317,7 +1275,6 @@ async function testFiles(
 		}
 	}
 
-	let staging = await createStagingDirectory("essence-test-")
 	let restore = isLive
 		? redirectOutput((text) => context.terminal.err(text))
 		: redirectStdout()
@@ -1327,21 +1284,14 @@ async function testFiles(
 	let selections: Array<EntrySelection> = []
 
 	try {
-		// Each call stages into a directory of its own. Staging is numbered
-		// within a call, and `import()` caches by URL, so two calls into one
-		// directory would load the first bundle twice.
-		let staged = 0
 		let live = new Map<string, LoadedBundle>()
 		let load = async (names: Array<string>): Promise<void> => {
 			let loaded = await loadBundles(
-				path.join(staging, String(staged)),
 				names.map((name) => ({
 					inputFileName: name,
 					bundle: bundleOf.get(name)!,
 				})),
 			)
-
-			staged += 1
 
 			for (let bundle of loaded) {
 				live.set(bundle.inputFileName, bundle)
@@ -1462,9 +1412,6 @@ async function testFiles(
 		})
 	} finally {
 		restore()
-		// A loaded Module no longer needs its staged file. The cache entry it
-		// links to stays.
-		await rm(staging, { recursive: true, force: true })
 	}
 
 	reportUnknownTags(

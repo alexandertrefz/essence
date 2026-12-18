@@ -37,9 +37,9 @@ import type {
 import type { CompileOutcome } from "./pipeline"
 import { workerFileName } from "./pool"
 import { redirectStdout, rendered } from "./running"
+import { createStagingDirectory } from "./staging"
 import {
 	claimRegistries,
-	createStagingDirectory,
 	focusedTests,
 	loadBundles,
 	type LoadedSuite,
@@ -450,12 +450,15 @@ export async function runMutation(
 		enumerateMutations: true,
 	})
 	let staging = await createStagingDirectory("essence-mutate-")
+	let held = path.join(staging, "baseline")
 	// Assigned once the baseline has run, and disposed of by the `finally`.
 	let runner: MutantRunner | null = null
 
 	try {
+		await mkdir(held)
+
 		let compilation = await runCompilation(instrumented, plan, {
-			cacheOutput: true,
+			holdIn: held,
 			sourcemapMode: "inline",
 			// As for `essence test`.
 			foldsFollowOn: !context.options.json,
@@ -466,9 +469,7 @@ export async function runMutation(
 		// The baseline must compile and pass, since every verdict rests on it.
 		if (
 			hasFailures(compilation) ||
-			compilation.outcomes.some(
-				(outcome) => outcome.outputFileName === null,
-			)
+			compilation.outcomes.some((outcome) => !outcome.heldFileName)
 		) {
 			context.terminal.err(
 				`  ${context.palette.failed(
@@ -504,10 +505,9 @@ export async function runMutation(
 
 		try {
 			let bundles = await loadBundles(
-				path.join(staging, "baseline"),
 				compilation.outcomes.map((outcome) => ({
 					inputFileName: outcome.inputFileName,
-					bundle: outcome.outputFileName as string,
+					bundle: outcome.heldFileName as string,
 				})),
 			)
 
@@ -750,7 +750,7 @@ async function judge(work: {
 
 	for (let [entry, ids] of byEntry) {
 		// A fresh directory per mutant, emitted into directly, for the reason
-		// `stageBundle` stages test bundles.
+		// `loadBundles` needs one per run.
 		let directory = path.join(
 			work.staging,
 			"mutants",

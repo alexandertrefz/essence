@@ -1137,7 +1137,7 @@ The toolchain keeps four caches. One variable moves each cache or turns it off:
 
 `0`, `off`, `false` or `no` turns a cache off. Any other value is the directory to use instead. Without a variable, a cache lives in `$XDG_CACHE_HOME/essence/<area>` when `XDG_CACHE_HOME` is set. Otherwise it lives in `~/Library/Caches/essence/<area>` on macOS, `%LOCALAPPDATA%\essence\<area>\Cache` on Windows, and `~/.cache/essence/<area>` elsewhere. The area is `cli`, `compiler`, `results` or `client`.
 
-The CLI cache keeps the 512 newest bundles, and deletes older ones as it writes new ones. A bundle is named by a hash of its sources, the options and the toolchain, so a change to any of them makes a new file. With `ESSENCE_CLI_CACHE` turned off, `run` still needs a file to run: it writes `<hash>.run.mjs` into the same directory, and replaces it on the next run.
+The CLI cache keeps the 512 bundles used last, and deletes the others as it writes new ones. A run never depends on a bundle staying there, so several can share the cache. A bundle is named by a hash of its sources, the options and the toolchain, so a change to any of them makes a new file. With `ESSENCE_CLI_CACHE` turned off, `run` still needs a file to run: it writes `<hash>.run.mjs` into the same directory, and replaces it on the next run.
 
 The CLI cache also holds the last size of each output, in `sizes`, which is how `build` says that a file grew or shrank. It keeps the 2048 outputs built most recently. Deleting the cache forgets the sizes, so the next build has nothing to compare with. With the cache turned off, no size is kept.
 

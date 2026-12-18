@@ -105,7 +105,7 @@ function writeSamples(
 	})
 }
 
-// A fresh directory for every bundle, as `stageBundle` gives test bundles, so
+// A fresh directory for every bundle, as `loadBundles` needs for test bundles, so
 // no import of an earlier bundle affects this one.
 function bundlePathFor(sample: WrittenSample): string {
 	let directory = mkdtempSync(path.join(scratch, "bundle-"))

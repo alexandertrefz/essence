@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises"
+import { mkdir, rm } from "node:fs/promises"
 import { constants } from "node:os"
 import * as path from "node:path"
 
@@ -24,10 +24,10 @@ import {
 	verdicts,
 } from "./report"
 import { redirectOutput, redirectStdout } from "./running"
+import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
 import {
 	claimRegistries,
-	createStagingDirectory,
 	holdsFocus,
 	type LoadedBundle,
 	type LoadedSuite,
@@ -127,7 +127,7 @@ type WatchSession = {
 	// Looks for the test files, as when a file appears.
 	search: () => Promise<TestSearch & { since: number }>
 	// One staging root per session, with a fresh directory per cycle. See
-	// `stageBundle`.
+	// `loadBundles`.
 	staging: string
 	// Bound before any cycle redirects stdout, so events always reach it.
 	writeEvent: (text: string) => void
@@ -545,15 +545,20 @@ async function compileTargets(
 		session.inputFileNames.includes(target),
 	)
 
-	if (compiled.length === 0) {
+	// A session that has ended has removed its staging already.
+	if (compiled.length === 0 || session.ended.signal.aborted) {
 		return null
 	}
+
+	let held = path.join(session.staging, String(session.cycles))
+
+	await mkdir(held)
 
 	return runCompilation(
 		session.context,
 		{ ...session.plan, inputFileNames: compiled },
 		{
-			cacheOutput: true,
+			holdIn: held,
 			sourcemapMode: "inline",
 			// A tool that reads the JSON gets every error.
 			foldsFollowOn: !session.context.options.json,
@@ -720,7 +725,7 @@ function ranIn({ counts }: TestRun): number {
 	return counts.passed + counts.failed
 }
 
-// Loads every entry that compiled into the cycle's own staging directory.
+// Loads every entry that compiled.
 async function loadCompiled(
 	compilation: CompilationResult | null,
 	session: WatchSession,
@@ -728,24 +733,18 @@ async function loadCompiled(
 	let toLoad: Array<{ inputFileName: string; bundle: string }> = []
 
 	for (let outcome of compilation?.outcomes ?? []) {
-		if (!outcome.ok || outcome.outputFileName === null) {
+		if (!outcome.ok || !outcome.heldFileName) {
 			// It keeps its last events, and its Diagnostics print above the tree.
 			continue
 		}
 
 		toLoad.push({
 			inputFileName: outcome.inputFileName,
-			bundle: outcome.outputFileName,
+			bundle: outcome.heldFileName,
 		})
 	}
 
-	// One call per cycle, into the cycle's own directory. Staging is
-	// numbered within a call, and `import()` caches by URL, so two calls
-	// into one directory would load the first bundle twice.
-	let loaded = await loadBundles(
-		path.join(session.staging, String(session.cycles)),
-		toLoad,
-	)
+	let loaded = await loadBundles(toLoad)
 
 	for (let { inputFileName } of toLoad) {
 		let bundle = loaded.find((each) => each.inputFileName === inputFileName)

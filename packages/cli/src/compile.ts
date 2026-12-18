@@ -116,7 +116,8 @@ export async function runCompilation(
 	context: CLIContext,
 	plan: CompilationPlan,
 	options?: {
-		cacheOutput?: boolean
+		// See `CompileRequest.holdIn`.
+		holdIn?: string
 		sourcemapMode?: "linked" | "inline"
 		// Given by a run that passes its result to `printCompilationResult`. Its
 		// progress stays up until then. `heading` is the line over a batch's rows.
@@ -148,7 +149,7 @@ export async function runCompilation(
 	}
 	let progress = new CompileProgress(context, plan.inputFileNames, {
 		outputs: plan.outputs,
-		emits: plan.outputs !== null || options?.cacheOutput === true,
+		emits: plan.outputs !== null || options?.holdIn !== undefined,
 		reports: options?.report !== undefined,
 		heading,
 		isInWorkers: plan.dispatcher.groups !== null,
@@ -173,7 +174,7 @@ export async function runCompilation(
 					...modeOf(plan),
 					inputFileName,
 					outputFileName: plan.outputs?.get(inputFileName) ?? null,
-					cacheOutput: options?.cacheOutput,
+					holdIn: options?.holdIn,
 					minify: context.options.minify,
 					sourcemap: context.options.sourcemap,
 					sourcemapMode: options?.sourcemapMode,

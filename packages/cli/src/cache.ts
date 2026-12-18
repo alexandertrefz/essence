@@ -1,4 +1,12 @@
-import { readdir, readFile, rm, stat } from "node:fs/promises"
+import {
+	link,
+	readdir,
+	readFile,
+	rm,
+	stat,
+	utimes,
+	writeFile,
+} from "node:fs/promises"
 import * as path from "node:path"
 
 import {
@@ -24,8 +32,8 @@ import type { CompileRequest } from "./pipeline"
 const AREA = "cli"
 
 // A watch session writes an entry per save, so the store is pruned to the
-// newest bundles.
-const KEPT_BUNDLES = 512
+// bundles used last.
+export const KEPT_BUNDLES = 512
 
 // Stands in the key for `esc`'s own code, which the Compiler fingerprint does
 // not cover. Bump it when `esc` changes what it writes around the Compiler's
@@ -111,12 +119,14 @@ export type Bundle = {
 	map: Uint8Array | null
 }
 
-// A bundle found in the cache, with its file, which `esc run` spawns.
+// A bundle found in the cache, with its file. Another process may evict that file at
+// any time, so a run that needs one later uses `holdBundle`.
 export type CachedBundle = Bundle & {
 	path: string
 }
 
-// Asked before anything is generated, so a hit skips the emitter.
+// Asked before anything is generated, so a hit skips the emitter. A hit is a use, so
+// it makes the bundle new again for `prune`.
 export async function readBundle(
 	directory: string,
 	key: string,
@@ -127,6 +137,10 @@ export async function readBundle(
 	try {
 		let contents = await readFile(file)
 		let map = withMap ? await readFile(`${file}.map`) : null
+		let now = new Date()
+
+		// A cache that can not be written still answers.
+		await utimes(file, now, now).catch(() => {})
 
 		return { path: file, contents, map }
 	} catch {
@@ -169,6 +183,34 @@ export async function writeScratchBundle(
 	await writeAtomic(file, bundle.contents, { replace: true })
 
 	return file
+}
+
+// Puts a bundle into a directory of the run's own, where no other process evicts it,
+// and answers with that file. A link to the cached file copies nothing. Where that
+// fails, as when the file is gone already, the bytes are written.
+export async function holdBundle(
+	directory: string,
+	file: string,
+	contents: Uint8Array,
+): Promise<string> {
+	let held = path.join(directory, path.basename(file))
+
+	try {
+		await link(file, held)
+	} catch {
+		try {
+			// WARNING: an existing name may be a link to the cache entry, so `wx` keeps the
+			// write from going into that entry.
+			await writeFile(held, contents, { flag: "wx" })
+		} catch (error) {
+			// Two names of one source share a bundle, and either may hold it first.
+			if ((error as { code?: string }).code !== "EEXIST") {
+				throw error
+			}
+		}
+	}
+
+	return held
 }
 
 // Keeps the newest files of one kind. Runs only after a write, so a hit reads no

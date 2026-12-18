@@ -1,4 +1,5 @@
 import { type CompileMode, modeOf } from "@essence-lang/compiler/compileMode"
+import { removeStagingDirectory } from "@essence-lang/compiler/testing"
 
 import { UsageError } from "./args"
 import type { CommandSpec } from "./commands"
@@ -13,6 +14,7 @@ import type { CLIContext } from "./context"
 import { execute } from "./execute"
 import { toJSONReport } from "./json"
 import { verdicts } from "./report"
+import { createStagingDirectory } from "./staging"
 
 export const EXIT_SUCCESS = 0
 export const EXIT_FAILURE = 1
@@ -46,19 +48,19 @@ async function compileAll(
 	files: Array<string>,
 	options: CompileMode & {
 		emit: boolean
-		cacheOutput?: boolean
+		holdIn?: string
 		sourcemapMode?: "linked" | "inline"
 	},
 ): Promise<CompilationResult> {
 	let plan = await planCompilation(context, command, files, {
 		...modeOf(options),
 		emit: options.emit,
-		cacheOutput: options.cacheOutput,
+		cacheOutput: options.holdIn !== undefined,
 	})
 
 	try {
 		return await runCompilation(context, plan, {
-			cacheOutput: options.cacheOutput,
+			holdIn: options.holdIn,
 			sourcemapMode: options.sourcemapMode,
 			report: { heading: `${context.programName} ${command.name}` },
 			// A tool that reads the JSON gets every error.
@@ -160,19 +162,44 @@ export async function runRun(
 	// Without `--out` the bundle is scratch work, kept in the bundle cache under its
 	// sources' key. The source tree stays untouched, and an unchanged Program emits
 	// nothing.
-	let cacheOutput = context.options.out === undefined
+	if (context.options.out !== undefined) {
+		return compileAndRun(context, command, files, programArguments, null)
+	}
 
+	let staging = await createStagingDirectory("essence-run-")
+
+	try {
+		return await compileAndRun(
+			context,
+			command,
+			files,
+			programArguments,
+			staging,
+		)
+	} finally {
+		removeStagingDirectory(staging)
+	}
+}
+
+async function compileAndRun(
+	context: CLIContext,
+	command: CommandSpec,
+	files: Array<string>,
+	programArguments: Array<string>,
+	// Where the run holds its bundle, or null for a run with `--out`.
+	staging: string | null,
+): Promise<number> {
 	// The cached bundle outlives the run in a shared directory, so its map rides
 	// inline. `--out` keeps the linked default.
 	let result = await compileAll(context, command, files, {
 		emit: true,
-		cacheOutput,
-		sourcemapMode: cacheOutput ? "inline" : undefined,
+		holdIn: staging ?? undefined,
+		sourcemapMode: staging === null ? undefined : "inline",
 	})
 
 	printCompilationResult(context, result, {
 		print: context.terminal.err,
-		outputInCache: cacheOutput,
+		outputInCache: staging !== null,
 	})
 
 	// `--json` changes how the compile is reported, not what `run` does: the program
@@ -185,15 +212,27 @@ export async function runRun(
 		return EXIT_FAILURE
 	}
 
-	// Runs the file the Compiler wrote, since `--out` may be a directory and without
-	// it the name is the cache's. A successful emit always reports one.
-	let compiledFileName = result.outcomes[0]?.outputFileName ?? null
+	// Runs the file the Compiler wrote, since `--out` may be a directory. Without it, the
+	// cached bundle may be gone by now. A successful emit always reports one.
+	let compiledFileName =
+		(staging === null
+			? result.outcomes[0]?.outputFileName
+			: result.outcomes[0]?.heldFileName) ?? null
 
 	if (compiledFileName === null) {
 		return EXIT_FAILURE
 	}
 
-	let execution = await execute(context, compiledFileName, programArguments)
+	let execution = await execute(
+		context,
+		compiledFileName,
+		programArguments,
+		() => {
+			if (staging !== null) {
+				removeStagingDirectory(staging)
+			}
+		},
+	)
 
 	return execution.code
 }

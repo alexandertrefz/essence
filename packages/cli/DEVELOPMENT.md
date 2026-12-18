@@ -78,12 +78,19 @@ emitter. Some compiles bypass the cache:
 - An emit that reported Diagnostics is not stored, since a hit would skip the stages that report them.
 
 The JavaScript client keeps a cache of its own in another area. `ESSENCE_CLI_CACHE=off` turns this one off, which is
-how two runs are compared, while the client has no off switch. A run that may not keep an entry spawns a scratch
-bundle, written under a name no entry has.
+how two runs are compared, while the client has no off switch. A run that may not keep an entry writes a scratch
+bundle, under a name no entry has.
 
 A watch session writes an entry per save, so `prune` keeps the newest `KEPT_BUNDLES` by modification time. A
-content-addressed file is never rewritten, so its time is when it was emitted. Pruning runs only after a write, and a
-wrongly evicted entry costs one rebuild. A build with an output of its own goes on where the cache can not be written.
+content-addressed file is never rewritten, and `readBundle` renews the time of a hit, so the time is when the bundle
+was last used. Pruning runs only after a write, and a wrongly evicted entry costs one rebuild. A build with an output
+of its own goes on where the cache can not be written.
+
+Every process prunes the one cache, so a cached file can be gone as soon as it was read or written. A project with more
+than `KEPT_BUNDLES` test files even evicts its own. So `run` and `test` never go back to a cached file. Their request
+names a `holdIn`, a staging directory of their own. `holdBundle` links the bundle into it while `compileFile` still has
+the bytes, or writes them where the link fails. The outcome names both: `heldFileName` is the file to run or load, and
+`outputFileName` is the cache's.
 
 ### The sizes of outputs
 
