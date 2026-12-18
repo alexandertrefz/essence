@@ -12,7 +12,8 @@ checks every specifier the bundled files reach, and that `interpreter.ts` import
 `bareCases.ts` holds a rule shared with the client's `dts.ts`, so the two never disagree.
 
 - `core.ts` holds `createCore`: the compiled rules, the scalars, Records, Functions, calls, recursive Types, the walk a
-  value directs, and the Errors.
+  value directs, and the Errors. Like a kind's, each rule is a function that takes the core it compiles for, a
+  `CoreState`: the `Core` a kind reads, with the core's tables beside it.
 - `kinds/` holds one file per kind of shape the core does not read itself: List, Dictionary, Rational, Optional,
   Case, Union and Future.
 - `rules.ts` holds the two forms of a rule and the stack a walk runs on. `shapes.ts` holds what is read off a

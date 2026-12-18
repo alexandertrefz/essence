@@ -68,19 +68,6 @@
 			}
 		},
 		{
-			"files": ["packages/runtime/src/boundary/core.ts"],
-			"rules": {
-				"max-lines-per-function": [
-					"error",
-					{
-						"max": 680,
-						"skipComments": true,
-						"skipBlankLines": true
-					}
-				]
-			}
-		},
-		{
 			"files": ["packages/compiler/src/configuration.ts"],
 			"rules": { "max-params": ["error", { "max": 8 }] }
 		},
