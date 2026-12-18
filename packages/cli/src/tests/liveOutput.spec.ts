@@ -32,6 +32,8 @@ type Window = {
 	screen: Emulator
 	// What each stream was given, escapes included.
 	written: { out: Array<string>; err: Array<string> }
+	// Each picture a person saw, one after the other.
+	seen: Array<string>
 }
 
 // A terminal with both streams on one screen, or with stdout in a pipe.
@@ -48,6 +50,7 @@ function openWindow({
 } = {}): Window {
 	let screen = emulateTerminal({ rows, columns })
 	let written: Window["written"] = { out: [], err: [] }
+	let seen: Array<string> = []
 	let stream = (name: "out" | "err", isTTY: boolean) =>
 		({
 			isTTY,
@@ -57,6 +60,12 @@ function openWindow({
 
 				if (isTTY) {
 					screen.write(text)
+
+					let picture = screen.lines().join("\n")
+
+					if (picture !== seen.at(-1)) {
+						seen.push(picture)
+					}
 				}
 
 				return true
@@ -71,6 +80,7 @@ function openWindow({
 		),
 		screen,
 		written,
+		seen,
 	}
 }
 
@@ -297,6 +307,22 @@ describe("the progress of a batch", () => {
 		])
 	})
 
+	// The report goes to stdout, its Diagnostics to stderr.
+	it("shows no picture between the last frame and the report", () => {
+		let window = openWindow()
+		let batch = startBatch(window, ["A.es", "B.es"], { emits: true })
+
+		batch.finish("A.es", [{ fileName: real("A.es"), found: ["warning"] }])
+		batch.finish("B.es")
+
+		let before = window.seen.length
+
+		batch.end()
+		expect(window.seen).toHaveLength(before + 1)
+		expect(window.seen.at(-1)).toContain("A.es: warning[unknown-name]: m")
+		expect(window.seen.at(-1)).toContain("BUILD SUCCESSFUL")
+	})
+
 	it("ends a clean check on the line its bar was on", () => {
 		let window = openWindow()
 		let batch = startBatch(window, ["A.es", "B.es"], { emits: false })
@@ -448,7 +474,7 @@ describe("the progress of a batch", () => {
 
 describe("the live region", () => {
 	it("keeps pinned lines under everything that is printed", () => {
-		let { screen, terminal } = openWindow()
+		let { screen, seen, terminal } = openWindow()
 
 		terminal.out("before")
 		terminal.live.pin(["status"])
@@ -478,6 +504,8 @@ describe("the live region", () => {
 
 		terminal.live.pin([])
 		expect(screen.lines()).toHaveLength(4)
+		// One for each call that changed something, those to stdout included.
+		expect(seen).toHaveLength(9)
 	})
 
 	it("draws each change in one write", () => {
@@ -515,6 +543,9 @@ describe("the live region", () => {
 			}),
 		).toThrow("stop")
 		expect(screen.lines()).toEqual(["status"])
+
+		terminal.err("log")
+		expect(screen.lines()).toEqual(["log", "status"])
 	})
 
 	it("erases a line that wrapped whole, and never draws past the top", () => {
@@ -547,7 +578,7 @@ describe("the live region", () => {
 		region.render(["x".repeat(20)])
 		width = 10
 		region.clear()
-		expect(frames.at(-1)).toStartWith("\x1b[2A")
+		expect(frames.at(-1)).toContain("\x1b[2A")
 	})
 
 	it("writes no escape to a pipe, in CI or on a dumb terminal", () => {

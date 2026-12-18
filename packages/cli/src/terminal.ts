@@ -5,6 +5,10 @@ import { visibleLength } from "./layout"
 // `--json` need.
 
 const CLEAR_BELOW = "\r\x1b[J"
+// Synchronized output. The terminal shows nothing between the two, so a frame
+// appears whole. One that does not know the mode ignores it.
+const BEGIN_FRAME = "\x1b[?2026h"
+const END_FRAME = "\x1b[?2026l"
 const CLEAR_SCREEN = "\x1b[2J\x1b[H"
 
 export type Terminal = {
@@ -75,7 +79,7 @@ export type Screen = {
 
 // The lines at the bottom of the screen that are redrawn in place, of which a
 // terminal has one block. See "Live output" in DEVELOPMENT.md. Each change is
-// one `write`, since a frame split across writes flickers.
+// one synchronized frame, and one `write` where a single stream is enough.
 //
 // The cursor stays visible. Hiding it would need a signal handler to bring it
 // back, and one can not run while the main thread compiles, so Ctrl+C would wait.
@@ -134,7 +138,7 @@ export class LiveRegion {
 	}
 
 	// Takes the region down while `body` prints, and draws it once afterwards. So
-	// a report can replace the live lines without a frame in between.
+	// a report can replace the live lines in a single frame.
 	hold(body: () => void): void {
 		if (this.isHeld) {
 			body()
@@ -142,8 +146,11 @@ export class LiveRegion {
 			return
 		}
 
-		if (this.isActive) {
-			this.screen.stream.write(this.eraseSequence())
+		let { stream } = this.screen
+		let wasActive = this.isActive
+
+		if (wasActive) {
+			stream.write(`${BEGIN_FRAME}${this.eraseSequence()}`)
 			this.drawn = []
 		}
 
@@ -154,6 +161,10 @@ export class LiveRegion {
 		} finally {
 			this.isHeld = false
 			this.write("")
+
+			if (wasActive) {
+				stream.write(END_FRAME)
+			}
 		}
 	}
 
@@ -176,15 +187,15 @@ export class LiveRegion {
 			return
 		}
 
-		let erase = this.eraseSequence()
-		let frame = lines.map((line) => `${line}\n`).join("")
+		let begin = `${BEGIN_FRAME}${this.eraseSequence()}`
+		let end = `${lines.map((line) => `${line}\n`).join("")}${END_FRAME}`
 
 		if (stream === live || above === "") {
-			live.write(`${erase}${above}${frame}`)
+			live.write(`${begin}${above}${end}`)
 		} else {
-			live.write(erase)
+			live.write(begin)
 			stream.write(above)
-			live.write(frame)
+			live.write(end)
 		}
 
 		this.drawn = lines

@@ -189,6 +189,8 @@ export function emulateTerminal({
 	let lines = [""]
 	let row = 0
 	let column = 0
+	// What the window shows while a synchronized frame is being written.
+	let frozen: Array<string> | null = null
 	let top = () => Math.max(0, lines.length - rows)
 	let newLine = () => {
 		row += 1
@@ -207,6 +209,10 @@ export function emulateTerminal({
 		} else if (sequence === "\x1b[J") {
 			lines[row] = lines[row]!.slice(0, column)
 			lines.fill("", row + 1)
+		} else if (sequence === "\x1b[?2026h") {
+			frozen = [...lines]
+		} else if (sequence === "\x1b[?2026l") {
+			frozen = null
 		} else if (sequence === "\x1b[2J") {
 			lines.fill("", top())
 		} else if (sequence === "\x1b[H") {
@@ -244,7 +250,7 @@ export function emulateTerminal({
 			}
 		},
 		lines: () => {
-			let shown = lines.map((line) => line.trimEnd())
+			let shown = (frozen ?? lines).map((line) => line.trimEnd())
 
 			while (shown.at(-1) === "") {
 				shown.pop()
@@ -252,6 +258,7 @@ export function emulateTerminal({
 
 			return shown
 		},
-		window: () => lines.slice(top()).map((line) => line.trimEnd()),
+		window: () =>
+			(frozen ?? lines).slice(-rows).map((line) => line.trimEnd()),
 	}
 }

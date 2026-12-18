@@ -211,6 +211,8 @@ run ends, the report takes their place with the same rows and columns, and no li
 - `pin` keeps lines at the very bottom, under whatever `render` draws, as a status line needs.
 - `hold` takes the region down while its body prints, and draws what is left once afterwards. `Progress.replace` ends a
   run this way, so there is no empty frame before the report.
+- Each change is a synchronized frame, from `CSI ? 2026 h` to `CSI ? 2026 l`. The terminal shows it whole, even where it
+  takes a write to each stream. A terminal that does not know the mode ignores it, so nothing detects it.
 - `room` is how many rows `render` may fill. A line wider than the window wraps, and `rowsOf` counts the rows it takes.
   Lines that do not fit are dropped from the top, so draw no more than `room`.
 - The cursor stays visible. Hiding it would need a signal handler to bring it back. A handler can not run while the
