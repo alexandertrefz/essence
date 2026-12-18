@@ -33,7 +33,13 @@ import { createTabTitle, watchTitle } from "../tabTitle"
 import { clearScreen, createTerminal } from "../terminal"
 import { createPalette, createTheme } from "../theme"
 import { buildResult, createSessionRecord, testResult } from "../watchState"
-import { emulateTerminal, onTerminal, type Screen, withFiles } from "./harness"
+import {
+	emulateTerminal,
+	onTerminal,
+	type Screen,
+	wholeFrames,
+	withFiles,
+} from "./harness"
 
 // Which stream a watching command writes to, and where it clears the screen. A
 // session is a child process, and every wait is for its output.
@@ -1867,16 +1873,19 @@ describe("the screen of `essence test --watch`", () => {
 		holds("loads loudly"),
 	].join("\n")
 
-	// The screen at the end of the first cycle, and after each save's cycle.
-	async function screens(
+	// Whether the output holds that many runs, and the screen shows the end of one.
+	const hasRun = (output: string, count: number): boolean =>
+		(output.match(RUN) ?? []).length >= count &&
+		(screenOf(output).trimEnd().split("\n").at(-1) ?? "").includes(KEYS)
+
+	// The screen at the end of the first cycle, and after each save's cycle. `before` is
+	// the output that the last save came after.
+	async function watchSaves(
 		files: Record<string, string>,
 		saves: Array<[fileName: string, source: string]>,
-	): Promise<Array<string>> {
-		return withFiles(files, async (directory) => {
-			let output = ""
-			let shown: Array<string> = []
-			let decoder = new TextDecoder()
-			let child = Bun.spawn(
+	): Promise<{ shown: Array<string>; before: string; output: string }> {
+		return withFiles(files, (directory) =>
+			onTerminal(
 				[
 					process.execPath,
 					binary,
@@ -1886,48 +1895,74 @@ describe("the screen of `essence test --watch`", () => {
 					"never",
 				],
 				{
+					rows: ROWS,
+					columns: COLUMNS,
 					cwd: directory,
-					env: environment(),
-					terminal: {
-						cols: COLUMNS,
-						rows: ROWS,
-						data: (_terminal, data) => {
-							output += decoder.decode(data, { stream: true })
-						},
+					env: {
+						ESSENCE_CLI_CACHE: path.join(caches, "bundles"),
+						ESSENCE_RESULTS_CACHE: path.join(caches, "results"),
 					},
 				},
-			)
-			let cycle = async (count: number): Promise<void> => {
-				await until(
-					() =>
-						(output.match(RUN) ?? []).length >= count &&
-						(
-							screenOf(output).trimEnd().split("\n").at(-1) ?? ""
-						).includes(KEYS),
-					`cycle ${count} of \`test --watch\``,
-				)
-				shown.push(screenOf(output))
-			}
+				async ({ exitCode, text, type, when }) => {
+					await when(() => hasRun(text(), 1))
 
-			try {
-				await cycle(1)
+					let before = text()
+					let shown = [screenOf(before)]
 
-				for (let [index, [fileName, source]] of saves.entries()) {
-					save(directory, source, fileName)
-					await cycle(index + 2)
-				}
+					for (let [index, [fileName, source]] of saves.entries()) {
+						before = text()
+						save(directory, source, fileName)
+						await when(() => hasRun(text(), index + 2))
+						shown.push(screenOf(text()))
+					}
 
-				child.terminal!.write("q")
-				await child.exited
+					let output = text()
 
-				return shown
-			} finally {
-				child.kill("SIGKILL")
-				await child.exited
-				child.terminal!.close()
-			}
-		})
+					type("q")
+					await exitCode
+
+					return { shown, before, output }
+				},
+			),
+		)
 	}
+
+	const screens = async (
+		...session: Parameters<typeof watchSaves>
+	): Promise<Array<string>> => (await watchSaves(...session)).shown
+
+	it("leaves out a frame that has not ended, with those inside it", () => {
+		let [start, end] = ["\x1b[?2026h", "\x1b[?2026l"]
+		let whole = `${start}one${end}two`
+
+		expect(wholeFrames(whole)).toBe(whole)
+		expect(wholeFrames(`${whole}${start}three`)).toBe(whole)
+		expect(wholeFrames(`${whole}${start}three${start}four`)).toBe(whole)
+		expect(wholeFrames(`${start}one`)).toBe("")
+	})
+
+	// A read can end anywhere, also inside a frame that the terminal does not show yet.
+	// This one output stands for every way to cut it.
+	it("is never read while a frame is still being written", async () => {
+		let { before, output } = await watchSaves({ "Main.tests.es": broken }, [
+			["Main.tests.es", holds("is fixed")],
+		])
+		let early = { raw: 0, whole: 0 }
+		let isEarly = (part: string): boolean =>
+			hasRun(part, 2) && !screenOf(part).includes("1 passed")
+
+		for (let end = before.length; end <= output.length; end += 1) {
+			let part = output.slice(0, end)
+
+			early.raw += isEarly(part) ? 1 : 0
+			early.whole += isEarly(wholeFrames(part)) ? 1 : 0
+		}
+
+		expect(early.whole).toBe(0)
+		// Without an early cut in the raw output, this would prove nothing.
+		expect(early.raw).toBeGreaterThan(0)
+		expect(hasRun(wholeFrames(output), 2)).toBe(true)
+	})
 
 	it("shows why a file did not compile until a save fixes it", async () => {
 		let [first, broke, fixed] = await screens(

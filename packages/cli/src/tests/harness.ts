@@ -75,7 +75,8 @@ export async function within<Value>(
 }
 
 export type Screen = {
-	// Everything written so far, with the escapes.
+	// Everything written so far, with the escapes. While the command runs, a frame that
+	// has not ended is left out. See `wholeFrames`.
 	text: () => string
 	// Resolves once the text appears after what the last call found.
 	until: (text: string) => Promise<void>
@@ -116,6 +117,18 @@ function killNow(id: number): void {
 	} catch {
 		// It has ended.
 	}
+}
+
+const FRAME_START = "\x1b[?2026h"
+const FRAME_END = "\x1b[?2026l"
+
+// An output without the synchronized frame that is open at its end. A terminal still
+// shows the picture before that frame. So a wait that finds a new text inside it would
+// go on to read the old screen. A frame can hold another, and the outer one counts.
+export function wholeFrames(output: string): string {
+	let start = output.indexOf(FRAME_START, output.lastIndexOf(FRAME_END) + 1)
+
+	return start === -1 ? output : output.slice(0, start)
 }
 
 // Runs a command on a pseudo-terminal of its own, as a person would. Everything it has
@@ -170,6 +183,7 @@ export async function onTerminal<Value>(
 		},
 	})
 	let hasEnded = false
+	let shown = () => (hasEnded ? text : wholeFrames(text))
 	let exitCode = Promise.all([child.exited, drained.promise]).then(
 		([code]) => {
 			hasEnded = true
@@ -195,13 +209,13 @@ export async function onTerminal<Value>(
 
 	try {
 		return await body({
-			text: () => text,
+			text: shown,
 			until: async (wanted) => {
 				await when(
-					() => text.includes(wanted, read),
+					() => shown().includes(wanted, read),
 					JSON.stringify(wanted),
 				)
-				read = text.indexOf(wanted, read) + wanted.length
+				read = shown().indexOf(wanted, read) + wanted.length
 			},
 			when: (holds) => when(holds, "what was waited for"),
 			resize: (size) => {
@@ -274,9 +288,9 @@ export function emulateTerminal({
 			lines[row] = lines[row]!.slice(0, column)
 			lines.fill("", row + 1)
 			wrapped = new Set([...wrapped].filter((each) => each <= row))
-		} else if (sequence === "\x1b[?2026h") {
+		} else if (sequence === FRAME_START) {
 			frozen = [...lines]
-		} else if (sequence === "\x1b[?2026l") {
+		} else if (sequence === FRAME_END) {
 			frozen = null
 		} else if (sequence === "\x1b[2J") {
 			lines.fill("", top())
