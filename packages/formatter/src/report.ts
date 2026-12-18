@@ -1,4 +1,7 @@
-import { displayPath } from "@essence-lang/compiler/diagnostics/render"
+import {
+	displayPath,
+	renderDiagnostics,
+} from "@essence-lang/compiler/diagnostics/render"
 import { countOf } from "@essence-lang/compiler/helpers"
 
 import type { Refusal } from "./index"
@@ -15,6 +18,8 @@ export type FileRefusal = Omit<Refusal, "kind"> & {
 export type FormattedFile = {
 	// The whole path, or `<stdin>`.
 	fileName: string
+	// What it held, which its Diagnostics point into.
+	source: string
 	// Whether formatting changes it. A check leaves it as it is.
 	changed: boolean
 	refusal: FileRefusal | null
@@ -53,6 +58,8 @@ export type ReportStyle = {
 		bullet: string
 	}
 	shownPath: (fileName: string) => string
+	// The reports of the files that were refused.
+	renderDiagnostics: (files: Array<FormattedFile>) => string
 	// Left out by a caller that shows no times.
 	formatDuration?: (milliseconds: number) => string
 	// Whether only what went wrong and the closing line are printed.
@@ -80,6 +87,18 @@ export function plainStyle(programName: string): ReportStyle {
 		},
 		symbols: { success: "✔", error: "✖", changed: "✎", bullet: "·" },
 		shownPath: displayPath,
+		renderDiagnostics: (files) =>
+			files
+				.map(({ fileName, refusal, source }) =>
+					renderDiagnostics(
+						refusal?.diagnostics ?? [],
+						source,
+						displayPath(fileName),
+						{ color: false, tally: false },
+					),
+				)
+				// Each report ends in a line break, so this leaves a blank line.
+				.join("\n"),
 		quiet: false,
 		verbose: false,
 	}
@@ -127,39 +146,6 @@ function symbolOf(state: State, { symbols }: ReportStyle): string {
 		: state === "wouldChange"
 			? symbols.changed
 			: symbols.error
-}
-
-// A syntax error is reported where the parser found it. A form the formatter does
-// not lay out yet is named. Any other refusal is a formatter bug, and says so.
-function refusalLines(
-	fileName: string,
-	{ diagnostics, kind, message }: FileRefusal,
-	{ palette, programName, shownPath }: ReportStyle,
-): Array<string> {
-	let file = shownPath(fileName)
-
-	if (kind === "syntax") {
-		return diagnostics
-			.filter(({ severity }) => severity === "error")
-			.map(({ message, position }) => {
-				let place =
-					position === null
-						? ""
-						: `:${position.start.line}:${position.start.column}`
-
-				return `${palette.path(file)}${place}: ${palette.failed(message)}`
-			})
-	}
-
-	let consequence = {
-		unreadable: "",
-		unsupported: " The file was left unchanged.",
-		unsafe: ` The file was left unchanged; this is a bug in ${programName}.`,
-	}[kind]
-
-	return [
-		`${palette.path(file)}: ${palette.failed(message)}${palette.context(consequence)}`,
-	]
 }
 
 // The rows of a check over several files. Those that are formatted share the last
@@ -270,16 +256,23 @@ function checkClosing(
 	)}`
 }
 
+// What the refused files are refused for. A report over several lines ends in a line
+// break, which leaves a blank line before what follows.
+function refusalReports(
+	files: Array<FormattedFile>,
+	{ renderDiagnostics }: ReportStyle,
+): Array<string> {
+	let refused = files.filter((file) => file.refusal !== null)
+
+	return refused.length === 0 ? [] : [renderDiagnostics(refused)]
+}
+
 // A check that failed is an error as a whole, so nothing of it goes to stdout.
 function renderCheck(run: FormatRun, style: ReportStyle): Report {
 	let { files } = run
-	let refusals = files.flatMap(({ fileName, refusal }) =>
-		refusal === null ? [] : refusalLines(fileName, refusal, style),
-	)
 	let lines = [
 		...(files.length === 1 || style.quiet ? [] : checkRows(files, style)),
-		...refusals,
-		...(refusals.length > 0 ? [""] : []),
+		...refusalReports(files, style),
 		checkClosing(run, style),
 	]
 
@@ -295,9 +288,7 @@ export function renderReport(run: FormatRun, style: ReportStyle): Report {
 		return renderCheck(run, style)
 	}
 
-	let err = files.flatMap(({ fileName, refusal }) =>
-		refusal === null ? [] : refusalLines(fileName, refusal, style),
-	)
+	let err = refusalReports(files, style)
 	let changed = files.filter((file) => file.changed)
 
 	// Silent after a refusal, since a count of formatted files under it would read

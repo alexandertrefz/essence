@@ -51,9 +51,9 @@ export function collectComments(source: string): Array<Comment> {
 	return comments
 }
 
-// Where the first block Comment with code behind it on its last line starts,
-// or null.
-export function inlineBlockComment(source: string): common.Cursor | null {
+// The place of the first block Comment with code behind it on its last line, or
+// null.
+export function inlineBlockComment(source: string): common.Position | null {
 	let sourceLexer = new Lexer()
 	sourceLexer.reset(source)
 
@@ -77,7 +77,7 @@ export function inlineBlockComment(source: string): common.Cursor | null {
 				token.type !== TokenType.Comment &&
 				token.type !== TokenType.DocComment
 			) {
-				return pending.position.start
+				return pending.position
 			}
 		}
 	} catch {

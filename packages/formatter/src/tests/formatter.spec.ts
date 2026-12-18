@@ -3396,7 +3396,15 @@ describe("formatter", () => {
 			let result = format(source)
 
 			expect(result.refusal?.kind).toBe("unsupported")
-			expect(result.refusal?.message).toContain("2:15")
+			expect(result.refusal?.diagnostics).toMatchObject([
+				{
+					code: "comment-before-code",
+					position: {
+						start: { line: 2, column: 15 },
+						end: { line: 2, column: 26 },
+					},
+				},
+			])
 			expect(result.text).toBe(source)
 		})
 

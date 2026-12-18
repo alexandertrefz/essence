@@ -557,6 +557,8 @@ export type DiagnosticCode =
 	| "bundle-failed"
 	| "javascript-export-missing"
 	| "bundler-warning"
+	// Formatting, which refuses a source rather than losing a part of it.
+	| "comment-before-code"
 	// The project file, `essence.json`.
 	| "unknown-setting"
 	| "setting-shape"

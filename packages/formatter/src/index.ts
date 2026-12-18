@@ -1,4 +1,8 @@
-import { traceOf } from "@essence-lang/compiler/diagnostics"
+import {
+	buildDiagnostic,
+	primary,
+	traceOf,
+} from "@essence-lang/compiler/diagnostics"
 import { parseDocument } from "@essence-lang/compiler/documents"
 import type { common, parser } from "@essence-lang/interfaces"
 
@@ -21,10 +25,15 @@ export type Refusal = {
 	// `unsafe`: the result failed a check or the Printer threw, a formatter bug.
 	kind: "syntax" | "unsupported" | "unsafe"
 	message: string
+	// What to report. An `unsafe` refusal has none, since it is not about the
+	// source.
 	diagnostics: Array<common.Diagnostic>
 	// Where the formatter threw, on an `unsafe` refusal that a throw caused.
 	trace?: string
 }
+
+const COMMENT_BEFORE_CODE =
+	"The formatter can not place a Comment with code behind it"
 
 export type FormatResult = {
 	// The formatted source, or the original byte for byte after a refusal.
@@ -185,8 +194,21 @@ function formatUnguarded(
 			changed: false,
 			refusal: {
 				kind: "unsupported",
-				message: `A block Comment at ${inline.line}:${inline.column} has code behind it on its line, which the formatter can not lay out yet.`,
-				diagnostics: [],
+				message: COMMENT_BEFORE_CODE,
+				diagnostics: [
+					buildDiagnostic("error", COMMENT_BEFORE_CODE, inline, {
+						code: "comment-before-code",
+						labels: [
+							primary(
+								inline,
+								"code follows this Comment on its line",
+							),
+						],
+						helps: [
+							"Put the Comment on a line of its own, or at the end of one.",
+						],
+					}),
+				],
 			},
 		}
 	}

@@ -42,16 +42,8 @@ export type JSONReport = {
 	crash?: JSONCrash
 }
 
-// A Diagnostic of the Formatter may have no code.
-export type Reportable = Pick<
-	common.Diagnostic,
-	"severity" | "message" | "position"
-> & {
-	code?: string
-}
-
 function toJSONDiagnostic(
-	diagnostic: Reportable,
+	diagnostic: common.Diagnostic,
 	file: string,
 ): JSONDiagnostic {
 	return {
@@ -153,7 +145,7 @@ export function toJSONFormatReport(
 		ok: boolean
 		changed: boolean
 		written: boolean
-		diagnostics: Array<Reportable>
+		diagnostics: Array<common.Diagnostic>
 	}>,
 	details: { command: string; version: string; duration: number },
 ): JSONFormatReport {

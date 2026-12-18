@@ -14,6 +14,7 @@ import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { missingCapabilities } from "@essence-lang/compiler/embed/capabilities"
 import { diskModuleHost, loadModuleGraph } from "@essence-lang/compiler/modules"
 import { spawnAndWait } from "@essence-lang/fixtures/spawn"
+import { format } from "@essence-lang/formatter"
 
 import { essenceSamples, javascriptFiles } from "../src/lib/samples"
 
@@ -236,9 +237,11 @@ async function report(
 				? projectFileReports(files[fileName]!)
 				: code === "missing-capability"
 					? hostReports(path.join(directory, fileName), files)
-					: IS_TEST_RUN.has(code)
-						? await testReports(directory, fileName, seed)
-						: await checkReports(path.join(directory, fileName))
+					: code === "comment-before-code"
+						? formatReports(files[fileName]!, fileName)
+						: IS_TEST_RUN.has(code)
+							? await testReports(directory, fileName, seed)
+							: await checkReports(path.join(directory, fileName))
 
 		return reports.map((each) =>
 			comparable(each.replaceAll(directory, SHOWN_DIRECTORY).trimEnd()),
@@ -312,6 +315,16 @@ function projectFileReports(source: string): Array<string> {
 					tally: false,
 				}),
 			),
+	)
+}
+
+// What `essence format` refuses, which no compile reports.
+function formatReports(source: string, fileName: string): Array<string> {
+	return (format(source).refusal?.diagnostics ?? []).map((diagnostic) =>
+		renderDiagnostics([diagnostic], source, fileName, {
+			color: false,
+			tally: false,
+		}),
 	)
 }
 

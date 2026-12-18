@@ -972,15 +972,7 @@ essence format <files...> [options]
 essence format --check <files...>
 ```
 
-`format` rewrites each source into Essence's one layout: tabs for indentation, and lines laid out to fit 80 columns. There is nothing to configure. An argument may be a path, a glob or a directory, and a directory means every `.es` file under it. A directory or a glob skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and every directory the project's [`exclude`](/docs/reference/project-file#exclude) lists. A file you name is formatted wherever it sits. A source that does not parse is reported and left untouched, and the run exits with 1:
-
-<div class="error-output">
-
-```
-src/Broken.es:3:1: Expected ')' but found '}'.
-```
-
-</div>
+`format` rewrites each source into Essence's one layout: tabs for indentation, and lines laid out to fit 80 columns. There is nothing to configure. An argument may be a path, a glob or a directory, and a directory means every `.es` file under it. A directory or a glob skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and every directory the project's [`exclude`](/docs/reference/project-file#exclude) lists. A file you name is formatted wherever it sits. A source that does not parse is left untouched, and the run exits with 1. It is reported as [`essence check`](/docs/reference/cli#check) reports it, and [`--diagnostics`](/docs/reference/cli#global--diagnostics) means the same here.
 
 A run without a file, or one whose globs and directories hold no `.es` file, is refused with exit code 2. [Formatting](/docs/guides/formatting) covers the layout.
 
@@ -995,11 +987,17 @@ Writes nothing, as `prettier --check` does. It says what it found for each file,
 ```
   essence format --check · 4 files
 
-    ✎ would change    src/App.es
-    ✖ does not parse  src/Broken.es
+    ✎ would change    App.es
+    ✖ does not parse  Broken.es
     ✔ formatted       2 files
 
-src/Broken.es:2:11: Expected an Identifier but found '='.
+error[syntax-error]: Expected an Identifier but found '='.
+   ╭─┤ Broken.es:2:11 │
+   │
+ 2 │     constant = = =
+   │              ▲  
+   │              ╰── here
+───╯
 
   FORMAT CHECK FAILED  1 of 4 files would change · 1 does not parse · 2 formatted · 17 ms
 ```

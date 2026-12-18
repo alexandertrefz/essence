@@ -1,8 +1,11 @@
+import { enrichDocument, parseDocument } from "@essence-lang/compiler/documents"
+
 import { EXIT_FAILURE, EXIT_SUCCESS } from "./actions"
 import { UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
-import { type Reportable, toJSONFormatReport } from "./json"
+import { type DiagnosticFile, renderDiagnosticFiles } from "./diagnosticFormats"
+import { toJSONFormatReport } from "./json"
 import { shownPath } from "./paths"
 import { formatDuration } from "./report"
 
@@ -40,7 +43,7 @@ export async function runFormat(
 			return printJSON(context, formatter, run)
 		}
 
-		let { out, err } = reportOf(context, formatter, run)
+		let { out, err } = await reportOf(context, formatter, run)
 
 		// Standard output is where the source goes, so no report does.
 		print(context.terminal.err, [...out, ...err])
@@ -65,7 +68,7 @@ export async function runFormat(
 		return printJSON(context, formatter, run)
 	}
 
-	let report = reportOf(context, formatter, run)
+	let report = await reportOf(context, formatter, run)
 
 	print(context.terminal.out, report.out)
 	print(context.terminal.err, report.err)
@@ -119,20 +122,76 @@ function refuseContradictions(
 	}
 }
 
-function reportOf(
-	{ options, palette, programName, theme }: CLIContext,
+async function reportOf(
+	{ options, palette, programName, report, theme }: CLIContext,
 	{ renderReport }: Formatter,
 	run: FormatRun,
-): ReturnType<Formatter["renderReport"]> {
+): Promise<ReturnType<Formatter["renderReport"]>> {
+	let refused = run.files.filter((file) => file.refusal !== null)
+	let reports = renderDiagnosticFiles(
+		options.diagnostics,
+		await Promise.all(
+			refused.map(async (file) => ({
+				fileName: file.fileName,
+				sourceText: file.source,
+				diagnostics: file.refusal?.diagnostics ?? [],
+				previews:
+					options.diagnostics === "full"
+						? await previewsOf(file)
+						: undefined,
+			})),
+		),
+		// Standard input is no file that a click could open.
+		options.stdin && options.stdinFilepath === undefined
+			? { ...report, locationTarget: () => null }
+			: report,
+		{ tally: false },
+	)
+
 	return renderReport(run, {
 		programName: `${programName} format`,
 		palette,
 		symbols: theme.symbols,
 		shownPath,
+		renderDiagnostics: () => reports,
 		formatDuration,
 		quiet: options.quiet,
 		verbose: options.verbose,
 	})
+}
+
+// The lines the Helps ask for, as `essence check` shows them. The Quick Fixes are
+// loaded only once there is a mistake to fix.
+async function previewsOf({
+	fileName,
+	refusal,
+	source,
+}: FormatRun["files"][number]): Promise<DiagnosticFile["previews"]> {
+	let diagnostics = refusal?.diagnostics ?? []
+
+	if (diagnostics.every(({ helps }) => helps.length === 0)) {
+		return undefined
+	}
+
+	let { helpPreviews } =
+		await import("@essence-lang/language-server/codeActions/previews")
+
+	// A throw in a Quick Fix costs the previews, never the reports.
+	try {
+		let { program } = parseDocument(source, fileName)
+
+		return helpPreviews(
+			source,
+			{
+				program,
+				enrichedProgram: enrichDocument(program, fileName).program,
+				imported: null,
+			},
+			diagnostics,
+		)
+	} catch {
+		return undefined
+	}
 }
 
 function print(write: (text: string) => void, lines: Array<string>): void {
@@ -153,7 +212,7 @@ function printJSON(
 			ok: refusal === null && !(check && changed),
 			changed,
 			written: changed && !check,
-			diagnostics: refusal === null ? [] : diagnosticsOf(refusal),
+			diagnostics: refusal?.diagnostics ?? [],
 		})),
 		{ command: "format", version, duration },
 	)
@@ -161,23 +220,4 @@ function printJSON(
 	terminal.out(JSON.stringify(report, null, 2))
 
 	return succeeded(run) ? EXIT_SUCCESS : EXIT_FAILURE
-}
-
-type Refusal = NonNullable<FormatRun["files"][number]["refusal"]>
-
-// What the Parser said, or the refusal itself where it was not the Parser's.
-function diagnosticsOf({
-	diagnostics,
-	kind,
-	message,
-}: Refusal): Array<Reportable> {
-	return kind === "syntax"
-		? diagnostics.filter(({ severity }) => severity === "error")
-		: [
-				{
-					severity: "error",
-					message,
-					position: null,
-				},
-			]
 }

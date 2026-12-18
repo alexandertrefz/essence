@@ -72,7 +72,8 @@ rest at its end. So no Comment is skipped, and no table ties Comments to nodes.
 A `/* … */` Comment is placed the same way, by the line it starts on and the line it ends on. Its inner lines are
 kept as written, so a block that moves to another indentation keeps its own. One with code behind it on its last
 line, as in `constant price = /* cents */ 12`, has no place a line-based Printer could keep. `inlineBlockComment`
-finds it first, and `format` refuses the file as `unsupported` rather than as a formatter bug.
+finds it first, and `format` refuses the file as `unsupported` rather than as a formatter bug. The refusal carries a
+`comment-before-code` Diagnostic.
 
 A line holds one trailing Comment at most, since a `//` Comment runs to its line break. `claimTrailingOn` takes it out of
 the sequence wherever it stands. The outermost node that ends on the line claims it, before its children print. In

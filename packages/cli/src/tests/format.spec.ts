@@ -160,7 +160,13 @@ describe("essence format --check", () => {
 					"    ✖ does not parse  src/Broken.es",
 					"    ✔ formatted       2 files",
 					"",
-					"src/Broken.es:2:11: Expected an Identifier but found '='.",
+					"error[syntax-error]: Expected an Identifier but found '='.",
+					"   ╭─┤ src/Broken.es:2:11 │",
+					"   │",
+					" 2 │     constant = = =",
+					"   │              ▲  ",
+					"   │              ╰── here",
+					"───╯",
 					"",
 					"  FORMAT CHECK FAILED  1 of 4 files would change · 1 does not parse · 2 formatted",
 					"",
@@ -263,16 +269,98 @@ describe("essence format --check", () => {
 
 	it("reads without Unicode", async () => {
 		await withFiles(files, async (cwd) => {
-			let { stderr } = await spawnFormat(["--check", "src"], {
-				cwd,
-				variables: { ESSENCE_UNICODE: "0" },
-			})
+			// The frame of a full report is drawn in Unicode everywhere.
+			let { stderr } = await spawnFormat(
+				["--check", "--diagnostics=short", "src"],
+				{ cwd, variables: { ESSENCE_UNICODE: "0" } },
+			)
 
 			// oxlint-disable-next-line no-control-regex
 			expect(stderr).toMatch(/^[\x00-\x7f]*$/)
 			expect(stderr).toContain("~ would change")
 			expect(stderr).toContain("x does not parse")
 			expect(stderr).toContain("+ formatted")
+		})
+	})
+})
+
+describe("a file that essence format refuses", () => {
+	let reports = (text: string): string =>
+		text.slice(0, text.lastIndexOf("\n\n"))
+
+	// `return` has a fix to preview, and `=` has none.
+	let returning =
+		"implementation {\n\tfunction greet(_ name: String) -> String {\n\t\treturn name\n\t}\n}\n"
+
+	it("looks as it does in essence check", async () => {
+		await withFiles(
+			{ "Broken.es": BROKEN, "Return.es": returning },
+			async (directory) => {
+				for (let argv of [
+					["Broken.es"],
+					["Return.es"],
+					["Return.es", "--color", "always"],
+				]) {
+					let viaCheck = await within(directory, () =>
+						capture(() => run(["check", ...argv], "essence")),
+					)
+					let viaFormat = await formatIn(directory, [
+						"--check",
+						...argv,
+					])
+
+					expect(viaCheck.err).toContain("error")
+					expect(reports(viaFormat.err)).toBe(reports(viaCheck.err))
+				}
+			},
+		)
+	})
+
+	it("follows --diagnostics short and github", async () => {
+		await withFiles({ "Broken.es": BROKEN }, async (directory) => {
+			let short = await formatIn(directory, [
+				"--check",
+				"--diagnostics=short",
+				"Broken.es",
+			])
+			// On a runner of GitHub the path is the one from its workspace.
+			let github = await spawnFormat(
+				["--check", "--diagnostics=github", "Broken.es"],
+				{ cwd: directory, variables: { GITHUB_WORKSPACE: "" } },
+			)
+
+			expect(stripAnsi(short.err).split("\n")[0]).toBe(
+				"Broken.es:2:11: error[syntax-error]: Expected an Identifier but found '='.",
+			)
+			expect(github.stderr).toStartWith(
+				"::error file=Broken.es,line=2,endLine=2,col=11,endColumn=12,title=syntax-error::",
+			)
+		})
+	})
+
+	it("says why a Comment stops it", async () => {
+		await withFiles(
+			{
+				"Prices.es":
+					"implementation {\n\tconstant price = /* cents */ 12\n}\n",
+			},
+			async (directory) => {
+				let { code, err } = await formatIn(directory, ["Prices.es"])
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(stripAnsi(err)).toContain("error[comment-before-code]")
+				expect(stripAnsi(err)).toContain("Prices.es:2:19")
+			},
+		)
+	})
+
+	it("suggests the file that a misspelt name is close to", async () => {
+		await withFiles({ "Prices.es": FORMATTED }, async (directory) => {
+			let { code, err } = await formatIn(directory, ["Price.es"])
+
+			expect(code).toBe(EXIT_FAILURE)
+			expect(stripAnsi(err)).toContain("No such file: Price.es")
+			expect(stripAnsi(err)).toContain("Did you mean 'Prices.es'?")
 		})
 	})
 })
@@ -309,7 +397,12 @@ describe("essence format --json", () => {
 							changed: false,
 							written: false,
 							diagnostics: [
-								{ file: "Broken.es", line: 2, column: 11 },
+								{
+									file: "Broken.es",
+									code: "syntax-error",
+									line: 2,
+									column: 11,
+								},
 							],
 						},
 						{

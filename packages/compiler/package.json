@@ -43,6 +43,7 @@
 		"./embed/hash": "./src/embed/hash.ts",
 		"./diagnostics": "./src/diagnostics/index.ts",
 		"./diagnostics/policy": "./src/diagnostics/policy.ts",
+		"./diagnostics/readError": "./src/diagnostics/readError.ts",
 		"./diagnostics/reference": "./src/diagnostics/reference.ts",
 		"./diagnostics/render": "./src/diagnostics/render.ts",
 		"./compileMode": "./src/compileMode.ts",

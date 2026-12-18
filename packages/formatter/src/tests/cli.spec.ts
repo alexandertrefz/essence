@@ -133,7 +133,7 @@ describe("cli", () => {
 			let { code, stderr } = await runCaptured(["--", "--check"])
 
 			expect(code).toBe(EXIT_FAILURE)
-			expect(stderr).toContain("could not be read.")
+			expect(stderr).toContain("No such file: --check")
 		})
 
 		it("keeps reading options written before --", async () => {
@@ -254,7 +254,7 @@ describe("cli", () => {
 			])
 
 			expect(code).toBe(EXIT_FAILURE)
-			expect(stderr).toContain("could not be read.")
+			expect(stderr).toContain("error[file-not-found]")
 		})
 
 		it("rewrites a messy file in place", async () => {
@@ -276,9 +276,11 @@ describe("cli", () => {
 
 		it("refuses a file with syntax errors and keeps its bytes", async () => {
 			let broken = await file("Broken.es", BROKEN)
-			let { code } = await runCaptured([broken])
+			let { code, stderr } = await runCaptured([broken])
 
 			expect(code).toBe(EXIT_FAILURE)
+			expect(stderr).toContain("error[syntax-error]: Expected")
+			expect(stderr).toContain("╰── here")
 			expect(await readFile(broken, "utf8")).toBe(BROKEN)
 		})
 	})

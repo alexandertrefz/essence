@@ -7,8 +7,11 @@ import {
 	readProjectConfiguration,
 	skippedDirectories,
 } from "@essence-lang/compiler/configuration"
+import { placelessDiagnostic } from "@essence-lang/compiler/diagnostics"
+import { readError } from "@essence-lang/compiler/diagnostics/readError"
+import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 
-import { format, WIDTH } from "./index"
+import { format, type Refusal, WIDTH } from "./index"
 import {
 	type FormatRun,
 	type FormattedFile,
@@ -246,14 +249,17 @@ export async function formatFiles(
 
 		try {
 			source = await readFile(fileName, "utf8")
-		} catch {
+		} catch (error) {
+			let diagnostic = readError(error, displayPath(fileName))
+
 			files.push({
 				fileName,
+				source: "",
 				changed: false,
 				refusal: {
 					kind: "unreadable",
-					message: "could not be read.",
-					diagnostics: [],
+					message: diagnostic.message,
+					diagnostics: [diagnostic],
 				},
 			})
 
@@ -266,10 +272,44 @@ export async function formatFiles(
 			await writeFile(fileName, text, "utf8")
 		}
 
-		files.push({ fileName, changed, refusal })
+		files.push({
+			fileName,
+			source,
+			changed,
+			refusal: reportable(refusal),
+		})
 	}
 
 	return { files, check, duration: performance.now() - started }
+}
+
+// A refusal with what to report about it. Of a source that does not parse, that is
+// its errors. One that was refused to keep it safe is the formatter's own mistake.
+function reportable(refusal: Refusal | null): Refusal | null {
+	if (refusal === null) {
+		return null
+	}
+
+	let { diagnostics, kind, message } = refusal
+
+	return {
+		...refusal,
+		diagnostics:
+			kind === "unsafe"
+				? [
+						{
+							...placelessDiagnostic(
+								"error",
+								message,
+								"internal-error",
+							),
+							notes: [
+								"This is a bug in the formatter, not in the file. The file was left unchanged.",
+							],
+						},
+					]
+				: diagnostics.filter(({ severity }) => severity === "error"),
+	}
 }
 
 // Formats standard input, read as the file at `filePath` where one is given.
@@ -293,7 +333,14 @@ export async function formatInput(
 
 	return {
 		run: {
-			files: [{ fileName: resolved ?? STANDARD_INPUT, changed, refusal }],
+			files: [
+				{
+					fileName: resolved ?? STANDARD_INPUT,
+					source,
+					changed,
+					refusal: reportable(refusal),
+				},
+			],
 			check,
 			duration: performance.now() - started,
 		},

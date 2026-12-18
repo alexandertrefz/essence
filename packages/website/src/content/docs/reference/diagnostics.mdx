@@ -8647,7 +8647,27 @@ Help: Check the file's permissions.
 
 Fix the file's permissions.
 
-`essence format --check` does not go through the diagnostic system at all: a file it cannot read is reported as `Missing.es: could not be read.`, with no code and no Help.
+### `comment-before-code`
+
+**Error.** [`essence format`](/docs/reference/cli#format) found a `/* … */` comment with code behind it on its line. The formatter places a comment by its line, so this one has no place it could keep, and the file is left unchanged. Every other command accepts the comment.
+
+<div class="error-output">
+
+```
+error[comment-before-code]: The formatter can not place a Comment with code behind it
+   ╭─┤ Prices.es:2:19 │
+   │
+ 2 │     constant price = /* cents */ 12
+   │                      ─────┬─────  
+   │                           ╰─────── code follows this Comment on its line
+   │ 
+   │ Help: Put the Comment on a line of its own, or at the end of one.
+───╯
+```
+
+</div>
+
+Move the comment above the line, or behind its code.
 
 ### `bundle-failed`
 
@@ -8744,6 +8764,8 @@ Annotate the property with its type, as in `static Pi: Transcendental`.
 ### `internal-error`
 
 **Error.** The compiler failed where it should have reported a problem. Apart from the install problem below, this is a compiler bug.
+
+`essence format` reports this code where its result failed one of its own checks. It then leaves the file unchanged, and the bug is in the formatter.
 
 The command ends in `COMPILER CRASHED`, and names [a report file](/docs/reference/cli#when-the-compiler-crashes) with the trace, and the address of a new issue. Report it there, with the program that caused it. The one known cause outside the compiler is Yarn's Plug'n'Play install, under which `essence build` stops with this error. Switch the project to a `node_modules` folder.
 
