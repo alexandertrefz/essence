@@ -1,7 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test"
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { watch } from "node:fs"
+import {
+	chmod,
+	lstat,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	rm,
+	stat,
+	symlink,
+	writeFile,
+} from "node:fs/promises"
 import * as os from "node:os"
 import * as path from "node:path"
+import { fileURLToPath } from "node:url"
 
 import { EXIT_FAILURE, EXIT_SUCCESS, EXIT_USAGE, run } from "../cli"
 import { WIDTH } from "../index"
@@ -9,6 +22,8 @@ import { WIDTH } from "../index"
 const MESSY = "implementation {\n    constant a = 1\n}\n"
 const FORMATTED = "implementation {\n\tconstant a = 1\n}\n"
 const BROKEN = "implementation {\n\tconstant = = =\n}\n"
+
+const executable = fileURLToPath(import.meta.resolve("../../bin/esfmt"))
 
 // `run` writes to the process's streams. Each call is wrapped to keep the test
 // output clean and to let a test read what was written.
@@ -270,7 +285,9 @@ describe("cli", () => {
 			let { code, stdout } = await runCaptured([formatted])
 
 			expect(code).toBe(EXIT_SUCCESS)
-			expect(stdout).toContain("Formatted 0 of 1 file.")
+			expect(stdout).toBe(
+				`  FORMAT SUCCESSFUL  ${formatted} already formatted\n`,
+			)
 			expect(await readFile(formatted, "utf8")).toBe(FORMATTED)
 		})
 
@@ -282,6 +299,88 @@ describe("cli", () => {
 			expect(stderr).toContain("error[syntax-error]: Expected")
 			expect(stderr).toContain("╰── here")
 			expect(await readFile(broken, "utf8")).toBe(BROKEN)
+		})
+	})
+
+	describe("writing over a source", () => {
+		it("keeps the permissions of the file, and leaves nothing beside it", async () => {
+			let messy = await file("Messy.es", MESSY)
+
+			await chmod(messy, 0o750)
+			await runCaptured([messy])
+
+			expect((await stat(messy)).mode & 0o777).toBe(0o750)
+			expect(await readdir(directory)).toEqual(["Messy.es"])
+		})
+
+		it("writes through a link, which stays one", async () => {
+			let messy = await file("Messy.es", MESSY)
+			let link = path.join(directory, "Link.es")
+
+			await symlink(messy, link)
+			await runCaptured([link])
+
+			expect((await lstat(link)).isSymbolicLink()).toBe(true)
+			expect(await readFile(messy, "utf8")).toBe(FORMATTED)
+		})
+
+		// A superuser may write any file, so there is nothing to refuse.
+		it.skipIf(process.getuid?.() === 0)(
+			"leaves a file it may not write as it was",
+			async () => {
+				let messy = await file("Messy.es", MESSY)
+
+				await chmod(messy, 0o444)
+
+				let { code, stderr } = await runCaptured([messy])
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(stderr).toContain("error[unwritable-file]: Not allowed")
+				expect(stderr).toContain("could not be written")
+				expect(await readFile(messy, "utf8")).toBe(MESSY)
+				expect(await readdir(directory)).toEqual(["Messy.es"])
+			},
+		)
+
+		it("leaves whole files alone when it is interrupted", async () => {
+			let names = Array.from(
+				{ length: 400 },
+				(_, each) => `File${each}.es`,
+			)
+
+			for (let name of names) {
+				await file(name, MESSY)
+			}
+
+			let hasWritten = Promise.withResolvers<void>()
+			let watcher = watch(directory, () => hasWritten.resolve())
+			let child = Bun.spawn([process.execPath, executable, directory], {
+				stdout: "ignore",
+				stderr: "ignore",
+			})
+
+			try {
+				await Promise.race([hasWritten.promise, child.exited])
+				child.kill("SIGINT")
+				await child.exited
+			} finally {
+				child.kill("SIGKILL")
+				watcher.close()
+			}
+
+			let left = await readdir(directory)
+			let texts = await Promise.all(
+				left.map((name) =>
+					readFile(path.join(directory, name), "utf8"),
+				),
+			)
+
+			// However far it came, no file is in between, and none was added.
+			expect(left.sort()).toEqual(names.sort())
+			expect(
+				texts.filter((text) => text !== MESSY && text !== FORMATTED),
+			).toEqual([])
+			expect(child.signalCode).toBe("SIGINT")
 		})
 	})
 
@@ -315,7 +414,7 @@ describe("cli", () => {
 			let { code, stdout } = await runCaptured([directory])
 
 			expect(code).toBe(EXIT_SUCCESS)
-			expect(stdout).toContain("Formatted 2 of 2 files.")
+			expect(stdout).toContain("FORMAT SUCCESSFUL  2 files formatted")
 			expect(await readFile(shallow, "utf8")).toBe(FORMATTED)
 			expect(await readFile(nested, "utf8")).toBe(FORMATTED)
 			expect(await readFile(other, "utf8")).toBe("not essence\n")

@@ -8647,6 +8647,22 @@ Help: Check the file's permissions.
 
 Fix the file's permissions.
 
+### `unwritable-file`
+
+**Error.** [`essence format`](/docs/reference/cli#format) could not write the formatted source, usually because of the permissions of the file or its directory. The file is as it was before the run.
+
+<div class="error-output">
+
+```
+error[unwritable-file]: Not allowed to write Locked.es
+
+Help: Check the permissions of the file and of its directory.
+```
+
+</div>
+
+Make the file writable, or format it as a user who may write it.
+
 ### `comment-before-code`
 
 **Error.** [`essence format`](/docs/reference/cli#format) found a `/* … */` comment with code behind it on its line. The formatter places a comment by its line, so this one has no place it could keep, and the file is left unchanged. Every other command accepts the comment.

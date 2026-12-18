@@ -974,7 +974,17 @@ essence format --check <files...>
 
 `format` rewrites each source into Essence's one layout: tabs for indentation, and lines laid out to fit 80 columns. There is nothing to configure. An argument may be a path, a glob or a directory, and a directory means every `.es` file under it. A directory or a glob skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and every directory the project's [`exclude`](/docs/reference/project-file#exclude) lists. A file you name is formatted wherever it sits. A source that does not parse is left untouched, and the run exits with 1. It is reported as [`essence check`](/docs/reference/cli#check) reports it, and [`--diagnostics`](/docs/reference/cli#global--diagnostics) means the same here.
 
-A run without a file, or one whose globs and directories hold no `.es` file, is refused with exit code 2. [Formatting](/docs/guides/formatting) covers the layout.
+A run says what it did to each file it wrote, and counts the rest:
+
+```
+  essence format · 3 files
+
+    ✎ formatted  src/Table.es · 125 lines re-indented
+
+  FORMAT SUCCESSFUL  1 of 3 files formatted · 2 already were · 24 ms
+```
+
+A file is replaced as a whole, so an interrupted run leaves no half-written source behind. A run without a file, or one whose globs and directories hold no `.es` file, is refused with exit code 2. [Formatting](/docs/guides/formatting) covers the layout.
 
 With [`--json`](/docs/reference/cli#global--json), each entry under `files` says in `changed` whether formatting changes the file, in `written` whether that was written, and in `diagnostics` why a file was refused.
 
@@ -987,7 +997,7 @@ Writes nothing, as `prettier --check` does. It says what it found for each file,
 ```
   essence format --check · 4 files
 
-    ✎ would change    App.es
+    ✎ would change    App.es · 1 line re-indented
     ✖ does not parse  Broken.es
     ✔ formatted       2 files
 

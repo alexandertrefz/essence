@@ -211,7 +211,7 @@ function printJSON(
 			fileName,
 			ok: refusal === null && !(check && changed),
 			changed,
-			written: changed && !check,
+			written: changed && !check && refusal === null,
 			diagnostics: refusal?.diagnostics ?? [],
 		})),
 		{ command: "format", version, duration },

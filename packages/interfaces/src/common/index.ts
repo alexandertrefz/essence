@@ -559,6 +559,7 @@ export type DiagnosticCode =
 	| "bundler-warning"
 	// Formatting, which refuses a source rather than losing a part of it.
 	| "comment-before-code"
+	| "unwritable-file"
 	// The project file, `essence.json`.
 	| "unknown-setting"
 	| "setting-shape"

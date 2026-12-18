@@ -81,7 +81,7 @@ Without `--check`, the formatter rewrites each file in place:
 
 ```sh
 $ essence format inventory.es
-Formatted 1 of 1 file.
+  FORMAT SUCCESSFUL  inventory.es · 38 lines changed · 8.6 ms
 ```
 
 That is what Prettier's `--write` does. There is no `--write` flag, and `essence format --write` exits with `2`. To see the formatted text without writing it, pipe the file through `--stdin`, below.
@@ -174,7 +174,7 @@ error[syntax-error]: Expected ')' but found '}'.
 
 </div>
 
-The file is left byte for byte as it was, and the exit code is `1`. In a run over several files, the others are still formatted, and the `Formatted … files.` line is left out. The report is the one that `essence check sketch.es` prints for this [`syntax-error`](/docs/reference/diagnostics#syntax-error).
+The file is left byte for byte as it was, and the exit code is `1`. In a run over several files, the others are still formatted. The last line then says `FORMAT FAILED`, and counts both. The report is the one that `essence check sketch.es` prints for this [`syntax-error`](/docs/reference/diagnostics#syntax-error).
 
 An editor formats a buffer that may be unsaved. `--stdin` reads one program from standard input and writes the formatted text to standard output:
 

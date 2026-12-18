@@ -156,7 +156,7 @@ describe("essence format --check", () => {
 				[
 					"  essence format --check · 4 files",
 					"",
-					"    ✎ would change    src/App.es",
+					"    ✎ would change    src/App.es · 1 line re-indented",
 					"    ✖ does not parse  src/Broken.es",
 					"    ✔ formatted       2 files",
 					"",
@@ -281,6 +281,72 @@ describe("essence format --check", () => {
 			expect(stderr).toContain("x does not parse")
 			expect(stderr).toContain("+ formatted")
 		})
+	})
+})
+
+describe("essence format without --check", () => {
+	let files = {
+		"src/App.es": MESSY,
+		"src/Done.es": FORMATTED,
+		"src/Other.es": FORMATTED,
+	}
+
+	it("says what it wrote, and that the rest was formatted", async () => {
+		await withFiles(files, async (directory) => {
+			let first = await formatIn(directory, ["src"])
+			let second = await formatIn(directory, ["src"])
+
+			expect(first.code).toBe(EXIT_SUCCESS)
+			expect(first.err).toBe("")
+			expect(withoutTimes(stripAnsi(first.out))).toBe(
+				[
+					"  essence format · 3 files",
+					"",
+					"    ✎ formatted  src/App.es · 1 line re-indented",
+					"",
+					"  FORMAT SUCCESSFUL  1 of 3 files formatted · 2 already were",
+					"",
+				].join("\n"),
+			)
+			expect(withoutTimes(stripAnsi(second.out))).toBe(
+				"  FORMAT SUCCESSFUL  3 files already formatted\n",
+			)
+		})
+	})
+
+	it("closes one file with what it did to it", async () => {
+		await withFiles(files, async (directory) => {
+			let first = await formatIn(directory, ["src/App.es"])
+			let second = await formatIn(directory, ["src/App.es"])
+
+			expect(withoutTimes(stripAnsi(first.out))).toBe(
+				"  FORMAT SUCCESSFUL  src/App.es · 1 line re-indented\n",
+			)
+			expect(withoutTimes(stripAnsi(second.out))).toBe(
+				"  FORMAT SUCCESSFUL  src/App.es already formatted\n",
+			)
+		})
+	})
+
+	it("counts what it wrote beside a file that failed", async () => {
+		await withFiles(
+			{ ...files, "src/Broken.es": BROKEN },
+			async (directory) => {
+				let { code, out, err } = await formatIn(directory, ["src"])
+				let report = stripAnsi(err)
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(out).toBe("")
+				expect(report).toContain("✖ does not parse  src/Broken.es")
+				expect(report).toContain("✎ formatted       src/App.es")
+				expect(report).toContain(
+					"FORMAT FAILED  1 of 4 files does not parse · 1 formatted · 2 already were",
+				)
+				expect(
+					readFileSync(path.join(directory, "src/App.es"), "utf8"),
+				).toBe(FORMATTED)
+			},
+		)
 	})
 })
 

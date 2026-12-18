@@ -9,10 +9,9 @@ import type { Refusal } from "./index"
 // What a run over files found, and how it is written down. Nothing here prints or
 // asks about the terminal: the caller hands in how a text is styled.
 
-// Why a file was left as it was. Reading it is the caller's work, so `format`
-// itself never answers `unreadable`.
+// Why a file was left as it was. `format` itself neither reads nor writes one.
 export type FileRefusal = Omit<Refusal, "kind"> & {
-	kind: Refusal["kind"] | "unreadable"
+	kind: Refusal["kind"] | "unreadable" | "unwritable"
 }
 
 export type FormattedFile = {
@@ -22,6 +21,8 @@ export type FormattedFile = {
 	source: string
 	// Whether formatting changes it. A check leaves it as it is.
 	changed: boolean
+	// What formatting did to it, such as `3 lines re-indented`.
+	changes: Array<string>
 	refusal: FileRefusal | null
 }
 
@@ -109,31 +110,48 @@ export type Report = { out: Array<string>; err: Array<string> }
 
 const INDENT = "  "
 
-// What became of a file, in the order a closing line counts it.
+// What became of a file, in the order a closing line counts it. `many` is for more
+// than one file.
 const states = {
 	wouldChange: { one: "would change", many: "would change" },
 	broken: { one: "does not parse", many: "do not parse" },
 	unreadable: { one: "could not be read", many: "could not be read" },
 	refused: { one: "could not be formatted", many: "could not be formatted" },
-	formatted: { one: "formatted", many: "formatted" },
+	unwritable: { one: "could not be written", many: "could not be written" },
+	written: { one: "formatted", many: "formatted" },
+	formatted: { one: "already formatted", many: "already formatted" },
 } as const
 
 type State = keyof typeof states
 
-function stateOf({ changed, refusal }: FormattedFile): State {
-	if (refusal === null) {
-		return changed ? "wouldChange" : "formatted"
+const refusedStates: Record<FileRefusal["kind"], State> = {
+	syntax: "broken",
+	unreadable: "unreadable",
+	unsupported: "refused",
+	unsafe: "refused",
+	unwritable: "unwritable",
+}
+
+function stateOf(
+	{ changed, refusal }: FormattedFile,
+	{ check }: FormatRun,
+): State {
+	if (refusal !== null) {
+		return refusedStates[refusal.kind]
 	}
 
-	return refusal.kind === "syntax"
-		? "broken"
-		: refusal.kind === "unreadable"
-			? "unreadable"
-			: "refused"
+	return changed ? (check ? "wouldChange" : "written") : "formatted"
+}
+
+// A check has nothing to set a formatted file apart from but one that is not.
+function wordsFor(state: State, count: number, { check }: FormatRun): string {
+	return state === "formatted" && check
+		? "formatted"
+		: states[state][count === 1 ? "one" : "many"]
 }
 
 function painterOf(state: State, { palette }: ReportStyle): Paint {
-	return state === "formatted"
+	return state === "formatted" || state === "written"
 		? palette.worked
 		: state === "wouldChange"
 			? palette.lookHere
@@ -143,53 +161,71 @@ function painterOf(state: State, { palette }: ReportStyle): Paint {
 function symbolOf(state: State, { symbols }: ReportStyle): string {
 	return state === "formatted"
 		? symbols.success
-		: state === "wouldChange"
+		: state === "wouldChange" || state === "written"
 			? symbols.changed
 			: symbols.error
 }
 
-// The rows of a check over several files. Those that are formatted share the last
-// one, so that a large project does not print a row for each.
-function checkRows(
-	files: Array<FormattedFile>,
-	style: ReportStyle,
-): Array<string> {
-	let { palette, programName, shownPath, symbols, verbose } = style
-	let formatted = files.filter((file) => stateOf(file) === "formatted")
-	let folded = verbose || formatted.length === 1 ? [] : formatted
-	let named = files.filter((file) => !folded.includes(file))
-	let rows = named.map((file): [State, string] => [
-		stateOf(file),
-		palette.path(shownPath(file.fileName)),
-	])
+// A path, and what was done to the file.
+function describe(
+	{ changes, fileName }: FormattedFile,
+	{ palette, shownPath, symbols }: ReportStyle,
+): string {
+	return [
+		palette.path(shownPath(fileName)),
+		...changes.map((change) => palette.context(change)),
+	].join(` ${palette.chrome(symbols.bullet)} `)
+}
 
-	// Every file is formatted, which the closing line says.
-	if (named.every((file) => stateOf(file) === "formatted") && !verbose) {
+// The rows of a run over several files. Those that were formatted already are one row
+// of a check and none of a run that writes, whose closing line counts them.
+function fileRows(run: FormatRun, style: ReportStyle): Array<string> {
+	let { check, files } = run
+	let { palette, programName, symbols, verbose } = style
+	let isFormatted = (file: FormattedFile) =>
+		stateOf(file, run) === "formatted"
+	let formatted = files.filter(isFormatted)
+
+	// The closing line then says it of all of them.
+	if (formatted.length === files.length && !verbose) {
 		return []
 	}
 
-	if (folded.length > 0) {
+	let isNamed = (file: FormattedFile) =>
+		verbose || !isFormatted(file) || (check && formatted.length === 1)
+	let rows = files
+		.filter(isNamed)
+		.map((file): [State, string] => [
+			stateOf(file, run),
+			describe(file, style),
+		])
+
+	if (check && !verbose && formatted.length > 1) {
 		rows.push([
 			"formatted",
-			palette.context(countOf(folded.length, "file")),
+			palette.context(countOf(formatted.length, "file")),
 		])
 	}
 
-	let width = Math.max(...rows.map(([state]) => states[state].one.length))
+	let width = Math.max(
+		...rows.map(([state]) => wordsFor(state, 1, run).length),
+	)
 
 	return [
-		`${INDENT}${palette.strong(`${programName} --check`)} ${palette.chrome(
-			symbols.bullet,
-		)} ${palette.context(countOf(files.length, "file"))}`,
+		`${INDENT}${palette.strong(
+			check ? `${programName} --check` : programName,
+		)} ${palette.chrome(symbols.bullet)} ${palette.context(
+			countOf(files.length, "file"),
+		)}`,
 		"",
 		...rows.map(([state, what]) => {
-			let { one } = states[state]
-			let paint = painterOf(state, style)
-			let gap = " ".repeat(width - one.length + INDENT.length)
+			let words = wordsFor(state, 1, run)
+			let gap = " ".repeat(width - words.length + INDENT.length)
 
-			return `${INDENT}${INDENT}${paint(
-				`${symbolOf(state, style)} ${one}`,
-			)}${gap}${what}`
+			return `${INDENT}${INDENT}${painterOf(
+				state,
+				style,
+			)(`${symbolOf(state, style)} ${words}`)}${gap}${what}`
 		}),
 		"",
 	]
@@ -197,54 +233,68 @@ function checkRows(
 
 // How many files are in each state, so that the numbers add up to all of them.
 // The first one names the total.
-function countedStates(
-	files: Array<FormattedFile>,
-	style: ReportStyle,
-): Array<string> {
+function countedStates(run: FormatRun, style: ReportStyle): Array<string> {
+	let { files } = run
 	let counts = (Object.keys(states) as Array<State>)
 		.map((state) => ({
 			state,
-			count: files.filter((file) => stateOf(file) === state).length,
+			count: files.filter((file) => stateOf(file, run) === state).length,
 		}))
 		.filter(({ count }) => count > 0)
+	let hasWritten = counts.some(({ state }) => state === "written")
 
 	return counts.map(({ state, count }, index) => {
-		let words = states[state][count === 1 ? "one" : "many"]
-		let total = index === 0 ? ` of ${countOf(files.length, "file")}` : ""
+		let total = countOf(files.length, "file")
+		let subject =
+			index > 0
+				? `${count}`
+				: count === files.length
+					? total
+					: `${count} of ${total}`
+		let isFormatted = state === "formatted"
+		// Right after the files that were formatted, it need not say so again.
+		let words =
+			isFormatted && hasWritten
+				? `already ${count === 1 ? "was" : "were"}`
+				: wordsFor(state, count, run)
 		let paint =
-			state === "formatted"
+			index > 0 && isFormatted
 				? style.palette.context
-				: painterOf(state, style)
+				: isFormatted || state === "written"
+					? style.palette.path
+					: painterOf(state, style)
 
-		return paint(`${count}${total} ${words}`)
+		return paint(`${subject} ${words}`)
 	})
 }
 
-function checkClosing(
-	{ duration, files }: FormatRun,
-	style: ReportStyle,
-): string {
+// The line that answers whether it worked, and all that `--quiet` leaves.
+function closingLine(run: FormatRun, style: ReportStyle): string {
+	let { check, duration, files } = run
 	let { formatDuration, palette, shownPath, symbols } = style
-	let hasPassed = files.every((file) => stateOf(file) === "formatted")
-	let badge = hasPassed
-		? palette.badge.worked("FORMAT CHECK PASSED")
-		: palette.badge.failed("FORMAT CHECK FAILED")
+	let name = check ? "FORMAT CHECK" : "FORMAT"
+	let badge = succeeded(run)
+		? palette.badge.worked(`${name} ${check ? "PASSED" : "SUCCESSFUL"}`)
+		: palette.badge.failed(`${name} FAILED`)
 	let [only] = files
-	let parts: Array<string>
+	let parts = countedStates(run, style)
 
 	if (files.length === 1 && only !== undefined) {
-		let state = stateOf(only)
-		let name = palette.path(shownPath(only.fileName))
+		let state = stateOf(only, run)
+		let path = palette.path(shownPath(only.fileName))
+		let words = wordsFor(state, 1, run)
 
 		parts = [
-			hasPassed
-				? name
-				: `${name} ${painterOf(state, style)(states[state].one)}`,
+			state === "written"
+				? describe(only, style)
+				: state !== "formatted"
+					? `${path} ${painterOf(state, style)(words)}`
+					: check
+						? path
+						: `${path} ${words}`,
 		]
-	} else {
-		parts = hasPassed
-			? [countOf(files.length, "file")]
-			: countedStates(files, style)
+	} else if (check && succeeded(run)) {
+		parts = [countOf(files.length, "file")]
 	}
 
 	if (formatDuration !== undefined) {
@@ -254,6 +304,13 @@ function checkClosing(
 	return `${INDENT}${badge}  ${parts.join(
 		` ${palette.chrome(symbols.bullet)} `,
 	)}`
+}
+
+// Whether every file is in the state that was asked for.
+export function succeeded({ check, files }: FormatRun): boolean {
+	return files.every(
+		({ changed, refusal }) => refusal === null && !(check && changed),
+	)
 }
 
 // What the refused files are refused for. A report over several lines ends in a line
@@ -267,39 +324,14 @@ function refusalReports(
 	return refused.length === 0 ? [] : [renderDiagnostics(refused)]
 }
 
-// A check that failed is an error as a whole, so nothing of it goes to stdout.
-function renderCheck(run: FormatRun, style: ReportStyle): Report {
+// A run that failed is an error as a whole, so nothing of it goes to stdout.
+export function renderReport(run: FormatRun, style: ReportStyle): Report {
 	let { files } = run
 	let lines = [
-		...(files.length === 1 || style.quiet ? [] : checkRows(files, style)),
+		...(files.length === 1 || style.quiet ? [] : fileRows(run, style)),
 		...refusalReports(files, style),
-		checkClosing(run, style),
+		closingLine(run, style),
 	]
 
-	return files.every((file) => stateOf(file) === "formatted")
-		? { out: lines, err: [] }
-		: { out: [], err: lines }
-}
-
-export function renderReport(run: FormatRun, style: ReportStyle): Report {
-	let { check, files } = run
-
-	if (check) {
-		return renderCheck(run, style)
-	}
-
-	let err = refusalReports(files, style)
-	let changed = files.filter((file) => file.changed)
-
-	// Silent after a refusal, since a count of formatted files under it would read
-	// as success.
-	return {
-		out:
-			err.length > 0
-				? []
-				: [
-						`Formatted ${changed.length} of ${countOf(files.length, "file")}.`,
-					],
-		err,
-	}
+	return succeeded(run) ? { out: lines, err: [] } : { out: [], err: lines }
 }

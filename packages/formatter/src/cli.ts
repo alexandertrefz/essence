@@ -1,4 +1,4 @@
-import { glob, readFile, stat, writeFile } from "node:fs/promises"
+import { glob, readFile, stat } from "node:fs/promises"
 import * as path from "node:path"
 
 import {
@@ -10,16 +10,21 @@ import {
 import { placelessDiagnostic } from "@essence-lang/compiler/diagnostics"
 import { readError } from "@essence-lang/compiler/diagnostics/readError"
 import { displayPath } from "@essence-lang/compiler/diagnostics/render"
+import type { common } from "@essence-lang/interfaces"
 
+import { describeChanges } from "./changes"
 import { format, type Refusal, WIDTH } from "./index"
+import { replaceFile, stoppingBetweenFiles } from "./replaceFile"
 import {
+	type FileRefusal,
 	type FormatRun,
 	type FormattedFile,
 	plainStyle,
 	renderReport,
+	succeeded,
 } from "./report"
 
-export { renderReport } from "./report"
+export { renderReport, succeeded } from "./report"
 
 export const EXIT_SUCCESS = 0
 export const EXIT_FAILURE = 1
@@ -242,45 +247,106 @@ export async function formatFiles(
 	{ check }: { check: boolean },
 ): Promise<FormatRun> {
 	let started = performance.now()
-	let files: Array<FormattedFile> = []
+	let files = await stoppingBetweenFiles(async () => {
+		let files: Array<FormattedFile> = []
 
-	for (let fileName of fileNames) {
-		let source: string
-
-		try {
-			source = await readFile(fileName, "utf8")
-		} catch (error) {
-			let diagnostic = readError(error, displayPath(fileName))
-
-			files.push({
-				fileName,
-				source: "",
-				changed: false,
-				refusal: {
-					kind: "unreadable",
-					message: diagnostic.message,
-					diagnostics: [diagnostic],
-				},
-			})
-
-			continue
+		for (let fileName of fileNames) {
+			files.push(await formatFile(fileName, check))
 		}
 
-		let { changed, refusal, text } = format(source, { filePath: fileName })
+		return files
+	})
 
-		if (changed && !check) {
-			await writeFile(fileName, text, "utf8")
+	return { files, check, duration: performance.now() - started }
+}
+
+async function formatFile(
+	fileName: string,
+	check: boolean,
+): Promise<FormattedFile> {
+	let source: string
+
+	try {
+		source = await readFile(fileName, "utf8")
+	} catch (error) {
+		return {
+			fileName,
+			source: "",
+			changed: false,
+			changes: [],
+			refusal: refusedWith(
+				"unreadable",
+				readError(error, displayPath(fileName)),
+			),
 		}
+	}
 
-		files.push({
+	let { file, text } = formatSource(fileName, source, fileName)
+
+	if (!file.changed || check) {
+		return file
+	}
+
+	try {
+		replaceFile(fileName, text)
+	} catch (error) {
+		return {
+			...file,
+			changes: [],
+			refusal: refusedWith("unwritable", writeError(error, fileName)),
+		}
+	}
+
+	return file
+}
+
+// `filePath` is where the source belongs, where that is known.
+function formatSource(
+	fileName: string,
+	source: string,
+	filePath?: string,
+): { file: FormattedFile; text: string } {
+	let { changed, refusal, text } = format(source, { filePath })
+
+	return {
+		file: {
 			fileName,
 			source,
 			changed,
+			changes: changed ? describeChanges(source, text, filePath) : [],
 			refusal: reportable(refusal),
-		})
+		},
+		text,
 	}
+}
 
-	return { files, check, duration: performance.now() - started }
+function refusedWith(
+	kind: "unreadable" | "unwritable",
+	diagnostic: common.Diagnostic,
+): FileRefusal {
+	return { kind, message: diagnostic.message, diagnostics: [diagnostic] }
+}
+
+function writeError(error: unknown, fileName: string): common.Diagnostic {
+	let file = displayPath(fileName)
+	let code = (error as NodeJS.ErrnoException | undefined)?.code
+	let isRefused = code === "EACCES" || code === "EPERM"
+	let reason = error instanceof Error ? error.message : String(error)
+
+	return {
+		...placelessDiagnostic(
+			"error",
+			isRefused
+				? `Not allowed to write ${file}`
+				: `Could not write ${file}: ${reason}`,
+			"unwritable-file",
+		),
+		helps: [
+			isRefused
+				? "Check the permissions of the file and of its directory."
+				: "The file is as it was. Try again once the cause is gone.",
+		],
+	}
 }
 
 // A refusal with what to report about it. Of a source that does not parse, that is
@@ -329,30 +395,16 @@ export async function formatInput(
 	let started = performance.now()
 	let source = Buffer.concat(chunks).toString("utf8")
 	let resolved = filePath === null ? undefined : path.resolve(filePath)
-	let { changed, refusal, text } = format(source, { filePath: resolved })
+	let { file, text } = formatSource(
+		resolved ?? STANDARD_INPUT,
+		source,
+		resolved,
+	)
 
 	return {
-		run: {
-			files: [
-				{
-					fileName: resolved ?? STANDARD_INPUT,
-					source,
-					changed,
-					refusal: reportable(refusal),
-				},
-			],
-			check,
-			duration: performance.now() - started,
-		},
+		run: { files: [file], check, duration: performance.now() - started },
 		text,
 	}
-}
-
-// Whether every file is in the state that was asked for.
-export function succeeded({ check, files }: FormatRun): boolean {
-	return files.every(
-		({ changed, refusal }) => refusal === null && !(check && changed),
-	)
 }
 
 // What the `esfmt` executable runs. `essence format` reads its arguments and
