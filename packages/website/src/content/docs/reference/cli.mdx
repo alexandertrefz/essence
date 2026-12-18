@@ -412,13 +412,26 @@ error[no-matching-overload]: No overload of 'is' accepts these Arguments
     │ Note 2: 'String::is' takes 2 Arguments: Parameter 1 is String, Parameter 'comparing' is CaseSensitivity.
 ────╯
 
-─── 1 error
-  ✖ greeting.es 1 error
+  CHECK FAILED  greeting.es 1 error
 ```
 
 </div>
 
-Nothing follows the count: every stage ran, so the report is the whole of what is wrong with the file. `essence build` of a file that does not compile writes nothing and says `stopped before building` instead, which is the one thing a `check` has nothing to add.
+Every stage ran, so the report is the whole of what is wrong with the file. The last line is the result. With more than one Diagnostic, a count per code follows it, the most frequent first and errors before warnings:
+
+<div class="error-output">
+
+```
+  CHECK FAILED  Types.es 4 errors, 1 warning
+    2  argument-type-mismatch
+    1  assignment-type-mismatch
+    1  unknown-name
+    1  fallback-never-used
+```
+
+</div>
+
+`essence build` ends with `BUILD FAILED` in the same way. It writes nothing for a file that does not compile, and says `stopped before building` below the counts. The line goes to stderr with the Diagnostics it counts, so `essence check greeting.es > report.txt` still shows the whole report, and leaves `report.txt` empty when the check fails. `--quiet` leaves out the count per code.
 
 `essence check greeting.es` exits with 1, and `essence build greeting.es` still writes `greeting.js` and exits with 0.
 

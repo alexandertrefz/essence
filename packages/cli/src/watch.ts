@@ -7,15 +7,12 @@ import {
 	type CompilationResult,
 	planCompilation,
 	printCompilationResult,
+	printCountedDiagnostics,
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
 import { startProgram } from "./execute"
-import {
-	renderDiagnosticsFor,
-	renderWatchFooter,
-	renderWatchLine,
-} from "./report"
+import { renderWatchFooter, renderWatchLine } from "./report"
 import { clearScreen } from "./terminal"
 import { createDependentsIndex, createSourceWatcher } from "./watcher"
 const CTRL_C = "\u0003"
@@ -117,12 +114,7 @@ export async function runWatch(
 		await watchGraph()
 
 		for (let outcome of result.outcomes) {
-			let rendered = renderDiagnosticsFor(outcome, context.report)
-
-			if (rendered !== null) {
-				terminal.err(rendered)
-			}
-
+			printCountedDiagnostics(context, outcome)
 			log(renderWatchLine(outcome, context.report, timestamp()))
 		}
 
@@ -179,7 +171,7 @@ export async function runWatch(
 
 	let initial = await runCompilation(context, plan)
 
-	printCompilationResult(context, initial, log)
+	printCompilationResult(context, initial, { print: log })
 
 	// Before the footer says so, since a save made on reading it has to be seen.
 	recordGraphs(initial)

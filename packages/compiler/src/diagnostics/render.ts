@@ -24,6 +24,9 @@ export interface RenderOptions {
 	// Where a click on the `file:line:column` of a report leads. `null` leaves
 	// it plain text.
 	locationUrl?: (start: common.Cursor) => URL | null
+	// Whether `renderDiagnostics` closes with its tally, as it does by default.
+	// Whoever prints a closing line of its own counts there instead.
+	tally?: boolean
 }
 
 // Every color is the terminal's own: its default text, dim, or a named color.
@@ -216,7 +219,9 @@ export function renderDiagnostics(
 		)
 		.join("\n")
 
-	return `${reports}${renderSummary(diagnostics, options)}`
+	return options.tally === false
+		? reports
+		: `${reports}${renderSummary(diagnostics, options)}`
 }
 
 // The tally goes under the reports, where it tells a reader who has scrolled

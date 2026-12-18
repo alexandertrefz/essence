@@ -192,31 +192,58 @@ export function printDiagnostics(
 	}
 }
 
+// The Diagnostics of a file whose closing line counts them, with the blank line
+// that sets the two apart. That line may go to the other stream.
+export function printCountedDiagnostics(
+	context: CLIContext,
+	outcome: CompileOutcome,
+): void {
+	let rendered = renderDiagnosticsFor(outcome, context.report, {
+		tally: false,
+	})
+
+	if (rendered !== null) {
+		context.terminal.err(`${rendered}\n`)
+	}
+}
+
 // `print` is stderr where a program is about to own stdout. See `execute`.
+// `verdict` is the badge of a single file that failed. It closes the Diagnostics
+// it counts, so it goes to stderr with them.
 export function printCompilationResult(
 	context: CLIContext,
 	result: CompilationResult,
-	print: (text: string) => void = context.terminal.out,
-	outputInCache = false,
+	{
+		print = context.terminal.out,
+		outputInCache = false,
+		verdict = null,
+	}: {
+		print?: (text: string) => void
+		outputInCache?: boolean
+		verdict?: string | null
+	} = {},
 ): void {
 	if (context.options.json) {
 		return
 	}
 
-	printDiagnostics(context, result)
-
 	if (result.outcomes.length === 1) {
-		print(
-			renderSingleReport(
-				result.outcomes[0],
-				context.report,
+		let outcome = result.outcomes[0]
+		let close =
+			outcome.ok || verdict === null ? print : context.terminal.err
+
+		printCountedDiagnostics(context, outcome)
+		close(
+			renderSingleReport(outcome, context.report, {
 				outputInCache,
-			),
+				verdict,
+			}),
 		)
 
 		return
 	}
 
+	printDiagnostics(context, result)
 	print(
 		renderBatchReport(result.outcomes, context.report, {
 			workers: result.workers,

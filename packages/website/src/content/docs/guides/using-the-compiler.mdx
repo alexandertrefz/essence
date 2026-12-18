@@ -71,8 +71,7 @@ error[assignment-type-mismatch]: This value does not fit the declared Type of Co
    │ Note: 'name' is declared as Integer.
 ───╯
 
-─── 1 error
-  ✖ greeting.es 1 error
+  CHECK FAILED  greeting.es 1 error
 ```
 
 </div>
@@ -252,7 +251,6 @@ Saving `Settings.es` rebuilt `greeting.es`, the source that imports it, and ran 
 Now save a mistake. Change the line in `Settings.es` to `constant name: Integer = "Essence"`. `watch` prints the same report `check` would — the mistake under `Settings.es`, and `greeting.es` saying that a module it imports did not compile — and ends with:
 
 ```
-─── 2 errors
   ✖ 00:50:20  greeting.es  2 errors
 
   · watching for changes  r rebuild · c clear · q quit

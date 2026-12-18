@@ -178,13 +178,12 @@ error[assignment-type-mismatch]: This value does not fit the declared Type of Co
    │ Note: 'sum' is declared as Integer.
 ───╯
 
-─── 1 error
-  ✖ hello.es 1 error
+  CHECK FAILED  hello.es 1 error
 ```
 
 </div>
 
-Two lines say what is wrong: the value is a `Rational`, and `sum` is declared as `Integer`. Nothing follows the count, because nothing was cut short: every stage ran, and this is the whole of what the compiler has to say about the file.
+Two lines say what is wrong: the value is a `Rational`, and `sum` is declared as `Integer`. The last line is the result of the whole check, with a count of what it found. Every stage ran, so this is all the compiler has to say about the file.
 
 `assignment-type-mismatch` is the error's code. Every error prints its code in brackets, and the code does not change between releases. The [Diagnostics reference](/docs/reference/diagnostics#assignment-type-mismatch) has an entry for each one.
 
@@ -206,8 +205,7 @@ error[operator-not-supported]: Essence has no '+' operator
    │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
 ───╯
 
-─── 1 error
-  ✖ hello.es 1 error
+  CHECK FAILED  hello.es 1 error
 ```
 
 </div>

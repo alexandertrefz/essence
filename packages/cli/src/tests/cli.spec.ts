@@ -24,6 +24,7 @@ import { optimiserPassNames } from "@essence-lang/compiler/optimiser"
 import { testDiagnostic } from "@essence-lang/compiler/tests/diagnosticFactory"
 import { fixturePath } from "@essence-lang/fixtures"
 import { spawnAndWait } from "@essence-lang/fixtures/spawn"
+import type { common } from "@essence-lang/interfaces"
 import { STDLIB_DIRECTORY } from "@essence-lang/standard-library"
 
 import {
@@ -938,7 +939,7 @@ describe("CLI", () => {
 				testDiagnostic({ severity: "information", message: "d" }),
 			])
 
-			expect(counts).toEqual({ errors: 2, warnings: 1 })
+			expect(counts).toEqual({ errors: 2, warnings: 1, remarks: 1 })
 		})
 	})
 
@@ -1140,7 +1141,7 @@ describe("CLI", () => {
 					...overrides,
 				}),
 				{ ...report, theme: createTheme(false, unicode) },
-				true,
+				{ outputInCache: true },
 			)
 
 		it("names the source, and the reuse only when the bundle was reused", () => {
@@ -1164,7 +1165,7 @@ describe("CLI", () => {
 					},
 					false,
 				),
-			).toBe("  ! compiled Source.es * bundle reused")
+			).toBe("  ! compiled Source.es * bundle reused  1 warning")
 		})
 
 		it("still says that a compile failed", () => {
@@ -1172,6 +1173,152 @@ describe("CLI", () => {
 				"  ✖ Source.es failed",
 			)
 		})
+	})
+
+	describe("the closing line of a file", () => {
+		let { report } = createContext(
+			testOptions({ color: "never" }),
+			"essence",
+		)
+		let found = (
+			severity: common.DiagnosticSeverity,
+			code: common.DiagnosticCode,
+		) => testDiagnostic({ severity, message: "m", code })
+		let many = [
+			found("warning", "unused-value"),
+			found("error", "unknown-name"),
+			found("error", "missing-case"),
+			found("error", "missing-case"),
+			found("information", "lonely-tag"),
+			found("warning", "unused-value"),
+			found("warning", "unused-value"),
+		]
+		let failed = (
+			overrides: Partial<CompileOutcome> = {},
+			context = report,
+			verdict: string | null = "CHECK FAILED",
+		) =>
+			renderSingleReport(
+				outcome({
+					ok: false,
+					outputFileName: null,
+					diagnostics: many,
+					...overrides,
+				}),
+				context,
+				{ verdict },
+			)
+
+		it("counts each code, errors first and the most frequent first", () => {
+			expect(failed().split("\n")).toEqual([
+				"  CHECK FAILED  Source.es 3 errors, 3 warnings, 1 remark",
+				"    2  missing-case",
+				"    1  unknown-name",
+				"    3  unused-value",
+				"    1  lonely-tag",
+			])
+		})
+
+		it("says where a build stopped, under the counts", () => {
+			expect(
+				failed(
+					{ outputFileName: "Source.js" },
+					report,
+					"BUILD FAILED",
+				).split("\n"),
+			).toContain("    stopped before building")
+		})
+
+		it("leaves the codes out for one Diagnostic, and under --quiet", () => {
+			expect(failed({ diagnostics: many.slice(1, 2) })).toBe(
+				"  CHECK FAILED  Source.es 1 error",
+			)
+			expect(failed({}, { ...report, quiet: true })).toBe(
+				"  CHECK FAILED  Source.es 3 errors, 3 warnings, 1 remark",
+			)
+		})
+
+		it("has a mark in place of the badge where no verdict is given", () => {
+			expect(
+				failed({ diagnostics: many.slice(1, 2) }, report, null),
+			).toBe(`  ${report.theme.symbols.error} Source.es 1 error`)
+		})
+
+		it("draws the badge as a block, and links each code", () => {
+			let theme = createTheme(true, true)
+			let palette = createPalette(theme)
+			let drawn = failed(
+				{},
+				{
+					...report,
+					theme,
+					palette,
+					hyperlinks: true,
+				},
+			)
+
+			expect(drawn).toContain(palette.badge.failed("CHECK FAILED"))
+			expect(drawn).toContain(palette.failed("3 errors"))
+			expect(drawn).toContain(palette.lookHere("3 warnings"))
+			expect(drawn).toContain(
+				"https://essencelang.org/docs/reference/diagnostics#missing-case",
+			)
+			expect(stripAnsi(drawn)).toContain("\n    2  missing-case\n")
+		})
+
+		it("counts the warnings of a file that compiled", () => {
+			let warned = (overrides: Partial<CompileOutcome>) =>
+				renderSingleReport(
+					outcome({ diagnostics: [many[0]], ...overrides }),
+					{ ...report, quiet: true },
+				)
+
+			expect(warned({ outputFileName: null })).toEndWith(
+				"Source.es 1 warning",
+			)
+			expect(warned({})).toEndWith("Source.js  1 warning")
+		})
+	})
+
+	// The count stands once, in the closing line. Where that line closes the reports
+	// of a failure, it goes to stderr with them.
+	it("counts the Diagnostics of one file once, on the stream of the reports", async () => {
+		await withModules(
+			{
+				"Broken.es": "implementation {\n\tconstant x = missing\n}\n",
+				"Fine.es": "implementation {\n\tconstant x = 1\n}\n",
+			},
+			async (directory) => {
+				let broken = path.join(directory, "Broken.es")
+				let check = async (files: Array<string>) => {
+					let { terminal, lines, errors } = captureTerminal()
+					let code = await runCheck(
+						createContext(testOptions(), "essence", terminal),
+						findCommand("check") as Command,
+						files,
+					)
+
+					return {
+						code,
+						out: stripAnsi(lines.join("\n")),
+						err: stripAnsi(errors.join("\n")),
+					}
+				}
+				let one = await check([broken])
+
+				expect(one.code).toBe(EXIT_FAILURE)
+				expect(one.out).toBe("")
+				expect(one.err.match(/1 error/g)).toHaveLength(1)
+				expect(one.err).toMatch(
+					/╯\n\n +CHECK FAILED +\S*Broken\.es 1 error$/,
+				)
+
+				let two = await check([broken, path.join(directory, "Fine.es")])
+
+				expect(two.err).toEndWith("─── 1 error")
+				expect(two.out).toContain("1 failed")
+			},
+		)
 	})
 
 	// An `internal-error` keeps where the Compiler threw, and only `--verbose`

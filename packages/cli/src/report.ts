@@ -1,3 +1,4 @@
+import { referencePage } from "@essence-lang/compiler/diagnostics/reference"
 import {
 	renderDiagnostics,
 	type RenderOptions,
@@ -61,9 +62,11 @@ export function formatDuration(milliseconds: number): string {
 export function countDiagnostics(diagnostics: Array<common.Diagnostic>): {
 	errors: number
 	warnings: number
+	remarks: number
 } {
 	let errors = 0
 	let warnings = 0
+	let remarks = 0
 
 	for (let diagnostic of diagnostics) {
 		// An Information is a remark, which neither fails nor warns.
@@ -71,10 +74,12 @@ export function countDiagnostics(diagnostics: Array<common.Diagnostic>): {
 			errors += 1
 		} else if (diagnostic.severity === "warning") {
 			warnings += 1
+		} else {
+			remarks += 1
 		}
 	}
 
-	return { errors, warnings }
+	return { errors, warnings, remarks }
 }
 
 // Adds an `s` unless the caller gives the plural, as `entry` needs.
@@ -103,11 +108,13 @@ export function diagnosticOptions(
 }
 
 // Diagnostics go through the shared Ariadne renderer, so they look the same in
-// the Language Server. Each Module gets a block against its own source, closed by
-// its tally. The compilation's own Diagnostics render against the entry.
+// the Language Server. Each Module gets a block against its own source. The
+// compilation's own Diagnostics render against the entry. `tally` closes every
+// block with a count, where the command prints none itself.
 export function renderDiagnosticsFor(
 	outcome: CompileOutcome,
 	context: ReportContext,
+	{ tally = true }: { tally?: boolean } = {},
 ): string | null {
 	let blocks: Array<string> = []
 
@@ -121,7 +128,7 @@ export function renderDiagnosticsFor(
 				module.diagnostics,
 				module.sourceText,
 				shownPath(module.fileName),
-				diagnosticOptions(context, module.fileName),
+				{ ...diagnosticOptions(context, module.fileName), tally },
 			),
 		)
 	}
@@ -130,12 +137,10 @@ export function renderDiagnosticsFor(
 
 	if (own.length > 0) {
 		blocks.push(
-			renderDiagnostics(
-				own,
-				outcome.sourceText,
-				outcome.inputFileName,
-				diagnosticOptions(context, outcome.inputFileName),
-			),
+			renderDiagnostics(own, outcome.sourceText, outcome.inputFileName, {
+				...diagnosticOptions(context, outcome.inputFileName),
+				tally,
+			}),
 		)
 	}
 
@@ -143,7 +148,73 @@ export function renderDiagnosticsFor(
 		return null
 	}
 
-	return blocks.join("").replace(/\n$/, "")
+	// A tally sets its block apart from the next one, and else a blank line does.
+	return blocks.join(tally ? "" : "\n").replace(/\n$/, "")
+}
+
+// The counts of a file, such as `2 errors, 1 warning`, each in the colour of its
+// severity. Empty where there is nothing to count.
+function renderCounts(
+	diagnostics: Array<common.Diagnostic>,
+	{ palette }: ReportContext,
+): string {
+	let { errors, warnings, remarks } = countDiagnostics(diagnostics)
+	let counts: Array<string> = []
+
+	if (errors > 0) {
+		counts.push(palette.failed(pluralise(errors, "error")))
+	}
+
+	if (warnings > 0) {
+		counts.push(palette.lookHere(pluralise(warnings, "warning")))
+	}
+
+	if (remarks > 0) {
+		counts.push(pluralise(remarks, "remark"))
+	}
+
+	return counts.join(", ")
+}
+
+// One row per code, the most frequent first. Errors come before the rest, since
+// they are why the compile failed.
+function renderCodeCounts(
+	diagnostics: Array<common.Diagnostic>,
+	context: ReportContext,
+): Array<string> {
+	let rows: Array<Array<string>> = []
+
+	for (let severity of ["error", "warning", "information"] as const) {
+		let counts = new Map<common.DiagnosticCode, number>()
+
+		for (let { code, severity: found } of diagnostics) {
+			if (found === severity) {
+				counts.set(code, (counts.get(code) ?? 0) + 1)
+			}
+		}
+
+		let { palette } = context
+		let paint = {
+			error: palette.failed,
+			warning: palette.lookHere,
+			information: (text: string) => text,
+		}[severity]
+
+		for (let [code, count] of [...counts].sort(
+			([, left], [, right]) => right - left,
+		)) {
+			let page = referencePage(code)
+
+			rows.push([
+				paint(String(count)),
+				page === null ? code : link(context, page, code),
+			])
+		}
+	}
+
+	return columns(rows, { alignEnd: [0] }).map(
+		(line) => `${INDENT}${INDENT}${line}`,
+	)
 }
 
 function stageBar(
@@ -204,25 +275,48 @@ function outcomeSymbol(
 		: palette.worked(theme.symbols.success)
 }
 
+// The line a failed compile ends with. Its counts are the only ones, and those of
+// each code follow where there is more than one Diagnostic to count. `verdict` is
+// the badge, which a command that goes on to something else leaves out.
+function renderFailure(
+	outcome: CompileOutcome,
+	context: ReportContext,
+	verdict: string | null,
+): Array<string> {
+	let { palette, theme } = context
+	let { diagnostics } = outcome
+	let lead =
+		verdict === null
+			? palette.failed(theme.symbols.error)
+			: `${palette.badge.failed(verdict)} `
+	let input = palette.path(shownPath(outcome.inputFileName))
+	let counts = renderCounts(diagnostics, context)
+	let detail = counts === "" ? palette.failed("failed") : counts
+
+	return [
+		`${INDENT}${lead} ${input} ${detail}`,
+		...(diagnostics.length > 1 && !context.quiet
+			? renderCodeCounts(diagnostics, context)
+			: []),
+	]
+}
+
 function headline(outcome: CompileOutcome, context: ReportContext): string {
 	let { palette, theme } = context
 	let symbol = outcomeSymbol(outcome, context)
 	let input = palette.path(shownPath(outcome.inputFileName))
-
-	if (!outcome.ok) {
-		let { errors } = countDiagnostics(outcome.diagnostics)
-		let detail = errors === 0 ? "failed" : pluralise(errors, "error")
-
-		return `${INDENT}${symbol} ${input} ${palette.failed(detail)}`
-	}
+	let counts = renderCounts(outcome.diagnostics, context)
 
 	if (outcome.outputFileName === null) {
-		return `${INDENT}${symbol} ${input} ${palette.context("no errors")}`
+		let detail = counts === "" ? palette.context("no errors") : counts
+
+		return `${INDENT}${symbol} ${input} ${detail}`
 	}
 
-	return `${INDENT}${symbol} ${input} ${palette.context(theme.symbols.arrow)} ${palette.path(
-		shownPath(outcome.outputFileName),
-	)}`
+	let output = palette.path(shownPath(outcome.outputFileName))
+	let detail = counts === "" ? "" : `  ${counts}`
+
+	return `${INDENT}${symbol} ${input} ${palette.context(theme.symbols.arrow)} ${output}${detail}`
 }
 
 // A bundle in the cache is named by a hash nobody asked for. So `run` names the
@@ -239,8 +333,10 @@ function cachedHeadline(
 				"bundle reused",
 			)}`
 		: ""
+	let counts = renderCounts(outcome.diagnostics, context)
+	let detail = counts === "" ? "" : `  ${counts}`
 
-	return `${INDENT}${symbol} ${palette.context("compiled")} ${input}${reused}`
+	return `${INDENT}${symbol} ${palette.context("compiled")} ${input}${reused}${detail}`
 }
 
 function sizeLine(
@@ -263,36 +359,24 @@ function sizeLine(
 	return `${INDENT}${INDENT}${palette.context(padEnd("output", 8))}${size}${gzip}`
 }
 
-function warningLine(
-	outcome: CompileOutcome,
-	context: ReportContext,
-): string | null {
-	let { warnings } = countDiagnostics(outcome.diagnostics)
-
-	if (warnings === 0 || !outcome.ok) {
-		return null
-	}
-
-	let { palette } = context
-
-	return `${INDENT}${INDENT}${palette.context(padEnd("notes", 8))}${palette.lookHere(
-		pluralise(warnings, "warning"),
-	)}`
-}
-
 // The full report for a single file. Its stage breakdown is the only place the
 // Compiler's own stage costs show.
 export function renderSingleReport(
 	outcome: CompileOutcome,
 	context: ReportContext,
-	outputInCache = false,
+	{
+		outputInCache = false,
+		verdict = null,
+	}: { outputInCache?: boolean; verdict?: string | null } = {},
 ): string {
 	let { palette } = context
-	let lines: Array<string> = [
-		outputInCache && outcome.ok
-			? cachedHeadline(outcome, context)
-			: headline(outcome, context),
-	]
+	let lines: Array<string> = !outcome.ok
+		? renderFailure(outcome, context, verdict)
+		: [
+				outputInCache
+					? cachedHeadline(outcome, context)
+					: headline(outcome, context),
+			]
 
 	if (context.quiet) {
 		return lines.join("\n")
@@ -329,12 +413,6 @@ export function renderSingleReport(
 		lines.push(size)
 	}
 
-	let warnings = warningLine(outcome, context)
-
-	if (warnings !== null) {
-		lines.push(warnings)
-	}
-
 	lines.push(
 		`${INDENT}${INDENT}${palette.context(padEnd("total", 8))}${palette.measure(
 			formatDuration(outcome.duration),
@@ -356,12 +434,12 @@ export function renderWatchLine(
 	let time = palette.chrome(timestamp)
 	let input = palette.path(shownPath(outcome.inputFileName))
 
-	if (!outcome.ok) {
-		let { errors } = countDiagnostics(outcome.diagnostics)
+	let counts = renderCounts(outcome.diagnostics, context)
 
-		return `${INDENT}${symbol} ${time}  ${input}  ${palette.failed(
-			errors === 0 ? "failed" : pluralise(errors, "error"),
-		)}`
+	if (!outcome.ok) {
+		return `${INDENT}${symbol} ${time}  ${input}  ${
+			counts === "" ? palette.failed("failed") : counts
+		}`
 	}
 
 	let size =
@@ -375,9 +453,11 @@ export function renderWatchLine(
 					shownPath(outcome.outputFileName),
 				)}`
 
+	let detail = counts === "" ? "" : `  ${counts}`
+
 	return `${INDENT}${symbol} ${time}  ${input}${target}${size}  ${palette.context(
 		formatDuration(outcome.duration),
-	)}`
+	)}${detail}`
 }
 
 // The line a watching command waits under. `again` is what the `r` key does, and
