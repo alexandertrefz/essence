@@ -247,6 +247,17 @@ $ essence build greeting.es
 
 With warnings the line counts them, and the badge is yellow rather than green.
 
+When the size of the file changed by at least 1 kB and 1%, the line says by how much. `▲` is growth, in yellow, and `▼` is a file that shrank:
+
+```
+  BUILD SUCCESSFUL  greeting.es → greeting.js · 15.2 kB ▲ 8.0 kB · 4.1 kB gzip · 186 ms
+  BUILD SUCCESSFUL  greeting.es → greeting.js · 7.2 kB ▼ 8.0 kB · 2.3 kB gzip · 104 ms
+```
+
+Smaller changes are not lost. They add up over the next builds until they reach both limits, and a change that is undone before that is never mentioned.
+
+A build with other flags, such as `--minify`, is compared with the last build that had the same ones.
+
 A build runs nine stages, and [`--verbose`](/docs/reference/cli#global--verbose) times each one: `read`, `parse`, `enrich`, `validate`, `simplify`, `optimise`, `generate`, `bundle` and `write`. `enrich` is the stage that infers types. The four that read the source all run, whatever the ones before them found, so one report holds every mistake in the file; the five that produce the output run only when none of them reported an Error. Warnings never stop a build. `build` drops the `tests { … }` block, so an error inside a test does not stop it either; [`check`](/docs/reference/cli#check) reports it.
 
 Building an unchanged source again reuses the bundle it emitted last time, from the cache described under Caches and environment variables. The line then says `bundle reused` before the time, and the stages from `simplify` to `bundle` do not run.
@@ -263,7 +274,7 @@ $ essence build greeting.es Settings.es -o dist/
   BUILD SUCCESSFUL  2 files · 7.9 kB · 158 ms
 ```
 
-In a terminal, the rows are there while the files compile. Each one fills in when its file is written, and a bar takes the place of the last line until the build is done. The progress goes to stderr, and the finished report to stdout. A pipe, a CI log and a terminal with `TERM=dumb` get the report alone.
+A row ends with how much its file grew or shrank, as the line of a single file says it. In a terminal, the rows are there while the files compile. Each one fills in when its file is written, and a bar takes the place of the last line until the build is done. The progress goes to stderr, and the finished report to stdout. A pipe, a CI log and a terminal with `TERM=dumb` get the report alone.
 
 ### <span id="build--out">`-o`, `--out <path>`</span>
 
@@ -1013,7 +1024,7 @@ The toolchain keeps four caches. One variable moves each cache or turns it off:
 
 | Variable | What it holds | Can be turned off |
 | --- | --- | --- |
-| `ESSENCE_CLI_CACHE` | The bundles that `build`, `run`, `watch` and `test` emitted | Yes |
+| `ESSENCE_CLI_CACHE` | The bundles that `build`, `run`, `watch` and `test` emitted, and the last size of each output | Yes |
 | `ESSENCE_COMPILER_CACHE` | Snapshots of the standard library, so that each process skips rebuilding it | Yes |
 | `ESSENCE_RESULTS_CACHE` | The results of test entries, for replay | Yes |
 | `ESSENCE_CLIENT_CACHE` | The bundles `@essence-lang/client` compiled for a JavaScript program | No |
@@ -1023,6 +1034,8 @@ The toolchain keeps four caches. One variable moves each cache or turns it off:
 `0`, `off`, `false` or `no` turns a cache off. Any other value is the directory to use instead. Without a variable, a cache lives in `$XDG_CACHE_HOME/essence/<area>` when `XDG_CACHE_HOME` is set. Otherwise it lives in `~/Library/Caches/essence/<area>` on macOS, `%LOCALAPPDATA%\essence\<area>\Cache` on Windows, and `~/.cache/essence/<area>` elsewhere. The area is `cli`, `compiler`, `results` or `client`.
 
 The CLI cache keeps the 512 newest bundles, and deletes older ones as it writes new ones. A bundle is named by a hash of its sources, the options and the toolchain, so a change to any of them makes a new file. With `ESSENCE_CLI_CACHE` turned off, `run` still needs a file to run: it writes `<hash>.run.mjs` into the same directory, and replaces it on the next run.
+
+The CLI cache also holds the last size of each output, in `sizes`, which is how `build` says that a file grew or shrank. It keeps the 2048 outputs built most recently. Deleting the cache forgets the sizes, so the next build has nothing to compare with. With the cache turned off, no size is kept.
 
 The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under [`--color`](/docs/reference/cli#global--color). These variables cover the rest of what the toolchain detects about the terminal:
 

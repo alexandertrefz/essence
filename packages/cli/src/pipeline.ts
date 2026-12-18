@@ -53,6 +53,7 @@ import {
 	writeBundle,
 	writeScratchBundle,
 } from "./cache"
+import { recordOutputSize } from "./outputSizes"
 import { type CompileSession, createCompileSession } from "./session"
 
 // The Compiler pipeline for both the in-process and the worker path, so both
@@ -157,6 +158,9 @@ export type CompileOutcome = {
 	duration: number
 	bytes: number | null
 	gzipBytes: number | null
+	// How many bytes the output grew by, below zero where it shrank, where that is
+	// worth reporting. See `recordOutputSize`.
+	sizeChange?: number | null
 	failedStage: StageName | null
 	// Whether this entry's bundle came from the bundle cache.
 	cached: boolean
@@ -777,6 +781,10 @@ export async function compileFile(
 				outputFileName: target ?? cached.path,
 				bytes: cached.contents.byteLength,
 				gzipBytes: gzipBytesOf(request, cached.contents),
+				sizeChange: await recordOutputSize(
+					request,
+					cached.contents.byteLength,
+				),
 				cached: true,
 			})
 		}
@@ -886,9 +894,19 @@ export async function compileFile(
 			// Kept only when the emit reported nothing, since a hit would skip
 			// the stages that report.
 			if (store !== null && bundled.diagnostics.length === 0) {
-				let file = await writeBundle(store, key, emitted)
+				try {
+					let file = await writeBundle(store, key, emitted)
 
-				return request.outputFileName ?? file
+					return request.outputFileName ?? file
+				} catch (error) {
+					// An output of its own is in place by now, and a cache that can not
+					// be written only costs the next build.
+					if (request.outputFileName !== null) {
+						return request.outputFileName
+					}
+
+					throw error
+				}
 			}
 
 			return request.outputFileName === null
@@ -900,6 +918,10 @@ export async function compileFile(
 			outputFileName,
 			bytes: emitted.contents.byteLength,
 			gzipBytes: gzipBytesOf(request, emitted.contents),
+			sizeChange: await recordOutputSize(
+				request,
+				emitted.contents.byteLength,
+			),
 			...(request.enumerateMutations === true ? { mutations } : {}),
 		})
 	} catch (error) {

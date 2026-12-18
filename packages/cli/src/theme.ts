@@ -41,6 +41,9 @@ export type Theme = {
 		skip: string
 		bullet: string
 		arrow: string
+		// Stand before how much a size went up or down.
+		grew: string
+		shrank: string
 		bar: string
 		// The parts of a bar's last cell, thinnest first. ASCII has none.
 		barPartials: string
@@ -60,6 +63,8 @@ const unicodeSymbols: Theme["symbols"] = {
 	skip: "–",
 	bullet: "·",
 	arrow: "→",
+	grew: "▲",
+	shrank: "▼",
 	bar: "█",
 	barPartials: "▏▎▍▌▋▊▉",
 	barEmpty: "░",
@@ -77,6 +82,8 @@ const asciiSymbols: Theme["symbols"] = {
 	skip: "-",
 	bullet: "*",
 	arrow: "->",
+	grew: "^",
+	shrank: "v",
 	bar: "#",
 	barPartials: "",
 	barEmpty: ".",

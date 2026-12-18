@@ -303,6 +303,23 @@ function renderFailure(
 	]
 }
 
+// How much an output grew or shrank, or nothing where that is not worth reporting.
+// Only growth asks for a look.
+export function renderSizeChange(
+	{ sizeChange = null }: CompileOutcome,
+	{ palette, theme }: ReportContext,
+): string {
+	if (sizeChange === null) {
+		return ""
+	}
+
+	let size = formatBytes(Math.abs(sizeChange))
+
+	return sizeChange > 0
+		? palette.lookHere(`${theme.symbols.grew} ${size}`)
+		: palette.context(`${theme.symbols.shrank} ${size}`)
+}
+
 // The one line of a compile that worked. A bundle in the cache is named by a hash
 // nobody asked for, so `run` names only the source and says nothing of a size.
 function renderSuccess(
@@ -327,7 +344,10 @@ function renderSuccess(
 
 	if (!context.quiet) {
 		if (!outputInCache && outcome.bytes !== null) {
-			parts.push(palette.measure(formatBytes(outcome.bytes)))
+			let size = palette.measure(formatBytes(outcome.bytes))
+			let change = renderSizeChange(outcome, context)
+
+			parts.push(change === "" ? size : `${size} ${change}`)
 
 			if (outcome.gzipBytes !== null) {
 				parts.push(
@@ -578,7 +598,10 @@ export function renderBatchRow(
 			gzipBytes === null
 				? ""
 				: palette.context(`${formatBytes(gzipBytes)}${GZIP}`),
-			counts,
+			// Last, since a size column keeps its width while the batch runs.
+			[renderSizeChange(outcome, context), counts]
+				.filter((part) => part !== "")
+				.join("  "),
 		],
 		layout,
 	)

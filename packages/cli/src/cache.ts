@@ -149,7 +149,10 @@ export async function writeBundle(
 	}
 
 	if (await writeAtomic(file, bundle.contents)) {
-		await prune(directory, file)
+		await prune(directory, file, {
+			extension: ".mjs",
+			kept: KEPT_BUNDLES,
+		})
 	}
 
 	return file
@@ -168,21 +171,26 @@ export async function writeScratchBundle(
 	return file
 }
 
-// Runs only after a write, so a hit reads no directory. Failures are ignored:
-// Windows refuses to unlink an open file, and a stale bundle only costs disk.
-async function prune(directory: string, keep: string): Promise<void> {
+// Keeps the newest files of one kind. Runs only after a write, so a hit reads no
+// directory. Failures are ignored: Windows refuses to unlink an open file, and a
+// stale file only costs disk.
+export async function prune(
+	directory: string,
+	keep: string,
+	{ extension, kept }: { extension: string; kept: number },
+): Promise<void> {
 	try {
-		let bundles = (await readdir(directory))
-			.filter((name) => name.endsWith(".mjs"))
+		let files = (await readdir(directory))
+			.filter((name) => name.endsWith(extension))
 			.map((name) => path.join(directory, name))
 			.filter((file) => file !== keep)
 
-		if (bundles.length < KEPT_BUNDLES) {
+		if (files.length < kept) {
 			return
 		}
 
 		let dated = await Promise.all(
-			bundles.map(async (file) => ({
+			files.map(async (file) => ({
 				file,
 				modified: (await stat(file)).mtimeMs,
 			})),
@@ -190,7 +198,7 @@ async function prune(directory: string, keep: string): Promise<void> {
 
 		dated.sort((left, right) => right.modified - left.modified)
 
-		for (let { file } of dated.slice(KEPT_BUNDLES - 1)) {
+		for (let { file } of dated.slice(kept - 1)) {
 			await rm(file, { force: true })
 			await rm(`${file}.map`, { force: true })
 		}

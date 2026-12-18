@@ -82,7 +82,23 @@ bundle, written under a name no entry has.
 
 A watch session writes an entry per save, so `prune` keeps the newest `KEPT_BUNDLES` by modification time. A
 content-addressed file is never rewritten, so its time is when it was emitted. Pruning runs only after a write, and a
-wrongly evicted entry costs one rebuild.
+wrongly evicted entry costs one rebuild. A build with an output of its own goes on where the cache can not be written.
+
+### The sizes of outputs
+
+`src/outputSizes.ts` remembers a size for each output, so that the report can print `90.8 kB ▲ 1.2 kB` for one that grew
+and `90.8 kB ▼ 3.1 kB` for one that shrank. The sizes live in `sizes/` inside the bundle cache, one small file per
+output. Its name hashes the output's absolute path and the flags that change the size, so a `--minify` build is compared
+with the last one. The toolchain is not in the name, since a change from an upgrade is worth seeing.
+
+A change is reported from 1 kB and 1% on, up or down. The remembered size is the one last reported, and it moves only
+when a change is reported. So small changes add up over several builds, or cancel out, and no byte is reported twice or
+lost: the reported changes sum to the real one, give or take the last unreported part.
+
+Each file is replaced as a whole, so builds that run at once never share a half-written one. Of two builds of one
+output, the last to finish counts. A size that is missing, damaged or can not be written is no size, and the report then
+says nothing about a change. Sizes are forgotten with the cache, and beyond `KEPT_SIZES` outputs the one built longest
+ago goes first.
 
 ## Mutation runs
 

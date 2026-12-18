@@ -1286,6 +1286,26 @@ describe("CLI", () => {
 			)
 		})
 
+		it("says how much the output grew or shrank, beside its size", () => {
+			let palette = createPalette(createTheme(true, true))
+			let ascii = { ...report, theme: createTheme(false, false) }
+
+			for (let [sizeChange, said, plain, paint] of [
+				[1200, "▲ 1.2 kB", "^ 1.2 kB", palette.lookHere],
+				[-3100, "▼ 3.1 kB", "v 3.1 kB", palette.context],
+			] as const) {
+				let changed = { bytes: 90_800, sizeChange }
+
+				expect(worked(changed)).toContain(` · 90.8 kB ${said} · `)
+				expect(worked(changed, { ...report, palette })).toContain(
+					` ${paint(said)} `,
+				)
+				expect(worked(changed, ascii)).toContain(
+					` * 90.8 kB ${plain} * `,
+				)
+			}
+		})
+
 		it("says when the bundle was reused, beside the time", () => {
 			expect(worked({ cached: true })).toEndWith(
 				" · 512 B gzip · bundle reused · 12 ms",
@@ -1413,6 +1433,24 @@ describe("CLI", () => {
 				`    ✖ ${"Broken.es".padEnd(40)}  1 error`,
 				`    ✖ ${long}  1 error`,
 			])
+		})
+
+		it("ends the row of a file that grew or shrank with how much", () => {
+			let grown = { bytes: 90_800, sizeChange: 1200 }
+			let rows = render(
+				[
+					outcome(grown),
+					outcome({ ...grown, diagnostics: [warning] }),
+					outcome({ bytes: 90_800, sizeChange: -3100 }),
+					outcome(),
+				],
+				{ verdict: verdicts.build },
+			)
+
+			expect(rows[0]).toEndWith(" gzip  ▲ 1.2 kB")
+			expect(rows[1]).toEndWith(" gzip  ▲ 1.2 kB  1 warning")
+			expect(rows[2]).toEndWith(" gzip  ▼ 3.1 kB")
+			expect(rows[3]).toEndWith(" gzip")
 		})
 
 		it("names every file a build wrote", () => {
