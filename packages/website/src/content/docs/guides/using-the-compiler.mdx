@@ -338,7 +338,9 @@ $ essence check greeting.es --json
 }
 ```
 
-The JSON document is the only thing on stdout. Each entry carries its stage timings and a `diagnostics` array. Every item in that array has a code, a severity, a message and a span, which is what a bot that annotates a pull request needs. An item's `file` is the file the problem is in, so the first is `Settings.es` while `input` is `greeting.es`. The second is `greeting.es` answering for itself: a module whose dependency did not compile did not compile either, and `dependency-has-errors` is where it says so.
+The JSON document is the only thing on stdout. Each entry carries its stage timings and a `diagnostics` array. Every item in that array has a code, a severity, a message and a span, for a tool that shows them its own way. An item's `file` is the file the problem is in, so the first is `Settings.es` while `input` is `greeting.es`. The second is `greeting.es` answering for itself: a module whose dependency did not compile did not compile either, and `dependency-has-errors` is where it says so.
+
+On GitHub Actions, no tool is needed. [`--diagnostics github`](/docs/reference/cli#global--diagnostics) turns every Error and warning into an annotation on the pull request. `--diagnostics short` writes one line for each, for an editor or `grep`.
 
 There is no field naming a stage that refused the file, because none of them refuses: every stage runs and every stage reports. `stages` holds the time each one took.
 

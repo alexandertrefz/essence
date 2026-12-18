@@ -7,14 +7,13 @@ import {
 	readProjectConfiguration,
 } from "@essence-lang/compiler/configuration"
 import type { DiagnosticPolicy } from "@essence-lang/compiler/diagnostics/policy"
-import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { coverageReportFormats } from "@essence-lang/compiler/testing"
 
 import { type OptionValues, UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
+import { renderDiagnosticFiles } from "./diagnosticFormats"
 import { shownPath } from "./paths"
-import { diagnosticOptions } from "./report"
 
 // What a project's `essence.json` means to a run: which commands read it, how
 // its unreadable settings are reported, and how each setting meets its flag.
@@ -57,18 +56,20 @@ export function reportProjectSettings(
 		return
 	}
 
-	let { configuration, palette, terminal } = context
+	let { configuration, palette, report, terminal } = context
 
 	for (let problem of configuration.problems) {
 		terminal.err(
-			renderDiagnostics(
-				problem.diagnostics,
-				problem.sourceText,
-				shownPath(problem.filePath),
-				{
-					...diagnosticOptions(context.report, problem.filePath),
-					highlight: false,
-				},
+			renderDiagnosticFiles(
+				report.diagnostics,
+				[
+					{
+						...problem,
+						fileName: problem.filePath,
+						highlight: false,
+					},
+				],
+				report,
 			).replace(/\n$/, ""),
 		)
 	}

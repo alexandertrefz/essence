@@ -1953,6 +1953,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		quiet: false,
 		json: false,
 		color: "never",
+		diagnostics: "full",
 		noPager: false,
 		out: undefined,
 		watch: false,
@@ -2013,6 +2014,7 @@ function plainReport() {
 		locationTarget: () => null,
 		verbose: false,
 		quiet: false,
+		diagnostics: "full" as const,
 	}
 }
 

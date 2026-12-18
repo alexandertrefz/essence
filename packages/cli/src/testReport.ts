@@ -25,10 +25,11 @@ import {
 } from "@essence-lang/compiler/testing"
 import type { common } from "@essence-lang/interfaces"
 
+import { diagnosticOptions } from "./diagnosticFormats"
 import { columns } from "./layout"
 import { shownPath } from "./paths"
 import type { ReportContext } from "./report"
-import { diagnosticOptions, formatDuration, pluralise } from "./report"
+import { formatDuration, pluralise } from "./report"
 
 // Everything a person reads about a test run, rendered as strings so specs can
 // assert on it without a terminal. The fold of the events and the failure

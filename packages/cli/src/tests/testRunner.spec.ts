@@ -93,6 +93,7 @@ const reportContext: ReportContext = {
 	locationTarget: () => null,
 	verbose: false,
 	quiet: false,
+	diagnostics: "full",
 }
 
 // A directory of this suite's own, so one a crash leaves names its spec. The

@@ -25,6 +25,7 @@ import {
 	optionsFor,
 	visibleOptions,
 } from "./commands"
+import { type DiagnosticFormat, diagnosticFormats } from "./diagnosticFormats"
 
 // A mistake the user could have typed. It carries its Command, so the entry
 // point prints the right usage line beside it.
@@ -51,6 +52,7 @@ export type OptionValues = {
 	quiet: boolean
 	json: boolean
 	color: ColorChoice
+	diagnostics: DiagnosticFormat
 	noPager: boolean
 	out: string | undefined
 	watch: boolean
@@ -128,6 +130,7 @@ export const emptyOptions: OptionValues = {
 	quiet: false,
 	json: false,
 	color: "auto",
+	diagnostics: "full",
 	noPager: false,
 	out: undefined,
 	watch: false,
@@ -328,6 +331,38 @@ function readColor(raw: string | undefined, command: CommandSpec): ColorChoice {
 	}
 
 	return choice
+}
+
+// The commands that print no Diagnostics under `--json`, or hold them in its
+// document. `essence test` writes its events there and keeps them on stderr.
+const JSON_REPLACES_DIAGNOSTICS = new Set(["build", "run", "check", "watch"])
+
+function readDiagnosticFormat(
+	{ diagnostics: raw, json }: { diagnostics?: unknown; json?: unknown },
+	command: CommandSpec,
+): DiagnosticFormat {
+	if (raw === undefined) {
+		return "full"
+	}
+
+	let format = diagnosticFormats.find((name) => name === raw)
+
+	if (format === undefined) {
+		throw new UsageError(
+			`--diagnostics expects full, short or github, but got "${String(raw)}".`,
+			command,
+			"Try --diagnostics short.",
+		)
+	}
+
+	if (json === true && JSON_REPLACES_DIAGNOSTICS.has(command.name)) {
+		throw new UsageError(
+			"--json and --diagnostics contradict each other — say one.",
+			command,
+		)
+	}
+
+	return format
 }
 
 function readJobs(
@@ -560,6 +595,7 @@ export function parseArguments(
 			quiet: values.quiet === true,
 			json: values.json === true,
 			color: readColor(values.color as string | undefined, command),
+			diagnostics: readDiagnosticFormat(values, command),
 			noPager: values["no-pager"] === true,
 			out: values.out as string | undefined,
 			watch: values.watch === true,

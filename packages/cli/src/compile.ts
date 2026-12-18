@@ -144,7 +144,9 @@ export async function runCompilation(
 					optimisation: optimiserOptionsFor(context.options),
 					embed: context.options.embed,
 					enumerateMutations: plan.enumerateMutations,
-					previewFixes: !context.options.json,
+					previewFixes:
+						!context.options.json &&
+						context.options.diagnostics === "full",
 					diagnosticPolicy: diagnosticPolicyFor(
 						context.options,
 						context.configuration,
@@ -193,8 +195,8 @@ export function printDiagnostics(
 	}
 }
 
-// The Diagnostics of a file whose closing line counts them, with the blank line
-// that sets the two apart. That line may go to the other stream.
+// The Diagnostics of a file whose closing line counts them. A blank line sets the
+// two apart under the full reports. That line may go to the other stream.
 export function printCountedDiagnostics(
 	context: CLIContext,
 	outcome: CompileOutcome,
@@ -204,7 +206,9 @@ export function printCountedDiagnostics(
 	})
 
 	if (rendered !== null) {
-		context.terminal.err(`${rendered}\n`)
+		context.terminal.err(
+			context.options.diagnostics === "full" ? `${rendered}\n` : rendered,
+		)
 	}
 }
 

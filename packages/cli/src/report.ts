@@ -1,10 +1,11 @@
 import { referencePage } from "@essence-lang/compiler/diagnostics/reference"
-import {
-	renderDiagnostics,
-	type RenderOptions,
-} from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
 
+import {
+	type DiagnosticFile,
+	type DiagnosticFormat,
+	renderDiagnosticFiles,
+} from "./diagnosticFormats"
 import type { LocationTarget } from "./editor"
 import { bar, columns, link, padEnd, padStart, widest } from "./layout"
 import { shownPath } from "./paths"
@@ -27,6 +28,7 @@ export type ReportContext = {
 	locationTarget: LocationTarget
 	verbose: boolean
 	quiet: boolean
+	diagnostics: DiagnosticFormat
 }
 
 export function formatBytes(bytes: number): string {
@@ -91,70 +93,36 @@ export function pluralise(
 	return count === 1 ? `${count} ${singular}` : `${count} ${plural}`
 }
 
-// What the shared renderer takes from the terminal a report is printed on.
-// `filePath` is the file the Diagnostics are about, where it is known.
-export function diagnosticOptions(
-	context: ReportContext,
-	filePath: string | null,
-): RenderOptions {
-	return {
-		color: context.theme.color,
-		link: (url, text) => link(context, url, text),
-		locationUrl: ({ line, column }) =>
-			filePath === null
-				? null
-				: context.locationTarget(filePath, line, column),
-	}
-}
-
-// Diagnostics go through the shared Ariadne renderer, so they look the same in
-// the Language Server. Each Module gets a block against its own source. The
-// compilation's own Diagnostics render against the entry. `tally` closes every
-// block with a count, where the command prints none itself.
+// Each Module is reported against its own source, and the compilation's own
+// Diagnostics against the entry's. `tally` closes every full report with a count,
+// where the command prints none itself.
 export function renderDiagnosticsFor(
 	outcome: CompileOutcome,
 	context: ReportContext,
 	{ tally = true }: { tally?: boolean } = {},
 ): string | null {
-	let blocks: Array<string> = []
-
-	for (let module of outcome.modules) {
-		if (module.diagnostics.length === 0) {
-			continue
-		}
-
-		blocks.push(
-			renderDiagnostics(
-				module.diagnostics,
-				module.sourceText,
-				shownPath(module.fileName),
-				{
-					...diagnosticOptions(context, module.fileName),
-					previews: (diagnostic) =>
-						module.previews?.get(diagnostic) ?? [],
-					tally,
-				},
-			),
-		)
-	}
+	let files: Array<DiagnosticFile> = outcome.modules.filter(
+		(module) => module.diagnostics.length > 0,
+	)
 
 	let own = ownDiagnostics(outcome)
 
 	if (own.length > 0) {
-		blocks.push(
-			renderDiagnostics(own, outcome.sourceText, outcome.inputFileName, {
-				...diagnosticOptions(context, outcome.inputFileName),
-				tally,
-			}),
-		)
+		files.push({
+			fileName: outcome.inputFileName,
+			sourceText: outcome.sourceText,
+			diagnostics: own,
+			shownName: outcome.inputFileName,
+		})
 	}
 
-	if (blocks.length === 0) {
+	if (files.length === 0) {
 		return null
 	}
 
-	// A tally sets its block apart from the next one, and else a blank line does.
-	return blocks.join(tally ? "" : "\n").replace(/\n$/, "")
+	return renderDiagnosticFiles(context.diagnostics, files, context, {
+		tally,
+	}).replace(/\n$/, "")
 }
 
 // The counts of a file, such as `2 errors, 1 warning`, each in the colour of its
@@ -300,7 +268,9 @@ function renderFailure(
 
 	return [
 		`${INDENT}${lead} ${input} ${detail}`,
-		...(diagnostics.length > 1 && !context.quiet
+		...(diagnostics.length > 1 &&
+		!context.quiet &&
+		context.diagnostics === "full"
 			? renderCodeCounts(diagnostics, context)
 			: []),
 	]

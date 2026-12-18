@@ -2,7 +2,6 @@ import * as path from "node:path"
 
 import { analyseLinkedModules } from "@essence-lang/compiler/analysis"
 import { containsErrors } from "@essence-lang/compiler/diagnostics"
-import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { generateModules } from "@essence-lang/compiler/embed"
 import type { LinkedModule } from "@essence-lang/compiler/modules"
 import { optimise } from "@essence-lang/compiler/optimiser"
@@ -15,9 +14,9 @@ import { EXIT_FAILURE, EXIT_SUCCESS } from "./actions"
 import { optimiserOptionsFor, UsageError } from "./args"
 import type { CommandSpec, DumpStage } from "./commands"
 import type { CLIContext } from "./context"
+import { renderDiagnosticFiles } from "./diagnosticFormats"
 import { resolveInputFiles } from "./inputs"
 import { shownPath } from "./paths"
-import { diagnosticOptions } from "./report"
 import { createCompileSession } from "./session"
 
 // `essence dump`: what one stage makes of one source, so a miscompile can be
@@ -154,11 +153,10 @@ function printDiagnostics(
 	for (let module of modules) {
 		if (module.diagnostics.length > 0) {
 			context.terminal.err(
-				renderDiagnostics(
-					module.diagnostics,
-					module.sourceText,
-					shownPath(module.filePath),
-					diagnosticOptions(context.report, module.filePath),
+				renderDiagnosticFiles(
+					context.report.diagnostics,
+					[{ ...module, fileName: module.filePath }],
+					context.report,
 				),
 			)
 		}

@@ -98,6 +98,18 @@ export const globalOptions: Array<OptionSpec> = [
 		defaultDescription: "auto",
 	},
 	{
+		name: "diagnostics",
+		type: "string",
+		placeholder: "full|short|github",
+		summary: "How to write Errors and warnings",
+		details:
+			"full shows the source under each one. short writes one line each, " +
+			"as path:line:column: error[code]: message, for an editor or grep. " +
+			"github writes workflow commands, which GitHub Actions turns into " +
+			"annotations on a pull request. All of them go to stderr.",
+		defaultDescription: "full",
+	},
+	{
 		name: "no-pager",
 		type: "boolean",
 		summary: "Print long text straight to the terminal",

@@ -154,6 +154,26 @@ Says when to colour the output, as in `ls`, `grep` and `git`. The default is `au
 
 Colour follows stderr, not stdout. `essence check greeting.es > report.txt` in a terminal still writes colour codes into `report.txt`, so add `--color never` to keep them out. When the locale is not UTF-8, such as `LC_ALL=C`, the symbols fall back to ASCII and `✔` prints as `+`. On Windows they fall back outside Windows Terminal and the VS Code and JetBrains terminals. [`ESSENCE_UNICODE`](/docs/reference/cli#caches-and-environment-variables) overrides both checks.
 
+### <span id="global--diagnostics">`--diagnostics <full|short|github>`</span>
+
+Says how to write the Errors and warnings the compiler reports. They go to stderr in every format. Any other value is refused with exit code 2.
+
+- `full`, the default, shows the source under each one.
+- `short` writes one line for each, as `path:line:column: error[code]: message`. Editors and `grep` read this form. An Error without a place in a file, such as a missing file, leaves out the line and column.
+- `github` writes workflow commands, which GitHub Actions turns into annotations on the pull request. An `information` Diagnostic becomes a `notice`. The annotation carries the labels, the helps and the notes of the full report. GitHub shows at most 10 errors and 10 warnings for one step.
+
+With `constant name: Integer = "Essence"` on line 2 of `Settings.es`:
+
+```sh
+$ essence check Settings.es --diagnostics short
+Settings.es:2:27: error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'name'
+  CHECK FAILED  Settings.es 1 error
+```
+
+Paths under `github` start at the root of the repository, so a step may run in any folder of it. `essence` finds the root through `GITHUB_WORKSPACE`, which GitHub Actions sets.
+
+The warnings about `essence.json` follow the option too. The report of a failed test does not: `essence test` always writes it in full. Under `build`, `run`, `check` and `watch`, `--diagnostics` together with `--json` is refused with exit code 2. `essence test --json` takes it, because its Diagnostics stay on stderr.
+
 ## Flags and essence.json
 
 `build`, `run`, `watch`, `test`, `check` and `init` read the project file, `essence.json`. They look for it in the working directory and then in each directory above it. The nearest one applies whole: nothing merges in from a file further up, and there is no `extends` as in `tsconfig.json`. `check` reads only the `diagnostics` settings. `format`, `lsp`, `dap` and `help` do not read it, though the Formatter and the Language Server find it themselves.

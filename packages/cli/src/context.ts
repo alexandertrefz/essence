@@ -76,6 +76,7 @@ export function createContext(
 			locationTarget: locationTarget(),
 			verbose: options.verbose,
 			quiet: options.quiet,
+			diagnostics: options.diagnostics,
 		},
 		help: {
 			palette,
