@@ -142,9 +142,9 @@ describe("examples/league", () => {
 				].join("\n"),
 			)
 
-			let { code, err, out } = await test(directory)
+			let { code, err } = await test(directory)
 
-			expect(out).toContain("1 failed")
+			expect(err).toContain("1 failed")
 			expect(err).toContain("test-failed")
 			expect(err).toContain("adds two and two")
 			expect(code).toBe(1)

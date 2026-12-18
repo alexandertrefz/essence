@@ -21,26 +21,26 @@ essence test --bench        # and how long a sort takes
 ```
 
 ```
- Version.es
-   parsing
-     ✓ reads a number only without a leading zero
-     ✓ takes a parsed version apart
-     ✓ refuses "{text}" · 9 rows
-   precedence
-     ✓ numeric identifiers order as their numbers  (100 cases · 1 replayed)
-     ✓ a longer prerelease outranks its prefix  (100 cases)
-     ✓ a version reads back as it prints  (100 cases)
-     …
-   examples
-     ✓ Version::parse example
- Range.es
-   …
-   – leaves a prerelease out unless the range names one  skipped: npm's prerelease rule is not modelled here
- Semver.tests.es
-   ✓ sorts the ladder semver.org spells out
-   ✓ a caret range takes a minor or a patch bump and refuses a major one  (100 cases)
+  Version.es
+    parsing
+      ✓ reads a number only without a leading zero
+      ✓ takes a parsed version apart
+      ✓ refuses "{text}"                                                  9 rows
+    precedence
+      ✓ numeric identifiers order as their numbers        100 cases · 1 replayed
+      ✓ a longer prerelease outranks its prefix                        100 cases
+      ✓ a version reads back as it prints                              100 cases
+      …
+    examples
+      ✓ Version::parse example
+  Range.es
+    …
+    – leaves a prerelease out unless the range names one  skipped: npm's prerelease rule is not modelled here
+  Semver.tests.es
+    ✓ sorts the ladder semver.org spells out
+    ✓ a caret range takes a minor or a patch bump and refuses a major one  100 cases
 
- 47 passed  1 skipped  1 deselected  ·  16 ms
+  TESTS PASSED  47 passed · 1 skipped · 1 deselected · 16 ms
 ```
 
 There is no test runner in a `package.json`, no assertion library, no
@@ -241,11 +241,11 @@ Each row is a test of its own. `essence test broken/Caret.es` fails one of
 three, and the report says which:
 
 ```
- broken/Caret.es
-   {range} takes {version}
-     ✓ ^1.2.3 takes 1.3.0
-     ✓ ^0.2.3 takes 0.2.9
-     ✗ ^0.2.3 takes 0.3.0
+  broken/Caret.es
+    {range} takes {version}
+      ✓ ^1.2.3 takes 1.3.0
+      ✓ ^0.2.3 takes 0.2.9
+      ✗ ^0.2.3 takes 0.3.0
 ```
 
 `essence test broken/Caret.es -f "^0.2.3 takes 0.3.0"` runs that one row.
@@ -296,7 +296,7 @@ text does, which is the bug in `versions.sort()`:
 ```
 $ essence test broken/Sorting.es
 
-   ✗ versions rank the way their text does  (7 cases)
+    ✗ versions rank the way their text does  7 cases
 
 error[test-failed]: 'versions rank the way their text does' failed
     ╭─┤ broken/Sorting.es:30:10 │
@@ -332,7 +332,7 @@ again.
 Run it a second time:
 
 ```
-   ✗ versions rank the way their text does  (0 cases · 1 replayed)
+    ✗ versions rank the way their text does  0 cases · 1 replayed
     │ Note 1: failed on a stored counterexample (1 re-run): a = 10  b = 2
 ```
 
@@ -342,7 +342,7 @@ Every later run asks about the stored values before it draws anything.
 That file is why one line of the green report reads differently from the rest:
 
 ```
- ✓ numeric identifiers order as their numbers  (100 cases · 1 replayed)
+  ✓ numeric identifiers order as their numbers  100 cases · 1 replayed
 ```
 
 `Identifier::compare` once compared two numbers as text, so `1.0.0-alpha.10`
@@ -462,12 +462,12 @@ for it; `essence test --json` carries it as a `probe` event.
 ```
 $ essence test --coverage
 
- File        Lines  Branches  Cases  Not taken
- Range.es    90%    88%       6/8    Range::parse › if
-                                     Range::toString › case #Any
-                                     Range::admits › case #Any
- Version.es  100%   100%      15/15
- Choice Range: #Any never constructed by a test
+  File        Lines  Branches  Cases  Not taken
+  Range.es    90%    88%       6/8    Range::parse › if
+                                      Range::toString › case #Any
+                                      Range::admits › case #Any
+  Version.es  100%   100%      15/15
+  Choice Range: #Any never constructed by a test
 ```
 
 Lines and branches are the numbers Istanbul gives. The rest it cannot give,
@@ -501,7 +501,7 @@ $ essence test --mutate
     as upToMinor if base.minor::isGreaterThan(0)
     reached by 16 tests
 
- 55 mutants  ·  52 killed  ·  3 survived  ·  95% caught
+55 mutants  ·  52 killed  ·  3 survived  ·  95% caught
 ```
 
 That is 55 compiles and test runs in about three seconds, with nothing
@@ -528,13 +528,13 @@ The lies are told on the typed program, so every mutant still type-checks.
 ```
 $ essence test --contracts
 
-   contracts
-     ✓ Identifier.parse(_)  (25 cases)
-     ✓ Identifier::compare(to:)  (25 cases)
-     ✓ Version.parse(_)  (25 cases)
-     ✓ Version::core()  (25 cases)
-     ✓ Version::bumped(_)  (25 cases)
-     …
+    contracts
+      ✓ Identifier.parse(_)       25 cases
+      ✓ Identifier::compare(to:)  25 cases
+      ✓ Version.parse(_)          25 cases
+      ✓ Version::core()           25 cases
+      ✓ Version::bumped(_)        25 cases
+      …
 ```
 
 Nobody wrote these. A method's signature is already a claim: given a receiver
@@ -566,9 +566,9 @@ A `benchmark` is a test that is timed. A plain run leaves it out, which is the
 `1 deselected` in the report at the top. `essence test --bench` measures it:
 
 ```
-     ✓ sorts a thousand versions  · 396.72 µs
+      ✓ sorts a thousand versions  396.72 µs per run
 
- 48 passed  1 skipped  1 baseline written
+  TESTS PASSED  48 passed · 1 skipped · 1 baseline written
 ```
 
 The first measurement is recorded in `__benchmarks__/`, and later runs are held

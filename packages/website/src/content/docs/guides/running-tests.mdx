@@ -129,16 +129,16 @@ $ essence test
 1 played, 3 points
 1 played, 3 points
 
- Points.es
-   outcomes
-     ✓ calls a higher score a win
-     ✓ calls a level score a draw
-   ✓ sums up two wins
- Season.tests.es
-   ✓ {scored}–{conceded} is worth {points} · 3 rows
-   ✓ never gives more than three points  (100 cases)
+  Points.es
+    outcomes
+      ✓ calls a higher score a win
+      ✓ calls a level score a draw
+    ✓ sums up two wins
+  Season.tests.es
+    ✓ {scored}–{conceded} is worth {points}  3 rows
+    ✓ never gives more than three points  100 cases
 
- 7 passed  ·  1.6 ms
+  TESTS PASSED  7 passed · 1.6 ms
 ```
 
 The runner compiles and runs each entry on its own. An entry is a file with a `tests` block, a file with an `@example` in a [documentation comment](/docs/language/documentation-comments), or a `.tests.es` file. Here both files are entries.
@@ -150,11 +150,12 @@ A module's statements also read the run's input, as they do under `essence run`.
 The report lists each file, then its suites, then its tests. A suite is a named group of tests:
 
 - `✓` marks a test that passed, `✗` one that failed, and `–` one that is skipped, followed by `skipped:` and its reason.
-- A table test, written with [`across`](/docs/reference/syntax-glossary#across), runs once per written row. The report shows it as one line, named by its template: the test's name as written, with its `{…}` holes. When a row fails, the table opens into one line per row, with the holes filled. `--verbose` opens every table. Each row still counts as a test of its own.
-- A property test, written with [`for any`](/docs/reference/syntax-glossary#for-any), runs once per generated value. Its line ends with how many generated values it ran, which the report calls cases.
+- A table test, written with [`across`](/docs/reference/syntax-glossary#across), runs once per written row. The report shows it as one line, named by its template: the test's name as written, with its `{…}` holes. The number of its rows stands on the right. When a row fails, the table opens into one line per row, with the holes filled. `--verbose` opens every table. Each row still counts as a test of its own.
+- A property test, written with [`for any`](/docs/reference/syntax-glossary#for-any), runs once per generated value. On the right stands how many generated values it ran, which the report calls cases.
+- A slow test, one that takes 100 ms or longer, shows its time in yellow. [`--verbose`](/docs/reference/cli#global--verbose) shows the time of every test.
 - Anything a failing test printed appears under its failure, not mixed into the report.
 
-The last line counts tests by what happened to them: `passed`, `failed`, `skipped`, `deselected` and `not focused`. A filter or a tag deselects a test, and a focused test, in the next step, leaves the others `not focused`. The counts can end with `1 snapshot written`. Then comes the time, and two notes can follow it: `compile cache warm` and `1 of 2 entries cached`, which the result cache below explains.
+The last line says how the run ended. It is `TESTS PASSED` in green, `TESTS FAILED` in red, or `NO TESTS RAN` in yellow when there was none to run. Then it counts the tests by what happened to them: `passed`, `failed`, `skipped`, `deselected` and `not focused`. A filter or a tag deselects a test, and a focused test, in the next step, leaves the others `not focused`. The counts can end with `1 snapshot written`. Then comes the time, and two notes can follow it: `compile cache warm` and `1 of 2 entries cached`, which the result cache below explains.
 
 With no arguments, `essence test` searches the project: the directory that holds the nearest `essence.json`, or the working directory when no `essence.json` exists above it. When the project has an `essence.json`, the same command run in a nested directory runs the same tests. Without one, the nested directory is the project. The search skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and every directory `essence.json` lists under [`exclude`](/docs/reference/project-file#exclude). [Projects and essence.json](/docs/guides/projects) covers the file.
 
@@ -164,7 +165,7 @@ Arguments narrow the run:
 $ essence test Points.es
 ```
 
-A file argument runs that file's tests and the tests of the modules it imports. A directory argument runs every entry under it. A file you name is compiled even when it sits in an excluded directory. A named file that holds no tests reports `ℹ no tests in` and its name, and the run exits with `0`.
+A file argument runs that file's tests and the tests of the modules it imports. A directory argument runs every entry under it. A file you name is compiled even when it sits in an excluded directory. A named file that holds no tests reports `NO TESTS RAN  no tests in` and its name, and the run exits with `0`.
 
 A name that matches no file is the error [`file-not-found`](/docs/reference/diagnostics#file-not-found). The error prints the file's absolute path, shortened here. Every other file still runs, and the run exits with `1`:
 
@@ -194,16 +195,16 @@ $ essence test -f "2–2"
 1 played, 3 points
 1 played, 3 points
 
- Season.tests.es
-   {scored}–{conceded} is worth {points}
-     ✓ 2–2 is worth 1
+  Season.tests.es
+    {scored}–{conceded} is worth {points}
+      ✓ 2–2 is worth 1
 
- 1 passed  6 deselected  ·  0.71 ms  ·  compile cache warm
+  TESTS PASSED  1 passed · 6 deselected · 0.71 ms · compile cache warm
 ```
 
 The filter matches the name as the report prints it, and also its template. So `-f "2–2"` picks one row of the table test, and `-f "is worth"` picks all three rows. The names of the suites around a test are matched too, joined to its name by `/`: `-f outcomes` picks both tests of the `outcomes` suite, and `-f "outcomes/calls a level"` picks one of them. That spelling is how to pick a test whose name another suite also uses. The text is matched as written, case included, and is not a regular expression: `-f "win|draw"` selects nothing. Vitest's `-t` takes a pattern instead. A filter that matches no test prints `⚠ no test matches "draws"`, and the run exits with `0`.
 
-A tag is a name a test carries, written after the test's name with the [`tagged`](/docs/reference/syntax-glossary#modifiers) modifier. The property test in `Season.tests.es` is `tagged slow`. A test carries its own tags and the tags of every suite around it. [`--tag slow`](/docs/reference/cli#test--tag) runs only the tests that carry `slow`, and [`--skip-tag slow`](/docs/reference/cli#test--skip-tag) leaves them out. `essence test --skip-tag slow` reports `6 passed  1 deselected`.
+A tag is a name a test carries, written after the test's name with the [`tagged`](/docs/reference/syntax-glossary#modifiers) modifier. The property test in `Season.tests.es` is `tagged slow`. A test carries its own tags and the tags of every suite around it. [`--tag slow`](/docs/reference/cli#test--tag) runs only the tests that carry `slow`, and [`--skip-tag slow`](/docs/reference/cli#test--skip-tag) leaves them out. `essence test --skip-tag slow` reports `6 passed · 1 deselected`.
 
 Both flags can be repeated, and repeats are a union: `--tag network --tag slow` runs every test that carries either. When a test matches both flags, `--skip-tag` wins. A tag no test carries prints `⚠ no test carries tag "slwo"`, and the run exits with `0`.
 
@@ -219,7 +220,7 @@ A project can leave tags out of every plain run. List them under [`test.skipTags
 }
 ```
 
-Now a plain `essence test` reports `6 passed  1 deselected`. `essence test --tag slow` still runs the slow test: a tag you name on the command line comes back.
+Now a plain `essence test` reports `6 passed · 1 deselected`. `essence test --tag slow` still runs the slow test: a tag you name on the command line comes back.
 
 A focused test, Essence's `test.only`, silences every other test of the run. Add the `focused` modifier to the draw test in `Points.es`:
 
@@ -236,12 +237,9 @@ Only that test runs. The rest are counted as `not focused`, and the run exits wi
 1 played, 3 points
 1 played, 3 points
 
- Points.es
-   outcomes
-     ✓ calls a level score a draw
-
- 1 passed  6 not focused  ·  0.77 ms
-
+  Points.es
+    outcomes
+      ✓ calls a level score a draw
 
 error[focused-tests-remain]: This test is still focused
     ╭─┤ Points.es:56:3 │
@@ -254,6 +252,8 @@ error[focused-tests-remain]: This test is still focused
     │ 
     │ Note: A focused test silences every other test of the run, so a run nobody narrowed has not answered the question it was asked.
 ────╯
+
+  TESTS FAILED  1 passed · 6 not focused · 0.77 ms
 ```
 
 </div>
@@ -306,13 +306,13 @@ It holds a mistake: it compares `scored` with `0`, not with `conceded`. Run `ess
 ```
 1 played, 3 points
 
- Points.es
-   outcomes
-     ✓ calls a higher score a win
-     ✓ calls a level score a draw
-   ✓ sums up two wins
- Winners.tests.es
-   ✗ a winner outscored the other side  (4 cases)
+  Points.es
+    outcomes
+      ✓ calls a higher score a win
+      ✓ calls a level score a draw
+    ✓ sums up two wins
+  Winners.tests.es
+    ✗ a winner outscored the other side  4 cases
 
 error[test-failed]: 'a winner outscored the other side' failed
     ╭─┤ Winners.tests.es:14:11 │
@@ -326,14 +326,14 @@ error[test-failed]: 'a winner outscored the other side' failed
     │ Note: after 4 cases, shrunk to: scored = 0  conceded = -1
 ────╯
 
- 3 passed  1 failed  ·  1.2 ms
+  TESTS FAILED  3 passed · 1 failed · 1.2 ms
 ```
 
 </div>
 
 The tests of `Points.es` ran too, because `Winners.tests.es` imports it. The property failed after 4 cases. The runner then shrank the failure to the smallest values it could find: `scored = 0` and `conceded = -1`. That score is a win, and `0` is not greater than `0`.
 
-The run stored the failing values in `__counterexamples__/Winners.tests.es.json`, beside the file. Every later run tries the stored values before it draws new ones. Run the file again, and the report says `(0 cases · 1 replayed)`, with the Note `failed on a stored counterexample (1 re-run): scored = 0  conceded = -1`. Commit the directory with the source. It is not a cache: a stored counterexample keeps a fixed bug fixed.
+The run stored the failing values in `__counterexamples__/Winners.tests.es.json`, beside the file. Every later run tries the stored values before it draws new ones. Run the file again, and the report says `0 cases · 1 replayed`, with the Note `failed on a stored counterexample (1 re-run): scored = 0  conceded = -1`. Commit the directory with the source. It is not a cache: a stored counterexample keeps a fixed bug fixed.
 
 The Help line holds the run's seed. Each run picks a random seed and draws every property test's values from it, so your run prints its own seed and can fail after a different count. [`--seed`](/docs/reference/cli#test--seed) with that seed draws the same values again. The Help's command also tries the stored value first. It draws the search again only once `Winners.tests.es.json` is deleted, and then it fails after as many cases as the first run did. Each test folds its own identity into the seed. So `--seed` with a `-f` that names one test draws exactly what the whole run drew for it.
 
@@ -360,7 +360,7 @@ Fix the comparison:
 expect scored::isGreaterThan(conceded)
 ```
 
-The test now passes as `✓ a winner outscored the other side  (100 cases · 1 replayed)`. The stored value stays in the file, so every run keeps checking it first, as a regression case.
+The test now passes as `✓ a winner outscored the other side  100 cases · 1 replayed`. The stored value stays in the file, so every run keeps checking it first, as a regression case.
 
 [`--cases 500`](/docs/reference/cli#test--cases) runs each property test for 500 values instead of 100. [`test.cases`](/docs/reference/project-file#test-cases) in `essence.json` changes the number for the whole project.
 
@@ -410,19 +410,19 @@ Change `pts` back to `points` and run `essence test --update` again, which recor
 $ essence test --coverage Points.es
 1 played, 3 points
 
- Points.es
-   outcomes
-     ✓ calls a higher score a win
-     ✓ calls a level score a draw
-   ✓ sums up two wins
+  Points.es
+    outcomes
+      ✓ calls a higher score a win
+      ✓ calls a level score a draw
+    ✓ sums up two wins
 
- File       Lines  Branches  Cases  Not taken
- Points.es  75%    75%       1/3    outcomeOf › else
-                                    Outcome::points › case #Draw
-                                    Outcome::points › case #Loss
- Choice Outcome: #Loss never constructed by a test
+  File       Lines  Branches  Cases  Not taken
+  Points.es  75%    75%       1/3    outcomeOf › else
+                                     Outcome::points › case #Draw
+                                     Outcome::points › case #Loss
+  Choice Outcome: #Loss never constructed by a test
 
- 3 passed  ·  0.68 ms
+  TESTS PASSED  3 passed · 0.68 ms
 ```
 
 Read the table column by column:

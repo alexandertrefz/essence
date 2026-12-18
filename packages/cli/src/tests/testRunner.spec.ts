@@ -28,7 +28,7 @@ import { createContext } from "../context"
 import { discoverTestFiles, namesTests } from "../discovery"
 import { run } from "../index"
 import { resolveProjectOptions } from "../projectOptions"
-import type { ReportContext } from "../report"
+import { type ReportContext, testVerdict } from "../report"
 import { createTerminal } from "../terminal"
 import { resolveContracts, resolveFilters } from "../test"
 import {
@@ -39,7 +39,7 @@ import {
 	renderTestTree,
 	testFailureDiagnostic,
 } from "../testReport"
-import { createPalette, createTheme } from "../theme"
+import { createPalette, createTheme, type Verdict } from "../theme"
 import { capture, withFiles as withProject } from "./harness"
 
 // This spec's own bundle and result caches, assigned into the environment and
@@ -682,7 +682,8 @@ describe("essence test — running", () => {
 		await withFiles({ "Wrong.tests.es": failing }, async (directory) => {
 			let { code, err, out } = await runTests(directory)
 
-			expect(out).toContain("1 failed")
+			expect(out).toBe("")
+			expect(err).toContain("TESTS FAILED  1 failed")
 			expect(err).toContain("test-failed")
 			expect(err).toContain("'adds two and two' failed")
 			expect(err).toContain("`is` compared 4 with 5")
@@ -693,10 +694,9 @@ describe("essence test — running", () => {
 	// The refusal names every focused test, as a Diagnostic over the source.
 	it("runs only the focused tests, and exits two in a plain run", async () => {
 		await withFiles({ "Focus.tests.es": focused }, async (directory) => {
-			let { code, err, out } = await runTests(directory)
+			let { code, err } = await runTests(directory)
 
-			expect(out).toContain("1 passed")
-			expect(out).toContain("1 not focused")
+			expect(err).toContain("TESTS FAILED  1 passed · 1 not focused")
 			expect(err).toContain("focused-tests-remain")
 			expect(err).toContain("This test is still focused")
 			expect(err).toContain('test "runs" focused {')
@@ -720,11 +720,11 @@ describe("essence test — running", () => {
 		await withFiles(
 			{ "Focus.tests.es": focused, "Rules.es": passing },
 			async (directory) => {
-				let { code, out } = await runTests(directory)
+				let { code, err } = await runTests(directory)
 
-				expect(out).toContain("1 passed")
-				expect(out).toContain("3 not focused")
-				expect(out).toContain("1 skipped")
+				expect(err).toContain("1 passed")
+				expect(err).toContain("3 not focused")
+				expect(err).toContain("1 skipped")
 				expect(code).toBe(EXIT_FOCUSED)
 			},
 		)
@@ -739,10 +739,10 @@ describe("essence test — running", () => {
 				"Rendered.tests.es": interpolated,
 			},
 			async (directory) => {
-				let { out } = await runTests(directory, ["--verbose"])
+				let { err } = await runTests(directory, ["--verbose"])
 
-				expect(out).toContain("2 goals is a win")
-				expect(out).not.toContain("{scored} goals is a win")
+				expect(err).toContain("2 goals is a win")
+				expect(err).not.toContain("{scored} goals is a win")
 			},
 		)
 	})
@@ -857,11 +857,12 @@ describe("essence test — running", () => {
 				"Rules.es": passing,
 			},
 			async (directory) => {
-				let { code, err, out } = await runTests(directory)
+				let { code, err } = await runTests(directory)
 
 				expect(err).toContain("expect-not-boolean")
 				expect(err).toContain("Broken.tests.es did not compile")
-				expect(out).toContain("doubles a positive number")
+				expect(err).toContain("doubles a positive number")
+				expect(err).toContain("TESTS FAILED  2 passed")
 				expect(code).toBe(EXIT_FAILURE)
 			},
 		)
@@ -1311,6 +1312,145 @@ describe("the test reporter", () => {
 		).toMatchSnapshot()
 	})
 
+	function ranFor(
+		name: string,
+		duration: number,
+		details: Partial<TestEvent> = {},
+	): Array<TestEvent> {
+		let test = { schema: 1 as const, id: `/Slow.es/${name}`, name }
+
+		return [
+			{
+				...test,
+				kind: "test-start",
+				suitePath: [],
+				module: "/Slow.es",
+				row: null,
+				...details,
+			} as TestEvent,
+			{ ...test, kind: "test-pass", duration, expectations: 1 },
+		]
+	}
+
+	it("sets what it says of a test against one right edge", () => {
+		let run = collectTestRun([
+			...ranFor("fast", 1),
+			...ranFor("a property", 1),
+			{
+				schema: 1,
+				kind: "property",
+				id: "/Slow.es/a property",
+				name: "a property",
+				module: "/Slow.es",
+				key: "a property",
+				cases: 100,
+				requested: 100,
+				seed: "deadbeef",
+				shrinks: 0,
+				counterexample: null,
+				replayed: 0,
+				stale: [],
+				fromCorpus: false,
+				encoded: null,
+			},
+			...ranFor("the slow one", 1240),
+			{
+				schema: 1,
+				kind: "test-skip",
+				id: "/Slow.es/skipped",
+				name: "skipped",
+				suitePath: [],
+				module: "/Slow.es",
+				reason: "a reason too long to make the column any wider",
+				row: null,
+			},
+		])
+
+		expect(renderTestTree(run, reportContext)).toEqual([
+			"  /Slow.es",
+			"    ✓ fast",
+			"    ✓ a property  100 cases",
+			"    ✓ the slow one   1.24 s",
+			"    – skipped  skipped: a reason too long to make the column any wider",
+		])
+		expect(
+			renderTestTree(run, { ...reportContext, verbose: true }).slice(
+				1,
+				4,
+			),
+		).toEqual([
+			"    ✓ fast                    1.0 ms",
+			"    ✓ a property  100 cases · 1.0 ms",
+			"    ✓ the slow one            1.24 s",
+		])
+	})
+
+	it("keeps the column inside a narrow window", () => {
+		let name = "a name of forty characters, more or less"
+		let run = collectTestRun([
+			...ranFor(name, 200),
+			...ranFor("short", 200),
+		])
+		let terminal = { ...reportContext.terminal, width: 40 }
+
+		expect(renderTestTree(run, { ...reportContext, terminal })).toEqual([
+			"  /Slow.es",
+			`    ✓ ${name}  200 ms`,
+			`    ✓ short${" ".repeat(23)}200 ms`,
+		])
+	})
+
+	it("shows the time of a slow test in yellow, and of no other", () => {
+		let palette = createPalette(createTheme(true, true))
+		let tree = renderTestTree(
+			collectTestRun([...ranFor("fast", 99), ...ranFor("slow", 100)]),
+			{ ...reportContext, palette },
+		).join("\n")
+
+		expect(tree).toContain(palette.lookHere("100 ms"))
+		expect(tree).not.toContain("99 ms")
+	})
+
+	it("gives a folded table the time of its rows once one is slow", () => {
+		let row = (index: number, duration: number): Array<TestEvent> =>
+			ranFor(`row ${index}`, duration, {
+				suitePath: ["table"],
+				row: index,
+			} as Partial<TestEvent>)
+
+		expect(treeOf([...row(0, 60), ...row(1, 60)])).toEqual([
+			"  /Slow.es",
+			"    ✓ table  2 rows",
+		])
+		expect(treeOf([...row(0, 60), ...row(1, 140)])).toEqual([
+			"  /Slow.es",
+			"    ✓ table  2 rows · 200 ms",
+		])
+	})
+
+	it("ends with the badge, which can know more than the counts", () => {
+		let passed = collectTestRun(ranFor("fast", 1))
+		let line = (verdict: Verdict | null) =>
+			renderTestSummary(passed, reportContext, { verdict })
+
+		expect(line("worked")).toBe("  TESTS PASSED  1 passed · 0.00 ms")
+		expect(line("failed")).toBe("  TESTS FAILED  1 passed · 0.00 ms")
+		expect(line(null)).toBe("  1 passed · 0.00 ms")
+		expect(
+			renderTestSummary(collectTestRun([]), reportContext, {
+				verdict: "lookHere",
+			}),
+		).toBe("  NO TESTS RAN  0.00 ms")
+	})
+
+	it("gives each run its verdict", () => {
+		expect(testVerdict({ passed: 1, failed: 0 }, false)).toBe("worked")
+		expect(testVerdict({ passed: 1, failed: 1 }, false)).toBe("failed")
+		expect(testVerdict({ passed: 1, failed: 0 }, true)).toBe("failed")
+		expect(testVerdict({ passed: 0, failed: 0 }, true)).toBe("failed")
+		expect(testVerdict({ passed: 0, failed: 0 }, false)).toBe("lookHere")
+	})
+
 	// The compile cache note is shown only when every entry was cached, which the
 	// runner works out.
 	it("notes a warm compile cache, and only when it was one", () => {
@@ -1527,11 +1667,11 @@ describe("the test reporter", () => {
 				...rowsOf("another table", ["skip", "skip"], ["adding"]),
 			]),
 		).toEqual([
-			" /Rows.es",
-			"   ✓ {left} and {right} · 3 rows",
-			"   adding",
-			"     ✓ one row · 1 row",
-			"     – another table · 2 rows  skipped: flaky",
+			"  /Rows.es",
+			"    ✓ {left} and {right}  3 rows",
+			"    adding",
+			"      ✓ one row            1 row",
+			"      – another table  2 rows · skipped: flaky",
 		])
 	})
 
@@ -1542,19 +1682,19 @@ describe("the test reporter", () => {
 				...rowsOf("second", ["pass", "pass"]),
 			]),
 		).toEqual([
-			" /Rows.es",
-			"   first",
-			"     ✓ first filled 0",
-			"     ✗ first filled 1",
-			"   ✓ second · 2 rows",
+			"  /Rows.es",
+			"    first",
+			"      ✓ first filled 0",
+			"      ✗ first filled 1",
+			"    ✓ second  2 rows",
 		])
 	})
 
 	it("names the rows that a filter picked out of a table", () => {
 		expect(treeOf(rowsOf("sum", ["filter", "pass", "filter"]))).toEqual([
-			" /Rows.es",
-			"   sum",
-			"     ✓ sum filled 1",
+			"  /Rows.es",
+			"    sum",
+			"      ✓ sum filled 1",
 		])
 		expect(treeOf(rowsOf("sum", ["filter", "filter"]))).toEqual([])
 	})
@@ -1563,10 +1703,10 @@ describe("the test reporter", () => {
 		expect(
 			treeOf(rowsOf("sum", ["pass", "pass"]), { verbose: true }),
 		).toEqual([
-			" /Rows.es",
-			"   sum",
-			"     ✓ sum filled 0  1.0 ms",
-			"     ✓ sum filled 1  1.0 ms",
+			"  /Rows.es",
+			"    sum",
+			"      ✓ sum filled 0  1.0 ms",
+			"      ✓ sum filled 1  1.0 ms",
 		])
 	})
 
@@ -1580,7 +1720,7 @@ describe("the test reporter", () => {
 					...("id" in event ? { id: `${event.id}/again` } : {}),
 				})),
 			]),
-		).toEqual([" /Rows.es", "   ✓ sum · 2 rows", "   ✓ sum · 1 row"])
+		).toEqual(["  /Rows.es", "    ✓ sum  2 rows", "    ✓ sum   1 row"])
 	})
 
 	it("opens a table whose rows were measured", () => {
@@ -1608,10 +1748,10 @@ describe("the test reporter", () => {
 		)
 
 		expect(treeOf(events)).toEqual([
-			" /Rows.es",
-			"   sorts {size}",
-			"     ✓ sorts {size} filled 0  · 1.23 ms",
-			"     ✓ sorts {size} filled 1  · 1.23 ms",
+			"  /Rows.es",
+			"    sorts {size}",
+			"      ✓ sorts {size} filled 0  1.23 ms per run",
+			"      ✓ sorts {size} filled 1  1.23 ms per run",
 		])
 	})
 
@@ -1708,7 +1848,7 @@ describe("the test reporter", () => {
 		])
 
 		expect(renderTestTree(run, reportContext).join("\n")).toContain(
-			"(100 cases)",
+			"commutes  100 cases",
 		)
 	})
 
@@ -2415,9 +2555,9 @@ describe("essence test — a test that waits", () => {
 
 	it("reports a failure a test reaches after a wait", async () => {
 		await withFiles({ "Waiting.tests.es": failing }, async (directory) => {
-			let { code, err, out } = await runTests(directory)
+			let { code, err } = await runTests(directory)
 
-			expect(out).toContain("1 failed")
+			expect(err).toContain("1 failed")
 			expect(err).toContain("'fails after waiting' failed")
 			expect(err).toContain("`is` compared 4 with 5")
 			expect(code).toBe(EXIT_FAILURE)
@@ -2562,14 +2702,14 @@ describe("essence test — property tests", () => {
 
 	it("reports the counterexample it shrank to, and how to draw it again", async () => {
 		await withFiles({ "Properties.es": properties }, async (directory) => {
-			let { code, out, err } = await runTests(directory, [
+			let { code, err } = await runTests(directory, [
 				"--seed",
 				"deadbeef",
 			])
 
 			expect(code).toBe(EXIT_FAILURE)
-			expect(out).toContain("✓ add commutes")
-			expect(out).toContain("✗ stays short")
+			expect(err).toContain("✓ add commutes")
+			expect(err).toContain("✗ stays short")
 			expect(err).toContain("shrunk to: numbers = [ 0, 0, 0, 0, 0 ]")
 			expect(err).toContain(
 				'essence test --seed deadbeef -f "stays short"',
@@ -3280,7 +3420,7 @@ describe("essence test — the failing-example corpus", () => {
 			writeFileSync(path.join(directory, "Numbers.es"), held)
 
 			expect((await runTests(directory)).out).toContain(
-				"(100 cases · 1 replayed)",
+				"is never itself  100 cases · 1 replayed",
 			)
 		})
 	})
@@ -3496,12 +3636,12 @@ describe("essence test — the result cache", () => {
 						library.replace("with 3", "with 4"),
 					)
 
-					let { code, out } = await runTests(directory)
+					let { code, err } = await runTests(directory)
 
 					expect(code).toBe(EXIT_FAILURE)
-					expect(out).toContain("1 of 2 entries cached")
-					expect(out).toContain("1 failed")
-					expect(out).toContain("1 passed")
+					expect(err).toContain("1 of 2 entries cached")
+					expect(err).toContain("1 failed")
+					expect(err).toContain("1 passed")
 				},
 			)
 		})
@@ -3879,12 +4019,12 @@ describe("essence test — the result cache", () => {
 						focused,
 					)
 
-					let { code, out } = await runTests(directory)
+					let { code, err } = await runTests(directory)
 
 					expect(code).toBe(EXIT_FOCUSED)
-					expect(out).not.toMatch(replayed)
-					expect(out).toContain("1 passed")
-					expect(out).toContain("2 not focused")
+					expect(err).not.toMatch(replayed)
+					expect(err).toContain("1 passed")
+					expect(err).toContain("2 not focused")
 					// Nothing new was written: a focused run reports what the focus decided.
 					expect(records(store)).toHaveLength(1)
 				},

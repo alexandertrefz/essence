@@ -253,7 +253,7 @@ export async function runTestWatch(
 
 	if (inputFileNames.length === 0 && !context.options.json) {
 		terminal.out("")
-		terminal.out(renderNoTests(files, context.report))
+		terminal.out(renderNoTests(files, context.report, { hasBadge: false }))
 	}
 
 	await session.watcher.watch(
@@ -610,6 +610,8 @@ async function testAndReport(
 		session,
 	)
 
+	let result = testResult(run.counts, session.compiles.state())
+
 	printCompileProblems(compilation, broken, context)
 
 	// Before the cycle says it has ended, so that a signal sent
@@ -624,12 +626,15 @@ async function testAndReport(
 			snapshots: written,
 			cacheWarm,
 			baselines: recorded,
+			print: context.terminal.out,
+			// The badge of a session is in the status line under its log.
+			verdict: session.display.isLive ? null : result.verdict,
 		})
 	}
 
 	// The session may have ended while the tests ran.
 	if (!session.ended.signal.aborted) {
-		session.display.record(testResult(run.counts, session.compiles.state()))
+		session.display.record(result)
 		showStatus(session)
 	}
 

@@ -1512,7 +1512,15 @@ describe("the status line", () => {
 					expect(stdout()).toContain(
 						"✎ Table.es changed → re-running Main.tests.es and Other.tests.es",
 					)
-					expect(badges(stdout().split("\n"))).toEqual([])
+					// No status line holds the badge here, so each run ends with its own.
+					expect(
+						badges(stdout().split("\n")).map((line) =>
+							line.replace(/ · .*/, ""),
+						),
+					).toEqual([
+						"  TESTS PASSED  2 passed",
+						"  TESTS FAILED  2 failed",
+					])
 					expect(stdout() + stderr()).not.toContain("\x1b")
 				},
 			)

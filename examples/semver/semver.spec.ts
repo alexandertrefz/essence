@@ -86,7 +86,7 @@ describe("examples/semver", () => {
 		expect(out).toContain("Version.es")
 		expect(out).toContain("Range.es")
 		expect(out).toContain("Semver.tests.es")
-		expect(out).toContain("{bump} takes {start} to {result} · 4 rows")
+		expect(out).toMatch(/\{bump\} takes \{start\} to \{result\} +4 rows/)
 		expect(out).toContain("Version::parse example")
 		expect(out).toContain(
 			"skipped: npm's prerelease rule is not modelled here",
@@ -99,8 +99,8 @@ describe("examples/semver", () => {
 	it("replays the stored counterexample on a green run", async () => {
 		let { out } = await essence(EXAMPLE, ["test", "Version.es"])
 
-		expect(out).toContain(
-			"numeric identifiers order as their numbers  (100 cases · 1 replayed)",
+		expect(out).toMatch(
+			/numeric identifiers order as their numbers +100 cases · 1 replayed/,
 		)
 	})
 
@@ -141,8 +141,8 @@ describe("examples/semver", () => {
 		let { code, out } = await essence(EXAMPLE, ["test", "--contracts"])
 
 		expect(out).toContain("contracts")
-		expect(out).toContain("Version::core()  (25 cases)")
-		expect(out).toContain("Range::admits(_)  (25 cases)")
+		expect(out).toMatch(/Version::core\(\) +25 cases/)
+		expect(out).toMatch(/Range::admits\(_\) +25 cases/)
 		expect(out).not.toContain("failed")
 		expect(code).toBe(0)
 	})
@@ -164,16 +164,13 @@ describe("examples/semver", () => {
 			),
 		)
 
-		let { code, err, out } = await essence(directory, [
-			"test",
-			"Version.es",
-		])
+		let { code, err } = await essence(directory, ["test", "Version.es"])
 
-		expect(out).toContain("(0 cases · 1 replayed)")
+		expect(err).toContain("0 cases · 1 replayed")
 		expect(err).toContain(
 			"failed on a stored counterexample (1 re-run): a = 10  b = 2",
 		)
-		expect(out).toContain("1 failed")
+		expect(err).toContain("1 failed")
 		expect(code).toBe(1)
 	})
 })
@@ -238,7 +235,7 @@ describe("examples/semver/broken", () => {
 
 		let second = await broken("Sorting.es")
 
-		expect(second.out).toContain("(0 cases · 1 replayed)")
+		expect(second.err).toContain("0 cases · 1 replayed")
 		expect(second.err).toContain(
 			`failed on a stored counterexample (1 re-run): a = ${a}  b = ${b}`,
 		)
@@ -246,10 +243,10 @@ describe("examples/semver/broken", () => {
 	})
 
 	it("names the row of a table that failed", async () => {
-		let { code, out } = await broken("Caret.es")
+		let { code, err } = await broken("Caret.es")
 
-		expect(out).toContain("✓ ^0.2.3 takes 0.2.9")
-		expect(out).toContain("✗ ^0.2.3 takes 0.3.0")
+		expect(err).toContain("✓ ^0.2.3 takes 0.2.9")
+		expect(err).toContain("✗ ^0.2.3 takes 0.3.0")
 		expect(code).toBe(1)
 	})
 

@@ -1,5 +1,5 @@
 import { type CompileOutcome, ownDiagnostics } from "./pipeline"
-import { countDiagnostics, pluralise } from "./report"
+import { countDiagnostics, pluralise, testVerdict } from "./report"
 import type { Verdict } from "./theme"
 
 // How every entry of a watch session stands, not only those the last save
@@ -113,14 +113,15 @@ export function testResult(
 ): WatchResult {
 	let compiles = verdict !== "failed"
 
-	if (failed === 0 && compiles) {
-		return passed === 0
-			? {
-					verdict: "lookHere",
-					count: "no tests ran",
-					summary: "No tests ran",
-				}
-			: { verdict: "worked", count: null, summary: "Tests passed" }
+	switch (testVerdict({ passed, failed }, !compiles)) {
+		case "worked":
+			return { verdict: "worked", count: null, summary: "Tests passed" }
+		case "lookHere":
+			return {
+				verdict: "lookHere",
+				count: "no tests ran",
+				summary: "No tests ran",
+			}
 	}
 
 	let broken = compiles

@@ -52,12 +52,12 @@ tests {
 ```sh
 $ essence test League.es
 
- League.es
-   ✓ a win is worth three points
-   ✓ a draw is worth one point
-   ✓ a win adds three points to a standing
+  League.es
+    ✓ a win is worth three points
+    ✓ a draw is worth one point
+    ✓ a win adds three points to a standing
 
- 3 passed  ·  0.53 ms
+  TESTS PASSED  3 passed · 0.53 ms
 ```
 
 `pointsFor` is not in the `export` block, and the tests call it anyway. Each [`test`](/docs/reference/syntax-glossary#test) has a name, written as a string, and a body. [`expect`](/docs/reference/syntax-glossary#expect) takes a [`Boolean`](/docs/library/boolean) and records whether it held. The report lists each test under its file, with `✓` for a pass, then the count and the time. [Your first test](/docs/getting-started/your-first-test) builds a first test step by step.
@@ -140,10 +140,10 @@ tests {
 $ essence test Setup.es
 loaded Lions
 
- Setup.es
-   ✓ the leader has more points
+  Setup.es
+    ✓ the leader has more points
 
- 1 passed  ·  0.51 ms
+  TESTS PASSED  1 passed · 0.51 ms
 ```
 
 The `tests` block is the last block of a module. The order is `import`, `implementation`, `export`, `tests`, and [Modules](/docs/language/modules) covers the first three. A module with no `export` block puts `tests` right below `implementation`, as this one does. Written above either of them, the block is [`misplaced-tests-section`](/docs/reference/diagnostics#misplaced-tests-section).
@@ -218,14 +218,14 @@ tests {
 ```sh
 $ essence test Suites.es
 
- Suites.es
-   award
-     a win
-       ✓ adds three points
-       ✓ keeps the team
-     ✓ a draw adds 1 point
+  Suites.es
+    award
+      a win
+        ✓ adds three points
+        ✓ keeps the team
+      ✓ a draw adds 1 point
 
- 3 passed  ·  0.58 ms
+  TESTS PASSED  3 passed · 0.58 ms
 ```
 
 A [`suite`](/docs/reference/syntax-glossary#suite) is a named group of tests, and suites nest. The report indents each test under its suites. A `constant` in a suite is setup for the tests inside it: both tests of `a win` read `won`. A test's name is a string, so it can hold interpolation holes. `"a draw adds {draw} point"` is reported as `a draw adds 1 point`.
@@ -281,13 +281,10 @@ A modifier on a suite covers every test inside it, so all three tests above carr
 <div class="error-output">
 
 ```
- Modifiers.es
-   award
-     – turns a forfeit into a win  skipped: waiting on the forfeit rules
-     ✓ adds a draw
-
- 1 passed  1 skipped  1 not focused  ·  0.56 ms
-
+  Modifiers.es
+    award
+      – turns a forfeit into a win  skipped: waiting on the forfeit rules
+      ✓ adds a draw
 
 error[focused-tests-remain]: This test is still focused
     ╭─┤ Modifiers.es:23:3 │
@@ -300,6 +297,8 @@ error[focused-tests-remain]: This test is still focused
     │
     │ Note: A focused test silences every other test of the run, so a run nobody narrowed has not answered the question it was asked.
 ────╯
+
+  TESTS FAILED  1 passed · 1 skipped · 1 not focused · 0.56 ms
 ```
 
 </div>
@@ -579,11 +578,11 @@ tests {
 ```sh
 $ essence test Tables.es
 
- Tables.es
-   ✓ {scored}–{conceded} is worth {points} · 3 rows
-   ✓ a parsed score is never negative · 2 rows
+  Tables.es
+    ✓ {scored}–{conceded} is worth {points}  3 rows
+    ✓ a parsed score is never negative       2 rows
 
- 5 passed  ·  0.85 ms
+  TESTS PASSED  5 passed · 0.85 ms
 ```
 
 A table test runs its body once per row. It is written `across [rows] (row: Type)` after the name, and each row is a test of its own. The name is a template: each hole is filled from the row. A table that passes is one line of the report, under the template. When a row fails, the report opens the table and lists every row with its filled name, such as `✗ 1–1 is worth 1`. A name without holes reports `row 1`, `row 2` and so on. [`--verbose`](/docs/reference/cli#global--verbose) opens every table.
@@ -646,11 +645,11 @@ tests {
 <div class="error-output">
 
 ```
- Properties.es
-   ✓ a result is worth at most three points  (100 cases)
-   ✓ a list reversed twice is the list  (100 cases)
-   ✓ refinements hold  (100 cases)
-   ✗ a season has fewer than ten wins  (9 cases)
+  Properties.es
+    ✓ a result is worth at most three points  100 cases
+    ✓ a list reversed twice is the list       100 cases
+    ✓ refinements hold                        100 cases
+    ✗ a season has fewer than ten wins          9 cases
 
 error[test-failed]: 'a season has fewer than ten wins' failed
     ╭─┤ Properties.es:32:10 │
@@ -664,7 +663,7 @@ error[test-failed]: 'a season has fewer than ten wins' failed
     │ Note: after 9 cases, shrunk to: wins = 10
 ────╯
 
- 3 passed  1 failed  ·  3.4 ms
+  TESTS FAILED  3 passed · 1 failed · 3.4 ms
 ```
 
 </div>
@@ -681,9 +680,9 @@ When a case fails, the runner shrinks it: it tries smaller values and reports th
 
 ### Stored counterexamples
 
-A counterexample is a value that made a property fail. The runner stores it in `__counterexamples__/Properties.es.json`, beside the source, and every later run replays it before drawing new values. Until the bug is fixed, the next run fails on it at once. The report says `(0 cases · 1 replayed)`. The Note reads `failed on a stored counterexample (1 re-run): wins = 10`.
+A counterexample is a value that made a property fail. The runner stores it in `__counterexamples__/Properties.es.json`, beside the source, and every later run replays it before drawing new values. Until the bug is fixed, the next run fails on it at once. The report says `0 cases · 1 replayed`. The Note reads `failed on a stored counterexample (1 re-run): wins = 10`.
 
-The entry stays after the fix, and the test keeps replaying it as a regression case. The report then reads `✓ a season has fewer than ten wins  (100 cases · 1 replayed)`.
+The entry stays after the fix, and the test keeps replaying it as a regression case. The report then reads `✓ a season has fewer than ten wins  100 cases · 1 replayed`.
 
 <Note>Commit `__counterexamples__` and `__snapshots__` with the source. A stored counterexample keeps a fixed bug fixed, and a stored snapshot is part of what a test asserts.</Note>
 
@@ -887,11 +886,11 @@ implementation {
 ```sh
 $ essence test Examples.es
 
- Examples.es
-   examples
-     ✓ pointsFor example
+  Examples.es
+    examples
+      ✓ pointsFor example
 
- 1 passed  ·  0.50 ms
+  TESTS PASSED  1 passed · 0.50 ms
 ```
 
 An `@example` block in a documentation comment is a test. Its indented lines are a test body, so they hold `expect`, `require` and `constant` lines. Each block becomes a test in a suite called `examples`, named after what it documents. A second block on one declaration is named `… example 2`. This file has no `tests` block, and its example still runs.

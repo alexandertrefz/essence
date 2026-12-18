@@ -574,26 +574,26 @@ tests {
 ```
 $ essence test
 
- Money.es
-   examples
-     ✓ Money.Zero example
-     ✓ Money::of example
-     ✓ Money::parse example
-     ✓ Money::sum example
-     ✓ Money::compare example
-     ✓ Money::toString example
-     ✓ Money::add example
-     ✓ Money::round example
-     ✓ Money::split example
- Money.tests.es
-   ✓ reads back what it writes  (100 cases)
-   ✓ splits into parts that add back up  (100 cases)
-   ✓ "{text}" is {failure} · 3 rows
- Receipt.es
-   examples
-     ✓ itemise example
+  Money.es
+    examples
+      ✓ Money.Zero example
+      ✓ Money::of example
+      ✓ Money::parse example
+      ✓ Money::sum example
+      ✓ Money::compare example
+      ✓ Money::toString example
+      ✓ Money::add example
+      ✓ Money::round example
+      ✓ Money::split example
+  Money.tests.es
+    ✓ reads back what it writes           100 cases
+    ✓ splits into parts that add back up  100 cases
+    ✓ "{text}" is {failure}                  3 rows
+  Receipt.es
+    examples
+      ✓ itemise example
 
- 15 passed  ·  5.9 ms
+  TESTS PASSED  15 passed · 5.9 ms
 ```
 
 - A file whose name ends in `.tests.es`, the counterpart of a sibling `money.test.ts`, holds tests for another file. `Money.tests.es` needs no `implementation` block: an `import` block and a `tests` block are the whole file. It imports `Money.es` as a caller would, so it reaches only what `Money.es` exports. A test that needs a private name, such as `wholeCents`, goes in a [`tests { … }`](/docs/reference/syntax-glossary#tests-block) block at the bottom of `Money.es` itself.

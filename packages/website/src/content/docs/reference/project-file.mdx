@@ -153,7 +153,7 @@ The tags an everyday `essence test` leaves out. A tag is a name a test carries, 
 - **Flag:** `--tag slow` runs the tests tagged `slow` for one run, and only those. `--skip-tag other` leaves out the tests tagged `other` as well.
 - **Read by:** `essence test`, and the editor's live test session, which the Language Server runs as you type
 
-A test the list leaves out counts as deselected, and the report says so: `2 passed  1 deselected`. `essence test --tag slow` runs only the `slow` tests, which suits a nightly CI job. [Running tests](/docs/guides/running-tests) covers the other selection flags.
+A test the list leaves out counts as deselected, and the report says so: `2 passed · 1 deselected`. `essence test --tag slow` runs only the `slow` tests, which suits a nightly CI job. [Running tests](/docs/guides/running-tests) covers the other selection flags.
 
 ### <span id="test-cases">`test.cases`</span>
 
@@ -172,7 +172,7 @@ How many values each property test draws. A property test runs its body once for
 - **Flag:** `--cases <count>`
 - **Read by:** `essence test`
 
-The report prints the count beside each property test, as in `✓ doubling is adding  (200 cases)`.
+The report prints the count beside each property test, as in `✓ doubling is adding  200 cases`.
 
 ### <span id="test-coverage-report">`test.coverage.report`</span>
 

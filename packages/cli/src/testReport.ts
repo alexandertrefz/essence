@@ -26,10 +26,11 @@ import {
 import type { common } from "@essence-lang/interfaces"
 
 import { diagnosticOptions } from "./diagnosticFormats"
-import { columns } from "./layout"
+import { columns, spread, visibleLength } from "./layout"
 import { shownPath } from "./paths"
 import type { ReportContext } from "./report"
-import { formatDuration, pluralise } from "./report"
+import { formatDuration, pluralise, verdicts } from "./report"
+import type { Verdict } from "./theme"
 
 // Everything a person reads about a test run, rendered as strings so specs can
 // assert on it without a terminal. The fold of the events and the failure
@@ -99,69 +100,103 @@ function deselectionWord(reason: string | null): string {
 	}
 }
 
+// A line of the tree: a name on the left, and what there is to say about it in a
+// column on the right.
+type TreeLine = {
+	label: string
+	metadata: string
+	// Whether the metadata is a sentence. It may be long, so the column is not made
+	// wider for it.
+	isProse?: boolean
+}
+
+// From here on a test says how long it took, in milliseconds. Most tests take less
+// than one, and a person starts to notice a wait at about a tenth of a second.
+const SLOW_TEST = 100
+
+// A benchmark is run many times to be measured, so its time says nothing of it.
+function isSlow({ benchmark, duration }: TestRecord): boolean {
+	return benchmark === null && duration >= SLOW_TEST
+}
+
+function joined(
+	parts: Array<string>,
+	{ palette, theme }: ReportContext,
+): string {
+	return parts
+		.filter((part) => part !== "")
+		.join(` ${palette.chrome(theme.symbols.bullet)} `)
+}
+
 function skipReason(
 	{ reason }: TestRecord,
 	{ palette }: ReportContext,
 ): string {
-	return palette.context(`  skipped: ${reason ?? "no reason given"}`)
+	return palette.context(`skipped: ${reason ?? "no reason given"}`)
 }
 
-function testLine(test: TestRecord, context: ReportContext): string {
+function testLine(test: TestRecord, context: ReportContext): TreeLine {
 	let { palette } = context
-	let symbol = symbolFor(test, context)
 	// A table row whose name does not tell it from its siblings is labelled as
 	// a row instead.
 	let written = rowLabel(test) ?? printableText(test.name)
-	let name =
-		test.state === "passed" || test.state === "failed"
-			? written
-			: palette.context(written)
-	let detail = ""
 
-	if (test.state === "skipped") {
-		detail = skipReason(test, context)
-	} else if (test.state === "not-focused" || test.state === "deselected") {
-		detail = palette.context(`  ${deselectionWord(test.reason)}`)
-	} else if (context.verbose) {
-		detail = palette.chrome(`  ${formatDuration(test.duration)}`)
+	if (test.state !== "passed" && test.state !== "failed") {
+		return {
+			label: `${symbolFor(test, context)} ${palette.context(written)}`,
+			metadata:
+				test.state === "skipped"
+					? skipReason(test, context)
+					: palette.context(deselectionWord(test.reason)),
+			isProse: test.state === "skipped",
+		}
 	}
 
-	// A property test shows its case count whether it held or not.
-	let cases =
-		test.property === null ||
-		(test.state !== "passed" && test.state !== "failed")
-			? ""
-			: palette.chrome(`  (${casesOf(test.property)})`)
-
-	return `${symbol} ${name}${cases}${measurement(test, context)}${detail}`
+	return {
+		label: `${symbolFor(test, context)} ${written}`,
+		metadata: joined(
+			[
+				// Shown whether the property held or not.
+				test.property === null
+					? ""
+					: palette.context(casesOf(test.property)),
+				...measurement(test, context),
+				isSlow(test)
+					? palette.lookHere(formatDuration(test.duration))
+					: context.verbose
+						? palette.context(formatDuration(test.duration))
+						: "",
+			],
+			context,
+		),
+		isProse: test.benchmark?.status === "improved",
+	}
 }
 
 // What a benchmark cost, shown whether or not it held to its baseline. A run
 // never moves a baseline itself, so an improvement names the command that does.
-function measurement(test: TestRecord, context: ReportContext): string {
-	let benchmark = test.benchmark
-
-	if (
-		benchmark === null ||
-		(test.state !== "passed" && test.state !== "failed")
-	) {
-		return ""
+function measurement(
+	{ benchmark }: TestRecord,
+	{ palette }: ReportContext,
+): Array<string> {
+	if (benchmark === null) {
+		return []
 	}
 
-	let { palette, theme } = context
-	let time = palette.chrome(
-		`  ${theme.symbols.bullet} ${formatNanoseconds(benchmark.nanoseconds)}`,
+	let time = palette.measure(
+		`${formatNanoseconds(benchmark.nanoseconds)} per run`,
 	)
 
-	if (benchmark.status !== "improved" || benchmark.ratio === null) {
-		return time
-	}
-
-	return `${time}${palette.context(
-		`  ${theme.symbols.bullet} ${(1 / benchmark.ratio).toFixed(
-			1,
-		)}× faster — record it with --bench --update`,
-	)}`
+	return benchmark.status !== "improved" || benchmark.ratio === null
+		? [time]
+		: [
+				time,
+				palette.context(
+					`${(1 / benchmark.ratio).toFixed(
+						1,
+					)}× faster — record it with --bench --update`,
+				),
+			]
 }
 
 // The cases a property drew, and apart from them the stored counterexamples it
@@ -247,17 +282,31 @@ function isFolded(rows: Array<TestRecord>, context: ReportContext): boolean {
 	)
 }
 
-// A whole table, under its name as it is written.
-function tableLine(rows: Array<TestRecord>, context: ReportContext): string {
-	let { palette, theme } = context
+// A whole table, under its name as it is written. Its time is that of all rows,
+// once one of them is slow.
+function tableLine(rows: Array<TestRecord>, context: ReportContext): TreeLine {
+	let { palette } = context
 	let [first] = rows as [TestRecord]
+	let hasRun = first.state === "passed"
 	let written = printableText(first.suitePath.at(-1) ?? first.name)
-	let name = first.state === "passed" ? written : palette.context(written)
-	let reason = first.state === "passed" ? "" : skipReason(first, context)
+	let duration = rows.reduce((total, row) => total + row.duration, 0)
 
-	return `${symbolFor(first, context)} ${name} ${palette.chrome(
-		theme.symbols.bullet,
-	)} ${palette.context(pluralise(rows.length, "row"))}${reason}`
+	return {
+		label: `${symbolFor(first, context)} ${
+			hasRun ? written : palette.context(written)
+		}`,
+		metadata: joined(
+			[
+				palette.context(pluralise(rows.length, "row")),
+				hasRun ? "" : skipReason(first, context),
+				rows.some(isSlow)
+					? palette.lookHere(formatDuration(duration))
+					: "",
+			],
+			context,
+		),
+		isProse: !hasRun,
+	}
 }
 
 // A Module's tests arrive in source order, so a suite heading is printed where
@@ -267,7 +316,7 @@ export function renderTestTree(
 	context: ReportContext,
 ): Array<string> {
 	let { palette } = context
-	let lines: Array<string> = []
+	let lines: Array<TreeLine> = []
 	let modules = new Map<string, Array<TestRecord>>()
 
 	for (let test of run.tests) {
@@ -286,22 +335,26 @@ export function renderTestTree(
 			continue
 		}
 
-		lines.push(` ${palette.path(module)}`)
+		lines.push({ label: `${INDENT}${palette.path(module)}`, metadata: "" })
 
 		let path: Array<string> = []
-		let add = (suitePath: Array<string>, line: string): void => {
+		let add = (suitePath: Array<string>, line: TreeLine): void => {
 			let shared = commonPrefix(path, suitePath)
 
 			for (let depth = shared; depth < suitePath.length; depth += 1) {
-				lines.push(
-					`${indentAt(depth)}${palette.strong(
+				lines.push({
+					label: `${indentAt(depth)}${palette.strong(
 						printableText(suitePath[depth] as string),
 					)}`,
-				)
+					metadata: "",
+				})
 			}
 
 			path = suitePath
-			lines.push(`${indentAt(suitePath.length)}${line}`)
+			lines.push({
+				...line,
+				label: `${indentAt(suitePath.length)}${line.label}`,
+			})
 		}
 
 		for (let group of groupRows(tests)) {
@@ -321,17 +374,50 @@ export function renderTestTree(
 		}
 	}
 
-	return lines
+	return alignMetadata(lines, context.terminal.width)
 }
 
 function indentAt(depth: number): string {
-	return " ".repeat(1 + INDENT.length * (depth + 1))
+	return INDENT.repeat(depth + 2)
+}
+
+// Sets the metadata against one right edge. It is as close to the names as the
+// widest line lets it be, and never past the window's own.
+function alignMetadata(lines: Array<TreeLine>, width: number): Array<string> {
+	let edge = lines.reduce(
+		(edge, { label, metadata, isProse = false }) =>
+			metadata === "" || isProse
+				? edge
+				: Math.max(edge, visibleLength(spread(label, metadata, 0))),
+		0,
+	)
+
+	return lines.map(({ label, metadata }) =>
+		spread(label, metadata, Math.min(edge, width)),
+	)
 }
 
 // #endregion
 
 // #region The summary
 
+type SummaryDetails = {
+	// How many snapshots the run wrote to disk.
+	snapshots?: number
+	// Whether every entry came from the bundle cache, so the duration includes
+	// no compile.
+	cacheWarm?: boolean
+	// How many benchmark baselines the run wrote to disk.
+	baselines?: number
+	// How many entries the run compiled, which the replayed count is shown
+	// against. Zero leaves that note off.
+	entries?: number
+	// What the badge says, which is more than the counts know: a file that does not
+	// compile fails a run too. Null where the badge stands elsewhere.
+	verdict?: Verdict | null
+}
+
+// The line a run ends on.
 export function renderTestSummary(
 	run: TestRun,
 	context: ReportContext,
@@ -340,78 +426,43 @@ export function renderTestSummary(
 		cacheWarm = false,
 		baselines = 0,
 		entries = 0,
-	}: {
-		// How many snapshots the run wrote to disk.
-		snapshots?: number
-		// Whether every entry came from the bundle cache, so the duration includes
-		// no compile.
-		cacheWarm?: boolean
-		// How many benchmark baselines the run wrote to disk.
-		baselines?: number
-		// How many entries the run compiled, which the replayed count is shown
-		// against. Zero leaves that note off.
-		entries?: number
-	} = {},
+		verdict = null,
+	}: SummaryDetails = {},
 ): string {
-	let { palette, theme } = context
+	let { palette } = context
 	let { counts } = run
-	let parts: Array<string> = []
-
-	if (counts.passed > 0 || counts.failed === 0) {
-		parts.push(palette.worked(`${counts.passed} passed`))
-	}
-
-	if (counts.failed > 0) {
-		parts.push(palette.failed(`${counts.failed} failed`))
-	}
-
-	if (counts.skipped > 0) {
-		parts.push(palette.context(`${counts.skipped} skipped`))
-	}
-
-	if (counts.notFocused > 0) {
-		parts.push(palette.context(`${counts.notFocused} not focused`))
-	}
-
-	if (counts.deselected > 0) {
-		parts.push(palette.context(`${counts.deselected} deselected`))
-	}
-
-	if (snapshots > 0) {
-		parts.push(
-			palette.context(`${pluralise(snapshots, "snapshot")} written`),
-		)
-	}
-
-	if (baselines > 0) {
-		parts.push(
-			palette.context(`${pluralise(baselines, "baseline")} written`),
-		)
-	}
-
-	let notes: Array<string> = []
-
-	if (cacheWarm) {
-		notes.push("compile cache warm")
-	}
-
-	if (run.cached > 0 && entries > 0) {
-		notes.push(
-			`${run.cached} of ${pluralise(entries, "entry", "entries")} cached`,
-		)
-	}
-
-	let tail = ` ${parts.join("  ")}  ${palette.chrome(
-		theme.symbols.bullet,
-	)}  ${palette.measure(formatDuration(run.duration))}`
-
-	return notes.reduce(
-		(line, note) =>
-			`${line}  ${palette.chrome(theme.symbols.bullet)}  ${palette.context(
-				note,
-			)}`,
-		tail,
+	let ifAny = (count: number, words: string): string =>
+		count === 0 ? "" : palette.context(words)
+	let parts = joined(
+		[
+			counts.passed === 0
+				? ""
+				: palette.worked(`${counts.passed} passed`),
+			counts.failed === 0
+				? ""
+				: palette.failed(`${counts.failed} failed`),
+			ifAny(counts.skipped, `${counts.skipped} skipped`),
+			ifAny(counts.notFocused, `${counts.notFocused} not focused`),
+			ifAny(counts.deselected, `${counts.deselected} deselected`),
+			ifAny(snapshots, `${pluralise(snapshots, "snapshot")} written`),
+			ifAny(baselines, `${pluralise(baselines, "baseline")} written`),
+			palette.measure(formatDuration(run.duration)),
+			cacheWarm ? palette.context("compile cache warm") : "",
+			ifAny(
+				entries === 0 ? 0 : run.cached,
+				`${run.cached} of ${pluralise(entries, "entry", "entries")} cached`,
+			),
+		],
+		context,
 	)
+
+	return `${INDENT}${badgeFor(verdict, context)}${parts}`
+}
+
+function badgeFor(verdict: Verdict | null, { palette }: ReportContext): string {
+	return verdict === null
+		? ""
+		: `${palette.badge[verdict](verdicts.test[verdict])}${INDENT}`
 }
 
 // The line a run without tests ends on. It names what was searched, so a
@@ -419,15 +470,16 @@ export function renderTestSummary(
 export function renderNoTests(
 	patterns: Array<string>,
 	context: ReportContext,
+	{ hasBadge = true }: { hasBadge?: boolean } = {},
 ): string {
-	let { palette, theme } = context
+	let { palette } = context
 	let where = patterns.map((pattern) => palette.path(pattern)).join(", ")
 	let words =
 		patterns.length === 0
 			? palette.context("no tests under the working directory")
 			: `${palette.context("no tests in")} ${where}`
 
-	return ` ${palette.context(theme.symbols.info)} ${words}`
+	return `${INDENT}${badgeFor(hasBadge ? "lookHere" : null, context)}${words}`
 }
 
 // #endregion
@@ -619,33 +671,17 @@ export function renderFocusedTests(
 
 // #endregion
 
-// The whole human-facing report. The failures are returned apart because they
-// go to stderr, while the tree and the summary go to stdout.
+// The whole human-facing report, in the order it is printed.
 export function renderTestReport(
 	run: TestRun,
 	context: ReportContext,
 	sourceOf: SourceLookup,
-	{
-		snapshots = 0,
-		cacheWarm = false,
-		baselines = 0,
-		entries = 0,
-	}: {
-		snapshots?: number
-		cacheWarm?: boolean
-		baselines?: number
-		entries?: number
-	} = {},
+	details: SummaryDetails = {},
 ): { tree: string; failures: string; summary: string } {
 	return {
 		tree: renderTestTree(run, context).join("\n"),
 		failures: renderTestFailures(run, context, sourceOf).join("\n"),
-		summary: renderTestSummary(run, context, {
-			snapshots,
-			cacheWarm,
-			baselines,
-			entries,
-		}),
+		summary: renderTestSummary(run, context, details),
 	}
 }
 
@@ -885,7 +921,7 @@ export function renderCoverage(
 		["File", "Lines", "Branches", "Cases", "Not taken"],
 		...rows,
 	]).map((line, index) =>
-		index === 0 ? palette.context(` ${line}`) : ` ${line}`,
+		index === 0 ? palette.context(`${INDENT}${line}`) : `${INDENT}${line}`,
 	)
 
 	for (let choice of summary.choices) {
@@ -896,7 +932,7 @@ export function renderCoverage(
 
 			lines.push(
 				palette.context(
-					` Choice ${choice.name}: ${caseNameOf(
+					`${INDENT}Choice ${choice.name}: ${caseNameOf(
 						entry.tag,
 					)} never constructed by a test`,
 				),

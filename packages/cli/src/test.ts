@@ -45,7 +45,7 @@ import {
 import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
 import { shownPath } from "./paths"
-import { renderNotCompiled } from "./report"
+import { renderNotCompiled, testVerdict } from "./report"
 import {
 	bundleHashOf,
 	createStoreReader,
@@ -74,6 +74,7 @@ import {
 	toCoverageJson,
 	toLcov,
 } from "./testReport"
+import type { Verdict } from "./theme"
 
 // `essence test` compiles every file it is pointed at with the tests enriched,
 // loads the bundles and drives each one's own runner in this process. A bundle
@@ -678,6 +679,9 @@ function reportBenchOnlyFilter(
 	)
 }
 
+// Prints the report of a run. What passed goes to stdout, and what failed goes to
+// stderr as a whole, as the report of a failed compile does. A watch session names
+// its log in `print`, since no run ends it.
 export function printReport(
 	context: CLIContext,
 	run: TestRun,
@@ -685,10 +689,17 @@ export function printReport(
 	{
 		coverage = emptyCoverage,
 		snapshots = noWrites,
-		cacheWarm = false,
 		baselines = noBenchmarkWrites,
-		entries = 0,
+		focused = [],
+		cacheWarm,
+		entries,
+		verdict,
+		print = verdict === "failed"
+			? context.terminal.err
+			: context.terminal.out,
 	}: {
+		verdict: Verdict | null
+		print?: (text: string) => void
 		coverage?: CoverageSummary
 		snapshots?: SnapshotWrites
 		// Whether every entry came from the bundle cache, noted in the summary.
@@ -697,47 +708,54 @@ export function printReport(
 		// How many entries the run compiled, the total the replayed count is shown
 		// against. Zero leaves that note off, as a watch session does.
 		entries?: number
-	} = {},
+		// The focused tests that fail the run.
+		focused?: Array<FocusedTest>
+	},
 ): void {
+	let { quiet } = context.options
+	let { err } = context.terminal
+	let sourceOf = (module: string | null): string | null =>
+		module === null ? null : (sources.get(module) ?? null)
 	let { failures, summary, tree } = renderTestReport(
 		run,
 		context.report,
-		(module) => (module === null ? null : (sources.get(module) ?? null)),
+		sourceOf,
 		{
 			snapshots: snapshots.recorded,
 			cacheWarm,
 			baselines: baselines.recorded,
 			entries,
+			verdict,
 		},
 	)
 
-	if (!context.options.quiet && tree !== "") {
-		context.terminal.out("")
-		context.terminal.out(tree)
+	if (!quiet && tree !== "") {
+		print("")
+		print(tree)
 	}
 
 	if (failures !== "") {
-		context.terminal.err("")
-		context.terminal.err(failures)
+		err("")
+		err(failures)
 	}
 
-	// The coverage table goes between the failures and the summary line.
-	let table = context.options.quiet
-		? []
-		: renderCoverage(coverage, context.report)
+	let table = quiet ? [] : renderCoverage(coverage, context.report)
 
 	if (table.length > 0) {
-		context.terminal.out("")
-
-		for (let line of table) {
-			context.terminal.out(line)
-		}
+		print("")
+		print(table.join("\n"))
 	}
 
-	if (!context.options.quiet) {
-		context.terminal.out("")
-		context.terminal.out(summary)
-		context.terminal.out("")
+	if (focused.length > 0) {
+		err("")
+		err(renderFocusedTests(focused, context.report, sourceOf).join("\n"))
+	}
+
+	// Last, since it says how the run ended.
+	if (!quiet) {
+		print("")
+		print(summary)
+		print("")
 	}
 }
 
@@ -782,7 +800,7 @@ export async function writeCoverageReport(
 
 	if (!context.options.json && !context.options.quiet) {
 		context.terminal.out(
-			` ${context.palette.context(
+			`  ${context.palette.context(
 				"coverage written to",
 			)} ${context.palette.path(shownPath(fileName))}`,
 		)
@@ -1225,6 +1243,12 @@ export async function runTest(
 		}
 	}
 
+	let hasFailed = run.counts.failed > 0 || hasFailures(compilation)
+	let isLeftFocused =
+		!hasFailed &&
+		run.focused &&
+		isPlainRun(filters, context.options.skipTag.length)
+
 	if (!context.options.json) {
 		printReport(context, run, sources, {
 			coverage,
@@ -1232,33 +1256,16 @@ export async function runTest(
 			cacheWarm,
 			baselines: recorded,
 			entries: ordered.length,
+			focused: isLeftFocused ? focusedTests(suites) : [],
+			verdict: testVerdict(run.counts, hasFailed || isLeftFocused),
 		})
 	}
 
 	await writeCoverageReport(context, coverage)
 
-	if (run.counts.failed > 0 || hasFailures(compilation)) {
-		return EXIT_FAILURE
-	}
-
-	if (run.focused && isPlainRun(filters, context.options.skipTag.length)) {
-		if (!context.options.json) {
-			let rendered = renderFocusedTests(
-				focusedTests(suites),
-				context.report,
-				(module) =>
-					module === null ? null : (sources.get(module) ?? null),
-			)
-
-			context.terminal.err("")
-
-			for (let block of rendered) {
-				context.terminal.err(block)
-			}
-		}
-
-		return EXIT_FOCUSED
-	}
-
-	return EXIT_SUCCESS
+	return hasFailed
+		? EXIT_FAILURE
+		: isLeftFocused
+			? EXIT_FOCUSED
+			: EXIT_SUCCESS
 }

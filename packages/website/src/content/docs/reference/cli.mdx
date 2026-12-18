@@ -43,10 +43,10 @@ Hello, world!
 $ essence test greeting.es
 Hello, world!
 
- greeting.es
-   ✓ greets by name
+  greeting.es
+    ✓ greets by name
 
- 1 passed  ·  0.45 ms
+  TESTS PASSED  1 passed · 0.45 ms
 ```
 
 `essence greeting.es` names no command, so it runs `build`, which writes `greeting.js` beside the source. [`--quiet`](/docs/reference/cli#global--quiet) leaves the sizes and the time out of the report. `essence test` compiles the file's [`tests { … }`](/docs/language/tests) block and runs it. Its first line of output comes from the module's top-level statement, which runs when the module loads.
@@ -707,7 +707,17 @@ essence test [file...] [options]
 
 With no file arguments, `test` searches the project. The project is the directory that holds the nearest `essence.json` at or above the working directory, or the working directory when there is none. The search skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and the directories that `exclude` names. Run from a subdirectory, it runs the same tests. With arguments, it runs those files, or every source under a directory you name. A file you name is compiled even inside an excluded directory.
 
-A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted} · 13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, when `--bench` measures them, and under `--verbose`. The report ends with a summary line, such as `1 passed  2 failed  1 skipped  ·  1.6 ms`.
+A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted}  13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, when `--bench` measures them, and under `--verbose`.
+
+A test shows its time when it is slow, which is from 100 ms on, and under `--verbose`. Times, cases, rows and reasons for a skip line up on the right of the names.
+
+The last line says how the run ended, such as `TESTS PASSED  47 passed · 1 skipped · 22 ms`:
+
+- `TESTS PASSED` when everything that ran passed.
+- `TESTS FAILED` when a test failed, a file did not compile, or a `focused` test was left behind. The run then exits with 1 or 2.
+- `NO TESTS RAN` when there was nothing to run, for example because the filter matches no test.
+
+The report of a run that passed goes to stdout. The report of a run that failed goes to stderr as a whole, like that of a failed [`check`](/docs/reference/cli#check). So `essence test > report.txt` still shows why it failed, and leaves `report.txt` empty.
 
 `test` exits with 0 when everything that ran passed, including a run whose filter matched no test. It exits with 1 when a test failed, or when a file did not compile or was not found. A `focused` test is Essence's `test.only`. `test` exits with 2 when a run still holds one and nothing narrowed the run with `--filter`, `--tag` or `--skip-tag`. That Error is [`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain), and it fails every run nobody narrowed, on your machine as well as in CI.
 
@@ -723,7 +733,7 @@ In a terminal, one line stays at the bottom between two runs, as under [`watch`]
   TESTS PASSED  01:01:32  r re-run · c clear · q quit
 ```
 
-It says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The line goes while the tests run, since what they print goes to the same screen. The title of the tab says the same: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. A pipe, a CI log and a terminal with `TERM=dumb` get the log alone, which says `watching for changes` once. With `--json` there is only the event stream.
+It says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The line goes while the tests run, since what they print goes to the same screen. The title of the tab says the same: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. The report above it ends with the counts alone. A pipe, a CI log and a terminal with `TERM=dumb` have no such line. There each report ends with `TESTS PASSED` or `TESTS FAILED` itself, and the log says `watching for changes` once. All of it goes to stdout, and only the reports of errors and failed tests go to stderr. With `--json` there is only the event stream.
 
 ### <span id="test--notify">`--notify`</span>
 
@@ -746,8 +756,8 @@ Leaves out the tests that carry the tag, and counts them as deselected. It is re
 Compiles the tests with counters in them, and prints a table of what ran after the report. For a function `sign` whose `else` branch no test reaches:
 
 ```
- File     Lines  Branches  Cases  Not taken
- Sign.es  66%    50%       –      sign › else (guarded)
+  File     Lines  Branches  Cases  Not taken
+  Sign.es  66%    50%       –      sign › else (guarded)
 ```
 
 `Lines` and `Branches` are percentages. `Cases` gives the `match` arms that ran out of the total. `Not taken` names each branch or arm that no test reached, with the function it is in. `(guarded)` marks a branch whose condition narrows a type: in the `else` of `if value::isLessThan(0)`, `value` is a `NonNegativeInteger`. Under the table, a line such as `Choice Sign: #Negative never constructed by a test` names each case of a choice that no test built.
@@ -782,7 +792,7 @@ Draws every property test's values from this seed. A run picks a seed itself, an
 
 ### <span id="test--cases">`--cases <count>`</span>
 
-How many values each property test runs for: 100 by default, or what `test.cases` says. The count must be a whole number of at least 1, so `--cases 0` is refused with exit code 2. The report shows it beside the test, as in `✓ adds itself  (7 cases)`.
+How many values each property test runs for: 100 by default, or what `test.cases` says. The count must be a whole number of at least 1, so `--cases 0` is refused with exit code 2. The report shows it beside the test, as in `✓ adds itself  7 cases`.
 
 ### <span id="test--no-optimise">`--no-optimise`</span>
 

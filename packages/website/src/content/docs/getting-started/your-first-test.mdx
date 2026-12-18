@@ -88,10 +88,10 @@ The Vitest version lives in a second file, imports an export of `sum`, and asser
 $ essence test hello.es
 1/3 + 2/3 = 1
 
- hello.es
-   ✓ thirds add to one
+  hello.es
+    ✓ thirds add to one
 
- 1 passed  ·  0.48 ms
+  TESTS PASSED  1 passed · 0.48 ms
 ```
 
 The first line is the program's own output. The implementation's statements run when the file loads, before any test, so [`terminal::print`](/docs/library/terminal#print) prints the same line as under [`essence run`](/docs/reference/cli#run). Below that is the report: the file, one line per test with `✓` for a pass, and a summary with the count and the time. The command exits with `0`. A failing test makes it exit with `1`.
@@ -116,8 +116,8 @@ Run the tests again:
 ```
 1/3 + 2/3 = 1
 
- hello.es
-   ✗ thirds add to one
+  hello.es
+    ✗ thirds add to one
 
 error[test-failed]: 'thirds add to one' failed
     ╭─┤ hello.es:16:10 │
@@ -131,7 +131,7 @@ error[test-failed]: 'thirds add to one' failed
     │ Note: `is` compared 1/1 with 2
 ────╯
 
- 1 failed  ·  0.67 ms
+  TESTS FAILED  1 failed · 0.67 ms
 ```
 
 </div>
@@ -242,9 +242,9 @@ constant #Value(count) = Integer.parse("three")
 ```
 1/3 + 2/3 = 1
 
- hello.es
-   ✓ thirds add to one
-   ✗ three thirds make one
+  hello.es
+    ✓ thirds add to one
+    ✗ three thirds make one
 
 error[test-failed]: 'three thirds make one' failed
     ╭─┤ hello.es:24:12 │
@@ -256,7 +256,7 @@ error[test-failed]: 'three thirds make one' failed
     │                                    ╰──────────────────── this constant failed
 ────╯
 
- 1 passed  1 failed  ·  0.90 ms
+  TESTS FAILED  1 passed · 1 failed · 0.90 ms
 ```
 
 </div>

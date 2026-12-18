@@ -53,6 +53,19 @@ export const verdicts = {
 	},
 } as const satisfies Record<string, VerdictWords>
 
+// The result of the tests. `hasFailed` is for what fails a run without a failed
+// test, such as a file that does not compile.
+export function testVerdict(
+	{ passed, failed }: { passed: number; failed: number },
+	hasFailed: boolean,
+): Verdict {
+	return hasFailed || failed > 0
+		? "failed"
+		: passed === 0
+			? "lookHere"
+			: "worked"
+}
+
 export function formatBytes(bytes: number): string {
 	if (bytes < 1000) {
 		return `${bytes} B`

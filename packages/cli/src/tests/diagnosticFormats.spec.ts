@@ -463,8 +463,12 @@ describe("the commands under --diagnostics", () => {
 					"short",
 				])
 
-				expect(plain.err).toContain("expect 1::is(2)")
-				expect(short.err).toBe(plain.err)
+				// Without the closing line, which holds the time.
+				let reportOf = ({ err }: { err: string }) =>
+					err.slice(0, err.indexOf("TESTS FAILED"))
+
+				expect(reportOf(plain)).toContain("expect 1::is(2)")
+				expect(reportOf(short)).toBe(reportOf(plain))
 				expect(short.code).toBe(1)
 			},
 		)
