@@ -226,6 +226,24 @@ function fileDiagnostic(
 
 // #region The score
 
+// What the badge of a run says.
+export function scoreOf(
+	{ killed, hung, survived }: MutantCounts,
+	strict: boolean,
+): { verdict: Verdict; words: string } {
+	let caught = killed + hung
+	// Rounded down, so one survivor of a thousand is not 100%.
+	let score = percentageOf({ covered: caught, total: caught + survived })
+
+	return score === null
+		? { verdict: "lookHere", words: "NO MUTANTS RAN" }
+		: {
+				verdict:
+					survived === 0 ? "worked" : strict ? "failed" : "lookHere",
+				words: `${score}% CAUGHT`,
+			}
+}
+
 // The score, with a bar of it, over what became of every mutant. It is the share
 // of the judged mutants that were caught. The others say nothing about the tests.
 function renderScore(
@@ -236,13 +254,12 @@ function renderScore(
 	let { palette, terminal } = context
 	let caught = counts.killed + counts.hung
 	let judged = caught + counts.survived
-	// Rounded down, so one survivor of a thousand is not 100%.
-	let score = percentageOf({ covered: caught, total: judged })
+	let { verdict, words } = scoreOf(counts, strict)
 	let breakdown = renderCounts(counts, context, { unjudged, strict })
 
-	if (score === null) {
+	if (judged === 0) {
 		return [
-			`${INDENT}${palette.badge.lookHere("NO MUTANTS RAN")}${INDENT}${palette.context(
+			`${INDENT}${palette.badge[verdict](words)}${INDENT}${palette.context(
 				counts.sites === 0
 					? "nothing in the code to change"
 					: "no test reaches the code to change",
@@ -251,20 +268,18 @@ function renderScore(
 		]
 	}
 
-	let verdict: Verdict =
-		counts.survived === 0 ? "worked" : strict ? "failed" : "lookHere"
-	let lead = `${INDENT}${palette.badge[verdict](`${score}% CAUGHT`)}${INDENT}`
-	let words = `${INDENT}${palette.measure(`${caught} of ${judged}`)} mutants`
+	let lead = `${INDENT}${palette.badge[verdict](words)}${INDENT}`
+	let share = `${INDENT}${palette.measure(`${caught} of ${judged}`)} mutants`
 	let width = Math.max(
 		LEAST_BAR_WIDTH,
 		Math.min(
 			BAR_WIDTH,
-			terminal.width - visibleLength(lead) - visibleLength(words),
+			terminal.width - visibleLength(lead) - visibleLength(share),
 		),
 	)
 
 	return [
-		`${lead}${scoreBar(caught, judged, width, context)}${words}`,
+		`${lead}${scoreBar(caught, judged, width, context)}${share}`,
 		...breakdown,
 	]
 }

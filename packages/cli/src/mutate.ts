@@ -29,7 +29,9 @@ import {
 	printCrashes,
 } from "./crash"
 import { discoverTestFiles } from "./discovery"
+import { reportTestsToGitHub } from "./githubTests"
 import { GLOB_PATTERN } from "./inputs"
+import { summariseMutation } from "./jobSummary"
 import { notCompiledEvent } from "./json"
 import type {
 	MutantPhase,
@@ -42,6 +44,7 @@ import {
 	type MutantRecord,
 	renderMutatedFile,
 	renderMutation,
+	scoreOf,
 	tallyMutants,
 } from "./mutationReport"
 import type { CompileOutcome } from "./pipeline"
@@ -59,7 +62,13 @@ import {
 	resolveFilters,
 	runSuites,
 } from "./test"
-import { collectTestRun, renderFocusedTests, renderNoTests } from "./testReport"
+import {
+	collectTestRun,
+	type FocusedTest,
+	renderFocusedTests,
+	renderNoTests,
+	type SourceLookup,
+} from "./testReport"
 import { MachineRefusal } from "./trace"
 
 // The driver of `essence test --mutate`. Coverage says a line ran; a mutation
@@ -372,12 +381,22 @@ export async function runMutation(
 	// Every early exit writes the baseline's events, then a `mutation-end` of
 	// zeros, so a stream always ends with its tally. See "Mutation runs" in
 	// DEVELOPMENT.md.
-	let stopEarly = (code: number, baseline: Array<TestEvent> = []): number => {
+	let stopEarly = async (
+		code: number,
+		reason: string,
+		baseline: Array<TestEvent> = [],
+	): Promise<number> => {
 		for (let event of baseline) {
 			emit(event)
 		}
 
 		emit({ schema: 1, kind: "mutation-end", ...tallyMutants([]) })
+
+		await summariseMutation(context, {
+			verdict: code === EXIT_SUCCESS ? "lookHere" : "failed",
+			words: "NO MUTANTS RAN",
+			reason,
+		})
 
 		return code
 	}
@@ -400,7 +419,7 @@ export async function runMutation(
 			context.terminal.out("")
 		}
 
-		return stopEarly(EXIT_SUCCESS)
+		return stopEarly(EXIT_SUCCESS, "There are no tests.")
 	}
 
 	// The baseline always compiles with the coverage counters, which the
@@ -453,19 +472,13 @@ export async function runMutation(
 		let crashed = crashesOf(compilation.outcomes)
 
 		if (crashed.length > 0) {
-			let { palette } = context
-
 			if (json) {
 				writeEvent(`${crashEvent(crashForJSON(context, crashed)!)}\n`)
 			} else {
-				context.terminal.err("")
-				context.terminal.err(
-					`  ${palette.badge.failed(verdicts.crash.failed)}  a mutation run needs a project that compiles`,
-				)
-				printCrashes(context, crashed)
+				printBaselineCrashes(context, crashed)
 			}
 
-			return stopEarly(EXIT_FAILURE, notCompiled)
+			return stopEarly(EXIT_FAILURE, "The compiler crashed.", notCompiled)
 		}
 
 		if (isBroken) {
@@ -475,7 +488,11 @@ export async function runMutation(
 				)} the project did not compile — a mutation run needs a baseline that does`,
 			)
 
-			return stopEarly(EXIT_FAILURE, notCompiled)
+			return stopEarly(
+				EXIT_FAILURE,
+				"The project did not compile.",
+				notCompiled,
+			)
 		}
 
 		let sources = new Map<string, string>()
@@ -499,6 +516,7 @@ export async function runMutation(
 		let events: Array<TestEvent> = []
 
 		progress.endCompile()
+		context.github?.hold()
 
 		// A live run prints it above the progress, until the end: a timer of the
 		// baseline may still write while the mutants run.
@@ -560,7 +578,13 @@ export async function runMutation(
 				)}`,
 			)
 
-			return stopEarly(EXIT_FAILURE, events)
+			annotateBaseline(context, baseline, sourceOf)
+
+			return stopEarly(
+				EXIT_FAILURE,
+				"Some tests fail already, and a mutation run needs a baseline that passes.",
+				events,
+			)
 		}
 
 		// A focused baseline is refused under any filter. The silenced tests
@@ -580,7 +604,9 @@ export async function runMutation(
 				}
 			}
 
-			return stopEarly(EXIT_FOCUSED, events)
+			annotateBaseline(context, baseline, sourceOf, focusedTests(suites))
+
+			return stopEarly(EXIT_FOCUSED, "A test is still focused.", events)
 		}
 
 		let { attribution, durations } = foldBaseline(baseline, events)
@@ -695,18 +721,14 @@ export async function runMutation(
 			})
 		}
 
-		// The mutants count as invalid, so the score stands. The crash is still a bug.
-		if (crashes.length > 0) {
-			let { palette, terminal, theme } = context
+		await summariseMutation(context, {
+			...scoreOf(counts, context.options.strict),
+			counts,
+			unjudged,
+		})
 
-			terminal.err("")
-			terminal.err(
-				`  ${palette.lookHere(
-					theme.symbols.warning,
-				)} the compiler crashed on ${pluralise(crashes.length, "mutant")}`,
-			)
-			printCrashes(context, crashes)
-		}
+		// The mutants count as invalid, so the score stands. The crash is still a bug.
+		printMutantCrashes(context, crashes)
 
 		return hasFailed ? EXIT_FAILURE : EXIT_SUCCESS
 	} finally {
@@ -717,6 +739,50 @@ export async function runMutation(
 		await plan.dispatcher.dispose()
 		await rm(staging, { recursive: true, force: true })
 	}
+}
+
+// Shows GitHub the tests that a baseline is refused for.
+function annotateBaseline(
+	context: CLIContext,
+	baseline: TestRun,
+	sourceOf: SourceLookup,
+	focused: Array<FocusedTest> = [],
+): void {
+	reportTestsToGitHub(context, baseline, {
+		sourceOf,
+		focused,
+		coverage: null,
+		hasReports: false,
+	})
+}
+
+function printBaselineCrashes(
+	context: CLIContext,
+	crashes: Array<Crash>,
+): void {
+	let { palette, terminal } = context
+
+	terminal.err("")
+	terminal.err(
+		`  ${palette.badge.failed(verdicts.crash.failed)}  a mutation run needs a project that compiles`,
+	)
+	printCrashes(context, crashes)
+}
+
+function printMutantCrashes(context: CLIContext, crashes: Array<Crash>): void {
+	if (crashes.length === 0) {
+		return
+	}
+
+	let { palette, terminal, theme } = context
+
+	terminal.err("")
+	terminal.err(
+		`  ${palette.lookHere(
+			theme.symbols.warning,
+		)} the compiler crashed on ${pluralise(crashes.length, "mutant")}`,
+	)
+	printCrashes(context, crashes)
 }
 
 // What the run needs from the baseline: which tests reach which point, and how

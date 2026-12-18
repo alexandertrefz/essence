@@ -275,6 +275,9 @@ export async function runTestWatch(
 		discovered: true,
 	})
 	let staging = await createStagingDirectory("essence-test-watch-")
+
+	context.github?.hold()
+
 	let display = createWatchDisplay(context, {
 		command: "test",
 		words: verdicts.test,

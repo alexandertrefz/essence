@@ -21,6 +21,9 @@ export type Terminal = {
 	live: LiveRegion
 	out: (text: string) => void
 	err: (text: string) => void
+	// As `out` and `err` do, but never changed on the way. Commands for GitHub and
+	// data that a program reads go through it.
+	raw: (text: string, stream?: NodeJS.WriteStream) => void
 }
 
 export function createTerminal(
@@ -55,7 +58,21 @@ export function createTerminal(
 		err: (text: string) => {
 			live.print(text, stderr)
 		},
+		raw: (text, stream = stderr) => {
+			live.print(text, stream)
+		},
 	}
+}
+
+// The same terminal, with `change` made to every text that `out` and `err` print.
+export function changingText(
+	terminal: Terminal,
+	change: (text: string) => string,
+): Terminal {
+	return Object.create(terminal, {
+		out: { value: (text: string) => terminal.out(change(text)) },
+		err: { value: (text: string) => terminal.err(change(text)) },
+	}) as Terminal
 }
 
 // A terminal over the process's streams as they write now. It goes on writing to

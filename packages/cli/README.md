@@ -164,8 +164,9 @@ when a run nobody narrowed still holds a `focused` test.
 `essence <command> -h` shows the options of a command on one screen, and
 `essence help <command>` is its manual. `--json` turns any build into a
 machine-readable report, and `essence test --json` into one JSON event per
-line. `--diagnostics short` writes one line for each Error and warning, and
-`--diagnostics github` writes annotations for GitHub Actions.
+line. `--diagnostics short` writes one line for each Error and warning. On
+GitHub Actions, errors and failed tests become annotations on the pull request,
+and `essence test` adds a summary to the page of the run.
 
 The first run on a machine writes a snapshot of the enriched standard library
 to the platform's cache directory; every run after it starts about sixty

@@ -335,6 +335,31 @@ crash on a mutant leaves it `invalid`, and the run names the report under its sc
 `crashing.ts` in the specs makes the toolchain throw. It is a preload that changes a source file as Bun loads it, so
 the shipped command has no switch for it.
 
+## GitHub Actions
+
+The format `github` is the default where `capabilities.githubActions` holds. `createContext` then puts a `WorkflowLog`
+into the context as `github`, and every printer asks `reportToGitHub` first. The rules that the runner reads a log by
+are in its source, in `ActionCommand.cs`, `ActionCommandManager.cs` and `ExecutionContext.cs`:
+
+- A command is a line that starts with `::`, behind any whitespace. The older `##[error]` counts anywhere in a line.
+- A step keeps the first ten annotations of each kind, and 4096 characters of each. `WorkflowLog` counts over the whole
+  run, so the settings come first, then the errors of the compile, then the failed tests.
+- stdout and stderr are two pipes, read apart. Only the order within one is certain, so every command goes to stderr.
+
+Two things keep the project's text from being read as a command. The reports quote names and source, so `out` and `err`
+of the terminal set a word joiner into whatever looks like one. `raw` leaves a text alone, for the commands and for data
+such as that of `dump`. The project's own code writes straight to the streams, so `hold` stops the commands before it
+runs, and `release` starts them again. A test can leave a timer behind that prints later. So a run of tests holds the
+commands until the process ends, and `report` opens the hold for its own lines. `run` releases them once the program has
+ended. What a program wrote to stdout last can then be read after the release, since that is the other pipe. Writing the
+token to stdout would be certain, and would spoil the output of a program whose stdout goes to a file.
+
+`src/jobSummary.ts` writes the Markdown. `codeSpan` spells every sign as an entity, which no part of GitHub's Markdown
+reads, not even a table. The runner drops the whole summary of a step over 1 MiB, also what other commands wrote there.
+So a section counts the size of the file, and leaves out rows or itself.
+
+The specs never see `GITHUB_ACTIONS`, since `scripts/testEnvironment.ts` takes it away. One that wants it sets it.
+
 ## The help screens
 
 Every screen is drawn from the command table in `commands.ts`, which the parser

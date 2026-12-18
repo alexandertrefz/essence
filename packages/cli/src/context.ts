@@ -8,10 +8,12 @@ import manifest from "../package.json" with { type: "json" }
 import type { OptionValues } from "./args"
 import { type Capabilities, detectCapabilities } from "./capabilities"
 import { DEFAULT_PROGRAM_NAME } from "./commands"
+import type { DiagnosticFormat } from "./diagnosticFormats"
 import { locationTarget } from "./editor"
+import { withoutCommands, WorkflowLog } from "./githubActions"
 import type { HelpContext } from "./help"
 import type { ReportContext } from "./report"
-import { createTerminal, type Terminal } from "./terminal"
+import { changingText, createTerminal, type Terminal } from "./terminal"
 import { createPalette, createTheme, type Palette, type Theme } from "./theme"
 
 // Imported from package.json, so `esc --version` matches what was published and
@@ -21,6 +23,11 @@ export const version: string = manifest.version
 // Where the issues of the project are, from the same place.
 export const issuesPage: string = manifest.bugs
 
+// The options with what the command line left to the environment.
+export type ResolvedOptions = Omit<OptionValues, "diagnostics"> & {
+	diagnostics: DiagnosticFormat
+}
+
 // Everything a command needs besides its arguments: where to write, how to style
 // it and how loud to be. Resolved once, so a run agrees about colour.
 export type CLIContext = {
@@ -28,7 +35,7 @@ export type CLIContext = {
 	capabilities: Capabilities
 	theme: Theme
 	palette: Palette
-	options: OptionValues
+	options: ResolvedOptions
 	// The project's settings, read once per invocation, so `test` and the compile
 	// under it read the same file. See `resolveProjectOptions`.
 	configuration: ProjectConfiguration
@@ -38,6 +45,8 @@ export type CLIContext = {
 	programName: string
 	// The command line as typed, which a crash report quotes.
 	argv: Array<string>
+	// What is told to GitHub's runner, or null under any other format.
+	github: WorkflowLog | null
 }
 
 // Looked up only where the overview asks, and never parsed, so a broken file can
@@ -51,7 +60,7 @@ function governingProjectFile(): string | null {
 }
 
 export function createContext(
-	options: OptionValues,
+	asked: OptionValues,
 	programName: string = DEFAULT_PROGRAM_NAME,
 	terminal: Terminal = createTerminal(),
 	configuration: ProjectConfiguration = defaultConfiguration(),
@@ -60,8 +69,8 @@ export function createContext(
 	let capabilities = detectCapabilities(
 		{
 			// A JSON document is never coloured, so `--json` beats `--color`.
-			color: options.json ? "never" : options.color,
-			pager: !options.noPager && !options.json,
+			color: asked.json ? "never" : asked.color,
+			pager: !asked.noPager && !asked.json,
 		},
 		{
 			stdin: process.stdin,
@@ -75,6 +84,20 @@ export function createContext(
 		capabilities.inverse,
 	)
 	let palette = createPalette(theme)
+	let options: ResolvedOptions = {
+		...asked,
+		diagnostics:
+			asked.diagnostics ??
+			(capabilities.githubActions ? "github" : "full"),
+	}
+	let github =
+		options.diagnostics === "github" ? new WorkflowLog(terminal) : null
+
+	// A report quotes the program, and the names of its tests and files. The events
+	// and documents of `--json` are for another reader, and stay as they are.
+	if (github !== null && !options.json) {
+		terminal = changingText(terminal, withoutCommands)
+	}
 
 	return {
 		terminal,
@@ -86,6 +109,7 @@ export function createContext(
 		version,
 		programName,
 		argv,
+		github,
 		report: {
 			terminal,
 			theme,

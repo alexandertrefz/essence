@@ -55,6 +55,9 @@ function createProgramRunner(context: CLIContext): ProgramRunner {
 		},
 		start(fileName, onEnd) {
 			let started = performance.now()
+
+			context.github?.hold()
+
 			let program = startProgram(fileName, [], context.options.sourcemap)
 			let end = Promise.withResolvers<void>()
 			let settle = (line: string): void => {
@@ -245,7 +248,7 @@ export async function runWatch(
 		}
 
 		for (let outcome of result.outcomes) {
-			printCountedDiagnostics(context, outcome)
+			printCountedDiagnostics(context, [outcome])
 			log(renderWatchLine(outcome, context.report, timestamp()))
 			printCrashes(context, crashesOf([outcome]), { print: log })
 		}

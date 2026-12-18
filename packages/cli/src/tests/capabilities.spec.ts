@@ -85,6 +85,19 @@ describe("terminal capabilities", () => {
 			).toBe(2)
 		})
 
+		it("is on in the log of GitHub Actions, until it is turned off", () => {
+			let level = (
+				env: NodeJS.ProcessEnv,
+				choice: ColorChoice = "auto",
+			) => colorLevelFor(choice, pipe, { GITHUB_ACTIONS: "true", ...env })
+
+			expect(level({})).toBe(1)
+			expect(level({ TERM: "dumb" })).toBe(1)
+			expect(level({ NO_COLOR: "1" })).toBe(0)
+			expect(level({ FORCE_COLOR: "0" })).toBe(0)
+			expect(level({}, "never")).toBe(0)
+		})
+
 		it("lets NO_COLOR beat FORCE_COLOR, unless it is empty", () => {
 			expect(
 				colorLevelFor("auto", tty, { NO_COLOR: "1", FORCE_COLOR: "3" }),
@@ -415,6 +428,19 @@ describe("terminal capabilities", () => {
 		it("knows GitHub Actions", () => {
 			expect(detect({ GITHUB_ACTIONS: "true" }).githubActions).toBe(true)
 			expect(detect({ CI: "true" }).githubActions).toBe(false)
+		})
+
+		it("names the file of the job summary only there", () => {
+			let file = { GITHUB_STEP_SUMMARY: "/tmp/summary.md" }
+
+			expect(detect({ ...file, GITHUB_ACTIONS: "true" }).jobSummary).toBe(
+				"/tmp/summary.md",
+			)
+			expect(detect(file).jobSummary).toBeNull()
+			expect(
+				detect({ GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: "" })
+					.jobSummary,
+			).toBeNull()
 		})
 	})
 

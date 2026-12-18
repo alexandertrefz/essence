@@ -6,6 +6,7 @@ import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { type Crash, crashForJSON, printCrashes } from "./crash"
 import { type DiagnosticFile, renderDiagnosticFiles } from "./diagnosticFormats"
+import { reportToGitHub } from "./githubActions"
 import { toJSONFormatReport } from "./json"
 import { printLong } from "./pager"
 import { shownPath } from "./paths"
@@ -150,29 +151,40 @@ function refuseContradictions(
 }
 
 async function styleOf(
-	{ options, palette, programName, report, terminal, theme }: CLIContext,
+	{
+		github,
+		options,
+		palette,
+		programName,
+		report,
+		terminal,
+		theme,
+	}: CLIContext,
 	run: FormatRun,
 ): Promise<ReportStyle> {
 	let refused = run.files.filter((file) => file.refusal !== null)
-	let reports = renderDiagnosticFiles(
-		options.diagnostics,
-		await Promise.all(
-			refused.map(async (file) => ({
-				fileName: file.fileName,
-				sourceText: file.source,
-				diagnostics: file.refusal?.diagnostics ?? [],
-				previews:
-					options.diagnostics === "full"
-						? await previewsOf(file)
-						: undefined,
-			})),
-		),
-		// Standard input is no file that a click could open.
-		options.stdin && options.stdinFilepath === undefined
-			? { ...report, locationTarget: () => null }
-			: report,
-		{ tally: false },
+	let files = await Promise.all(
+		refused.map(async (file) => ({
+			fileName: file.fileName,
+			sourceText: file.source,
+			diagnostics: file.refusal?.diagnostics ?? [],
+			previews:
+				options.diagnostics === "short"
+					? undefined
+					: await previewsOf(file),
+		})),
 	)
+	let reports = reportToGitHub({ github, report }, files)
+		? ""
+		: renderDiagnosticFiles(
+				options.diagnostics,
+				files,
+				// Standard input is no file that a click could open.
+				options.stdin && options.stdinFilepath === undefined
+					? { ...report, locationTarget: () => null }
+					: report,
+				{ tally: false },
+			)
 
 	return {
 		programName: `${programName} format`,

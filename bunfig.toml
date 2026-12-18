@@ -1,4 +1,5 @@
 [test]
 # Every spec gets the patience `scripts/testBudget.ts` explains. It is a preload
-# because Bun 1.4 ignores a `timeout` written here.
-preload = ["./scripts/testBudget.ts"]
+# because Bun 1.4 ignores a `timeout` written here. `scripts/testEnvironment.ts`
+# hides from the specs that they run on GitHub.
+preload = ["./scripts/testBudget.ts", "./scripts/testEnvironment.ts"]

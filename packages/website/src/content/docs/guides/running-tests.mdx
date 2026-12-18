@@ -542,6 +542,10 @@ The language server also reports three things about tests. `essence test` compil
 
 [`--json`](/docs/reference/cli#global--json) does not change the exit code. An unknown option names the closest one it knows: `essence test --fliter x` prints `✖ Unknown option "--fliter" for essence test.`, `Did you mean "--filter"?` and the corrected command.
 
+## In CI
+
+A failed run ends with an exit code other than 0, which fails the job. On GitHub Actions, each failed test is also an annotation on its line of the pull request, and the page of the run shows a summary: the counts, the failed tests, the slowest ones and the coverage. Nothing has to be turned on. [On GitHub Actions](/docs/reference/cli#on-github-actions) has a workflow to copy.
+
 ## The event stream
 
 `--json` writes events instead of the report: one JSON object per line (newline-delimited JSON) on standard output, and nothing else. Diagnostics also go to standard error. The editor's live session reads the same events. These are the first and last lines of `essence test --json --skip-tag slow` in `league/`, with `Winners.tests.es` in place:

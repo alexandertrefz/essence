@@ -1,6 +1,3 @@
-import { existsSync, realpathSync } from "node:fs"
-import * as path from "node:path"
-
 import {
 	displayPath,
 	type HelpPreview,
@@ -14,8 +11,9 @@ import { link } from "./layout"
 import { shownPath } from "./paths"
 import type { Palette, Theme } from "./theme"
 
-// How compile Diagnostics are written: the full report for a person, one line
-// each for an editor or `grep`, or workflow commands for GitHub Actions.
+// How compile Diagnostics are written: the full report for a person, or one line
+// each for an editor or `grep`. GitHub Actions gets the full report with commands
+// around it, which `githubActions.ts` writes.
 
 export const diagnosticFormats = ["full", "short", "github"] as const
 
@@ -41,8 +39,7 @@ type FormatContext = {
 	locationTarget: LocationTarget
 }
 
-// Whether the full report closes each file with a count. The other formats never
-// count.
+// Whether the full report closes each file with a count. The short one never does.
 type FormatOptions = { tally: boolean }
 
 type DiagnosticRenderer = (
@@ -54,10 +51,10 @@ type DiagnosticRenderer = (
 const renderers: Record<DiagnosticFormat, DiagnosticRenderer> = {
 	full: renderFull,
 	short: renderShort,
-	github: renderGitHub,
+	github: renderFull,
 }
 
-// Only `full` ends in a line break, as the reports it draws do.
+// Only a full report ends in a line break.
 export function renderDiagnosticFiles(
 	format: DiagnosticFormat,
 	files: Array<DiagnosticFile>,
@@ -113,7 +110,7 @@ function renderFull(
 	)
 }
 
-function onOneLine(text: string): string {
+export function onOneLine(text: string): string {
 	return text.replace(/\s*[\r\n]+\s*/g, " ")
 }
 
@@ -143,132 +140,4 @@ function renderShort(
 			}),
 		)
 		.join("\n")
-}
-
-const workflowCommands: Record<common.DiagnosticSeverity, string> = {
-	error: "error",
-	warning: "warning",
-	information: "notice",
-}
-
-// The rules of GitHub's own runner. The percent sign goes first, or it would
-// escape the other escapes.
-export function escapeWorkflowData(text: string): string {
-	return text
-		.replaceAll("%", "%25")
-		.replaceAll("\r", "%0D")
-		.replaceAll("\n", "%0A")
-}
-
-export function escapeWorkflowProperty(text: string): string {
-	return escapeWorkflowData(text)
-		.replaceAll(":", "%3A")
-		.replaceAll(",", "%2C")
-}
-
-// Never coloured, since the runner only reads a line that starts with `::`. CI
-// often sets `FORCE_COLOR`.
-function renderGitHub(files: Array<DiagnosticFile>): string {
-	return files
-		.flatMap(({ diagnostics, fileName }) => {
-			let file = repositoryPath(fileName)
-
-			return diagnostics.map((diagnostic) =>
-				workflowCommand(diagnostic, file),
-			)
-		})
-		.join("\n")
-}
-
-function workflowCommand(diagnostic: common.Diagnostic, file: string): string {
-	let properties = Object.entries({
-		file,
-		...annotatedSpan(diagnostic.position),
-		title: diagnostic.code,
-	}).map(([name, value]) => `${name}=${escapeWorkflowProperty(`${value}`)}`)
-
-	return `::${workflowCommands[diagnostic.severity]} ${properties.join(
-		",",
-	)}::${escapeWorkflowData(annotationText(diagnostic))}`
-}
-
-// GitHub refuses columns on an annotation over several lines.
-function annotatedSpan(
-	position: common.Position | null,
-): Record<string, number> {
-	if (position === null) {
-		return {}
-	}
-
-	let { start, end } = position
-
-	return start.line === end.line
-		? {
-				line: start.line,
-				endLine: end.line,
-				col: start.column,
-				endColumn: end.column,
-			}
-		: { line: start.line, endLine: end.line }
-}
-
-// An annotation shows no source, so its text has to say what the report would.
-// Helps go before notes, as they do there. A secondary Label stands somewhere
-// else, so it names its line.
-function annotationText({
-	message,
-	labels,
-	helps,
-	notes,
-}: common.Diagnostic): string {
-	let primary = labels.filter((label) => label.kind !== "secondary")
-	let secondary = labels.filter((label) => label.kind === "secondary")
-
-	return [
-		message,
-		...primary.map((label) => label.message),
-		...secondary.map(
-			(label) => `Line ${label.position.start.line}: ${label.message}`,
-		),
-		...helps.map((help) => `Help: ${help}`),
-		...notes.map((note) => `Note: ${note}`),
-	].join("\n")
-}
-
-function realPath(fileName: string): string {
-	try {
-		return realpathSync(fileName)
-	} catch {
-		// A file that could not be read is still reported.
-		return path.resolve(fileName)
-	}
-}
-
-// GitHub matches an annotation to a file by its path from the repository root.
-// The runner checks a repository out into `GITHUB_WORKSPACE`, or into a folder
-// of it under `path:`. So the root is the outermost repository inside it.
-export function repositoryPath(
-	fileName: string,
-	workspace: string = process.env.GITHUB_WORKSPACE || process.cwd(),
-): string {
-	let file = realPath(fileName)
-	let root = realPath(workspace)
-	let relative = path.relative(root, file)
-	let folders = relative.split(path.sep)
-
-	// GitHub can not annotate a file outside the workspace, so it keeps its whole
-	// path. On Windows, one on another drive has no relative path.
-	if (folders[0] === ".." || path.isAbsolute(relative)) {
-		return file
-	}
-
-	for (let depth = 0; depth < folders.length; depth += 1) {
-		let candidate = path.join(root, ...folders.slice(0, depth))
-
-		if (existsSync(path.join(candidate, ".git"))) {
-			return folders.slice(depth).join("/")
-		}
-	}
-
-	return folders.join("/")
 }

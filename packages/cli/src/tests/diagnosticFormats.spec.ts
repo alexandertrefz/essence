@@ -10,11 +10,19 @@ import type { common } from "@essence-lang/interfaces"
 import { parseArguments, UsageError } from "../args"
 import {
 	type DiagnosticFormat,
+	renderDiagnosticFiles,
+} from "../diagnosticFormats"
+import {
+	annotationOf,
 	escapeWorkflowData,
 	escapeWorkflowProperty,
-	renderDiagnosticFiles,
+	inTurns,
+	MOST_ANNOTATIONS,
+	renderAnnotation,
 	repositoryPath,
-} from "../diagnosticFormats"
+	withoutCommands,
+	WorkflowLog,
+} from "../githubActions"
 import { run } from "../index"
 import { createPalette, createTheme } from "../theme"
 import { capture, withFiles, within } from "./harness"
@@ -48,6 +56,13 @@ function render(
 			locationTarget: () => null,
 		},
 	)
+}
+
+function annotate(
+	diagnostic: common.Diagnostic,
+	{ fileName = "Test.es" } = {},
+): string {
+	return renderAnnotation(annotationOf(diagnostic, fileName))
 }
 
 let placed = testDiagnostic({
@@ -182,7 +197,7 @@ describe("the github format", () => {
 	})
 
 	it("writes one command, with the report's words in its message", () => {
-		expect(render("github", placed)).toBe(
+		expect(annotate(placed)).toBe(
 			"::error file=Test.es,line=1,endLine=1,col=2,endColumn=4," +
 				"title=unknown-name::'a' is not declared%0A" +
 				"nothing has this name%0ALine 2: declared here%0A" +
@@ -192,8 +207,7 @@ describe("the github format", () => {
 
 	it("is read back whole, whatever the message and the path hold", () => {
 		let message = "100%: a,b::c\r\n%0A ::error::d"
-		let line = render(
-			"github",
+		let line = annotate(
 			{ ...unplaced, message },
 			{ fileName: "odd, 5%: name.es" },
 		)
@@ -208,8 +222,7 @@ describe("the github format", () => {
 
 	it("maps the severities to GitHub's three commands", () => {
 		let names = (["error", "warning", "information"] as const).map(
-			(severity) =>
-				readCommand(render("github", { ...placed, severity })).name,
+			(severity) => readCommand(annotate({ ...placed, severity })).name,
 		)
 
 		expect(names).toEqual(["error", "warning", "notice"])
@@ -217,10 +230,7 @@ describe("the github format", () => {
 
 	it("leaves the columns out over several lines, which GitHub refuses", () => {
 		let { properties } = readCommand(
-			render(
-				"github",
-				testDiagnostic({ ...placed, position: span(1, 2, 2, 1) }),
-			),
+			annotate(testDiagnostic({ ...placed, position: span(1, 2, 2, 1) })),
 		)
 
 		expect(properties).toEqual({
@@ -231,10 +241,137 @@ describe("the github format", () => {
 		})
 	})
 
-	it("is never coloured, since the line has to start with ::", () => {
-		expect(render("github", placed, { color: true })).toBe(
-			render("github", placed),
+	it("cuts a text that is longer than GitHub keeps", () => {
+		let { data } = readCommand(
+			annotate({ ...unplaced, message: "a".repeat(5000) }),
 		)
+
+		expect(data).toBe(`${"a".repeat(4095)}…`)
+	})
+
+	it("takes one annotation of every file in turn", () => {
+		expect(inTurns([["a1", "a2", "a3"], [], ["c1"], ["d1", "d2"]])).toEqual(
+			["a1", "c1", "d1", "a2", "d2", "a3"],
+		)
+		expect(inTurns([])).toEqual([])
+	})
+})
+
+describe("a text that GitHub's runner could take for a command", () => {
+	it.each([
+		["::error::a", "\u2060::error::a"],
+		["  \t::error::a", "  \t\u2060::error::a"],
+		// The runner counts this one as whitespace, and JavaScript does not.
+		["\x85::error::a", "\x85\u2060::error::a"],
+		["a\n::error::b", "a\n\u2060::error::b"],
+		["a\r::error::b", "a\r\u2060::error::b"],
+		["a\n\n  ::error::b\n::c", "a\n\n  \u2060::error::b\n\u2060::c"],
+		// The older form counts anywhere in a line.
+		["name ##[error]b", "name ##\u2060[error]b"],
+	])("holds no command any more: %j", (text, shown) => {
+		expect(withoutCommands(text)).toBe(shown)
+	})
+
+	it.each([["a::b::c"], ["✗ ::error::a"], ["\x1b[31m::error::a"], ["# [a]"]])(
+		"stays as it is where it holds none: %j",
+		(text) => {
+			expect(withoutCommands(text)).toBe(text)
+		},
+	)
+})
+
+describe("what the runner is told", () => {
+	function written(body: (log: WorkflowLog) => void): Array<string> {
+		let text = ""
+
+		body(
+			new WorkflowLog({
+				raw: (line: string) => {
+					text += `${line}\n`
+				},
+			} as never),
+		)
+
+		return text.split("\n").slice(0, -1)
+	}
+	let reportOf = (
+		name: string,
+		errors: number,
+		body: string | null = null,
+	) => ({
+		title: name,
+		body,
+		annotations: Array.from({ length: errors }, () =>
+			annotationOf(unplaced, name),
+		),
+	})
+
+	it("has the reports in groups, and the annotations after them", () => {
+		let lines = written((log) => {
+			log.report([
+				reportOf("A, 100%.es", 1, "first\n::error::quoted"),
+				reportOf("B.es", 1, "second"),
+			])
+		})
+
+		expect(lines).toEqual([
+			"::group::A, 100%25.es",
+			"first",
+			"\u2060::error::quoted",
+			"::endgroup::",
+			"::group::B.es",
+			"second",
+			"::endgroup::",
+			expect.stringMatching(/^::error file=A%2C 100%25\.es,/),
+			expect.stringMatching(/^::error file=B\.es,/),
+		])
+	})
+
+	it("stops where GitHub drops annotations, over the whole run", () => {
+		let lines = written((log) => {
+			log.report([reportOf("A.es", 8)])
+			log.report([reportOf("B.es", 12), reportOf("C.es", 1)])
+		})
+		let annotations = lines.filter((line) => line.startsWith("::error"))
+
+		expect(annotations).toHaveLength(MOST_ANNOTATIONS)
+		// The file with one error is not lost behind the one with many.
+		expect(annotations.slice(8)).toEqual([
+			expect.stringContaining("file=B.es"),
+			expect.stringContaining("file=C.es"),
+		])
+		expect(lines.at(-1)).toContain("11 more annotations left out")
+	})
+
+	it("writes nothing where there is nothing to say", () => {
+		expect(written((log) => log.report([]))).toEqual([])
+	})
+
+	it("holds the commands around what a program prints", () => {
+		let lines = written((log) => {
+			log.hold()
+			log.hold()
+			log.report([reportOf("A.es", 1)])
+			log.release()
+			log.release()
+		})
+		let tokens = lines.flatMap(
+			(line) =>
+				/^::stop-commands::(essence-[-0-9a-f]{36})$/.exec(line)?.[1] ??
+				[],
+		)
+
+		expect(new Set(tokens).size).toBe(2)
+		expect(lines).toEqual([
+			`::stop-commands::${tokens[0]}`,
+			// What ran may have left a line open.
+			"",
+			`::${tokens[0]}::`,
+			expect.stringMatching(/^::error/),
+			`::stop-commands::${tokens[1]}`,
+			"",
+			`::${tokens[1]}::`,
+		])
 	})
 })
 
@@ -308,8 +445,8 @@ describe("--diagnostics", () => {
 	let formatOf = (...argv: Array<string>) =>
 		parseArguments(argv, "essence").options.diagnostics
 
-	it("is full unless asked otherwise", () => {
-		expect(formatOf("check", "a.es")).toBe("full")
+	it("is left to the environment unless asked for", () => {
+		expect(formatOf("check", "a.es")).toBeNull()
 		expect(formatOf("check", "a.es", "--diagnostics", "short")).toBe(
 			"short",
 		)
@@ -330,7 +467,7 @@ describe("--diagnostics", () => {
 			expect(() =>
 				formatOf(command, "a.es", "--json", "--diagnostics", "short"),
 			).toThrow(UsageError)
-			expect(formatOf(command, "a.es", "--json")).toBe("full")
+			expect(formatOf(command, "a.es", "--json")).toBeNull()
 		},
 	)
 
@@ -391,7 +528,7 @@ describe("the commands under --diagnostics", () => {
 		})
 	})
 
-	it("writes commands to stderr, one to a line", async () => {
+	it("writes a group for each file and a command for each Diagnostic", async () => {
 		await withFiles(files, async (directory) => {
 			let { out, err } = await essence(directory, [
 				"check",
@@ -401,7 +538,16 @@ describe("the commands under --diagnostics", () => {
 			])
 			let lines = err.trimEnd().split("\n")
 			let closing = lines.pop()
-			let commands = lines.map(readCommand)
+			let commands = lines
+				.filter((line) => /^::(error|warning)/.test(line))
+				.map(readCommand)
+
+			expect(lines.filter((line) => line.startsWith("::group"))).toEqual([
+				"::group::essence.json · 1 warning",
+				"::group::Broken.es · 1 error",
+			])
+			// The whole report, with its source.
+			expect(err).toContain('constant a: Integer = "no"')
 
 			expect(closing).toBe("  CHECK FAILED  Broken.es 1 error")
 

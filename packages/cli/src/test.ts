@@ -67,10 +67,17 @@ import {
 	printCrashes,
 } from "./crash"
 import { discoverTestFiles } from "./discovery"
+import { reportTestsToGitHub } from "./githubTests"
+import { summariseTests } from "./jobSummary"
 import { notCompiledEvent } from "./json"
 import { shownPath } from "./paths"
 import type { CompileOutcome } from "./pipeline"
-import { renderNotCompiled, testVerdict, verdicts } from "./report"
+import {
+	renderNotCompiled,
+	testVerdict,
+	verdicts,
+	type VerdictWords,
+} from "./report"
 import { rerunOptionsOf } from "./rerun"
 import {
 	bundleHashOf,
@@ -99,6 +106,7 @@ import {
 	renderTestDots,
 	renderTestFiles,
 	renderTestReport,
+	type SourceLookup,
 	type TestRun,
 	toCoverageJson,
 	toLcov,
@@ -714,8 +722,30 @@ function reportBenchOnlyFilter(
 	)
 }
 
+function sourceLookup(sources: Map<string, string>): SourceLookup {
+	return (module) => (module === null ? null : (sources.get(module) ?? null))
+}
+
 // The closing line, the blank ones around it and over the list, and the prompt.
 const REPORT_ROWS = 5
+
+// The words of the badge, by what fails the run.
+function badgeWords(
+	run: TestRun,
+	{
+		hasCrashed,
+		isUncovered,
+		...others
+	}: { hasCrashed: boolean; isUncovered: boolean } & Parameters<
+		typeof testWords
+	>[1],
+): VerdictWords {
+	return hasCrashed
+		? verdicts.crash
+		: isUncovered
+			? verdicts.coverage
+			: testWords(run, others)
+}
 
 // Prints the report of a run. What passed goes to stdout, and what failed goes to
 // stderr as a whole, as the report of a failed compile does. A watch session always
@@ -779,8 +809,7 @@ export function printReport(
 	let { capabilities, terminal } = context
 	let { err, out, stdout } = terminal
 	let print = verdict === "failed" && !isLog ? err : out
-	let sourceOf = (module: string | null): string | null =>
-		module === null ? null : (sources.get(module) ?? null)
+	let sourceOf = sourceLookup(sources)
 	let { failures, summary, tree } = renderTestReport(
 		run,
 		context.report,
@@ -795,17 +824,12 @@ export function printReport(
 			verdict,
 			rerun: rerunOptionsOf(context),
 			shortfalls: coverage?.check.shortfalls.map(shortfallWords),
-			words:
-				crashes.length > 0
-					? verdicts.crash
-					: coverage?.isOnlyFault === true
-						? verdicts.coverage
-						: testWords(run, {
-								recorded: baselines.recorded,
-								hasOtherFailure:
-									notCompiled.length > 0 ||
-									focused.length > 0,
-							}),
+			words: badgeWords(run, {
+				hasCrashed: crashes.length > 0,
+				isUncovered: coverage?.isOnlyFault === true,
+				recorded: baselines.recorded,
+				hasOtherFailure: notCompiled.length > 0 || focused.length > 0,
+			}),
 		},
 	)
 	let benchmarks = quiet ? [] : renderBenchmarks(run, context.report)
@@ -853,7 +877,14 @@ export function printReport(
 		print(benchmarks.join("\n"))
 	}
 
-	if (failures !== "") {
+	if (context.github !== null) {
+		reportTestsToGitHub(context, run, {
+			sourceOf,
+			focused,
+			coverage: coverage?.isOnlyFault === true ? coverage : null,
+			hasReports: true,
+		})
+	} else if (failures !== "") {
 		err("")
 		err(failures)
 	}
@@ -863,7 +894,7 @@ export function printReport(
 		print(table.join("\n"))
 	}
 
-	if (focused.length > 0) {
+	if (focused.length > 0 && context.github === null) {
 		err("")
 		err(renderFocusedTests(focused, context.report, sourceOf).join("\n"))
 	}
@@ -1159,6 +1190,42 @@ function printNotCompiled(
 	}
 }
 
+// An unreadable companion is neither replayed nor rewritten, so every run warns
+// about it.
+function warnAboutCorpus(
+	{ palette, terminal, theme }: CLIContext,
+	{ unreadable }: Pick<Awaited<ReturnType<typeof readCorpus>>, "unreadable">,
+): void {
+	for (let { problem } of unreadable) {
+		terminal.err(
+			`  ${palette.lookHere(theme.symbols.warning)} ${palette.context(problem)}`,
+		)
+	}
+}
+
+async function reportNoTests(
+	context: CLIContext,
+	files: Array<string>,
+): Promise<number> {
+	let { options, report, terminal } = context
+
+	if (!options.json && !options.quiet) {
+		terminal.out("")
+		terminal.out(renderNoTests(files, report))
+		terminal.out("")
+	}
+
+	await summariseTests(context, emptyRun, {
+		verdict: "lookHere",
+		words: verdicts.test,
+		notCompiled: [],
+		entries: 0,
+		coverage: null,
+	})
+
+	return EXIT_SUCCESS
+}
+
 async function testFiles(
 	invoked: CLIContext,
 	command: CommandSpec,
@@ -1220,13 +1287,7 @@ async function testFiles(
 		emit({ schema: 1, kind: "run-start", tests: 0, focused: false })
 		emit(runEndEvent(emptyRun, 0))
 
-		if (!context.options.json && !context.options.quiet) {
-			context.terminal.out("")
-			context.terminal.out(renderNoTests(files, context.report))
-			context.terminal.out("")
-		}
-
-		return EXIT_SUCCESS
+		return reportNoTests(context, files)
 	}
 
 	let plan = await planCompilation(context, command, inputFileNames, {
@@ -1281,7 +1342,7 @@ async function testFiles(
 	let crashes = crashesOf(compilation.outcomes)
 
 	if (json) {
-		printProblems()
+		printNotCompiled(context, compilation, false)
 
 		let crash = crashForJSON(context, crashes)
 
@@ -1306,15 +1367,7 @@ async function testFiles(
 		: {}
 	let corpus = await readCorpus(sources.keys())
 
-	// An unreadable companion is neither replayed nor rewritten, so every run
-	// warns about it.
-	for (let entry of corpus.unreadable) {
-		context.terminal.err(
-			`  ${context.palette.lookHere(
-				context.theme.symbols.warning,
-			)} ${context.palette.context(entry.problem)}`,
-		)
-	}
+	warnAboutCorpus(context, corpus)
 	// One seed for the whole run, which every property test folds its own
 	// identity into.
 	let seed = context.options.seed ?? randomSeed()
@@ -1389,6 +1442,10 @@ async function testFiles(
 	try {
 		let live = new Map<string, LoadedBundle>()
 		let load = async (names: Array<string>): Promise<void> => {
+			if (names.length > 0) {
+				context.github?.hold()
+			}
+
 			let loaded = await loadBundles(
 				names.map((name) => ({
 					inputFileName: name,
@@ -1585,6 +1642,15 @@ async function testFiles(
 		coverage,
 	})
 
+	if (json && context.github !== null) {
+		reportTestsToGitHub(context, run, {
+			sourceOf: sourceLookup(sources),
+			focused: isLeftFocused ? focusedTests(suites) : [],
+			coverage: isUncovered ? coverage : null,
+			hasReports: false,
+		})
+	}
+
 	if (!json) {
 		progress.replace((printed) =>
 			printReport(context, run, sources, {
@@ -1608,6 +1674,18 @@ async function testFiles(
 	}
 
 	await writeCoverageReport(context, coverage?.summary ?? null)
+	await summariseTests(context, run, {
+		verdict,
+		words: badgeWords(run, {
+			hasCrashed: crashes.length > 0,
+			isUncovered,
+			recorded: recorded.recorded,
+			hasOtherFailure: broken.length > 0 || isLeftFocused,
+		}),
+		notCompiled: events.filter((event) => event.kind === "not-compiled"),
+		entries: ordered.length,
+		coverage,
+	})
 
 	return exitCode
 }

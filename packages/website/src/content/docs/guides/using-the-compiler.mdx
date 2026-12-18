@@ -330,11 +330,11 @@ $ essence check greeting.es --json
 
 The JSON document is the only thing on stdout. Each entry carries its stage timings and a `diagnostics` array. Every item in that array has a code, a severity, a message and a span, for a tool that shows them its own way. An item's `file` is the file the problem is in, so the first is `Settings.es` while `input` is `greeting.es`. The second is `greeting.es` answering for itself: a module whose dependency did not compile did not compile either, and [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) is where it says so. Without `--json`, `check` leaves that second error out and counts the mistake once: `CHECK FAILED  greeting.es 1 error · Settings.es did not compile`.
 
-On GitHub Actions, no tool is needed. [`--diagnostics github`](/docs/reference/cli#global--diagnostics) turns every Error and warning into an annotation on the pull request. `--diagnostics short` writes one line for each, for an editor or `grep`.
+On GitHub Actions, no tool and no option is needed. `essence` turns every Error and warning into an annotation on the pull request, as [On GitHub Actions](/docs/reference/cli#on-github-actions) describes. `--diagnostics short` writes one line for each, for an editor or `grep`.
 
 There is no field naming a stage that refused the file, because none of them refuses: every stage runs and every stage reports. `stages` holds the time each one took.
 
-Colour follows stderr. It is on when stderr is a terminal and off when stderr is piped. Redirecting only stdout to a file keeps it on. `NO_COLOR` turns colour off and `FORCE_COLOR` turns it on. [`--color always`](/docs/reference/cli#global--color) forces it on, even over `NO_COLOR`, for a CI log that renders colour.
+Colour follows stderr. It is on when stderr is a terminal or the log of GitHub Actions, and off when stderr is piped elsewhere. Redirecting only stdout to a file keeps it on. `NO_COLOR` turns colour off and `FORCE_COLOR` turns it on. [`--color always`](/docs/reference/cli#global--color) forces it on, even over `NO_COLOR`, for a CI log that renders colour.
 
 An `essence.json` at a project's root plays the part of `tsconfig.json`. It is optional. It writes build settings down once. `build`, `run` and `watch` read them, and `test` reads every one but `build.out`. A flag wins over the setting it mirrors: `--no-sourcemap` drops a `"sourcemap": true` for one run. Such a flag given together with its own negation, as `--minify` with `--no-minify`, is refused before anything runs, with exit code 2:
 

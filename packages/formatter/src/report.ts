@@ -414,7 +414,10 @@ function refusalReports(
 ): Array<string> {
 	let refused = files.filter((file) => file.refusal !== null)
 
-	return refused.length === 0 ? [] : [renderDiagnostics(refused)]
+	let reports = refused.length === 0 ? "" : renderDiagnostics(refused)
+
+	// A caller that has written them elsewhere answers with nothing.
+	return reports === "" ? [] : [reports]
 }
 
 // The diff of every file that changes, as one patch that `git apply` reads.

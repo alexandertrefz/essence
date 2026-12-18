@@ -16,6 +16,7 @@ import type { CommandSpec, DumpStage } from "./commands"
 import type { CLIContext } from "./context"
 import { crashesOf, printCrashes } from "./crash"
 import { renderDiagnosticFiles } from "./diagnosticFormats"
+import { reportToGitHub } from "./githubActions"
 import { resolveInputFiles } from "./inputs"
 import { shownPath } from "./paths"
 import { type CompiledModule, foldFollowOnErrors, withStages } from "./pipeline"
@@ -60,7 +61,7 @@ export async function runDump(
 		let entry = session.modules(fileName).at(-1)!
 
 		printDiagnostics(context, [{ ...entry, fileName: entry.filePath }])
-		context.terminal.out(stageJSON(entry.program))
+		printStage(context, stageJSON(entry.program))
 
 		return EXIT_SUCCESS
 	}
@@ -101,7 +102,7 @@ export async function runDump(
 	}
 
 	if (stage === "typed") {
-		context.terminal.out(stageJSON(entry.program))
+		printStage(context, stageJSON(entry.program))
 
 		return exitCode
 	}
@@ -115,7 +116,7 @@ export async function runDump(
 		return EXIT_FAILURE
 	}
 
-	context.terminal.out(await laterStage(context, stage, fileName, linked))
+	printStage(context, await laterStage(context, stage, fileName, linked))
 
 	return EXIT_SUCCESS
 }
@@ -169,14 +170,21 @@ async function laterStage(
 		: stageJSON(seen[stage])
 }
 
+// A program may read it, so nothing changes it on the way.
+function printStage({ terminal }: CLIContext, text: string): void {
+	terminal.raw(text, terminal.stdout)
+}
+
 function printDiagnostics(
 	context: CLIContext,
 	modules: Array<
 		Pick<CompiledModule, "fileName" | "sourceText" | "diagnostics">
 	>,
 ): void {
-	for (let module of modules) {
-		if (module.diagnostics.length > 0) {
+	let files = modules.filter((module) => module.diagnostics.length > 0)
+
+	if (!reportToGitHub(context, files)) {
+		for (let module of files) {
 			context.terminal.err(
 				renderDiagnosticFiles(
 					context.report.diagnostics,

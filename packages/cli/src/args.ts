@@ -149,7 +149,8 @@ export type OptionValues = {
 	quiet: boolean
 	json: boolean
 	color: ColorChoice
-	diagnostics: DiagnosticFormat
+	// Null where the command line does not say, so that the context decides.
+	diagnostics: DiagnosticFormat | null
 	noPager: boolean
 	out: string | undefined
 	watch: boolean
@@ -238,7 +239,7 @@ export const emptyOptions: OptionValues = {
 	quiet: false,
 	json: false,
 	color: "auto",
-	diagnostics: "full",
+	diagnostics: null,
 	noPager: false,
 	out: undefined,
 	watch: false,
@@ -610,9 +611,9 @@ const JSON_REPLACES_DIAGNOSTICS = new Set([
 function readDiagnosticFormat(
 	{ diagnostics: raw, json }: { diagnostics?: unknown; json?: unknown },
 	command: CommandSpec,
-): DiagnosticFormat {
+): DiagnosticFormat | null {
 	if (raw === undefined) {
-		return "full"
+		return null
 	}
 
 	let format = diagnosticFormats.find((name) => name === raw)

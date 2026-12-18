@@ -13,6 +13,7 @@ import { contradiction, type OptionValues, UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { renderDiagnosticFiles } from "./diagnosticFormats"
+import { reportToGitHub } from "./githubActions"
 import { shownPath } from "./paths"
 
 // What a project's `essence.json` means to a run: which commands read it, how
@@ -58,20 +59,22 @@ export function reportProjectSettings(
 
 	let { configuration, palette, report, terminal } = context
 
-	for (let problem of configuration.problems) {
-		terminal.err(
-			renderDiagnosticFiles(
-				report.diagnostics,
-				[
-					{
-						...problem,
-						fileName: problem.filePath,
-						highlight: false,
-					},
-				],
-				report,
-			).replace(/\n$/, ""),
-		)
+	let problems = configuration.problems.map((problem) => ({
+		...problem,
+		fileName: problem.filePath,
+		highlight: false,
+	}))
+
+	if (!reportToGitHub(context, problems)) {
+		for (let problem of problems) {
+			terminal.err(
+				renderDiagnosticFiles(
+					report.diagnostics,
+					[problem],
+					report,
+				).replace(/\n$/, ""),
+			)
+		}
 	}
 
 	if (!context.options.verbose) {

@@ -779,14 +779,14 @@ function renderOutput(test: TestRecord, context: ReportContext): Array<string> {
 
 // Drops the stack frames, which name a staged bundle that is already gone.
 // `--verbose` keeps them for reporting Compiler bugs.
-function withoutFrames(error: string): string {
+export function withoutFrames(error: string): string {
 	let lines = error.split("\n")
 	let frames = lines.findIndex((line) => /^\s+at\s/.test(line))
 
 	return frames === -1 ? error : lines.slice(0, frames).join("\n")
 }
 
-type SourceLookup = (module: string | null) => string | null
+export type SourceLookup = (module: string | null) => string | null
 
 // What opens a failed test: its file, which one it is, and the command that runs it
 // alone.
@@ -816,6 +816,8 @@ export function renderTestFailures(
 	sourceOf: SourceLookup,
 	// What the rerun commands repeat of the run. Without it there are none.
 	rerun: RerunOptions | null = null,
+	// Which failed tests are wanted.
+	isWanted: (test: TestRecord) => boolean = () => true,
 ): Array<string> {
 	let commandOf = rerun === null ? () => null : createRerun(run.tests, rerun)
 	// Over every file of the run, so that a file has one name whichever tests fail.
@@ -828,7 +830,7 @@ export function renderTestFailures(
 		module === null ? null : (names.get(shownPath(module)) ?? null)
 
 	return run.tests
-		.filter((test) => test.state === "failed")
+		.filter((test) => test.state === "failed" && isWanted(test))
 		.flatMap((test) => [
 			renderFailureHeading(test, context, nameOf(test), commandOf(test)),
 			...renderFailedTest(test, context, sourceOf(test.module)),

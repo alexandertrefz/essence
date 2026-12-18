@@ -149,6 +149,19 @@ export function renderDiagnosticsFor(
 	context: ReportContext,
 	{ tally = true }: { tally?: boolean } = {},
 ): string | null {
+	let files = diagnosticFilesOf(outcome)
+
+	return files.length === 0
+		? null
+		: renderDiagnosticFiles(context.diagnostics, files, context, {
+				tally,
+			}).replace(/\n$/, "")
+}
+
+// The files of an outcome that have something to report.
+export function diagnosticFilesOf(
+	outcome: CompileOutcome,
+): Array<DiagnosticFile> {
 	let files: Array<DiagnosticFile> = outcome.modules.filter(
 		(module) => module.diagnostics.length > 0,
 	)
@@ -164,20 +177,23 @@ export function renderDiagnosticsFor(
 		})
 	}
 
-	if (files.length === 0) {
-		return null
-	}
+	return files
+}
 
-	return renderDiagnosticFiles(context.diagnostics, files, context, {
-		tally,
-	}).replace(/\n$/, "")
+// The counts of a file without colour.
+export function countWords(diagnostics: Array<common.Diagnostic>): string {
+	let same = (text: string): string => text
+
+	return renderCounts(diagnostics, {
+		palette: { failed: same, lookHere: same },
+	})
 }
 
 // The counts of a file, such as `2 errors, 1 warning`, each in the colour of its
 // severity. Empty where there is nothing to count.
 function renderCounts(
 	diagnostics: Array<common.Diagnostic>,
-	{ palette }: ReportContext,
+	{ palette }: { palette: Pick<Palette, "failed" | "lookHere"> },
 ): string {
 	let { errors, warnings, remarks } = countDiagnostics(diagnostics)
 	let counts: Array<string> = []

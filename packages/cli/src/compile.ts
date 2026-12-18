@@ -5,6 +5,7 @@ import type { CommandSpec } from "./commands"
 import { CompileProgress } from "./compileProgress"
 import type { CLIContext } from "./context"
 import { crashesOf, printCrashes } from "./crash"
+import { reportToGitHub } from "./githubActions"
 import {
 	resolveInputFiles,
 	resolveOutputFiles,
@@ -24,6 +25,7 @@ import {
 } from "./pool"
 import { diagnosticPolicyFor } from "./projectOptions"
 import {
+	diagnosticFilesOf,
 	renderBatchReport,
 	renderDiagnosticsFor,
 	renderSingleReport,
@@ -185,7 +187,7 @@ export async function runCompilation(
 					enumerateMutations: plan.enumerateMutations,
 					previewFixes:
 						!context.options.json &&
-						context.options.diagnostics === "full",
+						context.options.diagnostics !== "short",
 					diagnosticPolicy: diagnosticPolicyFor(
 						context.options,
 						context.configuration,
@@ -228,6 +230,10 @@ export function printDiagnostics(
 	context: CLIContext,
 	{ outcomes }: Pick<CompilationResult, "outcomes">,
 ): void {
+	if (reportToGitHub(context, outcomes.flatMap(diagnosticFilesOf))) {
+		return
+	}
+
 	for (let outcome of outcomes) {
 		let rendered = renderDiagnosticsFor(outcome, context.report)
 
@@ -237,20 +243,28 @@ export function printDiagnostics(
 	}
 }
 
-// The Diagnostics of a file whose closing line counts them. A blank line sets the
+// The Diagnostics of files whose closing line counts them. A blank line sets the
 // two apart under the full reports. That line may go to the other stream.
 export function printCountedDiagnostics(
 	context: CLIContext,
-	outcome: CompileOutcome,
+	outcomes: Array<CompileOutcome>,
 ): void {
-	let rendered = renderDiagnosticsFor(outcome, context.report, {
-		tally: false,
-	})
+	if (reportToGitHub(context, outcomes.flatMap(diagnosticFilesOf))) {
+		return
+	}
 
-	if (rendered !== null) {
-		context.terminal.err(
-			context.options.diagnostics === "full" ? `${rendered}\n` : rendered,
-		)
+	for (let outcome of outcomes) {
+		let rendered = renderDiagnosticsFor(outcome, context.report, {
+			tally: false,
+		})
+
+		if (rendered !== null) {
+			context.terminal.err(
+				context.options.diagnostics === "full"
+					? `${rendered}\n`
+					: rendered,
+			)
+		}
 	}
 }
 
@@ -293,7 +307,7 @@ export function printCompilationResult(
 		let [outcome] = result.outcomes
 
 		if (result.outcomes.length === 1 && outcome !== undefined) {
-			printCountedDiagnostics(context, outcome)
+			printCountedDiagnostics(context, [outcome])
 			close(
 				renderSingleReport(outcome, context.report, {
 					outputInCache,
@@ -325,9 +339,7 @@ export function printCompilationResult(
 			close([...rows.slice(isOnScreen ? printed : 0), ""].join("\n"))
 		}
 
-		for (let outcome of result.outcomes) {
-			printCountedDiagnostics(context, outcome)
-		}
+		printCountedDiagnostics(context, result.outcomes)
 
 		close(closing)
 		printCrashes(context, crashes, { print: close, isNamed: true })

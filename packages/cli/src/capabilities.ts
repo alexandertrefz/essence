@@ -50,6 +50,8 @@ export type Capabilities = {
 	ci: boolean
 	// Whether a workflow command such as `::error` reaches GitHub.
 	githubActions: boolean
+	// The file whose Markdown GitHub shows on the page of the run, or `null`.
+	jobSummary: string | null
 	// Read from the window on every use, so a resize is seen.
 	readonly width: number
 	readonly height: number
@@ -134,6 +136,11 @@ export function colorLevelFor(
 		return forced
 	}
 
+	// Its log draws colours, though the runner reads it from a pipe.
+	if (runsInGitHubActions(env)) {
+		return detectedColorLevel(env)
+	}
+
 	if (env.TERM === "dumb" || stream.isTTY !== true) {
 		return 0
 	}
@@ -168,6 +175,12 @@ export function supportsUnicode(
 
 export function runsInCI(env: NodeJS.ProcessEnv = process.env): boolean {
 	return switchFor(env.CI) === true
+}
+
+export function runsInGitHubActions(
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	return env.GITHUB_ACTIONS === "true"
 }
 
 // Whether a stream is a screen whose lines can be redrawn. CI often looks like a
@@ -335,7 +348,9 @@ export function detectCapabilities(
 		// Plain text, so a dumb terminal gets it too.
 		programFrame: stderr.isTTY === true && !ci,
 		ci,
-		githubActions: env.GITHUB_ACTIONS === "true",
+		githubActions: runsInGitHubActions(env),
+		jobSummary:
+			(runsInGitHubActions(env) && env.GITHUB_STEP_SUMMARY) || null,
 		get width() {
 			return terminalWidth(streams, env)
 		},

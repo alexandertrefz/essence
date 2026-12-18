@@ -427,8 +427,9 @@ describe("a file that essence format refuses", () => {
 			expect(stripAnsi(short.err).split("\n")[0]).toBe(
 				"Broken.es:2:11: error[syntax-error]: Expected an Identifier but found '='.",
 			)
-			expect(github.stderr).toStartWith(
-				"::error file=Broken.es,line=2,endLine=2,col=11,endColumn=12,title=syntax-error::",
+			expect(github.stderr).toStartWith("::group::Broken.es · 1 error\n")
+			expect(github.stderr).toContain(
+				"\n::endgroup::\n::error file=Broken.es,line=2,endLine=2,col=11,endColumn=12,title=syntax-error::",
 			)
 		})
 	})

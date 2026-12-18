@@ -133,9 +133,9 @@ export const globalOptions: Array<OptionSpec> = [
 		details:
 			"`full` shows the source under each one. `short` writes one line each, " +
 			"as path:line:column: error[code]: message, for an editor or grep. " +
-			"`github` writes workflow commands, which GitHub Actions turns into " +
-			"annotations on a pull request. All of them go to stderr.",
-		defaultDescription: "full",
+			"`github` writes the full reports in folded groups, and annotations " +
+			"for the pull request. All of them go to stderr.",
+		defaultDescription: "github on GitHub Actions, and full otherwise",
 	},
 	{
 		name: "no-pager",

@@ -105,7 +105,10 @@ function reportsDirectory(): string {
 
 // The arguments as typed. Those of the program that `run` starts are left out, since
 // they are no part of the crash and may hold a secret.
-function typedCommand({ argv, programName }: CLIContext): string {
+export function typedCommand({
+	argv,
+	programName,
+}: Pick<CLIContext, "argv" | "programName">): string {
 	let end = argv.indexOf("--")
 	let own = end === -1 ? argv : argv.slice(0, end + 1)
 

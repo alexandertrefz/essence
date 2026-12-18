@@ -154,6 +154,9 @@ export function execute(
 			terminal.err(rule(context, "program output"))
 		}
 
+		// The program may print what GitHub's runner would take for a command.
+		context.github?.hold()
+
 		// A listener runs on a later turn, so there is a program by then.
 		let signals = outliveSignals(context, (signal) => child.kill(signal))
 		let child = spawn(
@@ -179,6 +182,7 @@ export function execute(
 
 			settled = true
 			signals.release()
+			context.github?.release()
 			onEnd()
 
 			if (framed) {

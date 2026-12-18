@@ -476,6 +476,21 @@ function titleAround(
 	return row === null ? path : `${path} (${row})`
 }
 
+// The recorded values that say something. One rendered as its own source, or the
+// assertion's own answer, does not.
+export function explainingValues({
+	span,
+	values,
+}: FailureEvent): Array<{ span: Span; value: string }> {
+	return values.flatMap((each) =>
+		each.span === null ||
+		each.value === each.span.source ||
+		(span !== null && samePosition(each.span, span))
+			? []
+			: [{ span: each.span, value: each.value }],
+	)
+}
+
 // One failed assertion as an ordinary Diagnostic, rendered like any other: the
 // assertion is the primary Label, each recorded sub-expression a secondary one.
 export function testFailureDiagnostic(
@@ -491,17 +506,7 @@ export function testFailureDiagnostic(
 		primary(span, `this ${failure.form} failed`),
 	]
 
-	for (let value of failure.values) {
-		// A value rendered as its own source, or the assertion's own answer, explains
-		// nothing.
-		if (
-			value.span === null ||
-			value.value === value.span.source ||
-			samePosition(value.span, span)
-		) {
-			continue
-		}
-
+	for (let value of explainingValues(failure)) {
 		labels.push(recordedValue(value.span, value.value))
 	}
 

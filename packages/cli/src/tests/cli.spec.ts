@@ -3068,14 +3068,15 @@ describe("CLI on a Module graph", () => {
 		})
 
 		it("follows the same rule in every format, and under --quiet", async () => {
-			for (let flags of [
-				["--diagnostics", "short"],
-				["--diagnostics", "github"],
-				["--quiet"],
-			]) {
+			for (let [flags, times] of [
+				[["--diagnostics", "short"], 1],
+				// Its report, and its annotation.
+				[["--diagnostics", "github"], 2],
+				[["--quiet"], 1],
+			] as const) {
 				let { err } = await print(["check", "Main", "Other"], ...flags)
 
-				expect(countOf(err, "'missing' is not declared")).toBe(1)
+				expect(countOf(err, "'missing' is not declared")).toBe(times)
 				expect(err).not.toContain("has errors of its own")
 				expect(err).toContain(
 					"  CHECK FAILED  1 error · 2 of 2 files did not compile · ",
