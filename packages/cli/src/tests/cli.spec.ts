@@ -1,4 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
 import {
 	existsSync,
 	mkdirSync,
@@ -49,7 +51,7 @@ import {
 	PROJECT_FILE,
 } from "../commands"
 import { createContext, version } from "../context"
-import { execute, runtimeArguments } from "../execute"
+import { execute, renderEnding, runtimeArguments } from "../execute"
 import {
 	renderCommandHelp,
 	renderOverview,
@@ -3263,7 +3265,7 @@ describe("essence run", () => {
 					expect(stdout).toBe("42\n")
 					expect(stderr).toContain("Answer.es")
 					expect(stderr).not.toContain("program output")
-					expect(stderr).toContain("program exited with code 0")
+					expect(stderr).toMatch(/✔ exited 0 after [\d.]+ ms\n$/)
 					expect(code).toBe(EXIT_SUCCESS)
 				}
 
@@ -3301,7 +3303,7 @@ describe("essence run", () => {
 
 				return errors.join("\n")
 			}
-			let closing = "  \\+ program exited with code 0 after [\\d.]+ ms"
+			let closing = "  \\+ exited 0 after [\\d.]+ ms"
 
 			expect(await reported(true)).toMatch(
 				new RegExp(
@@ -3311,6 +3313,133 @@ describe("essence run", () => {
 			expect(await reported(false)).toMatch(new RegExp(`^${closing}$`))
 			expect(await reported(true, { quiet: true })).toBe("")
 		})
+	})
+
+	describe("how the program ended", () => {
+		let { palette, theme } = createContext(
+			testOptions({ color: "never" }),
+			"essence",
+		)
+
+		it("is its exit code, or the signal that stopped it", () => {
+			let ended = (ending: Parameters<typeof renderEnding>[1]) =>
+				renderEnding({ palette, theme }, ending, 4200)
+
+			expect(ended({ code: 0 })).toBe("  ✔ exited 0 after 4.20 s")
+			expect(ended({ code: 1 })).toBe("  ✖ exited 1 after 4.20 s")
+			expect(ended({ signal: "SIGINT" })).toBe(
+				"  ✖ stopped by SIGINT after 4.20 s",
+			)
+		})
+
+		it("is red where it failed, and has no badge", () => {
+			let colored = createTheme(true, true)
+			let drawn = createPalette(colored)
+
+			expect(
+				renderEnding(
+					{ palette: drawn, theme: colored },
+					{ code: 1 },
+					4200,
+				),
+			).toBe(
+				`  ${drawn.failed("✖")} ${drawn.failed("exited 1")} ` +
+					`${drawn.context("after")} ${drawn.measure("4.20 s")}`,
+			)
+		})
+
+		it("is the code of the run, as a shell counts a signal", async () => {
+			await withModules(
+				{
+					"code.mjs": "process.exit(3)",
+					"signal.mjs":
+						'process.kill(process.pid, "SIGKILL")\nsetInterval(() => {}, 1000)',
+				},
+				async (directory) => {
+					let end = async (name: string) => {
+						let { terminal, errors } = captureTerminal()
+						let { code } = await execute(
+							createContext(testOptions(), "essence", terminal),
+							path.join(directory, name),
+							[],
+						)
+
+						return [code, stripAnsi(errors.at(-1) ?? "")]
+					}
+
+					expect(await end("code.mjs")).toEqual([
+						3,
+						expect.stringContaining("exited 3 after"),
+					])
+					expect(await end("signal.mjs")).toEqual([
+						137,
+						expect.stringContaining("stopped by SIGKILL after"),
+					])
+				},
+			)
+		})
+
+		// The signal goes to `essence` alone, so the program ends only because it is
+		// passed on.
+		it.skipIf(process.platform === "win32")(
+			"is said when a signal stops the run, which then ends by it too",
+			async () => {
+				await withModules(
+					{
+						"Waiting.es": [
+							"import {",
+							"\tfrom host { terminal }",
+							"}",
+							"",
+							"implementation {",
+							'\tterminal::print("ready")',
+							"\tconstant line = terminal::readLine()",
+							'\tterminal::print("never")',
+							"}",
+							"",
+						].join("\n"),
+					},
+					async (directory) => {
+						let binary = fileURLToPath(
+							import.meta.resolve("../../bin/essence"),
+						)
+
+						for (let signal of ["SIGINT", "SIGTERM"] as const) {
+							let run = spawn(
+								process.execPath,
+								[
+									binary,
+									"run",
+									path.join(directory, "Waiting.es"),
+								],
+								{ env: { ...process.env } },
+							)
+							let out = ""
+							let err = ""
+
+							run.stderr.on("data", (chunk) => (err += chunk))
+							run.stdout.on("data", (chunk) => {
+								out += chunk
+
+								if (out === "ready\n") {
+									run.kill(signal)
+								}
+							})
+
+							let [code, endedBy] = await once(run, "close")
+
+							expect([code, endedBy]).toEqual([null, signal])
+							expect(out).toBe("ready\n")
+							expect(stripAnsi(err)).toMatch(
+								new RegExp(
+									`✖ stopped by ${signal} after [\\d.]+ m?s\\n$`,
+								),
+							)
+						}
+					},
+				)
+			},
+		)
 	})
 
 	it("names the cached bundle's source, and an --out file's path", async () => {

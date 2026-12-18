@@ -388,12 +388,12 @@ $ essence run greeting.es
 Hello, world!
   ──────────────────────────────────────────────────────────────────────────────
 
-  ✔ program exited with code 0 after 14 ms
+  ✔ exited 0 after 14 ms
 ```
 
 `run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it, and the report then reads `compiled greeting.es · bundle reused`. `--out` or `build.out` keeps the file at a path you choose instead, and the report names that path.
 
-The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. In a terminal, a line marks where the program's output starts and another where it ends. A pipe, a file and CI get no such lines, so that a log is not filled with them. A last line gives the exit code, and `essence` then exits with that code. `--quiet` and `--json` leave all three out.
+The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. In a terminal, a line marks where the program's output starts and another where it ends. A pipe, a file and CI get no such lines, so that a log is not filled with them. A last line says how the program ended and how long it ran: `✔ exited 0`, `✖ exited 1`, or `✖ stopped by SIGINT` after Ctrl+C. `essence` then exits with the same code. `--quiet` and `--json` leave all three out.
 
 Stdout holds only what the program prints. The build report, the two lines and the exit code go to stderr, so `essence run greeting.es > out.txt` saves the program's output alone. Under `--json` the report is what stdout holds, so the program still runs, with its output on stderr.
 
@@ -901,7 +901,7 @@ Three codes mean the same thing under every command.
 
 A glob that matches nothing is refused by `build`, `run`, `check`, `watch` and `test`, so a mistyped pattern does not exit with 0. `format` reads its own arguments, and reports the same case as a failure, with 1.
 
-`run` and `build --execute` exit with the program's own exit code once the build succeeds. A program that crashes, for example with a stack overflow, exits with 1. A program killed by a signal makes `essence` exit with 128, whatever the signal. A shell reports 128 plus the signal's number, such as 143 for `SIGTERM`, so a script that checks for 143 or 130 never matches.
+`run` and `build --execute` exit with the program's own exit code once the build succeeds. A program that crashes, for example with a stack overflow, exits with 1. A program killed by a signal makes `essence` exit with 128 plus the signal's number, as a shell reports it: 137 for `SIGKILL`, and 143 for `SIGTERM`. `essence` passes on a `SIGINT`, `SIGTERM` or `SIGHUP` it receives itself, waits for the program to end, and then ends by that signal too. So Ctrl+C also ends a shell loop over several runs.
 
 ## The JSON report
 

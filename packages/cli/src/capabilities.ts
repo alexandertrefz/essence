@@ -33,6 +33,8 @@ export type Capabilities = {
 	pager: boolean
 	// Single keypresses. Without them only Ctrl+C works, so no key hint is shown.
 	keys: boolean
+	// Whether Ctrl+C reaches every process the CLI starts, as a terminal sends it.
+	sharedInterrupt: boolean
 	// Frames redrawn in place, the spinner among them.
 	liveRegion: boolean
 	// The two rules that set a program's output apart from what `run` says. A log
@@ -281,6 +283,7 @@ export function detectCapabilities(
 			isInteractive(stdout, env),
 		// No switch can give a pipe raw mode.
 		keys: stdin.isTTY === true && (switchFor(env.ESSENCE_KEYS) ?? !ci),
+		sharedInterrupt: stdin.isTTY === true,
 		liveRegion: readsSequences,
 		// Plain text, so a dumb terminal gets it too.
 		programFrame: stderr.isTTY === true && !ci,

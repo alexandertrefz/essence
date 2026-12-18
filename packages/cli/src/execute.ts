@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process"
+import { constants } from "node:os"
 
 import type { CLIContext } from "./context"
 import { formatDuration } from "./report"
@@ -10,6 +11,12 @@ type ExecutionResult = {
 	code: number
 	duration: number
 }
+
+// How a program ended: with a code of its own, or by a signal.
+type Ending = { code: number } | { signal: NodeJS.Signals }
+
+// The signals that end a run from outside.
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
 
 // Node maps stack traces through a source map only when asked, while Bun reads
 // `sourceMappingURL` itself. So the flag is added only for Node with a map.
@@ -49,6 +56,63 @@ export function startProgram(
 	)
 }
 
+// `✔ exited 0 after 14 ms`, or `✖ stopped by SIGINT after 4.2 s`.
+export function renderEnding(
+	{ palette, theme }: Pick<CLIContext, "palette" | "theme">,
+	ending: Ending,
+	duration: number,
+): string {
+	let worked = "code" in ending && ending.code === 0
+	let said =
+		"code" in ending
+			? `exited ${ending.code}`
+			: `stopped by ${ending.signal}`
+	let mark = worked
+		? palette.worked(theme.symbols.success)
+		: palette.failed(theme.symbols.error)
+
+	return `  ${mark} ${worked ? said : palette.failed(said)} ${palette.context(
+		"after",
+	)} ${palette.measure(formatDuration(duration))}`
+}
+
+// The code a shell gives for a program that ended by a signal.
+function exitCodeOf(ending: Ending): number {
+	return "code" in ending
+		? ending.code
+		: 128 + constants.signals[ending.signal]
+}
+
+// Keeps this process alive until the program has ended, so that it can say how. A
+// signal sent to this process alone is passed on, and Ctrl+C in a terminal reaches
+// the program without help.
+function outliveSignals(
+	context: CLIContext,
+	child: ChildProcess,
+): { caught: () => NodeJS.Signals | null; release: () => void } {
+	let caught: NodeJS.Signals | null = null
+	let listener = (signal: NodeJS.Signals): void => {
+		caught = signal
+
+		if (signal !== "SIGINT" || !context.capabilities.sharedInterrupt) {
+			child.kill(signal)
+		}
+	}
+
+	for (let signal of STOP_SIGNALS) {
+		process.on(signal, listener)
+	}
+
+	return {
+		caught: () => caught,
+		release: () => {
+			for (let signal of STOP_SIGNALS) {
+				process.off(signal, listener)
+			}
+		},
+	}
+}
+
 // Stdout has one owner per run: the JSON report under `--json`, otherwise the
 // program. Everything else goes to stderr, where a terminal also gets the frame.
 // The program's output is inherited, so it streams and keeps its colours.
@@ -58,13 +122,14 @@ export function execute(
 	programArguments: Array<string>,
 ): Promise<ExecutionResult> {
 	return new Promise((resolve) => {
+		let { terminal, palette, theme } = context
 		let started = performance.now()
 		let reported = !context.options.quiet && !context.options.json
 		let framed = reported && context.capabilities.programFrame
 
 		if (framed) {
-			context.terminal.err("")
-			context.terminal.err(rule(context, "program output"))
+			terminal.err("")
+			terminal.err(rule(context, "program output"))
 		}
 
 		let child = spawn(
@@ -80,57 +145,61 @@ export function execute(
 					: "inherit",
 			},
 		)
+		let signals = outliveSignals(context, child)
 
 		// A program can emit both "error" and "exit", so the result settles once.
 		let settled = false
-		let settle = (code: number) => {
+		let settle = (code: number, line: string | null): void => {
 			if (settled) {
 				return
 			}
 
 			settled = true
-
-			let duration = performance.now() - started
+			signals.release()
 
 			if (framed) {
-				context.terminal.err(rule(context, null))
-				context.terminal.err("")
+				// The terminal has written `^C` without ending its line.
+				if (signals.caught() === "SIGINT") {
+					terminal.err("")
+				}
+
+				terminal.err(rule(context, null))
+				terminal.err("")
 			}
 
-			if (reported) {
-				context.terminal.err(
-					`  ${
-						code === 0
-							? context.palette.worked(
-									context.theme.symbols.success,
-								)
-							: context.palette.failed(
-									context.theme.symbols.error,
-								)
-					} ${context.palette.context("program exited with code")} ${
-						code === 0
-							? context.palette.measure(String(code))
-							: context.palette.failed(String(code))
-					} ${context.palette.context("after")} ${context.palette.measure(
-						formatDuration(duration),
-					)}`,
-				)
+			if (line !== null) {
+				terminal.err(line)
 			}
 
-			resolve({ code, duration })
+			resolve({ code, duration: performance.now() - started })
 		}
 
 		child.on("error", (error) => {
-			context.terminal.err(
-				`  ${context.palette.failed(context.theme.symbols.error)} ` +
+			settle(
+				1,
+				`  ${palette.failed(theme.symbols.error)} ` +
 					`Could not execute the program: ${error.message}`,
 			)
-
-			settle(1)
 		})
 
 		child.on("exit", (code, signal) => {
-			settle(code ?? (signal === null ? 1 : 128))
+			let ending: Ending =
+				signal === null ? { code: code ?? 1 } : { signal }
+
+			settle(
+				exitCodeOf(ending),
+				reported
+					? renderEnding(context, ending, performance.now() - started)
+					: null,
+			)
+
+			// The caller of this process then sees the signal too, so that Ctrl+C ends a
+			// shell's loop over several runs.
+			if (signal !== null && signal === signals.caught()) {
+				terminal.stderr.write("", () => {
+					process.kill(process.pid, signal)
+				})
+			}
 		})
 	})
 }

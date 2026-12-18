@@ -83,12 +83,12 @@ $ essence run hello.es
 1/3 + 2/3 = 1
   ──────────────────────────────────────────────────────────────────────────────
 
-  ✔ program exited with code 0 after 14 ms
+  ✔ exited 0 after 14 ms
 ```
 
 The program prints `1/3 + 2/3 = 1`. The sum is exactly one: the thirds are held as thirds, and nothing is rounded on the way. A whole `Rational` prints as an integer, so the line shows `1`, not `1/1`.
 
-Everything between the two `───` lines is the program's own output. The last line is its exit code, and `essence run` exits with the same code.
+Everything between the two `───` lines is the program's own output. The last line is its exit code and the time it ran, and `essence run` exits with the same code.
 
 **Compared with JavaScript.** Here is `hello.es` in TypeScript:
 

@@ -335,6 +335,12 @@ describe("terminal capabilities", () => {
 		})
 	})
 
+	it("knows where Ctrl+C reaches the program too", () => {
+		expect(detect().sharedInterrupt).toBe(true)
+		expect(detect({ CI: "1" }).sharedInterrupt).toBe(true)
+		expect(detect({}, { stdin: pipe }).sharedInterrupt).toBe(false)
+	})
+
 	describe("CI", () => {
 		it("turns the live region off", () => {
 			expect(isInteractive(tty, {})).toBe(true)
