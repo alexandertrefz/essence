@@ -36,7 +36,7 @@ import {
 	hasReadHostInput,
 	type OutputStream,
 } from "./Terminal"
-import { type AnyType, typeKeySymbol } from "./type"
+import { type AnyType, typeKeySymbol, unboxed } from "./type"
 
 // The test runtime, which the Compiler calls for a `tests { … }` section and
 // nothing else. See "The test runtime" in DEVELOPMENT.md.
@@ -2363,6 +2363,20 @@ function probedPoints(probes: Array<Trace>): Array<number> {
 	return points
 }
 
+// The kinds whose every value prints as one fixed word.
+const ONE_WORD_KINDS = new Set(["Future", "Started", "Randomness"])
+
+// Whether a value prints as any other of its kind does, as a Function does. Under
+// an Expression, `Function` would tell a reader nothing.
+function rendersAlike(value: AnyType): boolean {
+	let held = unboxed(value) as AnyType
+
+	return (
+		typeof (held as unknown) === "function" ||
+		ONE_WORD_KINDS.has(String(held[typeKeySymbol]))
+	)
+}
+
 // One failed assertion, rendered inside the bundle with its points resolved
 // and its operands diffed.
 function failureOf(expectation: Expectation, spans: Array<Span>): FailureEvent {
@@ -2386,11 +2400,13 @@ function failureOf(expectation: Expectation, spans: Array<Span>): FailureEvent {
 	return {
 		form: expectation.form,
 		span: spans[expectation.point] ?? null,
-		values: expectation.traces.map((entry) => ({
-			point: entry.point,
-			span: spans[entry.point] ?? null,
-			value: render(entry.value),
-		})),
+		values: expectation.traces
+			.filter((entry) => !rendersAlike(entry.value))
+			.map((entry) => ({
+				point: entry.point,
+				span: spans[entry.point] ?? null,
+				value: render(entry.value),
+			})),
 		comparison:
 			expectation.comparison === null
 				? null

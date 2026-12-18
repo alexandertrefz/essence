@@ -128,6 +128,9 @@ own answer. A Matcher's subject does get one, because its value is what the read
 The two operands of an `is` or `isNot` comparison get points whatever their kind. A structural diff needs
 both values, and one of them is often a literal Record. The diff then costs no second capture.
 
+The runtime leaves a Function, a Future and a random source out of a failure, since each prints as one fixed word. It
+decides there and not here, because a value of a Type Parameter may be any of them.
+
 A static Method's name, such as `Number.pi` in `Number.pi()`, gets no point. The Rewriter reads that name
 bare to pick the shim that fills in a left-out Argument.
 

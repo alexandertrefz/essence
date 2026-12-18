@@ -2,13 +2,13 @@ import { describe, expect, spyOn, test } from "bun:test"
 
 import { createBoolean } from "../Boolean"
 import { createDictionary } from "../Dictionary"
-import { complete, type FutureType, root } from "../Future"
+import { complete, type FutureType, of, root } from "../Future"
 import { decode, type Generator } from "../Generators"
 import * as runtimeHost from "../Host"
 import { recordingTerminal, withHost } from "../Host"
 import { createInteger } from "../Integer"
 import { createList } from "../List"
-import { entropySource, nextWord } from "../Randomness"
+import { createRandomness, entropySource, nextWord } from "../Randomness"
 import { createRecord } from "../Record"
 import type { StreamType } from "../Stream"
 import { createString } from "../String"
@@ -913,6 +913,36 @@ describe("The event stream", () => {
 					comparison: null,
 				},
 			],
+		})
+	})
+
+	test("leaves out a value that prints as any other of its kind does", async () => {
+		let registry = registryOf([
+			module(
+				[manifest("/a")],
+				(context) => {
+					entry(context, 0, null, () => {
+						trace(context, 1, createRandomness(1))
+						trace(
+							context,
+							2,
+							of(() => integer(1)) as unknown as AnyType,
+						)
+						trace(context, 3, (() => {}) as unknown as AnyType)
+						trace(context, 4, integer(19))
+						expected(context, 0, false, null)
+					})
+				},
+				["held", "source", "work", "call", "leader.points"].map(span),
+			),
+		])
+		let failure = (await collect(registry)).events.find(
+			(event) => event.kind === "expect",
+		)
+
+		expect(failure).toMatchObject({
+			passed: false,
+			values: [{ point: 4, value: "19" }],
 		})
 	})
 

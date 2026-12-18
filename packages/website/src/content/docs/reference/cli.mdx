@@ -1095,7 +1095,7 @@ Every command that takes the global options reports a refused command line in th
 {"schema":1,"kind":"run-end","passed":1,"failed":0,"skipped":0,"deselected":0,"duration":0.49687500000000284,"focused":false}
 ```
 
-Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: its module's absolute path, its suites and its name joined by `/`, with any `/` inside a part written as `\/`. A reader of the stream should skip any kind it does not know.
+Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: its module's absolute path, its suites and its name joined by `/`, with any `/` inside a part written as `\/`. A reader of the stream should skip any kind it does not know. The `values` of an `expect` that failed leave out functions, futures and random sources, which always print as the same word.
 
 <div class="table-scroll">
 

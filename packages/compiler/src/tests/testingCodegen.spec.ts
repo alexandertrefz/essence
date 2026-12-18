@@ -590,6 +590,52 @@ describe("Test codegen — running what was emitted", () => {
 		})
 	})
 
+	// A Function prints as `Function` whichever it is, so a failure names only what
+	// it was called with and what it answered.
+	it("leaves a Function out of the values of a failure", async () => {
+		let { events } = await run(`implementation {
+			type Rule = { name: String, allows: (_: Integer) -> Boolean }
+
+			constant even: Rule = {
+				name = "even",
+				allows = (_ n: Integer) -> Boolean { <- n::isEven() },
+			}
+
+			function above(_ limit: Integer) -> (_: Integer) -> Boolean {
+				<- (_ n: Integer) -> Boolean { <- n::isGreaterThan(limit) }
+			}
+		}
+
+		tests {
+			test "read from a Record" {
+				expect even.allows(3)
+			}
+
+			test "answered by a call" {
+				expect above(2::add(1))(3)
+			}
+
+			test "handed on" {
+				expect [1, 3]::everyItem(where even.allows)::hasItems()
+			}
+		}`)
+
+		expect(
+			eventsOf(events, "test-fail").map((event) =>
+				event.kind === "test-fail"
+					? event.failures[0]?.values.map((value) => [
+							value.span?.source,
+							value.value,
+						])
+					: null,
+			),
+		).toEqual([
+			[],
+			[["2::add(1)", "3"]],
+			[["[1, 3]::everyItem(where even.allows)", "[]"]],
+		])
+	})
+
 	// A `define` in an assertion reports what each Condition answered and what
 	// the arm that held answered with. An arm nobody took traces nothing.
 	it("explains a failure through the arms of a define", async () => {
