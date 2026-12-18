@@ -1,14 +1,15 @@
 import {
+	commandGroups,
 	type CommandSpec,
 	commands,
-	findCommand,
+	defaultCommand,
 	globalOptions,
 	type OptionSpec,
 	PROGRAM,
 	visibleOptions,
 	withProgramName,
 } from "./commands"
-import { columns, visibleLength, widest } from "./layout"
+import { columns, padEnd, visibleLength, widest } from "./layout"
 import { type NextStep, overviewSteps, renderNextSteps } from "./nextSteps"
 import type { Palette } from "./theme"
 
@@ -84,26 +85,30 @@ function signature(
 	return `${short}${name}${value}`
 }
 
+type Row = { left: string; right: string }
+
+// The lines of each row: a name, with its wrapped explanation beside it. The
+// explanations of all rows line up.
+function described(rows: Array<Row>, width: number): Array<Array<string>> {
+	let leftWidth = widest(rows.map((row) => row.left))
+	let rightWidth = width - leftWidth - DEFINITION_GAP
+
+	return rows.map((row) => {
+		let [first = "", ...continuations] =
+			rightWidth < 24 ? [row.right] : wrap(row.right, rightWidth)
+
+		return columns(
+			[[row.left, first], ...continuations.map((line) => ["", line])],
+			{ gap: DEFINITION_GAP, least: [leftWidth] },
+		)
+	})
+}
+
 // A list of names, each with its wrapped explanation beside it.
-function definitions(
-	rows: Array<{ left: string; right: string }>,
-	context: HelpContext,
-): Array<string> {
-	let leftWidth = widest(rows.map((row) => row.left)) + DEFINITION_GAP
-	let rightWidth = proseMeasure(context) - INDENT.length * 2 - leftWidth
-
-	return columns(
-		rows.flatMap((row) => {
-			let [first = "", ...continuations] =
-				rightWidth < 24 ? [row.right] : wrap(row.right, rightWidth)
-
-			return [
-				[row.left, first],
-				...continuations.map((continuation) => ["", continuation]),
-			]
-		}),
-		{ gap: DEFINITION_GAP },
-	).map((line) => `${INDENT}${INDENT}${line}`)
+function definitions(rows: Array<Row>, context: HelpContext): Array<string> {
+	return described(rows, proseMeasure(context) - INDENT.length * 2)
+		.flat()
+		.map((line) => `${INDENT}${INDENT}${line}`)
 }
 
 function section(context: HelpContext, title: string): Array<string> {
@@ -197,11 +202,72 @@ function renderDetailedOptions(
 	return lines
 }
 
+// Where the text beside a label begins, and how wide it can be.
+const LABEL_WIDTH = widest([...commandGroups]) + DEFINITION_GAP
+
+function besideLabel(context: HelpContext): number {
+	return proseMeasure(context) - INDENT.length - LABEL_WIDTH
+}
+
+// Lines that stand beside a label, as in `BUILD  run  Compile …`.
+function labelled(
+	label: string,
+	lines: Array<string>,
+	context: HelpContext,
+): Array<string> {
+	return lines.map(
+		(line, index) =>
+			INDENT +
+			padEnd(index === 0 ? heading(context, label) : "", LABEL_WIDTH) +
+			line,
+	)
+}
+
+// Wraps names that can hold a space, and never breaks inside one.
+function wrapNames(names: Array<string>, width: number): Array<string> {
+	let lines: Array<string> = []
+
+	for (let name of names) {
+		let line = lines.at(-1)
+
+		if (
+			line === undefined ||
+			visibleLength(line) + visibleLength(name) + 2 > width
+		) {
+			lines.push(name)
+		} else {
+			lines[lines.length - 1] = `${line}  ${name}`
+		}
+	}
+
+	return lines
+}
+
 export function renderOverview(
 	context: HelpContext,
 	nextSteps: Array<NextStep> = overviewSteps(false),
 ): string {
 	let { palette } = context
+	let names = columns(
+		commands.map((command) => [
+			palette.typeable(command.name),
+			palette.chrome(command.aliases.join(", ")),
+		]),
+	)
+	let commandRows = described(
+		commands.map((command, index) => {
+			let summary = named(command.summary, context)
+
+			return {
+				left: names[index],
+				right:
+					command === defaultCommand
+						? `${summary} ${palette.chrome("(default)")}`
+						: summary,
+			}
+		}),
+		besideLabel(context),
+	)
 	let lines: Array<string> = []
 
 	lines.push("")
@@ -210,77 +276,44 @@ export function renderOverview(
 			context.version,
 		)} ${palette.context("— the Essence toolchain")}`,
 	)
-
-	lines.push(...section(context, "usage"))
+	lines.push("")
 	lines.push(
-		...definitions(
+		...labelled(
+			"usage",
 			[
-				{
-					left: palette.typeable(
-						named(
-							`${PROGRAM} <command> [file...] [options]`,
-							context,
-						),
-					),
-					right: "",
-				},
-				{
-					left: palette.typeable(
-						named(`${PROGRAM} <file.es>`, context),
-					),
-					right: palette.context(
-						named(`same as: ${PROGRAM} build <file.es>`, context),
-					),
-				},
+				palette.typeable(
+					named(`${PROGRAM} <command> [file...] [options]`, context),
+				),
+				`${palette.typeable(
+					named(`${PROGRAM} <file.es>`, context),
+				)}  ${palette.context(`the same as ${defaultCommand.name}`)}`,
 			],
 			context,
 		),
 	)
 
-	lines.push(...section(context, "commands"))
-	lines.push(
-		...definitions(
-			commands.map((command) => ({
-				left: palette.typeable(command.name),
-				right:
-					command.name === "build"
-						? `${named(command.summary, context)} ${palette.chrome(
-								"(default)",
-							)}`
-						: named(command.summary, context),
-			})),
-			context,
-		),
-	)
+	for (let group of commandGroups) {
+		let rows = commandRows.filter(
+			(_, index) => commands[index].group === group,
+		)
 
-	let buildCommand = findCommand("build")
+		lines.push("", ...labelled(group, rows.flat(), context))
+	}
 
-	lines.push(...section(context, "common options"))
+	lines.push("")
 	lines.push(
-		...renderCompactOptions(
-			[...(buildCommand?.options ?? []), ...globalOptions],
-			context,
-		),
-	)
-
-	lines.push(...section(context, "examples"))
-	lines.push(
-		...renderExamples(
-			[
-				...(buildCommand?.examples.slice(0, 2) ?? []),
-				{
-					command: `${PROGRAM} run HelloWorld.es`,
-					description: "Compile and execute in one step",
-				},
-				{
-					command: `${PROGRAM} watch src/*.es`,
-					description: "Rebuild automatically on every save",
-				},
-				{
-					command: `${PROGRAM} format src/*.es`,
-					description: "Format a directory of sources in place",
-				},
-			],
+		...labelled(
+			"options",
+			wrapNames(
+				visibleOptions(globalOptions).map((option) =>
+					signature(
+						{ ...option, placeholder: undefined },
+						palette,
+						false,
+					),
+				),
+				besideLabel(context),
+			),
 			context,
 		),
 	)

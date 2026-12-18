@@ -37,9 +37,16 @@ export type Example = {
 	description: string
 }
 
+// The groups of the overview, in its order. Within one, the commands keep the
+// order of the table.
+export const commandGroups = ["Build", "Test", "Project", "Editors"] as const
+
+export type CommandGroup = (typeof commandGroups)[number]
+
 export type CommandSpec = {
 	name: string
 	aliases: Array<string>
+	group: CommandGroup
 	summary: string
 	description: Array<string>
 	usage: Array<string>
@@ -288,6 +295,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "build",
 		aliases: ["b"],
+		group: "Build",
 		summary: "Compile Essence sources to JavaScript",
 		description: [
 			"Runs the full Compiler pipeline over every given source file and " +
@@ -364,6 +372,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "run",
 		aliases: [],
+		group: "Build",
 		summary: "Compile a source file and execute it immediately",
 		description: [
 			"Compiles a single source file and runs it, without leaving a " +
@@ -415,6 +424,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "check",
 		aliases: [],
+		group: "Build",
 		summary: "Type-check sources without writing any output",
 		description: [
 			"Runs the Parser, Enricher and Validator and reports every " +
@@ -451,6 +461,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "explain",
 		aliases: [],
+		group: "Build",
 		summary: "Explain the code of a Diagnostic",
 		description: [
 			"Prints the entry for a code: what it means, a report that shows " +
@@ -472,39 +483,9 @@ export const commands: Array<CommandSpec> = [
 		],
 	},
 	{
-		name: "dump",
-		aliases: [],
-		summary: "Print what one Compiler stage makes of a source",
-		description: [
-			"Compiles one source in this process and prints one stage's " +
-				"output to stdout. A tree is printed as JSON, with each Type " +
-				"spelled as it would be written and each position as " +
-				"line:column-line:column.",
-			"This is for finding the stage that miscompiles a Program. Dump " +
-				"the stages in order and read where the output stops matching " +
-				"the source. To find an optimisation pass, compare the " +
-				"javascript stage with and without --without-optimisation.",
-			"Diagnostics go to stderr. The parsed and typed stages are " +
-				"printed even when the Program has errors, since a recovered " +
-				"tree is often what needs reading. The later stages need a " +
-				"Program without errors.",
-		],
-		usage: [`${PROGRAM} dump <file> [--stage <name>] [options]`],
-		options: [stageOption, noOptimiseOption, withoutOptimisationOption],
-		examples: [
-			{
-				command: `${PROGRAM} dump app.es --stage typed`,
-				description: "Print the tree with every Type inferred",
-			},
-			{
-				command: `${PROGRAM} dump app.es --without-optimisation inline-loops`,
-				description: "Print the JavaScript with one pass turned off",
-			},
-		],
-	},
-	{
 		name: "watch",
 		aliases: ["w"],
+		group: "Build",
 		summary: "Recompile automatically whenever a source changes",
 		description: [
 			"Compiles the given sources, then stays running and recompiles " +
@@ -566,8 +547,41 @@ export const commands: Array<CommandSpec> = [
 		],
 	},
 	{
+		name: "dump",
+		aliases: [],
+		group: "Build",
+		summary: "Print what one Compiler stage makes of a source",
+		description: [
+			"Compiles one source in this process and prints one stage's " +
+				"output to stdout. A tree is printed as JSON, with each Type " +
+				"spelled as it would be written and each position as " +
+				"line:column-line:column.",
+			"This is for finding the stage that miscompiles a Program. Dump " +
+				"the stages in order and read where the output stops matching " +
+				"the source. To find an optimisation pass, compare the " +
+				"javascript stage with and without --without-optimisation.",
+			"Diagnostics go to stderr. The parsed and typed stages are " +
+				"printed even when the Program has errors, since a recovered " +
+				"tree is often what needs reading. The later stages need a " +
+				"Program without errors.",
+		],
+		usage: [`${PROGRAM} dump <file> [--stage <name>] [options]`],
+		options: [stageOption, noOptimiseOption, withoutOptimisationOption],
+		examples: [
+			{
+				command: `${PROGRAM} dump app.es --stage typed`,
+				description: "Print the tree with every Type inferred",
+			},
+			{
+				command: `${PROGRAM} dump app.es --without-optimisation inline-loops`,
+				description: "Print the JavaScript with one pass turned off",
+			},
+		],
+	},
+	{
 		name: "test",
 		aliases: ["t"],
+		group: "Test",
 		summary: "Compile the tests and run them",
 		description: [
 			"Compiles every module that writes a tests { … } section — and " +
@@ -961,6 +975,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "init",
 		aliases: [],
+		group: "Project",
 		// The summary describes the file rather than naming it, and the description
 		// names it.
 		summary: "Write the file a project's settings live in",
@@ -996,6 +1011,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "format",
 		aliases: ["fmt"],
+		group: "Project",
 		summary: "Format Essence sources in place",
 		description: [
 			"Rewrites every given source into Essence's one canonical layout: " +
@@ -1078,7 +1094,8 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "lsp",
 		aliases: [],
-		summary: "Start the Essence Language Server, speaking over stdio",
+		group: "Editors",
+		summary: "Start the Essence Language Server over stdio",
 		description: [
 			"Serves Diagnostics, hovers, completions, definitions, references, " +
 				"renames and formatting to an Editor over the Language Server " +
@@ -1097,7 +1114,8 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "dap",
 		aliases: [],
-		summary: "Start the Essence Debug Adapter, speaking over stdio",
+		group: "Editors",
+		summary: "Start the Essence Debug Adapter over stdio",
 		description: [
 			"Serves breakpoints, stepping, call stacks, variables and " +
 				"evaluation to an Editor over the Debug Adapter Protocol, " +
@@ -1116,6 +1134,7 @@ export const commands: Array<CommandSpec> = [
 	{
 		name: "help",
 		aliases: [],
+		group: "Project",
 		summary: `Show help for ${PROGRAM} or for a single command`,
 		description: [
 			"Without an argument this prints the command overview. With a " +

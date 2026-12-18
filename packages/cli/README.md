@@ -32,8 +32,8 @@ essence <file.es>              same as: essence build <file.es>
 | `test`    | Compile the tests a project writes and run them        |
 | `init`    | Write the file a project's settings live in            |
 | `format`  | Format Essence sources in place                        |
-| `lsp`     | Start the Essence Language Server, speaking over stdio |
-| `dap`     | Start the Essence Debug Adapter, speaking over stdio   |
+| `lsp`     | Start the Essence Language Server over stdio           |
+| `dap`     | Start the Essence Debug Adapter over stdio             |
 | `help`    | Show help for `essence` or for a single command        |
 
 `essence HelloWorld.es` compiles one file to `HelloWorld.js` beside it. The

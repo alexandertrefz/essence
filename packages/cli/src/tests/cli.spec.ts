@@ -46,8 +46,10 @@ import {
 	UsageError,
 } from "../args"
 import {
+	commandGroups,
 	commands,
 	type CommandSpec,
+	defaultCommand,
 	findCommand,
 	globalOptions,
 	PROGRAM,
@@ -547,11 +549,82 @@ describe("CLI", () => {
 			programName: "esc",
 		}
 
-		it("lists every Command in the overview", () => {
-			let overview = renderOverview(context)
+		// The lines of the overview that stand beside a label, under that label.
+		let labelledLines = (overview: string): Map<string, Array<string>> => {
+			let found = new Map<string, Array<string>>()
+			let lines: Array<string> = []
 
-			for (let command of commands) {
-				expect(overview).toContain(command.name)
+			for (let line of overview.split("\n")) {
+				let [, label = "", text] =
+					/^ {2}([A-Z]{4,})? +(\S.*)$/.exec(line) ?? []
+
+				if (label !== "") {
+					lines = []
+					found.set(label, lines)
+				}
+
+				if (text !== undefined) {
+					lines.push(text)
+				}
+			}
+
+			return found
+		}
+
+		it("lists every Command once, in its group and with its aliases", () => {
+			let labelled = labelledLines(
+				renderOverview({ ...context, width: 88 }),
+			)
+
+			expect([...labelled.keys()]).toEqual([
+				"USAGE",
+				...commandGroups.map((group) => group.toUpperCase()),
+				"OPTIONS",
+				// The first word of the next steps.
+				"NEXT",
+			])
+
+			for (let group of commandGroups) {
+				let grouped = commands.filter(
+					(command) => command.group === group,
+				)
+
+				expect(
+					labelled
+						.get(group.toUpperCase())
+						?.map((line) => line.split(/\s{2,}/)),
+				).toEqual(
+					grouped.map((command) => [
+						command.name,
+						...command.aliases,
+						command.summary.replaceAll(PROGRAM, "esc") +
+							(command === defaultCommand ? " (default)" : ""),
+					]),
+				)
+			}
+		})
+
+		it("lists the Options that the Commands share, and no others", () => {
+			let listed = labelledLines(renderOverview(context))
+				.get("OPTIONS")
+				?.join("  ")
+
+			expect(listed?.split("  ")).toEqual(
+				globalOptions.map(({ name, short }) =>
+					short === undefined ? `--${name}` : `-${short}, --${name}`,
+				),
+			)
+
+			for (let command of commands.filter(
+				(each) => each.passthrough !== true,
+			)) {
+				for (let { name, placeholder } of globalOptions) {
+					let value = placeholder?.split("|").slice(0, 1) ?? []
+
+					expect(() =>
+						parseArguments([command.name, `--${name}`, ...value]),
+					).not.toThrow()
+				}
 			}
 		})
 
@@ -582,10 +655,14 @@ describe("CLI", () => {
 		})
 
 		it("stays inside the given measure", () => {
-			for (let line of renderOverview({ ...context, width: 80 }).split(
-				"\n",
-			)) {
-				expect(visibleLength(line)).toBeLessThanOrEqual(88)
+			for (let width of [80, 200]) {
+				for (let line of renderOverview({ ...context, width }).split(
+					"\n",
+				)) {
+					expect(visibleLength(line)).toBeLessThanOrEqual(
+						Math.min(width, 88),
+					)
+				}
 			}
 		})
 
@@ -610,7 +687,6 @@ describe("CLI", () => {
 
 			expect(asEssence).toContain("essence <command> [file...] [options]")
 			expect(asEssence).toContain("essence help <command>")
-			expect(asEssence).toContain("essence run HelloWorld.es")
 			expect(asEssence).toContain("essence init")
 			expect(asEssence).not.toMatch(/\besc\b/)
 
