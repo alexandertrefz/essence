@@ -18,8 +18,9 @@ import {
 	renderNotStarted,
 	startProgram,
 } from "./execute"
+import { readKeys } from "./keyInput"
 import { renderChangeLine, renderWatchLine, verdicts } from "./report"
-import { createWatchDisplay, readKeys, timestamp } from "./watchDisplay"
+import { createWatchDisplay, timestamp } from "./watchDisplay"
 import {
 	createDependentsIndex,
 	createPendingWork,
@@ -326,26 +327,37 @@ export async function runWatch(
 			resolve(EXIT_SUCCESS)
 		}
 
+		let clear = (): void => {
+			display.clear(logStream)
+			display.sayReady()
+
+			// The clear took the line that stood for it.
+			if (programs.isRunning) {
+				display.logStatus()
+			}
+		}
+
 		let input = readKeys(context, {
 			quit: () => {
 				void shutdown()
 			},
-			again: () => {
-				if (!ended.signal.aborted) {
-					void rebuild({ entries: plan.inputFileNames, changed: [] })
-				}
-			},
-			clear: () => {
+			press: (key) => {
 				if (ended.signal.aborted) {
 					return
 				}
 
-				display.clear(logStream)
-				display.sayReady()
-
-				// The clear took the line that stood for it.
-				if (programs.isRunning) {
-					display.logStatus()
+				if (key === "r") {
+					void rebuild({ entries: plan.inputFileNames, changed: [] })
+				} else if (key === "c") {
+					clear()
+				}
+			},
+			suspend: () => {
+				display.hide()
+			},
+			resume: () => {
+				if (!programs.isRunning) {
+					display.show()
 				}
 			},
 		})

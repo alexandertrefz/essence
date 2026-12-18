@@ -610,8 +610,11 @@ export const commands: Array<CommandSpec> = [
 				"change reached run again — the entries whose module graph " +
 				"holds the file that changed — and the report is cleared and " +
 				"reprinted whole, so what is on screen is the state of the " +
-				"project rather than a log. Press r to re-run everything, c " +
-				"to clear and q — or Ctrl+C — to quit.",
+				"project rather than a log. Press t to filter by the name of " +
+				"a test, as --filter does, p by the path of a file, and " +
+				"Escape to see everything again. f re-runs the tests that " +
+				"failed, u records the snapshots that differ, r re-runs " +
+				"everything, c clears and q — or Ctrl+C — quits.",
 			"--json writes the event stream instead of the report: one JSON " +
 				"object per line on stdout and nothing else, the same stream " +
 				"the editor's live session reads. Diagnostics stay on stderr. " +

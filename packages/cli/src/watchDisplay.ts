@@ -1,5 +1,5 @@
 import type { CLIContext } from "./context"
-import { truncate } from "./layout"
+import { cellsOf, truncate, visibleLength } from "./layout"
 import { createNotifier } from "./notifications"
 import {
 	renderWatchFooter,
@@ -11,9 +11,7 @@ import { clearScreen } from "./terminal"
 import type { WatchResult } from "./watchState"
 
 // What `watch` and `test --watch` show besides their log: the status line, the
-// tab's title, the notifications and the keys.
-
-const CTRL_C = "\u0003"
+// tab's title and the notifications.
 
 export function timestamp(): string {
 	let now = new Date()
@@ -31,16 +29,22 @@ type DisplayOptions = {
 	// What the `r` key does.
 	again: string
 	log: (text: string) => void
+	// The lines under the status, asked for whenever it is drawn. The keys are in them
+	// then, and not in the status itself.
+	below?: () => Array<string>
 }
 
 export type WatchDisplay = {
 	// Whether a line can be pinned under the log.
 	readonly isLive: boolean
-	// Takes how the session stands after a run. `show` then draws it.
-	record(result: WatchResult): void
+	// Takes how the session stands after a run, and why that run was. `show` then draws
+	// it.
+	record(result: WatchResult, reason?: string): void
 	// Pins the status line. `gap` sets it apart from a log that does not end in a
 	// blank line.
 	show(options?: { gap?: boolean }): void
+	// Draws the line again where it is pinned.
+	refresh(): void
 	// Takes the line away, for output that does not go through the terminal.
 	hide(): void
 	// Writes the status as a line of the log, and pins none.
@@ -55,7 +59,7 @@ export type WatchDisplay = {
 
 export function createWatchDisplay(
 	context: CLIContext,
-	{ command, words, again, log }: DisplayOptions,
+	{ command, words, again, log, below }: DisplayOptions,
 ): WatchDisplay {
 	let { capabilities, options, report, terminal } = context
 	// A reader of JSON gets no sequence at all.
@@ -73,7 +77,8 @@ export function createWatchDisplay(
 			: context,
 		command,
 	)
-	let status: string | null = null
+	// Rendered anew for each picture, since it depends on the width of the window.
+	let status: (() => string) | null = null
 	let pinned: { gap: boolean } | null = null
 	let hasEnded = false
 
@@ -89,42 +94,51 @@ export function createWatchDisplay(
 		pinned = { gap }
 		terminal.live.pin([
 			...(gap ? [""] : []),
-			truncate(status, terminal.width),
+			...[status(), ...(below?.() ?? [])].map((line) =>
+				truncate(
+					line,
+					terminal.width - (cellsOf(line) - visibleLength(line)),
+				),
+			),
 		])
 	}
 	// A line is cut to the width the window had, so a resize draws it again.
-	let onResize = (): void => {
+	let refresh = (): void => {
 		if (pinned !== null) {
 			show(pinned)
 		}
 	}
 
-	terminal.stderr.on("resize", onResize)
+	terminal.stderr.on("resize", refresh)
 
 	return {
 		isLive,
-		record(result) {
+		record(result, reason) {
 			if (hasEnded) {
 				return
 			}
 
-			status = renderWatchStatus(
-				{ verdict: result.verdict, ranAt: timestamp() },
-				{ words: result.words ?? words, again },
-				report,
-				capabilities.keys,
-			)
+			let ranAt = timestamp()
+
+			status = () =>
+				renderWatchStatus(
+					{ verdict: result.verdict, ranAt, reason },
+					{ words: result.words ?? words, again },
+					report,
+					capabilities.keys && below === undefined,
+				)
 			title.set(watchTitle(result, command, context))
 			notify(result)
 		},
 		show,
+		refresh,
 		hide,
 		logStatus() {
 			hide()
 
 			if (status !== null && isLive && !hasEnded) {
 				log("")
-				log(status)
+				log(status())
 			}
 		},
 		sayReady() {
@@ -137,87 +151,9 @@ export function createWatchDisplay(
 		},
 		end() {
 			hasEnded = true
-			terminal.stderr.off("resize", onResize)
+			terminal.stderr.off("resize", refresh)
 			hide()
 			title.restore()
-		},
-	}
-}
-
-export type KeyInput = {
-	// Gives the terminal its lines back for a while. Ctrl+C is a signal again then, which
-	// ends a process whose thread is busy. What is typed meanwhile is read later.
-	pause(): void
-	resume(): void
-	// Gives them back for good.
-	end(): void
-}
-
-// Reads single keypresses until it is ended. Raw mode also delivers Ctrl+C as data
-// rather than as a signal.
-export function readKeys(
-	{ capabilities }: Pick<CLIContext, "capabilities">,
-	keys: { again: () => void; clear: () => void; quit: () => void },
-): KeyInput {
-	let { stdin } = process
-
-	if (!capabilities.keys) {
-		return { pause() {}, resume() {}, end() {} }
-	}
-
-	let state: "reading" | "paused" | "ended" = "reading"
-	let onData = (chunk: Buffer): void => {
-		let text = chunk.toString()
-
-		// Such as an arrow key, which is several characters.
-		if (text.startsWith("\x1b")) {
-			return
-		}
-
-		// Keys typed while the thread was busy arrive together.
-		for (let key of text) {
-			switch (key) {
-				case "q":
-				case CTRL_C:
-					keys.quit()
-					break
-				case "r":
-					keys.again()
-					break
-				case "c":
-					keys.clear()
-					break
-			}
-		}
-	}
-
-	stdin.setRawMode(true)
-	stdin.resume()
-	stdin.on("data", onData)
-
-	return {
-		pause() {
-			if (state === "reading") {
-				state = "paused"
-				stdin.setRawMode(false)
-			}
-		},
-		resume() {
-			if (state !== "paused") {
-				return
-			}
-
-			state = "reading"
-			// What was typed meanwhile is only handed over on the second change.
-			stdin.setRawMode(true)
-			stdin.setRawMode(false)
-			stdin.setRawMode(true)
-		},
-		end() {
-			state = "ended"
-			stdin.setRawMode(false)
-			stdin.pause()
-			stdin.off("data", onData)
 		},
 	}
 }

@@ -21,13 +21,18 @@ export type SessionRecord = {
 	record(outcomes: Array<CompileOutcome>): void
 	// For an entry that is gone.
 	forget(inputFileName: string): void
-	// The last outcome of every entry that did not compile then.
-	broken(): Array<CompileOutcome>
-	state(): SessionState
+	// The last outcome of every entry that did not compile then. A session that shows
+	// only some of its entries asks about those.
+	broken(among?: Array<string>): Array<CompileOutcome>
+	state(among?: Array<string>): SessionState
 }
 
 export function createSessionRecord(): SessionRecord {
 	let latest = new Map<string, CompileOutcome>()
+	let outcomesOf = (among: Array<string> | undefined) =>
+		[...latest.values()].filter(
+			(outcome) => among?.includes(outcome.inputFileName) ?? true,
+		)
 
 	return {
 		record(outcomes) {
@@ -38,14 +43,14 @@ export function createSessionRecord(): SessionRecord {
 		forget(inputFileName) {
 			latest.delete(inputFileName)
 		},
-		broken() {
-			return [...latest.values()].filter((outcome) => !outcome.ok)
+		broken(among) {
+			return outcomesOf(among).filter((outcome) => !outcome.ok)
 		},
-		state() {
+		state(among) {
 			// By file, since entries built at different times each carry the Diagnostics of
 			// a file they share.
 			let files = new Map<string, ReturnType<typeof countDiagnostics>>()
-			let outcomes = [...latest.values()]
+			let outcomes = outcomesOf(among)
 
 			for (let outcome of outcomes) {
 				for (let { diagnostics, fileName } of outcome.modules) {

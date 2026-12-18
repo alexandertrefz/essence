@@ -7,7 +7,15 @@ import {
 	renderDiagnosticFiles,
 } from "./diagnosticFormats"
 import type { LocationTarget } from "./editor"
-import { bar, columns, link, truncate, visibleLength, widest } from "./layout"
+import {
+	bar,
+	cellsOf,
+	columns,
+	link,
+	truncate,
+	visibleLength,
+	widest,
+} from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
@@ -187,7 +195,7 @@ function renderCounts(
 }
 
 // A few names as a phrase, such as `Table.es and 2 more`.
-function nameFiles(names: Array<string>): string {
+export function nameFiles(names: Array<string>): string {
 	if (names.length < 3) {
 		return names.join(" and ")
 	}
@@ -600,17 +608,29 @@ function renderKeyHints(
 
 // The line a watching command keeps under its log: how the session stands, when it
 // last ran and the keys. It opens with the badge, since a narrow window cuts off
-// the end.
+// the end. Where it says why the last run was, the time follows if it fits.
 export function renderWatchStatus(
-	{ verdict, ranAt }: { verdict: Verdict; ranAt: string },
+	{
+		verdict,
+		ranAt,
+		reason,
+	}: { verdict: Verdict; ranAt: string; reason?: string },
 	{ words, again }: { words: VerdictWords; again: string },
 	context: ReportContext,
 	keys: boolean,
 ): string {
-	let { palette } = context
+	let { palette, terminal, theme } = context
+	let badge = `${INDENT}${palette.badge[verdict](words[verdict] ?? words.worked)}`
+
+	if (reason !== undefined) {
+		let line = `${badge}  ${reason}`
+		let timed = `${line} ${palette.chrome(theme.symbols.bullet)} ${palette.context(ranAt)}`
+
+		return cellsOf(timed) <= terminal.width ? timed : line
+	}
 
 	return [
-		`${INDENT}${palette.badge[verdict](words[verdict] ?? words.worked)}`,
+		badge,
 		palette.context(ranAt),
 		...(keys ? [renderKeyHints(again, context)] : []),
 	].join("  ")

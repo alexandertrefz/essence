@@ -228,21 +228,11 @@ export function createSourceWatcher(
 	): Promise<void> => {
 		let hasChanged = false
 
+		let files = [...fileNames]
+		let read = Promise.all(files.map(signature))
+
 		await Promise.all([
-			...[...fileNames].map(async (fileName) => {
-				let current = await signature(fileName)
-
-				if (
-					current === MISSING ||
-					signatures.get(fileName) === current
-				) {
-					return
-				}
-
-				signatures.set(fileName, current)
-				pending.add(fileName)
-				hasChanged = true
-			}),
+			read,
 			...[...directories].map(async (directory) => {
 				let current = await signature(directory)
 
@@ -265,6 +255,18 @@ export function createSourceWatcher(
 				hasChanged = true
 			}),
 		])
+
+		// In the order of the files, and not in the one that the disk answered in, since a
+		// report names them.
+		for (let [index, current] of (await read).entries()) {
+			let fileName = files[index]!
+
+			if (current !== MISSING && signatures.get(fileName) !== current) {
+				signatures.set(fileName, current)
+				pending.add(fileName)
+				hasChanged = true
+			}
+		}
 
 		if (hasChanged) {
 			if (timer !== null) {

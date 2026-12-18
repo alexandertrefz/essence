@@ -227,8 +227,7 @@ search for tests looked at, since the next test may be written into any of them.
 In `src/testWatch.ts`, everything a test watch session keeps between cycles is a `WatchSession` record. The cycle, the
 watcher's callbacks and the key handler are functions that take it.
 
-`src/watchDisplay.ts` is what both show besides their log: the status line, the tab's title, the notifications and the
-keys. `src/watchState.ts` keeps the last outcome of every entry and turns it into one `WatchResult`, which all of them
+`src/watchDisplay.ts` is what both show besides their log: the status line, the tab's title and the notifications. `src/watchState.ts` keeps the last outcome of every entry and turns it into one `WatchResult`, which all of them
 read, so they always agree. The result of `test --watch` adds the counts of the tests.
 
 Code of the project writes to the same screen without going through `Terminal`, so it would write over a pinned line:
@@ -243,6 +242,32 @@ raw mode, Ctrl+C is only a key, so a test that never ends could not be stopped. 
 both away before the project's code runs, and before a compile on the main thread. The terminal then turns Ctrl+C into a
 signal, and that ends the process at once. It also finds the terminal in its usual mode, since Bun no longer restores it
 at a signal once a handler for that signal was removed. What is typed meanwhile is read when the run ends.
+
+### The keys
+
+`src/keyInput.ts` reads the keys of both commands in raw mode, and gives the terminal back for a run, for Ctrl+Z and at
+the end. These rules keep a key from doing what nobody asked for:
+
+- Several letters at once were pasted, so none of them is a key. `u` acts only as a single key.
+- What was typed during a run is fetched from the terminal after it. It may be about the report before, so `u` then asks
+  to be pressed again.
+- Ctrl+C quits wherever it comes, a typed line included.
+- Ctrl+Z stops the whole job, as a terminal does it. The mode is set again at `SIGCONT`, since a shell may change it.
+
+`src/linePrompt.ts` is the line that `t` and `p` open. It is drawn as a live line, so it must never wrap. `cellsOf`
+counts the cells a text can take at most, with two for wide characters. No cycle starts while the line is open, since
+the terminal has its usual mode during one. A save waits in `pending` until then.
+
+A filter by file works as if only those files had been named. `shownEntries` is that list, and the report, the verdict
+and the claims of the Modules read it. An entry that changes while it is left out goes into `stale`, and is compiled
+once it is shown again. `f` and `u` compile nothing. They run a few tests by their ids from the bundles in memory, and
+`withResults` puts the new events where the old ones were.
+
+An inline snapshot is written into the source text of the last compile. So `u` first compares that with the disk, and
+writes nothing over a newer save. The watcher then reports the written file, and `recorded` keeps the status saying what
+was recorded.
+
+### Ending a session
 
 In `src/watch.ts`, one function, `release`, undoes what a session changed outside itself, for `q` and for every signal. It aborts a
 signal that ends the progress of a running build as well, since a build whose workers are gone never settles.

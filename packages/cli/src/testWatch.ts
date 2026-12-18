@@ -1,4 +1,4 @@
-import { mkdir, rm } from "node:fs/promises"
+import { mkdir, readFile, rm } from "node:fs/promises"
 import { constants } from "node:os"
 import * as path from "node:path"
 
@@ -18,6 +18,9 @@ import {
 import type { CLIContext } from "./context"
 import { coverageOfRun, coverageTotalEvent } from "./coverageMinimum"
 import { searchForTestFiles, type TestSearch } from "./discovery"
+import { type Key, type KeyInput, readKeys } from "./keyInput"
+import { LinePrompt } from "./linePrompt"
+import { shownPath } from "./paths"
 import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
 import {
 	pluralise,
@@ -60,9 +63,14 @@ import {
 	writeSnapshots,
 } from "./testReport"
 import {
+	renderFilters,
+	renderHints,
+	renderRunReason,
+	renderTestKeys,
+	type RunReason,
+} from "./testStatus"
+import {
 	createWatchDisplay,
-	type KeyInput,
-	readKeys,
 	timestamp,
 	type WatchDisplay,
 } from "./watchDisplay"
@@ -89,8 +97,12 @@ import {
 // Before anything else a cycle prints, so a terminal shows one cycle's output
 // whole. The header fills the wait while the tests run. The first cycle clears
 // nothing, since the warnings about `essence.json` are above it.
-function openReport({ entries, changed }: Reach, session: WatchSession): void {
+function openReport(
+	{ entries, changed }: Pick<Work, "entries" | "changed">,
+	session: WatchSession,
+): void {
 	let { context, cycles, display, inputFileNames } = session
+	let shown = shownEntries(session)
 	let { options, palette, report, terminal, theme } = context
 
 	if (session.isOpen || options.json) {
@@ -111,13 +123,20 @@ function openReport({ entries, changed }: Reach, session: WatchSession): void {
 			`  ${palette.strong(
 				`${context.programName} test`,
 			)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-				pluralise(inputFileNames.length, "file"),
+				shown.length === inputFileNames.length
+					? pluralise(shown.length, "file")
+					: `${shown.length} of ${pluralise(inputFileNames.length, "file")}`,
 			)}  ${palette.chrome(timestamp())}`,
 		)
 
 		if (changed.length > 0 && !options.quiet) {
 			terminal.out(
-				renderChangeLine(changed, entries, report, "re-running"),
+				renderChangeLine(
+					changed,
+					entriesAmong(entries, session),
+					report,
+					"re-running",
+				),
 			)
 		}
 	})
@@ -132,13 +151,25 @@ function claimedIds(suite: LoadedSuite): string {
 // The signals that end a session.
 type StopSignal = "SIGINT" | "SIGTERM" | "SIGHUP"
 
+// What a cycle is to do.
+type Work = Reach & {
+	reason: RunReason
+	// What runs besides the entries that are compiled: nothing, every entry, or a few
+	// tests by their ids. Their results then take the place of the last ones.
+	also?: "all" | Set<string>
+	// Whether a snapshot that differs is recorded.
+	update?: boolean
+}
+
 // One `essence test --watch` session. Its cycles, the watcher's callbacks and
 // the key handler all change it, so every step takes it.
 type WatchSession = {
 	context: CLIContext
 	// The paths the command was given.
 	files: Array<string>
+	// The `t` key changes which tests these name, and `p` which files a run is about.
 	filters: TestFilters
+	fileFilter: string | null
 	plan: CompilationPlan
 	// Looks for the test files, as when a file appears.
 	search: () => Promise<TestSearch & { since: number }>
@@ -170,8 +201,23 @@ type WatchSession = {
 	progress: TestProgress | null
 	// Puts back what the code of the project writes to, where that is redirected.
 	restoreOutput: () => void
-	// What a change reached while a cycle ran.
+	// What a change reached while a cycle ran or a line was typed.
 	pending: PendingWork
+	// Entries that changed while the file filter left them out, so that their bundles
+	// are old.
+	stale: Set<string>
+	// The line that is being typed.
+	prompt: { line: LinePrompt; submit: (text: string) => void } | null
+	// Whether a save waits for that line.
+	isWaiting: boolean
+	// What there is to say about the last key, in the place of the keys.
+	notice: string | null
+	// What the `f` and `u` keys would run again.
+	failed: Set<string>
+	differing: Set<string>
+	// The sources that the `u` key has just written, which the watcher then reports as
+	// changed, and what the status says of it.
+	recorded: { sources: Array<string>; reason: RunReason } | null
 	// Whether the project is being searched for test files.
 	searching: boolean
 	// Whether a file appeared while a cycle or a search ran.
@@ -232,12 +278,17 @@ export async function runTestWatch(
 		words: verdicts.test,
 		again: "re-run",
 		log: terminal.out,
+		// The prompts need a line that is redrawn.
+		...(context.capabilities.liveRegion && !context.options.json
+			? { below: () => linesBelow(session) }
+			: {}),
 	})
 	let hasWarned = false
 	let session: WatchSession = {
 		context,
 		files,
 		filters,
+		fileFilter: null,
 		plan,
 		search,
 		staging,
@@ -249,7 +300,7 @@ export async function runTestWatch(
 				let reach = session.dependents.reachOf(changed)
 
 				if (reach.entries.length > 0) {
-					void cycle(reach, session)
+					void cycle(workFor(reach, session), session)
 				}
 
 				// A file that no entry reaches may hold tests now.
@@ -290,6 +341,13 @@ export async function runTestWatch(
 		progress: null,
 		restoreOutput: () => {},
 		pending: createPendingWork(),
+		stale: new Set(),
+		prompt: null,
+		isWaiting: false,
+		notice: null,
+		failed: new Set(),
+		differing: new Set(),
+		recorded: null,
 		searching: false,
 		searchAgain: false,
 		input: null,
@@ -314,7 +372,10 @@ export async function runTestWatch(
 	// A file may have been written before its directory was watched. The first report
 	// does not wait for that.
 	session.searchAgain = await session.watcher.watch(inputFileNames, found)
-	await cycle({ entries: inputFileNames, changed: [] }, session)
+	await cycle(
+		{ entries: inputFileNames, changed: [], reason: { kind: "start" } },
+		session,
+	)
 
 	return untilQuit(session)
 }
@@ -333,6 +394,78 @@ function showStatus({ context, display, input }: WatchSession): void {
 	if (input !== null) {
 		display.show({ gap: context.options.quiet })
 	}
+}
+
+// The entries that the file filter lets through, by the rule of `--filter`: the path
+// has the text in it as it is written.
+function shownEntries({
+	fileFilter,
+	inputFileNames,
+}: WatchSession): Array<string> {
+	return fileFilter === null
+		? inputFileNames
+		: inputFileNames.filter((fileName) =>
+				shownPath(fileName)
+					.split(path.sep)
+					.join("/")
+					.includes(fileFilter),
+			)
+}
+
+// What stands under the status: the line that is typed, or the filters and the keys.
+function linesBelow(session: WatchSession): Array<string> {
+	let { context, differing, failed, notice, prompt } = session
+	let { palette, report, terminal, theme } = context
+
+	if (!context.capabilities.keys) {
+		return filterLines(session)
+	}
+
+	if (prompt !== null) {
+		return [
+			prompt.line.render(
+				theme,
+				palette,
+				terminal.width,
+				renderHints(
+					[
+						["enter", "run"],
+						["esc", "cancel"],
+						...(session.isWaiting
+							? [[null, "a save waits"] as [null, string]]
+							: []),
+					],
+					report,
+				),
+			),
+		]
+	}
+
+	return [
+		...filterLines(session),
+		notice === null
+			? renderTestKeys(
+					{ failed: failed.size, differing: differing.size },
+					report,
+				)
+			: `  ${palette.context(notice)}`,
+	]
+}
+
+function filterLines({
+	context,
+	fileFilter,
+	filters,
+}: WatchSession): Array<string> {
+	return filters.filter === null && fileFilter === null
+		? []
+		: [
+				renderFilters(
+					{ file: fileFilter, test: filters.filter },
+					context.report,
+					context.capabilities.keys,
+				),
+			]
 }
 
 // A signal ends the session at once, with the status a shell reports
@@ -368,7 +501,7 @@ function listen(handled: boolean, session: WatchSession): void {
 	}
 
 	if (handled) {
-		session.input?.resume()
+		session.input?.prepare()
 	} else {
 		session.input?.pause()
 	}
@@ -435,8 +568,8 @@ async function rediscover(session: WatchSession): Promise<void> {
 	}
 
 	// Remembered, since nothing else would ever notice a file written while
-	// a cycle or a search runs.
-	if (session.running || session.searching) {
+	// a cycle or a search runs, or a line is typed.
+	if (session.running || session.searching || session.prompt !== null) {
 		session.searchAgain = true
 
 		return
@@ -450,6 +583,13 @@ async function rediscover(session: WatchSession): Promise<void> {
 		found = await searchAndWatch(session)
 	} finally {
 		session.searching = false
+	}
+
+	// A line was opened during the search.
+	if (session.prompt !== null) {
+		session.searchAgain = true
+
+		return
 	}
 
 	let { inputFileNames } = session
@@ -467,7 +607,10 @@ async function rediscover(session: WatchSession): Promise<void> {
 		return
 	}
 
+	let before = shownEntries(session)
+
 	for (let fileName of removed) {
+		session.stale.delete(fileName)
 		session.bundles.delete(fileName)
 		session.eventsByEntry.delete(fileName)
 		session.claims.delete(fileName)
@@ -476,7 +619,69 @@ async function rediscover(session: WatchSession): Promise<void> {
 
 	session.inputFileNames = found
 
-	await cycle({ entries: added, changed: added }, session)
+	let after = shownEntries(session)
+
+	if (
+		after.every((fileName) => before.includes(fileName)) &&
+		before.every((fileName) => after.includes(fileName))
+	) {
+		// The filter leaves them out, until it is cleared.
+		added.forEach((fileName) => session.stale.add(fileName))
+
+		return
+	}
+
+	await cycle(
+		{
+			entries: added,
+			changed: added,
+			reason:
+				added.length === 0
+					? { kind: "removed", removed }
+					: { kind: "changed", changed: added },
+		},
+		session,
+	)
+}
+
+// The work for a save. A file that the `u` key has just written is saved too, and the
+// status goes on to say what was recorded.
+function workFor(reach: Reach, session: WatchSession): Work {
+	let { recorded } = session
+
+	return {
+		...reach,
+		reason:
+			recorded !== null &&
+			reach.changed.length > 0 &&
+			reach.changed.every((fileName) =>
+				recorded.sources.includes(fileName),
+			)
+				? recorded.reason
+				: { kind: "changed", changed: reach.changed },
+	}
+}
+
+// Goes on with what waited for a cycle or for a line to end.
+async function goOn(session: WatchSession): Promise<void> {
+	let next = session.pending.take()
+
+	if (next !== null) {
+		await cycle(
+			next.changed.length === 0
+				? { ...next, reason: { kind: "again" } }
+				: workFor(next, session),
+			session,
+		)
+
+		return
+	}
+
+	if (session.searchAgain) {
+		session.searchAgain = false
+
+		await rediscover(session)
+	}
 }
 
 function restoreLog(session: WatchSession): void {
@@ -488,18 +693,41 @@ function restoreLog(session: WatchSession): void {
 
 // One turn of the session: compile what changed, load it, run what must
 // run, and reprint the report. A change during a cycle waits for it to end.
-async function cycle(reach: Reach, session: WatchSession): Promise<void> {
+async function cycle(work: Work, session: WatchSession): Promise<void> {
 	if (session.ended.signal.aborted) {
 		return
 	}
 
-	if (session.running) {
-		session.pending.add(reach)
+	// The terminal has its usual mode during a run, where nobody could go on typing.
+	if (session.running || session.prompt !== null) {
+		session.pending.add(work)
+		session.isWaiting = session.prompt !== null
+		session.display.refresh()
+
+		return
+	}
+
+	let shown = shownEntries(session)
+
+	for (let fileName of work.entries) {
+		if (!shown.includes(fileName)) {
+			session.stale.add(fileName)
+		}
+	}
+
+	// A save of what the file filter leaves out.
+	if (
+		work.reason.kind === "changed" &&
+		!work.entries.some((fileName) => shown.includes(fileName))
+	) {
+		await goOn(session)
 
 		return
 	}
 
 	session.running = true
+	session.notice = null
+	session.recorded = null
 
 	// The compile and the tests keep the thread busy, unless workers compile. The turn
 	// first lets a key or a signal that is there already have its effect.
@@ -516,13 +744,13 @@ async function cycle(reach: Reach, session: WatchSession): Promise<void> {
 	session.cycles += 1
 
 	let started = performance.now()
-	let progress = await createProgress(reach, session)
+	let progress = await createProgress(work, session)
 
 	session.progress = progress
 	progress.start()
 
 	try {
-		let compilation = await compileTargets(reach.entries, session)
+		let compilation = await compileTargets(work.entries, session)
 
 		// The session may have ended during the compile.
 		if (session.ended.signal.aborted) {
@@ -531,7 +759,7 @@ async function cycle(reach: Reach, session: WatchSession): Promise<void> {
 
 		progress.endCompile()
 		listen(false, session)
-		openReport(reach, session)
+		openReport(work, session)
 
 		if (compilation !== null) {
 			session.compiles.record(compilation.outcomes)
@@ -550,13 +778,7 @@ async function cycle(reach: Reach, session: WatchSession): Promise<void> {
 			session.restoreOutput = redirectStdout()
 		}
 
-		await testAndReport(
-			reach.entries,
-			compilation,
-			progress,
-			started,
-			session,
-		)
+		await testAndReport(work, compilation, progress, started, session)
 	} finally {
 		restoreLog(session)
 		progress.stop()
@@ -564,39 +786,34 @@ async function cycle(reach: Reach, session: WatchSession): Promise<void> {
 		session.isOpen = false
 		session.running = false
 		listen(true, session)
+		// Only now, since a key is about the run that has ended.
+		session.input?.resume()
 	}
 
-	let next = session.pending.take()
-
-	if (next !== null) {
-		await cycle(next, session)
-
-		return
-	}
-
-	if (session.searchAgain) {
-		session.searchAgain = false
-
-		await rediscover(session)
-	}
+	await goOn(session)
 }
 
 // The rows of a report beside the list of its tests. They are the header, the change, the
-// counts, the status line and the blank lines between them.
-const REPORT_ROWS = 10
+// counts, the status line and the blank lines between them, and the keys.
+const REPORT_ROWS = 11
+
+function rowsAround(session: WatchSession): number {
+	return REPORT_ROWS + filterLines(session).length
+}
 
 // The live output of a cycle. Its rows stand for every file of the session, as those
 // of the report do.
 async function createProgress(
-	{ entries, changed }: Reach,
+	{ entries, changed }: Work,
 	session: WatchSession,
 ): Promise<TestProgress> {
-	let { context, display, filters, inputFileNames } = session
+	let { context, display, filters } = session
+	let inputFileNames = shownEntries(session)
 	let hasRows =
 		display.isLive &&
 		!context.options.quiet &&
 		inputFileNames.length > 0 &&
-		(await drawsRows(context, inputFileNames, filters, REPORT_ROWS))
+		(await drawsRows(context, inputFileNames, filters, rowsAround(session)))
 
 	return new TestProgress(context, inputFileNames, {
 		hasRows,
@@ -606,12 +823,12 @@ async function createProgress(
 			testsIn(fileName, session.eventsByEntry.get(fileName) ?? []),
 		),
 		notCompiled: session.compiles
-			.broken()
+			.broken(inputFileNames)
 			.map((outcome) => outcome.inputFileName)
 			.filter((fileName) => !entries.includes(fileName)),
 		isInWorkers: session.plan.dispatcher.groups !== null,
-		// The blank line and the status line.
-		below: hasRows ? 2 : 0,
+		// The blank line, the status line, and the filters and the keys.
+		below: hasRows ? 2 + linesBelow(session).length : 0,
 		// Rows stand under the header. A single line is drawn under the last report, so that
 		// it stays readable until the tests run.
 		onShow: hasRows
@@ -620,12 +837,14 @@ async function createProgress(
 	})
 }
 
-// The targets that are still entries.
+// The targets that are still entries, and that the file filter lets through.
 function entriesAmong(
 	targets: Array<string>,
-	{ inputFileNames }: WatchSession,
+	session: WatchSession,
 ): Array<string> {
-	return targets.filter((target) => inputFileNames.includes(target))
+	let shown = shownEntries(session)
+
+	return targets.filter((target) => shown.includes(target))
 }
 
 // Compiles the targets that are still entries, or nothing when none is.
@@ -639,6 +858,8 @@ async function compileTargets(
 	if (compiled.length === 0 || session.ended.signal.aborted) {
 		return null
 	}
+
+	compiled.forEach((target) => session.stale.delete(target))
 
 	let held = path.join(session.staging, String(session.cycles))
 
@@ -661,41 +882,52 @@ async function compileTargets(
 // Loads what compiled, runs the suites that must run, writes the stores and prints the
 // report.
 async function testAndReport(
-	targets: Array<string>,
+	{ also, entries: targets, reason, update = false }: Work,
 	compilation: CompilationResult | null,
 	progress: TestProgress,
 	started: number,
 	session: WatchSession,
 ): Promise<void> {
 	let { context, filters } = session
-	// A cycle that compiled nothing reuses the last cycle's bundles, so it is
-	// warm.
-	let cacheWarm = (compilation?.outcomes ?? []).every(
-		(outcome) => outcome.cached,
-	)
+	let shown = shownEntries(session)
+	// A cycle that compiled nothing has nothing to say about the cache.
+	let cacheWarm =
+		compilation?.outcomes.every((outcome) => outcome.cached) ?? false
+
 	await loadCompiled(compilation, session)
 
-	let broken = session.compiles.broken()
+	let broken = session.compiles.broken(shown)
 	let isBroken = (inputFileName: string): boolean =>
 		broken.some((outcome) => outcome.inputFileName === inputFileName)
 	let suites = claimRegistries(
-		session.inputFileNames.flatMap((fileName) => {
+		shown.flatMap((fileName) => {
 			let bundle = session.bundles.get(fileName)
 
 			return bundle === undefined ? [] : [bundle]
 		}),
 	)
+	let only = also instanceof Set ? also : null
+
+	if (only !== null) {
+		suites = suites.map((suite) => narrowedTo(only, suite))
+	}
+
 	// The bundle of a file that no longer compiles is an old one, so its tests do
 	// not run again.
-	let toRun = await suitesToRun(
-		suites,
-		targets.filter((target) => !isBroken(target)),
-		session,
+	let toRun =
+		only === null
+			? await suitesToRun(
+					suites,
+					(also === "all" ? shown : targets).filter(
+						(target) => !isBroken(target),
+					),
+					session,
+				)
+			: suites.filter((suite) => suite.registry.tests.length > 0)
+	// What the tests of this cycle say, by the entry.
+	let said = new Map<string, Array<TestEvent>>(
+		toRun.map((suite) => [suite.inputFileName, []]),
 	)
-
-	for (let suite of toRun) {
-		session.eventsByEntry.set(suite.inputFileName, [])
-	}
 
 	let { stored, baselines, corpus } = await readStores(session)
 	let { matched } = await runSuites(
@@ -706,7 +938,7 @@ async function testAndReport(
 			progress.event(event)
 
 			if (suite !== null) {
-				session.eventsByEntry.get(suite.inputFileName)?.push(event)
+				said.get(suite.inputFileName)?.push(event)
 			}
 
 			if (context.options.json) {
@@ -715,7 +947,10 @@ async function testAndReport(
 		},
 		{
 			coverage: context.options.coverage,
-			snapshots: { stored, update: context.options.update },
+			snapshots: {
+				stored,
+				update: update || context.options.update,
+			},
 			// A fresh seed per cycle, so a property that fails only sometimes
 			// is not hidden. `--seed` pins it.
 			properties: {
@@ -724,25 +959,42 @@ async function testAndReport(
 				counterexamples: corpus.stores,
 			},
 			benchmarks: baselines,
-			// The rows of the entries that do not run again keep their results.
+			// The rows of what does not run again keep their results.
 			onPlan: (tests) => {
 				let planned = Map.groupBy(tests, (test) => test.entry)
+				let byId = new Map(tests.map((test) => [test.id, test]))
 
 				progress.plan(
-					session.inputFileNames.flatMap(
-						(fileName): Array<PlannedTest> =>
-							planned.get(fileName) ??
-							testsIn(
-								fileName,
-								session.eventsByEntry.get(fileName) ?? [],
-							),
-					),
+					shown.flatMap((fileName): Array<PlannedTest> => {
+						let runs = planned.get(fileName) ?? []
+
+						return only === null && said.has(fileName)
+							? runs
+							: testsIn(
+									fileName,
+									session.eventsByEntry.get(fileName) ?? [],
+								).map((test) => byId.get(test.id) ?? test)
+					}),
 				)
 			},
 		},
 	)
 
-	reportUnmatchedFilter(context, filters.filter, matched)
+	for (let [fileName, events] of said) {
+		session.eventsByEntry.set(
+			fileName,
+			only === null
+				? events
+				: withResults(
+						session.eventsByEntry.get(fileName) ?? [],
+						events,
+					),
+		)
+	}
+
+	if (shown.length > 0) {
+		reportUnmatchedFilter(context, filters.filter, matched)
+	}
 
 	// Module output is done, so stdout returns to the report. What tests
 	// wrote was captured by the runtime.
@@ -750,7 +1002,7 @@ async function testAndReport(
 
 	// Over every entry's events, so the report and coverage describe the
 	// whole project rather than the save.
-	let events = eventsOf(session.inputFileNames, session)
+	let events = eventsOf(shown, session)
 	let run = {
 		...collectTestRun(events),
 		duration: performance.now() - started,
@@ -760,9 +1012,7 @@ async function testAndReport(
 	let current = {
 		...collectTestRun(
 			eventsOf(
-				session.inputFileNames.filter(
-					(fileName) => !isBroken(fileName),
-				),
+				shown.filter((fileName) => !isBroken(fileName)),
 				session,
 			),
 		),
@@ -770,18 +1020,51 @@ async function testAndReport(
 	}
 	let coverage = coverageOfRun(events, context, {
 		files: session.files,
-		isFocused: session.focused,
+		leavesOut:
+			session.focused ||
+			filters.filter !== null ||
+			session.fileFilter !== null,
 		hasBroken: broken.length > 0,
 	})
 	// Only this cycle's events are written to the stores.
-	let cycled = eventsOf(
-		toRun.map((suite) => suite.inputFileName),
-		session,
-	)
+	let cycled = [...said.values()].flat()
 	let { written, recorded } = await writeStores(
 		cycled,
 		{ stored, baselines, corpus },
 		session,
+	)
+
+	if (update) {
+		let records = collectSnapshots(cycled).filter(
+			({ status }) => status === "written",
+		)
+
+		reason = {
+			kind: "recorded",
+			snapshots: written.recorded,
+			files: [...new Set(records.flatMap(({ module }) => module ?? []))],
+		}
+		session.recorded = {
+			sources: written.sources.map(({ module }) => module),
+			reason,
+		}
+	}
+
+	// What the keys would run again. The tests of a file that does not compile are old.
+	session.failed = new Set(
+		current.tests
+			.filter((test) => test.state === "failed")
+			.map((test) => test.id),
+	)
+	session.differing = new Set(
+		collectSnapshots(
+			eventsOf(
+				shown.filter((fileName) => !isBroken(fileName)),
+				session,
+			),
+		)
+			.filter(({ status }) => status === "mismatched")
+			.map(({ id }) => id),
 	)
 
 	let result = {
@@ -792,7 +1075,7 @@ async function testAndReport(
 		// Coverage that is too low brings words of its own.
 		...testResult(
 			current.counts,
-			session.compiles.state(),
+			session.compiles.state(shown),
 			coverage?.check.result === "short",
 		),
 	}
@@ -822,7 +1105,7 @@ async function testAndReport(
 			}
 
 			writeRunEnd(current, session)
-		} else if (session.inputFileNames.length === 0) {
+		} else if (shown.length === 0) {
 			printNoTests(session)
 		} else {
 			printReport(context, run, session.sources, {
@@ -834,7 +1117,7 @@ async function testAndReport(
 				cacheWarm,
 				baselines: recorded,
 				notCompiled: broken.map((outcome) => outcome.inputFileName),
-				around: REPORT_ROWS,
+				around: rowsAround(session),
 				earlier: ranIn(run) - ranIn(current),
 				problems,
 				// What was drawn decides, so that the rows can stay where they are.
@@ -842,7 +1125,7 @@ async function testAndReport(
 					progress.hasRows === true
 						? "files"
 						: context.options.reporter,
-				files: isNarrowed(filters) ? null : session.inputFileNames,
+				files: isNarrowed(filters) ? null : shown,
 				printed,
 				isLog: true,
 				// The badge of a session is in the status line under its log.
@@ -852,7 +1135,16 @@ async function testAndReport(
 
 		// The session may have ended while the tests ran.
 		if (!session.ended.signal.aborted) {
-			session.display.record(result)
+			session.display.record(
+				result,
+				session.display.isLive
+					? renderRunReason(
+							reason,
+							{ ran: toRun.length, total: shown.length },
+							context.report,
+						)
+					: undefined,
+			)
 			showStatus(session)
 		}
 	}
@@ -861,6 +1153,49 @@ async function testAndReport(
 
 	// The coverage file is written under `--json` too.
 	await writeCoverageReport(context, coverage?.summary ?? null)
+}
+
+// A suite with a few of its tests alone. The others are not left out of the run, which
+// would report them anew, but unknown to it.
+function narrowedTo(ids: Set<string>, suite: LoadedSuite): LoadedSuite {
+	let { byId, modules, tests } = suite.registry
+
+	return {
+		...suite,
+		registry: {
+			modules,
+			tests: tests.filter((test) => ids.has(test.entry.id)),
+			byId,
+		},
+	}
+}
+
+// What an entry said, with the new results of some of its tests where their last ones
+// stood. What belongs to no test, such as the coverage, stays that of the whole run.
+function withResults(
+	earlier: Array<TestEvent>,
+	events: Array<TestEvent>,
+): Array<TestEvent> {
+	let results = new Map(
+		testsIn("", events).map((test) => [test.id, test.earlier]),
+	)
+	let placed = new Set<string>()
+
+	return earlier.flatMap((event) => {
+		let result = "id" in event ? results.get(event.id) : undefined
+
+		if (!("id" in event) || result === undefined) {
+			return [event]
+		}
+
+		if (placed.has(event.id)) {
+			return []
+		}
+
+		placed.add(event.id)
+
+		return result
+	})
 }
 
 function ranIn({ counts }: TestRun): number {
@@ -1029,8 +1364,28 @@ function printCompileProblems(
 	}
 }
 
-function printNoTests({ context, display, files }: WatchSession): void {
+function printNoTests({
+	context,
+	display,
+	fileFilter,
+	files,
+	inputFileNames,
+}: WatchSession): void {
 	if (context.options.quiet) {
+		return
+	}
+
+	if (inputFileNames.length > 0) {
+		let { palette, terminal, theme } = context
+
+		terminal.out("")
+		terminal.out(
+			`  ${palette.lookHere(theme.symbols.warning)} ${palette.context(
+				`no test file has "${fileFilter}" in its path`,
+			)}`,
+		)
+		terminal.out("")
+
 		return
 	}
 
@@ -1063,7 +1418,6 @@ function writeRunEnd(run: TestRun, session: WatchSession): void {
 // Waits for `q` or Ctrl+C, then ends the session with success.
 function untilQuit(session: WatchSession): Promise<number> {
 	let { context, display, ended } = session
-	let { terminal } = context
 
 	return new Promise<number>((resolve) => {
 		let quit = async () => {
@@ -1087,17 +1441,24 @@ function untilQuit(session: WatchSession): Promise<number> {
 			quit: () => {
 				void quit()
 			},
-			again: () => {
-				void cycle(
-					{ entries: session.inputFileNames, changed: [] },
-					session,
-				)
+			press: (key, isAlone) => {
+				if (!ended.signal.aborted) {
+					press(key, isAlone, session)
+				}
 			},
-			clear: () => {
-				// What a running cycle has printed belongs to its report.
-				if (!session.isOpen && !ended.signal.aborted) {
-					display.clear(terminal.stdout)
-					display.sayReady()
+			line: () => {
+				let { prompt } = session
+
+				return prompt === null
+					? null
+					: (key) => typeInto(prompt, key, session)
+			},
+			suspend: () => {
+				display.hide()
+			},
+			resume: () => {
+				if (!session.running) {
+					showStatus(session)
 				}
 			},
 		})
@@ -1105,4 +1466,192 @@ function untilQuit(session: WatchSession): Promise<number> {
 		display.sayReady()
 		showStatus(session)
 	})
+}
+
+// What a key does while no line is typed.
+function press(key: string, isAlone: boolean, session: WatchSession): void {
+	let { context, display, filters } = session
+
+	if (key === "r") {
+		void cycle(
+			{
+				entries: shownEntries(session),
+				changed: [],
+				reason: { kind: "again" },
+			},
+			session,
+		)
+
+		return
+	}
+
+	if (key === "c") {
+		// What a running cycle has printed belongs to its report.
+		if (!session.isOpen) {
+			display.clear(context.terminal.stdout)
+			display.sayReady()
+		}
+
+		return
+	}
+
+	// The other keys are about the report on the screen, and answer under it.
+	if (session.running || !display.isLive) {
+		return
+	}
+
+	let say = (notice: string): void => {
+		session.notice = notice
+		display.refresh()
+	}
+
+	session.notice = null
+	display.refresh()
+
+	switch (key) {
+		case "f":
+			if (session.failed.size === 0) {
+				say("no test has failed")
+			} else {
+				runSome(
+					session.failed,
+					{ kind: "failures", tests: session.failed.size },
+					session,
+				)
+			}
+
+			break
+		case "u":
+			if (session.differing.size === 0) {
+				say("no snapshot differs")
+			} else if (!isAlone) {
+				// It writes files, so it never acts on a report that nobody has seen.
+				say("press u again to record what differs in this report")
+			} else {
+				void recordSnapshots(session, say)
+			}
+
+			break
+		case "t":
+			ask("test name contains", filters.filter, session, (text) => {
+				session.filters = { ...filters, filter: text, exact: false }
+			})
+			break
+		case "p":
+			ask("file path contains", session.fileFilter, session, (text) => {
+				session.fileFilter = text
+			})
+			break
+		case "escape":
+			if (filters.filter !== null || session.fileFilter !== null) {
+				session.filters = { ...filters, filter: null, exact: false }
+				session.fileFilter = null
+				runFiltered(session)
+			}
+
+			break
+	}
+}
+
+// Runs a few tests again, from the bundles that are there.
+function runSome(
+	ids: Set<string>,
+	reason: RunReason,
+	session: WatchSession,
+	update = false,
+): void {
+	void cycle({ entries: [], changed: [], reason, also: ids, update }, session)
+}
+
+// Runs the tests again whose snapshots differ, and records what they hold now. An inline
+// snapshot is written into the source the run was compiled from, so a newer save is not
+// written over.
+async function recordSnapshots(
+	session: WatchSession,
+	say: (notice: string) => void,
+): Promise<void> {
+	let modules = new Set(
+		collectSnapshots(eventsOf(shownEntries(session), session)).flatMap(
+			({ id, module }) =>
+				session.differing.has(id) && module !== null ? [module] : [],
+		),
+	)
+
+	for (let module of modules) {
+		let current = await readFile(module, "utf8").catch(() => null)
+
+		if (current !== session.sources.get(module)) {
+			say(`${shownPath(module)} has changed, so nothing was recorded`)
+
+			return
+		}
+	}
+
+	if (!session.running && session.prompt === null) {
+		runSome(
+			session.differing,
+			{ kind: "recorded", snapshots: 0, files: [] },
+			session,
+			true,
+		)
+	}
+}
+
+// Opens a line under the report, filled with the text that holds now. An empty one sets
+// no filter.
+function ask(
+	label: string,
+	current: string | null,
+	session: WatchSession,
+	set: (text: string | null) => void,
+): void {
+	session.prompt = {
+		line: new LinePrompt(label, current ?? ""),
+		submit: (text) => {
+			set(text === "" ? null : text)
+			runFiltered(session)
+		},
+	}
+	session.display.refresh()
+}
+
+function typeInto(
+	{ line, submit }: NonNullable<WatchSession["prompt"]>,
+	key: Key,
+	session: WatchSession,
+): void {
+	let text = line.take(key)
+
+	if (text !== undefined) {
+		session.prompt = null
+		session.isWaiting = false
+	}
+
+	session.display.refresh()
+
+	if (text === null) {
+		void goOn(session)
+	} else if (text !== undefined) {
+		submit(text)
+	}
+}
+
+// Runs every test that the filters let through. What was saved meanwhile is compiled
+// with them.
+function runFiltered(session: WatchSession): void {
+	for (let fileName of session.pending.take()?.entries ?? []) {
+		session.stale.add(fileName)
+	}
+
+	void cycle(
+		{
+			entries: shownEntries(session).filter((fileName) =>
+				session.stale.has(fileName),
+			),
+			changed: [],
+			reason: { kind: "filter" },
+			also: "all",
+		},
+		session,
+	)
 }

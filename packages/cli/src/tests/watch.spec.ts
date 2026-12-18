@@ -938,7 +938,7 @@ describe("the status line", () => {
 		window: () => Array<string>
 		// Resizes the window and the terminal that shows it.
 		turn: (size: typeof SIZE) => Promise<void>
-		// Resolves once the last line is the status with these words.
+		// Resolves once the status says these words.
 		shows: (words: string) => Promise<void>
 	}
 
@@ -993,13 +993,17 @@ describe("the status line", () => {
 						},
 						shows: (words) =>
 							screen.when(() =>
-								(shown().lines().at(-1) ?? "").includes(words),
+								statusIn(shown().lines()).includes(words),
 							),
 					})
 				},
 			),
 		)
 	}
+
+	// The lines that stand at the bottom, under the blank one.
+	const statusIn = (lines: Array<string>): string =>
+		lines.slice(lines.lastIndexOf("") + 1).join("\n")
 
 	const badges = (lines: Array<string>): Array<string> =>
 		lines.filter((line) =>
@@ -1328,10 +1332,13 @@ describe("the status line", () => {
 					let folder = path.basename(shown.directory)
 
 					await shown.shows(PASSED)
-					expect(shown.lines().at(-1)).toMatch(
-						/^ +TESTS PASSED +\d\d:\d\d:\d\d {2}r re-run · c clear · q quit$/,
+					expect(shown.lines().at(-2)).toMatch(
+						/^ +TESTS PASSED +ran 2 files · \d\d:\d\d:\d\d$/,
 					)
-					expect(shown.lines().at(-2)).toBe("")
+					expect(shown.lines().at(-1)).toBe(
+						"  t test · p file · r re-run · c clear · q quit",
+					)
+					expect(shown.lines().at(-3)).toBe("")
 					expect(shown.lines().join("\n")).not.toContain("✎")
 
 					// Both tests fail, then neither file compiles, then all is well.
@@ -1347,7 +1354,7 @@ describe("the status line", () => {
 					await shown.when(
 						() =>
 							shown.text().slice(before).includes("1 error") &&
-							(shown.lines().at(-1) ?? "").includes(TESTS_FAILED),
+							statusIn(shown.lines()).includes(TESTS_FAILED),
 					)
 
 					let broken = shown.window().join("\n")
@@ -1425,7 +1432,7 @@ describe("the status line", () => {
 								.lines()
 								.join("\n")
 								.includes("Main.tests.es changed") &&
-							(shown.lines().at(-1) ?? "").includes(TESTS_FAILED),
+							statusIn(shown.lines()).includes(TESTS_FAILED),
 					)
 
 					// A file that is gone no longer counts.
@@ -1477,7 +1484,7 @@ describe("the status line", () => {
 						"late err",
 						"late error",
 					])
-					expect(lines.at(-1)).toContain(PASSED)
+					expect(statusIn(lines)).toContain(PASSED)
 					expect(badges(lines)).toHaveLength(1)
 				},
 			)

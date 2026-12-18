@@ -522,6 +522,42 @@ describe("The source watcher", () => {
 		}
 	})
 
+	// The disk answers in any order, and a report names the files.
+	it("reports files that changed together in the order they are watched", async () => {
+		let directory = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
+		let files = Array.from({ length: 200 }, (_, index) =>
+			path.join(directory, `File${index}.es`),
+		)
+		let write = (text: string) =>
+			files.forEach((file) => writeFileSync(file, text))
+
+		write("one")
+
+		let seen: Array<Array<string>> = []
+		let { arrived, arrive } = arrival()
+		let watcher = createSourceWatcher({
+			debounce: 10,
+			poll: 50,
+			watchDirectory: silent,
+			onChange: (changed) => {
+				seen.push(changed)
+				arrive()
+			},
+		})
+
+		try {
+			await watcher.watch(files)
+			// All before the next tick, since nothing is awaited in between.
+			write("one and a half")
+			await within(DEADLINE, arrived, "the change")
+
+			expect(seen).toEqual([files])
+		} finally {
+			watcher.close()
+			rmSync(directory, { recursive: true, force: true })
+		}
+	})
+
 	it("finds a file that appeared without its directory watcher saying so", async () => {
 		let directory = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
 		let watched = path.join(directory, "Watched.es")

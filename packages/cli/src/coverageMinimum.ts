@@ -141,11 +141,12 @@ export function coverageOfRun(
 	{ configuration, options }: Pick<CLIContext, "configuration" | "options">,
 	{
 		files,
-		isFocused,
+		leavesOut,
 		hasBroken,
 	}: {
 		files: Array<string>
-		isFocused: boolean
+		// Whether a `focused` test, or a filter typed in a watch session, leaves tests out.
+		leavesOut: boolean
 		// Whether a file did not compile.
 		hasBroken: boolean
 	},
@@ -156,7 +157,7 @@ export function coverageOfRun(
 
 	let summary = collectCoverage(events)
 	let isPartial =
-		isFocused || narrowsTheProject(files, options, configuration)
+		leavesOut || narrowsTheProject(files, options, configuration)
 
 	return {
 		summary,

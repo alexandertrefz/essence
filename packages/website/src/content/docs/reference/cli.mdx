@@ -741,13 +741,33 @@ It watches every directory it searches for tests, so a new test file runs as soo
 
 In a project too large for a list of every test, the screen has a line for each file from the start of a run. The tests of the files that run again fill in as dots, and the other files keep their last result. A test that never ends can be stopped with Ctrl+C.
 
-In a terminal, one line stays at the bottom between two runs, as under [`watch`](/docs/reference/cli#watch):
+In a terminal, two lines stay at the bottom between two runs:
 
 ```
-  TESTS PASSED  01:01:32  r re-run · c clear · q quit
+  TESTS FAILED  re-ran 2 of 4: Standings.es changed · 01:01:32
+  f failed · u update · t test · p file · r re-run · c clear · q quit
 ```
 
-It says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The line goes while the tests run. The title of the tab says the same: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. The report above it ends with the counts alone. A pipe, a CI log and a terminal with `TERM=dumb` have no such line. There each report ends with `TESTS PASSED` or `TESTS FAILED` itself, and the log says `watching for changes` once. All of it goes to stdout, and only the reports of errors and failed tests go to stderr. With `--json` there is only the event stream.
+The first says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. Behind it stands why the last run was, with the number of files that ran of all files. The second lists the keys:
+
+| Key | What it does |
+| --- | --- |
+| `f` | Runs only the failed tests again. The others keep their results. Listed while a test fails |
+| `u` | Records the snapshots that differ in the report on the screen, and no others. It says how many it wrote and for which files. Listed while a snapshot differs |
+| `t` | Asks for a text, and runs only the tests whose suites and name contain it, as [`--filter`](/docs/reference/cli#test--filter) does |
+| `p` | Asks for a text, and runs only the files whose path contains it, as it is written |
+| `Escape` | Clears both filters, and one from `--filter` too |
+| `r` | Runs everything again that the filters let through |
+| `c` | Clears the screen |
+| `q` | Quits, as Ctrl+C does |
+
+`t` and `p` open a line that holds the current filter. Enter runs, and Escape leaves everything as it was. Backspace takes back a character, Ctrl+W a word and Ctrl+U the line. An empty line clears that filter. A save waits while you type, and the line says so. While a filter holds, a line such as `only tests "draw" · files "Season"` says so, and it holds for the runs that a save starts too. A file that the filter leaves out runs again once the filter is cleared.
+
+`u` does not write over a source that you have saved since the report. A letter does nothing as part of a pasted text.
+
+Both lines go while the tests run. A key you press meanwhile acts when the run ends, except that `u` then asks to be pressed again. Ctrl+C ends a run at once, and Ctrl+Z stops the session until you continue it with `fg`. In a narrow window, the second line leaves out some of the keys, and all of them still work.
+
+The title of the tab says how the tests stand too: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. The report above the lines ends with the counts alone. A pipe, a CI log and a terminal with `TERM=dumb` have no such lines and no filter keys. There each report ends with `TESTS PASSED` or `TESTS FAILED` itself, and the log says `watching for changes` once. All of it goes to stdout, and only the reports of errors and failed tests go to stderr. With `--json` there is only the event stream.
 
 ### <span id="test--notify">`--notify`</span>
 
@@ -1156,8 +1176,8 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 
 | Variable | What it does |
 | --- | --- |
-| `CI` | Turns off the progress display, the lines around a program's output, the pager and the `watch` keys |
-| `ESSENCE_KEYS` | Turns the `watch` keys on or off. They always need a terminal on stdin |
+| `CI` | Turns off the progress display, the lines around a program's output, the pager and the keys of `watch` and `test --watch` |
+| `ESSENCE_KEYS` | Turns the keys of `watch` and `test --watch` on or off. They always need a terminal on stdin |
 | `ESSENCE_PAGER`, `PAGER` | Name the pager for long text, described under [`--no-pager`](/docs/reference/cli#global--no-pager) |
 | `ESSENCE_TAB_PROGRESS` | Turns the progress in the terminal's tab on or off, whatever the terminal says about itself |
 | `ESSENCE_UNICODE` | Turns Unicode symbols on or off, whatever the locale says |

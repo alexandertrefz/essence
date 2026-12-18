@@ -18,6 +18,21 @@ export function visibleLength(text: string): number {
 	return stripAnsi(text).length
 }
 
+// The characters that take two cells: those of East Asian scripts, and emoji.
+const WIDE =
+	/[\p{Extended_Pictographic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303e\uff01-\uff60\uffe0-\uffe6]/gu
+
+// The most cells a text can take on the screen, for text that a person typed and for the
+// names of files. A line that wraps where it was not expected to can not be erased.
+export function cellsOf(text: string): number {
+	let plain = stripAnsi(text)
+
+	return (
+		plain.length +
+		(plain.match(WIDE) ?? []).filter((each) => each.length === 1).length
+	)
+}
+
 export function widest(texts: Array<string>): number {
 	return texts.reduce(
 		(width, text) => Math.max(width, visibleLength(text)),

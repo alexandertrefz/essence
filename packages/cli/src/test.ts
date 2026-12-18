@@ -1477,7 +1477,7 @@ async function testFiles(
 
 		coverage = coverageOfRun(events, context, {
 			files,
-			isFocused: focused,
+			leavesOut: focused,
 			hasBroken: hasFailures(compilation),
 		})
 

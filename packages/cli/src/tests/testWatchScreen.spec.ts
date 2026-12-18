@@ -23,7 +23,18 @@ afterAll(() => {
 })
 
 const SIZE = { rows: 24, columns: 100 }
+// Room for the reports of a few failures.
+const TALL = { rows: 70, columns: 100 }
 const FRAME_END = "\x1b[?2026l"
+const CLEAR = "\x1b[2J"
+
+// Whether a whole frame that cleared the screen came after the output was this long. A
+// terminal shows nothing of a frame before its end.
+const hasCleared = (text: string, since: number): boolean => {
+	let clear = text.indexOf(CLEAR, since)
+
+	return since === 0 || (clear !== -1 && text.includes(FRAME_END, clear))
+}
 
 // A busy machine makes any test slow, and a slow test shows its time.
 const withoutTimes = (picture: string): string =>
@@ -36,8 +47,8 @@ type Session = Screen & {
 	// Every picture a person saw since the output was this long.
 	pictures: (since?: number) => Array<string>
 	save: (fileName: string, source: string) => void
-	// Resolves once the last line is a status line that says this, after the output was
-	// this long.
+	// Resolves once a run has ended and the window says this. With `since`, it is a run
+	// that cleared the screen after the output was this long.
 	settles: (words: string, since?: number) => Promise<void>
 	// Resolves once the window shows a text.
 	shows: (text: string) => Promise<void>
@@ -47,7 +58,7 @@ function watchTests<Value>(
 	files: Record<string, string>,
 	body: (session: Session) => Promise<Value>,
 	{
-		size = SIZE,
+		size = "Season.es" in files ? TALL : SIZE,
 		command = [process.execPath, binary, "test", "--watch"],
 		flags = [],
 		env = {},
@@ -118,10 +129,7 @@ function watchTests<Value>(
 					settles: (words, since = 0) =>
 						screen.when(
 							() =>
-								screen
-									.text()
-									.slice(since)
-									.includes(FRAME_END) &&
+								hasCleared(screen.text(), since) &&
 								(window().split("\n").at(-1) ?? "").includes(
 									"q quit",
 								) &&
@@ -234,8 +242,8 @@ describe("the rows of `essence test --watch`", () => {
 				)
 				let last = seen.at(-1)!
 
-				// The bar's line became the counts, and only the status line is new.
-				expect(last.slice(-12, -2)).toEqual([
+				// The bar's line became the counts, and only the status and the keys are new.
+				expect(last.slice(-13, -3)).toEqual([
 					"printed after two",
 					"",
 					"    ✓ A.es  4 passed",
@@ -247,7 +255,10 @@ describe("the rows of `essence test --watch`", () => {
 					"",
 					"  22 passed",
 				])
-				expect(last.at(-1)).toContain("TESTS PASSED")
+				expect(last.slice(-2)).toEqual([
+					"   TESTS PASSED   re-ran 1 of 6: C.es changed · TIME",
+					"  t test · p file · r re-run · c clear · q quit",
+				])
 
 				// From the first row on, no line moves but for what is printed above it.
 				for (let picture of seen) {
@@ -267,8 +278,8 @@ describe("the rows of `essence test --watch`", () => {
 	})
 
 	it("settle without a scroll where the screen is full", async () => {
-		// The header, the six rows, the counts and the status line, and the cursor.
-		let size = { rows: 13, columns: 100 }
+		// The header, the six rows, the counts, the status and the keys, and the cursor.
+		let size = { rows: 14, columns: 100 }
 
 		await watchTests(
 			{ ...SIX, "gate.js": GATE.replace(/.*(log|write).*\n/g, "") },
@@ -439,6 +450,472 @@ describe("the rows of `essence test --watch`", () => {
 	})
 })
 
+// One file with a test that fails, and one with a snapshot that differs.
+const FOUR = {
+	"Season.es": `tests {
+	test "a draw" {
+		expect 1::is(1)
+	}
+
+	test "a win" {
+		expect 1::is(2)
+	}
+}
+`,
+	"lib/Table.es": `tests {
+	test "renders" {
+		expect "a b" matches snapshot "a c"
+	}
+
+	test "a draw too" {
+		expect 1::is(1)
+	}
+}
+`,
+}
+
+describe("the keys of `essence test --watch` that narrow the run", () => {
+	// Waits for the end of the run that a key starts.
+	const ended = async (
+		{ settles, text, type }: Session,
+		keys: string,
+		words: string,
+	): Promise<void> => {
+		let before = text().length
+
+		type(keys)
+		await settles(words, before)
+	}
+
+	// The last lines of the window: what stands under the report.
+	const below = ({ window }: Session, count: number): Array<string> =>
+		window().split("\n").slice(-count)
+
+	it("say why a run was, and which keys there are", async () => {
+		await watchTests(FOUR, async (session) => {
+			await session.settles("2 failed")
+			expect(below(session, 3)).toEqual([
+				"",
+				"   TESTS FAILED   ran 2 files · TIME",
+				"  f failed · u update · t test · p file · r re-run · c clear · q quit",
+			])
+
+			let before = session.text().length
+
+			session.save(
+				"Season.es",
+				FOUR["Season.es"].replace("1::is(2)", "2::is(2)"),
+			)
+			await session.settles("1 failed", before)
+			expect(below(session, 2)[0]).toBe(
+				"   TESTS FAILED   re-ran 1 of 2: Season.es changed · TIME",
+			)
+
+			await ended(session, "r", "re-ran 2 files")
+		})
+	})
+
+	it("run only the failures again on `f`", async () => {
+		await watchTests(
+			{
+				"gate.js": GATE,
+				"Main.es": `${gated("one", "two").slice(0, -2)}
+	test "fails" {
+		expect 1::is(2)
+	}
+}
+`,
+			},
+			async (session) => {
+				writeFileSync(path.join(session.directory, "one"), "")
+				writeFileSync(path.join(session.directory, "two"), "")
+				await session.settles("1 failed")
+
+				let before = session.text().length
+
+				session.type("f")
+				await session.settles("re-ran 1 failed test", before)
+
+				// The others keep their results and their places.
+				expect(session.text().slice(before)).not.toContain("printed")
+				expect(session.window()).toContain(
+					"  Main.es\n    ✓ first\n    ✓ second\n    ✗ fails\n",
+				)
+				expect(session.window()).toContain("2 passed · 1 failed")
+
+				before = session.text().length
+				session.save("Main.es", passing(1))
+				await session.settles("1 passed", before)
+				session.type("f")
+				await session.shows("  no test has failed")
+			},
+		)
+	})
+
+	it("filter by the name of a test on `t`, as `--filter` does", async () => {
+		await watchTests(FOUR, async (session) => {
+			await session.settles("2 failed")
+			session.type("t")
+			await session.shows("test name contains:")
+			expect(below(session, 1)).toEqual([
+				`  test name contains: ${" ".repeat(3)}enter run · esc cancel`,
+			])
+			session.type("a drew")
+			// Backspace, then a word, then the line.
+			session.type("\x7f\x7faw 漢字")
+			await session.shows("contains: a draw 漢字")
+			session.type("\x17")
+			await session.when(() => !session.window().includes("漢字"))
+			session.type("\x7f")
+			await ended(session, "\r", "2 passed")
+
+			expect(session.window()).not.toContain("a win")
+			expect(below(session, 3)).toEqual([
+				"   TESTS PASSED   ran 2 files: the filter changed · TIME",
+				'  only tests "a draw"  esc show all',
+				"  t test · p file · r re-run · c clear · q quit",
+			])
+
+			// It also holds for what a save runs.
+			let before = session.text().length
+
+			session.save("Season.es", `${FOUR["Season.es"]}\n`)
+			await session.settles("Season.es changed", before)
+			expect(session.window()).toContain("2 passed · 2 deselected")
+
+			// The line opens with the filter that holds, and an empty one clears it.
+			session.type("t")
+			await session.shows("contains: a draw")
+			await ended(session, "\x15\r", "2 failed")
+			expect(session.window()).not.toContain("only")
+		})
+	})
+
+	it("filter by the path of a file on `p`", async () => {
+		await watchTests(FOUR, async (session) => {
+			await session.settles("2 failed")
+			session.type("p")
+			await session.shows("file path contains:")
+			session.type("lib/")
+			await ended(session, "\r", "1 failed")
+
+			expect(session.window()).toContain("essence test · 1 of 2 files")
+			expect(session.window()).not.toContain("a win")
+			expect(below(session, 3)).toEqual([
+				"   TESTS FAILED   ran 1 file: the filter changed · TIME",
+				'  only files "lib/"  esc show all',
+				"  f failed · u update · t test · p file · r re-run · c clear · q quit",
+			])
+
+			await ended(session, "\x1b", "ran 2 files")
+			expect(session.window()).toContain("a win")
+			expect(session.window()).not.toContain("only")
+		})
+	})
+
+	// The two tests reach every line only together.
+	it("hold no narrowed run to the coverage minimum", async () => {
+		let source = [
+			"implementation {",
+			"\tfunction half(_ value: Integer) -> Integer {",
+			"\t\tif value::is(0) {",
+			"\t\t\t<- 1",
+			"\t\t}",
+			"",
+			"\t\t<- value",
+			"\t}",
+			"}",
+			"",
+			"tests {",
+			'\ttest "of zero" {',
+			"\t\texpect half(0)::is(1)",
+			"\t}",
+			"",
+			'\ttest "of one" {',
+			"\t\texpect half(1)::is(1)",
+			"\t}",
+			"}",
+			"",
+		].join("\n")
+
+		await watchTests(
+			{
+				"essence.json": JSON.stringify({
+					test: { coverage: { minimum: { lines: 100 } } },
+				}),
+				"Half.es": source,
+				"Other.es": passing(1),
+			},
+			async (session) => {
+				let partly = "only a part of the tests ran"
+
+				await session.settles("TESTS PASSED")
+				expect(session.window()).not.toContain(partly)
+
+				session.type("t")
+				await session.shows("test name contains:")
+				session.type("zero")
+				await ended(session, "\r", "the filter changed")
+				expect(session.window()).toContain("TESTS PASSED")
+				expect(session.window()).toContain(partly)
+
+				await ended(session, "\x1b", "ran 2 files")
+				expect(session.window()).not.toContain(partly)
+
+				session.type("p")
+				await session.shows("file path contains:")
+				session.type("Other")
+				await ended(session, "\r", "ran 1 file")
+				expect(session.window()).toContain("TESTS PASSED")
+			},
+			{ size: TALL, flags: ["--coverage"] },
+		)
+	})
+
+	it("remember the save of a file that is left out", async () => {
+		await watchTests(
+			{ "A.es": passing(1), "B.es": passing(1) },
+			async (session) => {
+				await session.settles("2 passed")
+				session.type("p")
+				await session.shows("file path contains:")
+				session.type("B")
+				await ended(session, "\r", "1 passed")
+
+				let before = session.text().length
+
+				// Both are read at once, so the first is known when the second has run.
+				session.save("A.es", passing(3, "is new"))
+				session.save("B.es", passing(2))
+				await session.settles("B.es changed · TIME", before)
+				expect(session.window()).not.toContain("is new")
+
+				await ended(session, "\x1b", "5 passed")
+				expect(session.window()).toContain("is new 2")
+			},
+		)
+	})
+
+	it("say so when nothing matches", async () => {
+		await watchTests(FOUR, async (session) => {
+			await session.settles("2 failed")
+			session.type("t")
+			await session.shows("test name contains:")
+			session.type("A draw")
+			await ended(session, "\r", "NO TESTS RAN")
+			expect(session.window()).toContain('no test matches "A draw"')
+
+			session.type("p")
+			await session.shows("file path contains:")
+			session.type("missing")
+			await ended(session, "\r", "no test file has")
+			expect(session.window()).toContain(
+				'no test file has "missing" in its path',
+			)
+			expect(below(session, 3)).toEqual([
+				"   NO TESTS RAN   the filter changed · TIME",
+				'  only tests "A draw" · files "missing"  esc show all',
+				"  t test · p file · r re-run · c clear · q quit",
+			])
+			await ended(session, "\x1b", "2 failed")
+		})
+	})
+
+	it("keep the filter of the command line, and can clear it", async () => {
+		await watchTests(
+			FOUR,
+			async (session) => {
+				await session.settles("2 passed")
+				expect(below(session, 2)[0]).toBe(
+					'  only tests "a draw"  esc show all',
+				)
+				await ended(session, "\x1b", "2 failed")
+			},
+			{ flags: ["-f", "a draw"] },
+		)
+	})
+
+	it("let a save wait while a line is typed", async () => {
+		await watchTests(FOUR, async (session) => {
+			await session.settles("2 failed")
+			session.type("t")
+			await session.shows("test name contains:")
+			session.type("quick")
+
+			let before = session.text().length
+
+			session.save("Season.es", passing(3, "is new"))
+			await session.shows(
+				"contains: quick   enter run · esc cancel · a save waits",
+			)
+			expect(session.text().slice(before)).not.toContain("is new")
+			session.type("\x1b")
+			await session.settles("Season.es changed", before)
+			expect(session.window()).toContain("is new 2")
+			expect(session.window()).not.toContain("only")
+		})
+	})
+
+	it("take the first line of what is pasted, and no key from it", async () => {
+		await watchTests(FOUR, async (session) => {
+			await session.settles("2 failed")
+			// Pasted where no line is typed, with the `u` and the `q` among it.
+			session.type("update q")
+			session.type("\x1b[A")
+			session.type("t")
+			await session.shows("test name contains:")
+			await ended(session, "a draw\rupdate q", "2 passed")
+
+			expect(below(session, 2)[0]).toBe(
+				'  only tests "a draw"  esc show all',
+			)
+			expect(
+				readFileSync(
+					path.join(session.directory, "lib/Table.es"),
+					"utf8",
+				),
+			).toBe(FOUR["lib/Table.es"])
+		})
+	})
+
+	it("cut a long line at its start", async () => {
+		await watchTests(
+			FOUR,
+			async (session) => {
+				await session.settles("2 failed")
+				expect(below(session, 1)[0]!.length).toBeLessThanOrEqual(40)
+				session.type("t")
+				await session.shows("test name contains:")
+				session.type(
+					"漢字 and a name that is much wider than the window",
+				)
+				await session.shows("than the window")
+
+				let [line] = below(session, 1)
+
+				expect(line).toBe("  test name contains: … than the window")
+
+				// It took one row, so nothing of it is left.
+				session.type("\x1b")
+				await session.shows("q quit")
+				expect(session.window()).not.toContain("name contains")
+				expect(session.window()).not.toContain("漢")
+			},
+			{ size: { rows: 50, columns: 40 } },
+		)
+	})
+
+	describe("record on `u`", () => {
+		const read = (session: Session, file: string): string =>
+			readFileSync(path.join(session.directory, file), "utf8")
+
+		it("only what differs, and say what was written", async () => {
+			let named = `tests {
+	test "named" {
+		expect "new" matches snapshot from "a name"
+	}
+
+	test "fails" {
+		expect 1::is(2)
+	}
+}
+`
+
+			await watchTests(
+				{ ...FOUR, "Named.es": named },
+				async (session) => {
+					// The first run records the snapshot that has no text yet.
+					await session.settles("1 snapshot written")
+					expect(below(session, 1)[0]).toContain("u update")
+
+					let season = read(session, "Season.es")
+
+					await ended(
+						session,
+						"u",
+						"recorded 1 snapshot of lib/Table.es",
+					)
+					// The run that the written source causes says the same.
+					await session.settles("✎ lib/Table.es changed")
+					await session.settles("recorded 1 snapshot of lib/Table.es")
+
+					expect(read(session, "lib/Table.es")).toBe(
+						FOUR["lib/Table.es"].replace("a c", "a b"),
+					)
+					expect(read(session, "Season.es")).toBe(season)
+					expect(below(session, 1)[0]).toBe(
+						"  f failed · t test · p file · r re-run · c clear · q quit",
+					)
+
+					session.type("u")
+					await session.shows("  no snapshot differs")
+				},
+			)
+		})
+
+		it("nothing while a line is typed", async () => {
+			await watchTests(FOUR, async (session) => {
+				await session.settles("2 failed")
+				session.type("p")
+				await session.shows("file path contains:")
+				session.type("u")
+				await session.shows("contains: u")
+				session.type("\x1b")
+				await session.shows("q quit")
+				expect(read(session, "lib/Table.es")).toBe(FOUR["lib/Table.es"])
+			})
+		})
+
+		it("nothing for a key that was typed before the report was there", async () => {
+			await watchTests({ ...FOUR, "gate.js": GATE }, async (session) => {
+				await session.settles("2 failed")
+				session.save("Season.es", gated("one", "two"))
+				await session.shows("printed before one")
+				session.type("u")
+				writeFileSync(path.join(session.directory, "one"), "")
+				writeFileSync(path.join(session.directory, "two"), "")
+				await session.shows("press u again")
+				expect(read(session, "lib/Table.es")).toBe(FOUR["lib/Table.es"])
+			})
+		})
+	})
+
+	it("are not there where no line can be drawn", async () => {
+		await withFiles({ "essence.json": "{}\n", ...FOUR }, (directory) =>
+			onTerminal(
+				[
+					"/bin/sh",
+					"-c",
+					'"$@" 2> log.txt',
+					"sh",
+					process.execPath,
+					binary,
+					"test",
+					"--watch",
+				],
+				{
+					...SIZE,
+					cwd: directory,
+					env: { ESSENCE_CLI_CACHE: path.join(caches, "bundles") },
+				},
+				async ({ exitCode, text, type, when }) => {
+					await when(() => text().includes("quit"))
+					expect(text()).not.toContain("p file")
+					// The arrow keeps the two apart, since two letters at once are a paste.
+					type("u\x1b[Aq")
+					expect(await exitCode).toBe(0)
+					expect(
+						readFileSync(
+							path.join(directory, "lib/Table.es"),
+							"utf8",
+						),
+					).toBe(FOUR["lib/Table.es"])
+				},
+			),
+		)
+	})
+})
+
 describe("stopping `essence test --watch` while a test keeps the thread busy", () => {
 	// Runs the session under a shell, which then says what it left of the terminal.
 	const inShell = [
@@ -480,6 +957,171 @@ describe("stopping `essence test --watch` while a test keeps the thread busy", (
 			)
 		})
 	}
+
+	it("gives the terminal back on Ctrl+Z, and takes it again", async () => {
+		await watchTests(
+			{ "Main.es": passing(1) },
+			async ({ exitCode, text, type, until }) => {
+				await until("ready> ")
+				type(`'${process.execPath}' '${binary}' test --watch "$@"\n`)
+				await until("quit")
+				type("\x1a")
+				await until("Stopped")
+				await until("ready> ")
+				type("fg\n")
+
+				// The lines come back, and the keys work without Enter.
+				await until("quit")
+				type("t")
+				await until("test name contains")
+				type("\x1b")
+				await until("quit")
+				type("q")
+				await until("ready> ")
+
+				let before = text().length
+
+				type("stty -a; exit\n")
+				await exitCode
+				expect(text().slice(before)).toMatch(/\sicanon\b/)
+				expect(text().slice(before)).not.toMatch(
+					/-(icanon|echo|isig)\b/,
+				)
+			},
+			{
+				// Only an interactive shell takes the terminal back from a job that stops.
+				command: [
+					"/bin/bash",
+					"--noprofile",
+					"--norc",
+					"-i",
+					"-s",
+					"--",
+				],
+				env: { HISTFILE: "/dev/null", PS1: "ready> " },
+			},
+		)
+	})
+
+	// The end of a run is when a person types, and each key has to arrive by itself. So
+	// the keys come at every moment around the change of the mode.
+	it("loses no key that comes as a run ends", async () => {
+		let rounds = 400
+
+		await withFiles(
+			{
+				"read.ts": `import { readKeys } from ${JSON.stringify(
+					path.resolve(import.meta.dirname, "../keyInput"),
+				)}
+let arrive = () => {}
+let input = readKeys({ capabilities: { keys: true } } as never, {
+	quit() {}, suspend() {}, resume() {},
+	press() { arrive() },
+})
+for (let round = 0; round < ${rounds}; round += 1) {
+	let arrived = new Promise<void>((resolve) => { arrive = resolve })
+	input.pause()
+	await new Promise((resolve) => setImmediate(resolve))
+	input.prepare()
+	process.stdout.write("K")
+	let until = performance.now() + (round % 25) / 100
+	while (performance.now() < until) {}
+	input.resume()
+	await arrived
+}
+input.end()
+process.stdout.write("all arrived")
+process.exit(0)
+`,
+			},
+			(directory) =>
+				onTerminal(
+					[process.execPath, path.join(directory, "read.ts")],
+					{ cwd: directory },
+					async ({ exitCode, text, type, when }) => {
+						for (let round = 1; round <= rounds; round += 1) {
+							await when(
+								() => text().split("K").length - 1 >= round,
+							)
+							type("x")
+						}
+
+						expect(await exitCode).toBe(0)
+						expect(text()).toEndWith("all arrived")
+					},
+				),
+		)
+	})
+
+	// The terminal keeps its lines during a run, where Ctrl+D ends the input.
+	it("still reads the keys after a Ctrl+D while a test waits", async () => {
+		let waiting = `import {
+	from host { timer }
+
+	from javascript "./wait.js" {
+		isThere() -> Boolean
+	}
+}
+
+implementation {
+	function waitFor(_ tries: Integer) -> Future<Integer> {
+		if isThere()::or(tries::is(0)) {
+			<- tries
+		}
+
+		constant waited = complete timer::sleep(milliseconds 5)
+
+		<- complete waitFor(tries::subtract(1))
+	}
+}
+
+tests {
+	test "waits" {
+		constant left = complete waitFor(10_000)
+
+		expect left::isGreaterThan(0)
+	}
+}
+`
+
+		await watchTests(
+			{
+				"Main.es": passing(1),
+				"wait.js": `const { existsSync } = process.getBuiltinModule("node:fs")
+let asked = 0
+export function isThere() {
+	if (asked++ === 0) console.log("the test waits")
+	return existsSync("go")
+}
+`,
+			},
+			async ({
+				directory,
+				exitCode,
+				save,
+				settles,
+				shows,
+				text,
+				type,
+			}) => {
+				await settles("1 passed")
+
+				let before = text().length
+
+				save("Main.es", waiting)
+				await shows("the test waits")
+				type("\x04")
+				// The terminal has taken it once it shows what follows.
+				type("x")
+				await shows("x")
+				writeFileSync(path.join(directory, "go"), "")
+				await settles("1 passed", before)
+				type("q")
+
+				expect(await exitCode).toBe(0)
+			},
+		)
+	})
 
 	it("obeys the keys that were typed meanwhile", async () => {
 		await watchTests(

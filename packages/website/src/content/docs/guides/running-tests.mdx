@@ -266,13 +266,22 @@ error[focused-tests-remain]: This test is still focused
 
 <StepItem title="Watch for changes">
 
-`--watch`, short `-w`, runs the tests and stays up. It prints the same report under a header, `essence test · 2 files  01:01:32`, and then waits. The status line at the bottom says how the tests stand: `TESTS PASSED  01:01:32  r re-run · c clear · q quit`.
+`--watch`, short `-w`, runs the tests and stays up. It prints the same report under a header, `essence test · 2 files  01:01:32`, and then waits. Two lines at the bottom say how the tests stand, and which keys there are:
+
+```
+  TESTS PASSED  ran 2 files · 01:01:32
+  t test · p file · r re-run · c clear · q quit
+```
 
 Each save runs again only the entries that reach the file you saved, by importing it directly or through other modules. Every other entry keeps the result it had. The whole report then prints again, so it shows the state of the project, not a log of runs. A line under the header names the file you saved and what it runs again.
 
 Save `Season.tests.es`, and `1 played, 3 points` prints once: only the `Season.tests.es` entry ran again. Save `Points.es`, and it prints twice, because both entries reach that file.
 
-Press `r` to run everything again, `c` to clear the screen, and `q` or Ctrl+C to quit. A focused test never fails a watching run. The title of the terminal tab shows the result too, and [`--notify`](/docs/reference/cli#test--notify) tells you when the tests start to fail and when they pass again.
+After a save, the first line says why the tests ran, such as `re-ran 1 of 2: Season.tests.es changed`.
+
+Press `t` and type `draw` to run only the tests with that text in their name, as `-f draw` does. Press `p` to run only the files with a text in their path. Escape shows everything again. When a test fails, `f` runs only the failed tests. When a snapshot differs, `u` records it. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The [reference](/docs/reference/cli#test--watch) has the details.
+
+A focused test never fails a watching run. The title of the terminal tab shows the result too, and [`--notify`](/docs/reference/cli#test--notify) tells you when the tests start to fail and when they pass again.
 
 </StepItem>
 
