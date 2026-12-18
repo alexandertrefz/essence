@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 
 import { createBoolean } from "../Boolean"
 import { createDictionary } from "../Dictionary"
@@ -732,6 +732,36 @@ describe("The event stream", () => {
 			focused: false,
 			failedIds: [],
 		})
+	})
+
+	test("times a test and the run in fractions of a millisecond", async () => {
+		let time = 1000
+		let clock = spyOn(performance, "now").mockImplementation(() => time)
+		let events: Array<TestEvent> = []
+
+		try {
+			await runTests(
+				registryOf([
+					module([manifest("/a")], (context) => {
+						entry(context, 0, null, () => {
+							time += 0.25
+							expected(context, 0, true, null)
+						})
+					}),
+				]),
+				{ sink: (event) => events.push(event) },
+			)
+		} finally {
+			clock.mockRestore()
+		}
+
+		expect(
+			events.flatMap((event) =>
+				event.kind === "test-pass" || event.kind === "run-end"
+					? [event.duration]
+					: [],
+			),
+		).toEqual([0.25, 0.25])
 	})
 
 	test("reports one probe per point, with the last value it held", async () => {

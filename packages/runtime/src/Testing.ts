@@ -445,7 +445,8 @@ export type PropertyResult = {
 // The cases a property runs where nobody said.
 export const DEFAULT_CASES = 100
 
-// `performance.now`, or `Date.now` on a host without it.
+// `performance.now`, or `Date.now` on a host without it. `Date.now` counts whole
+// milliseconds, and most tests take less than one.
 function defaultClock(): number {
 	return typeof performance === "undefined" ? Date.now() : performance.now()
 }
@@ -1843,7 +1844,7 @@ export async function selectTests(
 export type RunOptions = {
 	sink: EventSink
 	filters?: Filters
-	// `Date.now` unless a spec runs the clock.
+	// What durations are read from. `performance.now` unless a spec runs the clock.
 	now?: () => number
 	// The stores of every Module, by the Module's canonical path. See "What a
 	// test keeps beside its file" in DEVELOPMENT.md.
@@ -1889,7 +1890,7 @@ export async function runTests(
 	registry: Registry,
 	options: RunOptions,
 ): Promise<RunSummary> {
-	let now = options.now ?? (() => Date.now())
+	let now = options.now ?? defaultClock
 	let sink = options.sink
 
 	if (options.seed === undefined) {

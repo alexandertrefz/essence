@@ -537,7 +537,7 @@ function finish(exhausted: boolean, session: SessionState): void {
 			skipped: folded.counts.skipped,
 			deselected: folded.counts.notFocused + folded.counts.deselected,
 		},
-		duration: Date.now() - run.started,
+		duration: performance.now() - run.started,
 		compiled: run.compiled,
 		// This cycle's files and the session's Choices. `coverage` in
 		// `testProtocol.ts` says why they travel differently.
@@ -631,7 +631,7 @@ function start(
 		entries,
 		waiting: new Set(entries),
 		ids,
-		started: Date.now(),
+		started: performance.now(),
 		events: [],
 		sites: [],
 		rewrites: [],
