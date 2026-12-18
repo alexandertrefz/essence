@@ -17,6 +17,9 @@ import { createPalette, createTheme, type Palette, type Theme } from "./theme"
 // a wrong path fails the build.
 export const version: string = manifest.version
 
+// Where the issues of the project are, from the same place.
+export const issuesPage: string = manifest.bugs
+
 // Everything a command needs besides its arguments: where to write, how to style
 // it and how loud to be. Resolved once, so a run agrees about colour.
 export type CLIContext = {

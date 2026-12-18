@@ -321,6 +321,12 @@ from the handlers that `main` installs for what nobody caught.
 The report is named by a hash of the version and the crashes, so a session that crashes at every save writes one file.
 It is written at once, since the process may be about to end. A report that can not be written is printed.
 
+`src/crashIssue.ts` fills in the address of a new issue. That text can end up in public, so it is put together from
+the toolchain's own words: the name of a built-in error, frames inside the toolchain, and the options that the command
+table knows. The message of the error is left out, since it can quote the program. Frames are dropped until the
+address has at most 2000 characters, where some terminals stop drawing a link. The specs decode the address and look
+for planted words. Nothing may open it or send it.
+
 A worker that dies without an `error` event fails its job through `exit`. Without that the batch would never end. A
 crash on a mutant leaves it `invalid`, and the run names the report under its score.
 

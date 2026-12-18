@@ -13,6 +13,8 @@ import { cacheDirectory } from "@essence-lang/compiler/cache"
 import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 
 import type { CLIContext } from "./context"
+import { crashIssueAddress } from "./crashIssue"
+import { wrap } from "./help"
 import { link, visibleLength } from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
@@ -120,9 +122,18 @@ function runtimeName(): string {
 		: `Bun ${process.versions.bun}`
 }
 
+function issueAddress(context: CLIContext, crashes: Array<Crash>): URL {
+	return crashIssueAddress(context, runtimeName(), crashes)
+}
+
 function reportText(context: CLIContext, crashes: Array<Crash>): string {
 	return [
 		"Essence crash report",
+		"",
+		"It names files and folders of this computer. Look through it before you share",
+		"it. This address opens a new issue, filled in without any of them:",
+		"",
+		issueAddress(context, crashes).href,
 		"",
 		`version   ${context.version}`,
 		`command   ${typedCommand(context)}`,
@@ -286,7 +297,53 @@ function renderDetails(
 		}
 	}
 
-	return lines.map((line) => (line === "" ? line : `${INDENT}${line}`))
+	return [
+		...lines.map((line) => (line === "" ? line : `${INDENT}${line}`)),
+		...renderInvitation(context, crashes),
+	]
+}
+
+// The addresses that this process has printed whole.
+const printed = new Set<string>()
+
+// How to report a crash. Where the terminal draws no link, the address stands whole on a
+// line of its own, so that it can be copied. A session prints each one once.
+function renderInvitation(
+	context: CLIContext,
+	crashes: Array<Crash>,
+): Array<string> {
+	let { palette, terminal } = context
+	let address = issueAddress(context, crashes)
+	let say = (text: string): Array<string> =>
+		wrap(text, terminal.width - INDENT.length).map(
+			(line) => `${INDENT}${palette.context(line)}`,
+		)
+	let promise =
+		"Nothing is sent by itself. Look through the text before you post it."
+
+	if (context.report.hyperlinks) {
+		return [
+			`${INDENT}${link(
+				context.report,
+				address,
+				palette.typeable("Open a new issue on GitHub"),
+			)}`,
+			...say(promise),
+		]
+	}
+
+	if (printed.has(address.href)) {
+		return []
+	}
+
+	printed.add(address.href)
+
+	return [
+		"",
+		...say(`To report it, open this address in a browser. ${promise}`),
+		"",
+		address.href,
+	]
 }
 
 // Writes the report of a run that crashed, and prints what goes under the line that
@@ -318,6 +375,8 @@ export function printCrashes(
 // What a tool is told of a crash. `report` is null where it could not be written.
 export type JSONCrash = {
 	report: string | null
+	// The address of a new issue, filled in. Nothing opens it.
+	issue: string
 	places: Array<{
 		file: string | null
 		stage: StageName | null
@@ -344,6 +403,7 @@ export function crashForJSON(
 
 	return {
 		report: "fileName" in report ? report.fileName : null,
+		issue: issueAddress(context, crashes).href,
 		places: crashes.map(({ fileName, stage, trace }) => {
 			let frame = topFrame(trace)
 

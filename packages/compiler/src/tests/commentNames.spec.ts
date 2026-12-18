@@ -36,8 +36,6 @@ const THIS_FILE = path.relative(REPOSITORY_ROOT, import.meta.path)
 // or a tool spells them. Each is a name the code has no reason to write.
 const OUTSIDE_NAMES = new Map([
 	["AsyncLocalStorage", "Node's `node:async_hooks` class"],
-	["ReferenceError", "the JavaScript error a missing binding throws"],
-	["SyntaxError", "the JavaScript error unparsable code throws"],
 	["getSetCookie", "the Fetch standard's `Headers` Method"],
 	["hasFocus", "the DOM's `document.hasFocus()`"],
 	["relatedTarget", "the DOM focus event's field"],

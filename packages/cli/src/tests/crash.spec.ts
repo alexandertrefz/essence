@@ -9,13 +9,21 @@ import {
 	utimesSync,
 	writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir, userInfo } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { stripAnsi } from "@essence-lang/ariadne"
 import { type Finished, spawnAndWait } from "@essence-lang/fixtures/spawn"
 
-import { KEPT_REPORTS } from "../crash"
+import { emptyOptions } from "../args"
+import { createContext } from "../context"
+import { type Crash, KEPT_REPORTS } from "../crash"
+import {
+	commandOutline,
+	crashIssueAddress,
+	LONGEST_ADDRESS,
+} from "../crashIssue"
 import {
 	framesOf,
 	headOf,
@@ -109,7 +117,7 @@ describe("a crash of the compiler", () => {
 		expect(code).toBe(1)
 		expect(stdout).toBe("")
 		expect(stderr).toMatch(
-			/\n {2}COMPILER CRASHED {2}while generating JavaScript for Crash\.es\n {4}at compiler\/src\/embed\/emit\.ts:\d+:\d+\n {4}full report {2}\S+crash-[0-9a-f]{8}\.txt\n$/,
+			/\n {2}COMPILER CRASHED {2}while generating JavaScript for Crash\.es\n {4}at compiler\/src\/embed\/emit\.ts:\d+:\d+\n {4}full report {2}\S+crash-[0-9a-f]{8}\.txt\n\n {4}To report it, .*\n\nhttps:\S+\n$/,
 		)
 		expect(stderr).not.toContain("    at async")
 
@@ -260,7 +268,7 @@ describe("a crash outside of a compile", () => {
 			expect(code).toBe(1)
 			expect(stdout).toBe("")
 			expect(stderr).toMatch(
-				/^\n {2}COMPILER CRASHED {2}while running essence check\n {4}TypeError: no such kind\n {4}at .*cli\/src\/compile\.ts:\d+:\d+\)?\n {4}full report {2}\S+\n\n$/,
+				/^\n {2}COMPILER CRASHED {2}while running essence check\n {4}TypeError: no such kind\n {4}at .*cli\/src\/compile\.ts:\d+:\d+\)?\n {4}full report {2}\S+\n\n {4}To report it, .*\n\nhttps:\S+\n\n$/,
 			)
 		})
 	}
@@ -476,6 +484,210 @@ describe("the report file", () => {
 				)
 			},
 		)
+	})
+})
+
+describe("the address of a new issue", () => {
+	const PAGE = "https://github.com/alexandertrefz/essence/issues/new"
+	let contextOf = (...argv: Array<string>) =>
+		createContext(emptyOptions, "essence", undefined, undefined, argv)
+	let read = (address: URL) => ({
+		page: address.origin + address.pathname,
+		title: address.searchParams.get("title")!,
+		body: address.searchParams.get("body")!,
+	})
+	let here = fileURLToPath(import.meta.resolve("../crash.ts"))
+	let crashWith = (trace: string): Crash => ({
+		stage: "enrich",
+		fileName: "Main.es",
+		trace,
+	})
+
+	it("is filled in with what a bug needs", async () => {
+		let { stdout } = await crash("generate", { "Crash.es": CRASH }, [
+			"build",
+			"Crash.es",
+			"--minify",
+			"--json",
+		])
+		let { page, title, body } = read(
+			new URL(JSON.parse(stdout).crash.issue),
+		)
+
+		expect(page).toBe(PAGE)
+		expect(title).toBe("Compiler crash while generating: TypeError")
+		expect(body).toStartWith("```\nversion: ")
+		expect(body).toContain("\ncommand: essence build --minify --json\n")
+		expect(body).toContain(`\nplatform: ${process.platform} `)
+		expect(body).toMatch(
+			/\n\nTypeError\nat compiler\/src\/embed\/emit\.ts:\d+:\d+\n(?:at .+\n){2,5}```\n/,
+		)
+		expect(body).toContain("left out, since they can be private")
+	})
+
+	// Every way that something of the reader's could get in, with a word of its own.
+	it("holds nothing of the reader's", async () => {
+		await withFiles(
+			{ "essence.json": "{}\n", "secretFolder/secretFile.es": CRASH },
+			async (directory) => {
+				let { stderr } = await spawnAndWait(
+					[
+						...command,
+						"run",
+						"secretFolder/secretFile.es",
+						"--out=secretOutput.js",
+						"--",
+						"--secretFlag",
+						"secretArgument",
+					],
+					{
+						cwd: directory,
+						env: {
+							...environment("generate"),
+							SECRET: "secretVariable",
+						},
+					},
+				)
+				let address = /^https:\S+$/m.exec(stderr)![0]
+				let { title, body } = read(new URL(address))
+				let text = `${title}\n${body}`
+
+				expect(text).toContain("command: essence run --out\n")
+				expect(text).not.toMatch(/secret/i)
+				expect(text).not.toContain("crashHere")
+				// The message of the error, which can quote the source.
+				expect(text).not.toContain("no such kind")
+				expect(text).not.toContain("the cause")
+				expect(text).not.toContain(directory)
+				expect(text).not.toContain(userInfo().username)
+				expect(text).not.toContain(homedir())
+				// No path but those of the toolchain.
+				expect(text).not.toMatch(/(?:^|[\s(])(?:\/|~|[A-Z]:\\)/m)
+			},
+		)
+	})
+
+	it("takes nothing from a trace but the toolchain's own", () => {
+		let { title, body } = read(
+			crashIssueAddress(contextOf("check", "Main.es"), "Bun 1", [
+				crashWith(
+					[
+						"SecretError: quoted from secretSource",
+						"    at secretProgram (/home/secret/app.mjs:1:2)",
+						`    at secretName (${here}:3:4)`,
+						`    at Object.reportText [as secretKey] (${here}:4:5)`,
+						`    at async reportText (${here}:5:6)`,
+						`Caused by: Error: secretCause\n    at reportText (${here}:6:7)`,
+					].join("\n"),
+				),
+			]),
+		)
+
+		expect(title).toBe("Compiler crash while inferring types: Error")
+		expect(body).not.toMatch(/secret/i)
+		expect(body).toContain(
+			"\nError\nat cli/src/crash.ts:3:4\nat cli/src/crash.ts:4:5\nat reportText (cli/src/crash.ts:5:6)\n```",
+		)
+	})
+
+	it("names the options of a command, and none of their values", () => {
+		for (let [argv, outline] of [
+			[["Secret.es"], "essence build"],
+			[["check", "Secret.es"], "essence check"],
+			[
+				["build", "-o", "secret", "--minify", "a.es", "--minify"],
+				"essence build --out --minify",
+			],
+			[
+				["test", "-fsecret", "--tag=secret"],
+				"essence test --filter --tag",
+			],
+			[["test", "--secret", "-qw"], "essence test --quiet --watch"],
+			[["run", "a.es", "--", "--minify"], "essence run"],
+			[
+				["format", "--stdin", "--stdin-filepath", "secret.es"],
+				"essence format --stdin --stdin-filepath",
+			],
+		] as const) {
+			expect(
+				commandOutline({ argv: [...argv], programName: "essence" }),
+			).toBe(outline)
+		}
+	})
+
+	it("stays short enough to open, and is always whole", () => {
+		let deep = `/${"deep/".repeat(80)}`
+		let trace = [
+			"RangeError: too deep",
+			...Array.from(
+				{ length: 10 },
+				(_, index) =>
+					`    at /node_modules/@essence-lang/compiler${deep}${index}&#+%é.js:1:${index}`,
+			),
+		].join("\n")
+		let address = crashIssueAddress(contextOf("check"), "Bun 1", [
+			crashWith(trace),
+		])
+		let { body } = read(address)
+
+		expect(address.href.length).toBeLessThanOrEqual(LONGEST_ADDRESS)
+		expect(address.href).toMatch(/^[!-~]+$/)
+		expect(body).toContain(`at compiler${deep}0&#+%é.js:1:0\n`)
+		expect(body).toEndWith("add what you may share.")
+	})
+
+	it("can be copied where the terminal draws no link", async () => {
+		let { stderr } = await crash(
+			"generate",
+			{ "Crash.es": CRASH },
+			["build", "Crash.es"],
+			{ COLUMNS: "60" },
+		)
+		let [address, ...rest] = stderr
+			.split("\n")
+			.filter((line) => line.includes("https:"))
+
+		expect(rest).toEqual([])
+		expect(address).toStartWith(`${PAGE}?title=`)
+		expect(stderr).not.toContain("\x1b")
+		expect(stderr.replace(/\s+/g, " ")).toContain(
+			"To report it, open this address in a browser. Nothing is sent by itself. Look through the text before you post it.",
+		)
+
+		for (let line of stderr.split("\n")) {
+			if (!/^https:|crash-\w+\.txt$|^error\[/.test(line)) {
+				expect(line.length).toBeLessThanOrEqual(60)
+			}
+		}
+	})
+
+	it("is behind a few words where the terminal draws links", async () => {
+		let { stderr } = await crash(
+			"generate",
+			{ "Crash.es": CRASH },
+			["build", "Crash.es"],
+			{ FORCE_HYPERLINK: "1" },
+		)
+		let linked =
+			// oxlint-disable-next-line no-control-regex
+			/\x1b\]8;;(https:[^\x1b]+)\x1b\\Open a new issue on GitHub\x1b\]8;;\x1b\\/.exec(
+				stderr,
+			)
+
+		expect(read(new URL(linked![1]!)).page).toBe(PAGE)
+		expect(stripAnsi(stderr)).not.toContain("https://github.com")
+		expect(stderr).toContain("Nothing is sent by itself.")
+	})
+
+	it("is in the report file too", async () => {
+		let { stderr } = await crash("generate", { "Crash.es": CRASH }, [
+			"build",
+			"Crash.es",
+		])
+		let report = reportIn(stderr)
+
+		expect(report).toContain("Look through it before you share")
+		expect(report).toContain(/^https:\S+$/m.exec(stderr)![0])
 	})
 })
 

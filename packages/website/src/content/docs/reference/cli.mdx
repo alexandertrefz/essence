@@ -1083,11 +1083,17 @@ Note: This is a bug in the Compiler, not in the Program.
   COMPILER CRASHED  while generating JavaScript for greeting.es
     at generateModules (compiler/dist/embed/emit.js:62:9)
     full report  ~/Library/Caches/essence/cli/crashes/crash-9df20582.txt
+    Open a new issue on GitHub
+    Nothing is sent by itself. Look through the text before you post it.
 ```
 
 </div>
 
 It names what the compiler was doing, the file, and the place in the toolchain that threw. The report file has the whole trace, the version, the platform and the command line, without the arguments after `--`. The other files of a batch still compile, the other tests of `test` still run, and `watch` and `test --watch` go on.
+
+The words `Open a new issue on GitHub` are a link in a terminal that draws links. Any other terminal, a pipe and a log get the whole address on a line of its own. It opens the form for a new issue, with the version, the platform, the command with the names of its options, the kind of error and the first places in the toolchain. Nothing else is filled in: no source, no file name, no path of your computer, no value of an option and no message of the error, since the message can quote your program. `essence` never opens the address or sends anything, and you can change the text before you post it.
+
+The report file does name files and folders of your computer, so look through it before you share it.
 
 The reports are in the `crashes` folder of the [CLI cache](/docs/reference/cli#caches-and-environment-variables), also where `ESSENCE_CLI_CACHE` turns the cache off. The same crash is kept once, and the newest 20 reports stay. Where the file cannot be written, the trace is printed instead.
 
@@ -1157,7 +1163,7 @@ A full disk, a folder that cannot be written to, and an error that your own Java
 | `suggestion` | string or `null` | Only on a refused command line: the advice that goes with the message |
 | `wrong` | array | Only on a refused command line: the wrong arguments, empty when none can be named. `argument` is the position, counted from 0 after the program's name. `text` is the word, or `null` when it could be a secret |
 | `corrected` | string or `null` | Only on a refused command line: the command that was probably meant, quoted for a Unix shell |
-| `crash` | object | Only when [the compiler crashed](/docs/reference/cli#when-the-compiler-crashes). `report` is the path of the report file, or `null` if it could not be written. `places` has `file`, `stage`, `message` and `frame` for each crash. `file` and `stage` are `null` for a crash outside of a compile. |
+| `crash` | object | Only when [the compiler crashed](/docs/reference/cli#when-the-compiler-crashes). `report` is the path of the report file, or `null` if it could not be written. `issue` is the address of a new issue, filled in. `places` has `file`, `stage`, `message` and `frame` for each crash. `file` and `stage` are `null` for a crash outside of a compile. |
 
 </div>
 
@@ -1210,7 +1216,7 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 | `results-cached` | An entry's results are replayed from the result cache | `entry`, `tests` |
 | `coverage` | Under `--coverage`, once per module | `module`, `points`, `choices`, `loaded` |
 | `coverage-total` | Under `--coverage`, once before `run-end` | `lines`, `branches` and `cases`, each with `covered` and `total`; `minimum`; `result` (`met`, `short`, `not-checked`, or null without a minimum); `short`, what is below its minimum and how many are `missing` |
-| `crash` | The compiler crashed. Where the whole run did, no `run-end` follows | `report`, `places`, as in [the JSON report](/docs/reference/cli#the-json-report) |
+| `crash` | The compiler crashed. Where the whole run did, no `run-end` follows | `report`, `issue`, `places`, as in [the JSON report](/docs/reference/cli#the-json-report) |
 | `run-end` | The run ends | `passed`, `failed`, `skipped`, `deselected`, `duration`, `focused` |
 
 </div>
