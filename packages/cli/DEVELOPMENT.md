@@ -360,6 +360,22 @@ So a section counts the size of the file, and leaves out rows or itself.
 
 The specs never see `GITHUB_ACTIONS`, since `scripts/testEnvironment.ts` takes it away. One that wants it sets it.
 
+## The JUnit report
+
+JUnit XML has no specification, so `src/junit.ts` writes what the parsers of the hosts read:
+
+- **GitLab** (`lib/gitlab/ci/parsers/test/junit.rb`) shows the text of a `failure`, an `error` or a `skipped`, and not
+  its `message`. It tells tests apart by their suite, `classname` and `name`, and drops one that has all of another.
+- **Jenkins** (`SuiteResult.java` and `CaseResult.java` of the `junit` plugin) takes a `classname` up to its last dot
+  for a package. A suite without a case is left out, so a file that did not compile has to have one.
+- **Buildkite** needs a `classname` and a `name` on every case. Its annotation plugin reads no case outside a suite.
+- **Azure** (`JunitResultReader.cs` of the pipelines agent) shows the `message` first, and the text as a stack trace. It
+  wants a `timestamp` on every suite to know how long the run took.
+
+So `message` is the short of it and the text has everything. The suites of a file are a part of the test's name, since
+the hosts flatten a nested `testsuite` in different ways. One character that XML 1.0 forbids makes a host refuse the
+whole file, so `escapeXML` spells those out. The spec reads every report with a strict reader of its own.
+
 ## The help screens
 
 Every screen is drawn from the command table in `commands.ts`, which the parser

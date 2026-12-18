@@ -141,6 +141,9 @@ export const testReporters = ["tree", "files", "dots"] as const
 
 export type TestReporter = (typeof testReporters)[number]
 
+// `junit` lists nothing. It writes a file, beside the list that the run has anyway.
+const reporterChoices = [...testReporters, "junit"] as const
+
 export type OptionValues = {
 	// Which help was asked for, if any: `-h` is the short one.
 	help: HelpForm | null
@@ -184,6 +187,8 @@ export type OptionValues = {
 	skipTag: Array<string>
 	// Null where the run picks one itself.
 	reporter: TestReporter | null
+	// The file that `--reporter junit` writes, or null for a run without it.
+	junit: string | null
 	// `coverage` turns the instrumentation pass on. `coverageReport` names a file
 	// format to write beside the table, and `coverageOut` a directory.
 	coverage: boolean
@@ -262,6 +267,7 @@ export const emptyOptions: OptionValues = {
 	tag: [],
 	skipTag: [],
 	reporter: null,
+	junit: null,
 	coverage: false,
 	coverageReport: null,
 	coverageOut: undefined,
@@ -634,25 +640,62 @@ function readDiagnosticFormat(
 	return format
 }
 
+// The flags that go with every reporter but `junit`, each with the reason.
+const REFUSED_BY_JUNIT: Array<[string, string]> = [
+	[
+		"mutate",
+		"a mutation run judges the tests, and has no results of its own",
+	],
+	["watch", "a session has no end, and a report is written at the end"],
+]
+
 function readReporter(
 	values: Record<string, unknown>,
 	command: CommandSpec,
-): TestReporter | null {
-	let { reporter: raw } = values
+): Pick<OptionValues, "reporter" | "junit"> {
+	let { reporter: raw, "reporter-out": out } = values
 
-	if (raw === undefined) {
-		return null
+	if (raw !== "junit" && out !== undefined) {
+		throw new UsageError(
+			"--reporter-out names a file, and only --reporter junit writes one.",
+			command,
+			"Add --reporter junit.",
+			{ places: [{ kind: "option", name: "reporter-out" }] },
+		)
 	}
 
-	let reporter = testReporters.find((name) => name === raw)
+	if (raw === undefined) {
+		return { reporter: null, junit: null }
+	}
+
+	let reporter = reporterChoices.find((name) => name === raw)
 
 	if (reporter === undefined) {
 		throw refusedValue(
-			`--reporter expects tree, files or dots, but got "${String(raw)}".`,
+			`--reporter expects tree, files, dots or junit, but got "${String(raw)}".`,
 			command,
 			{ name: "reporter", text: String(raw) },
-			testReporters,
+			reporterChoices,
 		)
+	}
+
+	if (reporter === "junit") {
+		for (let [other, reason] of REFUSED_BY_JUNIT) {
+			if (values[other] === true) {
+				throw contradiction(command, [other, "reporter"], reason)
+			}
+		}
+
+		if (out === "") {
+			throw new UsageError(
+				"--reporter-out expects a file name, but got nothing.",
+				command,
+				"Leave it out to write junit.xml.",
+				{ places: [{ kind: "option", name: "reporter-out" }] },
+			)
+		}
+
+		return { reporter: null, junit: (out as string) ?? "junit.xml" }
 	}
 
 	// Each of the two writes something else instead of the list of tests.
@@ -662,7 +705,7 @@ function readReporter(
 		}
 	}
 
-	return reporter
+	return { reporter, junit: null }
 }
 
 // One run has no earlier result to compare with. `watch` has no `--watch`, since it
@@ -1038,7 +1081,7 @@ export function parseArguments(
 				"skip-tag",
 				command,
 			),
-			reporter: readReporter(values, command),
+			...readReporter(values, command),
 			// Naming a report format asks for coverage.
 			coverage:
 				values.coverage === true ||

@@ -546,6 +546,8 @@ The language server also reports three things about tests. `essence test` compil
 
 A failed run ends with an exit code other than 0, which fails the job. On GitHub Actions, each failed test is also an annotation on its line of the pull request, and the page of the run shows a summary: the counts, the failed tests, the slowest ones and the coverage. Nothing has to be turned on. [On GitHub Actions](/docs/reference/cli#on-github-actions) has a workflow to copy.
 
+GitLab, Jenkins, Buildkite and Azure Pipelines show the tests of a run in a tab of their own. `essence test --reporter junit` writes the file they read, and [The JUnit report](/docs/reference/cli#the-junit-report) says how to hand it over.
+
 ## The event stream
 
 `--json` writes events instead of the report: one JSON object per line (newline-delimited JSON) on standard output, and nothing else. Diagnostics also go to standard error. The editor's live session reads the same events. These are the first and last lines of `essence test --json --skip-tag slow` in `league/`, with `Winners.tests.es` in place:

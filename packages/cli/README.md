@@ -166,7 +166,8 @@ when a run nobody narrowed still holds a `focused` test.
 machine-readable report, and `essence test --json` into one JSON event per
 line. `--diagnostics short` writes one line for each Error and warning. On
 GitHub Actions, errors and failed tests become annotations on the pull request,
-and `essence test` adds a summary to the page of the run.
+and `essence test` adds a summary to the page of the run. For other CI hosts,
+`essence test --reporter junit` writes the XML that their test tabs read.
 
 The first run on a machine writes a snapshot of the enriched standard library
 to the platform's cache directory; every run after it starts about sixty

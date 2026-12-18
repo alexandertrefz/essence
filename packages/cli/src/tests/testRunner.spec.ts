@@ -924,13 +924,25 @@ describe("essence test — running", () => {
 		}
 
 		expect(refusal("--reporter", "list")).toBe(
-			'--reporter expects tree, files or dots, but got "list".',
+			'--reporter expects tree, files, dots or junit, but got "list".',
 		)
 		expect(refusal("--reporter", "tree", "--json")).toBe(
 			"--json and --reporter contradict each other — say one.",
 		)
 		expect(refusal("--reporter", "tree", "--mutate")).toBe(
 			"--mutate and --reporter contradict each other — say one.",
+		)
+		expect(refusal("--reporter", "junit", "--mutate")).toBe(
+			"--mutate and --reporter contradict each other — a mutation run judges the tests, and has no results of its own.",
+		)
+		expect(refusal("--reporter", "junit", "--watch")).toBe(
+			"--watch and --reporter contradict each other — a session has no end, and a report is written at the end.",
+		)
+		expect(refusal("--reporter-out", "a.xml")).toBe(
+			"--reporter-out names a file, and only --reporter junit writes one.",
+		)
+		expect(refusal("--reporter", "junit", "--reporter-out", "")).toBe(
+			"--reporter-out expects a file name, but got nothing.",
 		)
 	})
 

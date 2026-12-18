@@ -278,13 +278,13 @@ function canRun({
 		: (FILE_COUNTS[command.name] ?? [0, Infinity])
 	let count =
 		command.passthrough === true ? rawArguments.length : files.length
-	let { coverageOut, execute, out } = options
+	let { coverageOut, execute, junit, out } = options
 
 	return (
 		count >= least &&
 		count <= (execute ? 1 : most) &&
 		// `--ot a.es b.es` lost the value of `--out`, and `a.es` is not it.
-		![out, coverageOut].some((each) => each?.endsWith(".es")) &&
+		![out, coverageOut, junit].some((each) => each?.endsWith(".es")) &&
 		(count < 2 || out === undefined || path.extname(out) === "")
 	)
 }

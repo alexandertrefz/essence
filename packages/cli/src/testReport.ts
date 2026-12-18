@@ -819,6 +819,22 @@ export function renderTestFailures(
 	// Which failed tests are wanted.
 	isWanted: (test: TestRecord) => boolean = () => true,
 ): Array<string> {
+	let reportOf = createFailureRenderer(run, context, sourceOf, rerun)
+
+	return run.tests
+		.filter((test) => test.state === "failed" && isWanted(test))
+		.flatMap((test, index) =>
+			index === 0 ? reportOf(test) : ["", ...reportOf(test)],
+		)
+}
+
+// The report of one failed test of a run.
+export function createFailureRenderer(
+	run: TestRun,
+	context: ReportContext,
+	sourceOf: SourceLookup,
+	rerun: RerunOptions | null,
+): (test: TestRecord) => Array<string> {
 	let commandOf = rerun === null ? () => null : createRerun(run.tests, rerun)
 	// Over every file of the run, so that a file has one name whichever tests fail.
 	let names = shortestPaths(
@@ -829,13 +845,11 @@ export function renderTestFailures(
 	let nameOf = ({ module }: TestRecord): string | null =>
 		module === null ? null : (names.get(shownPath(module)) ?? null)
 
-	return run.tests
-		.filter((test) => test.state === "failed" && isWanted(test))
-		.flatMap((test) => [
+	return (test) =>
+		[
 			renderFailureHeading(test, context, nameOf(test), commandOf(test)),
 			...renderFailedTest(test, context, sourceOf(test.module)),
-		])
-		.flatMap((block, index) => (index === 0 ? block : ["", ...block]))
+		].flatMap((block, index) => (index === 0 ? block : ["", ...block]))
 }
 
 // What is known of one failed test, as blocks that stand apart.

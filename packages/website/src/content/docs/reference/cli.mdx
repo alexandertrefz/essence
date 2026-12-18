@@ -835,13 +835,14 @@ Runs only the tests that carry the tag. A test carries the tags written after it
 
 Leaves out the tests that carry the tag, and counts them as deselected. It is repeatable, it wins over `--tag`, and its tag is lower-case too. A tag that no test carries gets the same warning as under `--tag`.
 
-### <span id="test--reporter">`--reporter <tree|files|dots>`</span>
+### <span id="test--reporter">`--reporter <tree|files|dots|junit>`</span>
 
-How to list the tests. Under all three, every failed test is reported in full, and the last line is the same.
+How to list the tests. Under all of them, every failed test is reported in full, and the last line is the same.
 
 - `tree` lists every test under its file and its suites.
 - `files` writes one line for each file. A file with a failed test has its tree below them.
 - `dots` writes one character for each test: `●` passed, `✗` failed and `–` skipped.
+- `junit` lists the tests as without the option, and also writes an XML file for the test tab of a CI host. [The JUnit report](/docs/reference/cli#the-junit-report) describes it.
 
 `essence test --reporter files` in a project of three files:
 
@@ -869,7 +870,11 @@ In a terminal, `files` is there while the run goes on. The row of a file says `c
 
 A list taller than the screen moves up as its files are done. With `tree` and `dots`, the bar is all there is until the report. The terminal's own progress, in its tab or the taskbar, shows the compile when several files compile in parallel. What a module prints while it loads goes above the rows. A pipe, a CI log and a terminal with `TERM=dumb` get the report alone.
 
-Without the flag, a CI log gets `dots`. A terminal gets `tree` when it fits on the screen, and `files` when it does not. With `--filter` or `--tag`, `files` lists only the files where a test ran. A pipe gets `tree`, and so does every run under [`--verbose`](/docs/reference/cli#global--verbose). Any other value is refused with exit code 2, and so is the flag beside `--json` or `--mutate`, which write something else.
+Without the flag, a CI log gets `dots`. A terminal gets `tree` when it fits on the screen, and `files` when it does not. With `--filter` or `--tag`, `files` lists only the files where a test ran. A pipe gets `tree`, and so does every run under [`--verbose`](/docs/reference/cli#global--verbose). Any other value is refused with exit code 2, and so is the flag beside `--json` or `--mutate`, which write something else. `junit` goes with `--json`, since it writes a file, and not with `--watch`, which has no end.
+
+### <span id="test--reporter-out">`--reporter-out <file>`</span>
+
+The file that `--reporter junit` writes, `junit.xml` in the working directory without it. Missing folders are made. Without `--reporter junit` it is refused with exit code 2.
 
 ### <span id="test--coverage">`--coverage`</span>
 
@@ -1255,6 +1260,40 @@ Every command that takes the global options reports a refused command line in th
   "corrected": null
 }
 ```
+
+## The JUnit report
+
+`essence test --reporter junit` writes `junit.xml`, which GitLab, Jenkins, Buildkite and Azure Pipelines show in their test tabs. The log has the usual report as well. In GitLab:
+
+```yaml
+test:
+  script:
+    - npx essence test --reporter junit
+  artifacts:
+    when: always
+    reports:
+      junit: junit.xml
+```
+
+The other hosts read the same file: the `junit` step in Jenkins, the Test Collector plugin in Buildkite with `format: junit`, and the `PublishTestResults@2` task in Azure. Each has to run after a failed test run too, as `when: always` says in GitLab.
+
+<div class="table-scroll">
+
+| In the project | In the file |
+| --- | --- |
+| A file | A `testsuite`, named by its path from the root of the repository |
+| A test, or one row of a table test | A `testcase`. Its `name` has the suites in front, as in `math › adds`. Its `time` is in seconds |
+| The place of a test | `file`, and `classname` with the folders as packages: `league.Table_tests` for `league/Table.tests.es` |
+| A failed test | `failure`, with the difference as its `message` and the full report as its text |
+| A `skipped` test | `skipped`, with its reason |
+| A file that did not compile | One `testcase` with an `error`, so it never looks like a pass |
+| What a test printed | `system-out` and `system-err` |
+
+</div>
+
+Whatever else fails the run has a failed `testcase` as well: a `focused` test that is left in, and a coverage below the minimum. The tests that a `focused` one silenced are `skipped`. Those that `--filter`, `--tag` or `--skip-tag` leave out are not in the file, and neither are benchmarks without `--bench`.
+
+The report of an earlier run is removed when the run starts, so a run that ends early leaves no old results. Characters that XML cannot hold are spelled out, such as `\u{1B}`. A file that cannot be written is a warning, and the exit code stays the same.
 
 ## On GitHub Actions
 

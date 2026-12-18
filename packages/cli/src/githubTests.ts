@@ -5,6 +5,7 @@ import {
 	propertyNotes,
 	testTitle,
 } from "@essence-lang/compiler/testing"
+import type { FailureEvent } from "@essence-lang/runtime/Testing"
 
 import type { CLIContext } from "./context"
 import { type RunCoverage, shortfallWords } from "./coverageMinimum"
@@ -116,45 +117,47 @@ export function reportTestsToGitHub(
 // One for each failed test, about the first assertion that failed. The report has
 // the others.
 function failureAnnotation(test: TestRecord): Annotation {
-	let failure = test.failures.find(({ span }) => span !== null)
-	let diagnostic =
-		failure === undefined ? null : testFailureDiagnostic(test, failure)
-
-	if (failure !== undefined && diagnostic !== null && test.module !== null) {
-		// A value stands beside its source, which the annotation does not show.
-		let values = explainingValues(failure).map(
-			({ span, value }) =>
-				`Value: ${onOneLine(span.source)} is ${onOneLine(value)}`,
-		)
-
-		return {
-			...annotationOf(diagnostic, test.module),
-			text: [
-				diagnostic.message,
-				...values,
-				...diagnostic.helps.map((help) => `Help: ${help}`),
-				...diagnostic.notes.map((note) => `Note: ${note}`),
-			].join("\n"),
-		}
-	}
-
-	// Nothing says where in its file a test stands that threw, or a benchmark that
-	// got slower.
 	return {
 		kind: "error",
 		file: test.module === null ? null : repositoryPath(test.module),
-		position: null,
+		// Nothing says where in its file a test stands that threw, or a benchmark that
+		// got slower.
+		position: placedFailure(test)?.span ?? null,
 		title: "test-failed",
-		text: [
-			`'${testTitle(test)}' failed`,
-			...(test.benchmark?.status === "regressed"
-				? [...benchmarkNotes(test), ...benchmarkHelps(test)]
-				: [
-						...propertyNotes(test),
-						...(test.error === null
-							? []
-							: [withoutFrames(test.error)]),
-					]),
-		].join("\n"),
+		text: failureText(test),
 	}
+}
+
+function placedFailure(test: TestRecord): FailureEvent | undefined {
+	return test.failures.find(({ span }) => span !== null)
+}
+
+// Why a test failed, for a place that does not show its source. So a value stands
+// beside what it is the value of.
+export function failureText(test: TestRecord): string {
+	let failure = placedFailure(test)
+	let diagnostic =
+		failure === undefined ? null : testFailureDiagnostic(test, failure)
+
+	if (failure !== undefined && diagnostic !== null) {
+		return [
+			diagnostic.message,
+			...explainingValues(failure).map(
+				({ span, value }) =>
+					`Value: ${onOneLine(span.source)} is ${onOneLine(value)}`,
+			),
+			...diagnostic.helps.map((help) => `Help: ${help}`),
+			...diagnostic.notes.map((note) => `Note: ${note}`),
+		].join("\n")
+	}
+
+	return [
+		`'${testTitle(test)}' failed`,
+		...(test.benchmark?.status === "regressed"
+			? [...benchmarkNotes(test), ...benchmarkHelps(test)]
+			: [
+					...propertyNotes(test),
+					...(test.error === null ? [] : [withoutFrames(test.error)]),
+				]),
+	].join("\n")
 }

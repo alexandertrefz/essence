@@ -70,6 +70,7 @@ import { discoverTestFiles } from "./discovery"
 import { reportTestsToGitHub } from "./githubTests"
 import { summariseTests } from "./jobSummary"
 import { notCompiledEvent } from "./json"
+import { removeJUnit, writeJUnit } from "./junit"
 import { shownPath } from "./paths"
 import type { CompileOutcome } from "./pipeline"
 import {
@@ -1206,6 +1207,7 @@ function warnAboutCorpus(
 async function reportNoTests(
 	context: CLIContext,
 	files: Array<string>,
+	started: Date,
 ): Promise<number> {
 	let { options, report, terminal } = context
 
@@ -1215,6 +1217,13 @@ async function reportNoTests(
 		terminal.out("")
 	}
 
+	await writeJUnit(context, emptyRun, {
+		started,
+		notCompiled: [],
+		sourceOf: () => null,
+		focused: [],
+		coverage: null,
+	})
 	await summariseTests(context, emptyRun, {
 		verdict: "lookHere",
 		words: verdicts.test,
@@ -1276,6 +1285,9 @@ async function testFiles(
 		}
 	}
 
+	await removeJUnit(context)
+
+	let started = new Date()
 	let inputFileNames = await discoverTestFiles(files, command, {
 		programName: context.programName,
 		root: configuration.root,
@@ -1287,7 +1299,7 @@ async function testFiles(
 		emit({ schema: 1, kind: "run-start", tests: 0, focused: false })
 		emit(runEndEvent(emptyRun, 0))
 
-		return reportNoTests(context, files)
+		return reportNoTests(context, files, started)
 	}
 
 	let plan = await planCompilation(context, command, inputFileNames, {
@@ -1326,10 +1338,8 @@ async function testFiles(
 	let broken = compilation.outcomes.filter(
 		(outcome) => !outcome.ok || outcome.outputFileName === null,
 	)
-	// Warm only when no entry had to be compiled.
-	let cacheWarm =
-		compilation.outcomes.length > 0 &&
-		compilation.outcomes.every((outcome) => outcome.cached)
+	// Warm only when no entry had to be compiled. There is at least one.
+	let cacheWarm = compilation.outcomes.every((outcome) => outcome.cached)
 
 	let printProblems = (): void =>
 		// Nothing sets apart the lines that a tool reads, unless there is a list.
@@ -1642,13 +1652,14 @@ async function testFiles(
 		coverage,
 	})
 
+	let faults = {
+		sourceOf: sourceLookup(sources),
+		focused: isLeftFocused ? focusedTests(suites) : [],
+		coverage: isUncovered ? coverage : null,
+	}
+
 	if (json && context.github !== null) {
-		reportTestsToGitHub(context, run, {
-			sourceOf: sourceLookup(sources),
-			focused: isLeftFocused ? focusedTests(suites) : [],
-			coverage: isUncovered ? coverage : null,
-			hasReports: false,
-		})
+		reportTestsToGitHub(context, run, { ...faults, hasReports: false })
 	}
 
 	if (!json) {
@@ -1666,7 +1677,7 @@ async function testFiles(
 				files: isNarrowed(filters) ? null : inputFileNames,
 				heading,
 				printed,
-				focused: isLeftFocused ? focusedTests(suites) : [],
+				focused: faults.focused,
 				verdict,
 				crashes,
 			}),
@@ -1674,6 +1685,7 @@ async function testFiles(
 	}
 
 	await writeCoverageReport(context, coverage?.summary ?? null)
+	await writeJUnit(context, run, { started, notCompiled: broken, ...faults })
 	await summariseTests(context, run, {
 		verdict,
 		words: badgeWords(run, {

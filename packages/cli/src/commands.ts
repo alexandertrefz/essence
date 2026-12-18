@@ -805,15 +805,31 @@ export const commands: Array<CommandSpec> = [
 				type: "string",
 				group: "Report",
 				rare: true,
-				placeholder: "tree|files|dots",
+				placeholder: "tree|files|dots|junit",
 				summary: "How to list the tests",
 				details:
 					"`tree` lists every test under its file and its suites. `files` " +
 					"writes one line for each file, and the tree of every file " +
 					"where a test failed. `dots` writes one character for each " +
-					"test. Failed tests are reported in full under all of them.",
+					"test. Failed tests are reported in full under all of them. " +
+					"`junit` lists the tests as without the option, and also " +
+					"writes an XML file for the test tab of GitLab, Jenkins, " +
+					"Buildkite or Azure.",
 				defaultDescription:
 					"dots in CI, files where the tree is taller than the screen, and tree otherwise",
+			},
+			{
+				name: "reporter-out",
+				type: "string",
+				group: "Report",
+				rare: true,
+				placeholder: "file",
+				summary: "Where --reporter junit writes",
+				details:
+					"Missing folders are made. The report of an earlier run is " +
+					"removed when the run starts, so that one that ends early " +
+					"leaves no old results.",
+				defaultDescription: "junit.xml in the working directory",
 			},
 			{
 				name: "bench",

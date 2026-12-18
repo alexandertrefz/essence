@@ -2686,6 +2686,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		coverageReport: null,
 		coverageOut: undefined,
 		reporter: null,
+		junit: null,
 		mutate: false,
 		mutationLimit: null,
 		strict: false,
