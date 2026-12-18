@@ -776,10 +776,12 @@ describe("essence test --watch", () => {
 		"",
 	].join("\n")
 
+	// It ends by itself after a while, so that a session whose test was killed does not
+	// keep a core busy forever.
 	const spinning = [
 		"implementation {",
 		"\tfunction spin(_ value: Integer) -> Integer {",
-		"\t\tif value::isNegative() {",
+		"\t\tif value::isGreaterThan(60_000_000_000) {",
 		"\t\t\t<- value",
 		"\t\t}",
 		"",

@@ -3642,6 +3642,19 @@ describe("essence run", () => {
 			)
 		})
 
+		const waiting = [
+			"import {",
+			"\tfrom host { terminal }",
+			"}",
+			"",
+			"implementation {",
+			'\tterminal::print("ready")',
+			"\tconstant line = terminal::readLine()",
+			'\tterminal::print("never")',
+			"}",
+			"",
+		].join("\n")
+
 		// The signal goes to `essence` alone, so the program ends only because it is
 		// passed on.
 		it.skipIf(process.platform === "win32")(
@@ -3649,18 +3662,7 @@ describe("essence run", () => {
 			async () => {
 				await withModules(
 					{
-						"Waiting.es": [
-							"import {",
-							"\tfrom host { terminal }",
-							"}",
-							"",
-							"implementation {",
-							'\tterminal::print("ready")',
-							"\tconstant line = terminal::readLine()",
-							'\tterminal::print("never")',
-							"}",
-							"",
-						].join("\n"),
+						"Waiting.es": waiting,
 					},
 					async (directory) => {
 						let binary = fileURLToPath(
@@ -3699,6 +3701,63 @@ describe("essence run", () => {
 								),
 							)
 						}
+					},
+				)
+			},
+		)
+
+		// The program is a process of its own by the time `spawn` returns. A signal that
+		// comes first must reach it as well, or it runs on alone.
+		it.skipIf(process.platform === "win32")(
+			"is said for a signal that comes as the program starts",
+			async () => {
+				await withModules(
+					{
+						"Waiting.es": waiting,
+						"signal.cjs": [
+							'let childProcess = process.getBuiltinModule("node:child_process")',
+							"let { spawn } = childProcess",
+							"childProcess.spawn = (...parts) => {",
+							"\tlet program = spawn(...parts)",
+							// The compile starts esbuild the same way.
+							"\tif (parts[0] === process.execPath) {",
+							"\t\tprocess.stderr.write(`program ${program.pid}\\n`)",
+							'\t\tprocess.kill(process.pid, "SIGTERM")',
+							"\t}",
+							"\treturn program",
+							"}",
+							"",
+						].join("\n"),
+					},
+					async (directory) => {
+						let run = spawn(
+							process.execPath,
+							[
+								"--preload",
+								path.join(directory, "signal.cjs"),
+								fileURLToPath(
+									import.meta.resolve("../../bin/essence"),
+								),
+								"run",
+								path.join(directory, "Waiting.es"),
+							],
+							{ env: { ...process.env } },
+						)
+						let out = ""
+						let err = ""
+
+						run.stderr.on("data", (chunk) => (err += chunk))
+						run.stdout.on("data", (chunk) => (out += chunk))
+
+						let [code, endedBy] = await once(run, "close")
+						let program = Number(/program (\d+)/.exec(err)?.[1])
+
+						expect([code, endedBy]).toEqual([null, "SIGTERM"])
+						expect(out).not.toContain("never")
+						expect(stripAnsi(err)).toMatch(
+							/✖ stopped by SIGTERM after [\d.]+ m?s\n$/,
+						)
+						expect(() => process.kill(program, 0)).toThrow("ESRCH")
 					},
 				)
 			},

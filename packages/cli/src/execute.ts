@@ -102,16 +102,19 @@ function exitCodeOf(ending: Ending): number {
 // Keeps this process alive until the program has ended, so that it can say how. A
 // signal sent to this process alone is passed on, and Ctrl+C in a terminal reaches
 // the program without help.
+//
+// INVARIANT: it is called before the program starts. A signal that came first would end
+// this process alone, and leave the program running.
 function outliveSignals(
 	context: CLIContext,
-	child: ChildProcess,
+	passOn: (signal: NodeJS.Signals) => void,
 ): { caught: () => NodeJS.Signals | null; release: () => void } {
 	let caught: NodeJS.Signals | null = null
 	let listener = (signal: NodeJS.Signals): void => {
 		caught = signal
 
 		if (signal !== "SIGINT" || !context.capabilities.sharedInterrupt) {
-			child.kill(signal)
+			passOn(signal)
 		}
 	}
 
@@ -148,6 +151,8 @@ export function execute(
 			terminal.err(rule(context, "program output"))
 		}
 
+		// A listener runs on a later turn, so there is a program by then.
+		let signals = outliveSignals(context, (signal) => child.kill(signal))
 		let child = spawn(
 			process.execPath,
 			[
@@ -161,7 +166,6 @@ export function execute(
 					: "inherit",
 			},
 		)
-		let signals = outliveSignals(context, child)
 
 		// A program can emit both "error" and "exit", so the result settles once.
 		let settled = false
