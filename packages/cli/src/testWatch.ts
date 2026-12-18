@@ -28,6 +28,7 @@ import { type Key, type KeyInput, readKeys } from "./keyInput"
 import { LinePrompt } from "./linePrompt"
 import { shownPath } from "./paths"
 import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
+import { createReadingTime, type ReadingTime } from "./readingTime"
 import {
 	pluralise,
 	renderChangeLine,
@@ -233,6 +234,8 @@ type WatchSession = {
 	prompt: { line: LinePrompt; submit: (text: string) => void } | null
 	// Whether a save waits for that line.
 	isWaiting: boolean
+	// Since the last report, or since `u` asked to be pressed again.
+	reading: ReadingTime
 	// What there is to say about the last key, in the place of the keys.
 	notice: string | null
 	// What the `f` and `u` keys would run again.
@@ -380,6 +383,7 @@ export async function runTestWatch(
 		stale: new Set(),
 		prompt: null,
 		isWaiting: false,
+		reading: createReadingTime(),
 		notice: null,
 		failed: new Set(),
 		differing: new Set(),
@@ -923,6 +927,7 @@ async function cycle(work: Work, session: WatchSession): Promise<void> {
 		session.isOpen = false
 		session.running = false
 		listen(true, session)
+		session.reading.restart()
 		// Only now, since a key is about the run that has ended.
 		session.input?.resume()
 	}
@@ -1611,6 +1616,7 @@ function untilQuit(session: WatchSession): Promise<number> {
 			ended.abort()
 			session.watcher.close()
 			session.progress?.stop()
+			session.reading.stop()
 			display.end()
 			session.restoreOutput()
 			session.input?.end()
@@ -1644,6 +1650,7 @@ function untilQuit(session: WatchSession): Promise<number> {
 			},
 			resume: () => {
 				if (!session.running) {
+					session.reading.restart()
 					showStatus(session)
 				}
 			},
@@ -1710,8 +1717,10 @@ function press(key: string, isAlone: boolean, session: WatchSession): void {
 		case "u":
 			if (session.differing.size === 0) {
 				say("no snapshot differs")
-			} else if (!isAlone) {
-				// It writes files, so it never acts on a report that nobody has seen.
+			} else if (!isAlone || !session.reading.hasPassed) {
+				// It writes files, so it never acts on a report that nobody has read. A key
+				// that is held down asks again and again.
+				session.reading.restart()
 				say("press u again to record what differs in this report")
 			} else {
 				void recordSnapshots(session, say)

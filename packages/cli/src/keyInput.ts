@@ -72,7 +72,8 @@ export type KeyHandlers = {
 	// only to the job in the foreground.
 	hangUp(): void
 	// Any other single key, or `escape`. `isAlone` is false for one that came with others
-	// or was typed during a run, so before its reader saw how the run ended.
+	// or waited in the terminal during a run. One that was typed then can also arrive
+	// later. See `createReadingTime`.
 	press(key: string, isAlone: boolean): void
 	// What takes the keys while a line is being typed, and null while none is.
 	line?(): ((key: Key) => void) | null

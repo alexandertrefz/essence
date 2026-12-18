@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test"
 import { keysIn } from "../keyInput"
 import { cellsOf } from "../layout"
 import { LinePrompt } from "../linePrompt"
+import { createReadingTime } from "../readingTime"
 import type { ReportContext } from "../report"
 import { createTerminal } from "../terminal"
 import { renderFilters, renderRunReason, renderTestKeys } from "../testStatus"
@@ -62,6 +63,74 @@ describe("the keys in what a terminal sends", () => {
 			{ name: "text", text: "a" },
 			{ name: "text", text: "b" },
 		])
+	})
+})
+
+describe("the time to read a report", () => {
+	// Turns that the spec lets pass by hand.
+	function startReading() {
+		let turns: Array<() => void> = []
+		let reading = createReadingTime((then) => {
+			turns.push(then)
+
+			return () => {
+				turns = turns.filter((each) => each !== then)
+			}
+		})
+
+		return {
+			reading,
+			pass: (count: number) => {
+				for (let turn = 0; turn < count; turn += 1) {
+					turns.shift()?.()
+				}
+			},
+			waiting: () => turns.length,
+		}
+	}
+
+	it("has not passed before the first report, nor right after one", () => {
+		let { pass, reading, waiting } = startReading()
+
+		expect(reading.hasPassed).toBe(false)
+		reading.restart()
+		pass(24)
+		expect(reading.hasPassed).toBe(false)
+		pass(1)
+		expect(reading.hasPassed).toBe(true)
+		// Nothing goes on counting in a session that waits.
+		expect(waiting()).toBe(0)
+	})
+
+	it("starts again with each report, and each time a key asks", () => {
+		let { pass, reading, waiting } = startReading()
+
+		reading.restart()
+		pass(24)
+		reading.restart()
+		expect(waiting()).toBe(1)
+		pass(24)
+		expect(reading.hasPassed).toBe(false)
+		pass(1)
+		expect(reading.hasPassed).toBe(true)
+		reading.restart()
+		expect(reading.hasPassed).toBe(false)
+		reading.stop()
+		expect(waiting()).toBe(0)
+	})
+
+	it("does not pass while the thread is busy", async () => {
+		let reading = createReadingTime()
+		let until = performance.now() + 600
+
+		reading.restart()
+
+		while (performance.now() < until) {}
+
+		// One turn, in which the keys that waited are handed over.
+		await new Promise((resolve) => setTimeout(resolve, 0))
+		expect(reading.hasPassed).toBe(false)
+		reading.stop()
 	})
 })
 

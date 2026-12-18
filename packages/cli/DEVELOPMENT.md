@@ -290,6 +290,8 @@ the end. These rules keep a key from doing what nobody asked for:
 - Several letters at once were pasted, so none of them is a key. `u` acts only as a single key.
 - What was typed during a run is fetched from the terminal after it. It may be about the report before, so `u` then asks
   to be pressed again.
+- Such a key can also arrive just after the report, and nothing about it says when it was pressed. So `u` asks as well
+  until the report has been on the screen for `READING_TIME`, and so does the next `u` after it has asked.
 - Ctrl+C quits wherever it comes, a typed line included.
 - Ctrl+Z stops the whole job, as a terminal does it. The mode is set again at `SIGCONT`, since a shell may change it.
 

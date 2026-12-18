@@ -811,7 +811,7 @@ The first says `TESTS FAILED` while a test fails or a file does not compile, and
 
 `u` does not write over a source that you have saved since the report. A letter does nothing as part of a pasted text.
 
-Both lines go while the tests run. A key you press meanwhile acts when the run ends, except that `u` then asks to be pressed again. Ctrl+C ends a run at once, and Ctrl+Z stops the session until you continue it with `fg`. Closing the terminal ends the session. In a narrow window, the second line leaves out some of the keys, and all of them still work.
+Both lines go while the tests run. A key you press meanwhile acts when the run ends, except that `u` then asks to be pressed again. It also asks in the first half second after a report, since nobody has read it by then. Ctrl+C ends a run at once, and Ctrl+Z stops the session until you continue it with `fg`. Closing the terminal ends the session. In a narrow window, the second line leaves out some of the keys, and all of them still work.
 
 The title of the tab says how the tests stand too: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. The report above the lines ends with the counts alone. A pipe, a CI log and a terminal with `TERM=dumb` have no such lines and no filter keys. There each report ends with `TESTS PASSED` or `TESTS FAILED` itself, and the log says `watching for changes` once. All of it goes to stdout, and only the reports of errors and failed tests go to stderr. With `--json` there is only the event stream.
 

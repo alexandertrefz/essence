@@ -806,6 +806,32 @@ describe("the keys of `essence test --watch` that narrow the run", () => {
 	})
 
 	describe("record on `u`", () => {
+		// Presses the key until it acts, as a person does who has read the report. Pressed
+		// too early it asks, and the next press is given more time on a slow machine.
+		const record = async (session: Session): Promise<void> => {
+			let before = session.text().length
+
+			for (let patience = 1000; patience < 20_000; patience *= 2) {
+				session.type("u")
+
+				let until = Date.now() + patience
+
+				while (Date.now() < until) {
+					if (hasCleared(session.text(), before)) {
+						return
+					}
+
+					await new Promise((resolve) => setTimeout(resolve, 10))
+				}
+			}
+
+			throw new Error(`The key never acted:\n${session.window()}`)
+		}
+
+		// Resolves once the session has asked or acted.
+		const answered = ({ when, window }: Session): Promise<void> =>
+			when(() => /press u again|recorded 1 snapshot/.test(window()))
+
 		const read = (session: Session, file: string): string =>
 			readFileSync(path.join(session.directory, file), "utf8")
 
@@ -830,11 +856,8 @@ describe("the keys of `essence test --watch` that narrow the run", () => {
 
 					let season = read(session, "Season.es")
 
-					await ended(
-						session,
-						"u",
-						"recorded 1 snapshot of lib/Table.es",
-					)
+					await record(session)
+					await session.settles("recorded 1 snapshot of lib/Table.es")
 					// The run that the written source causes says the same.
 					await session.settles("✎ lib/Table.es changed")
 					await session.settles("recorded 1 snapshot of lib/Table.es")
@@ -866,17 +889,84 @@ describe("the keys of `essence test --watch` that narrow the run", () => {
 			})
 		})
 
-		it("nothing for a key that was typed before the report was there", async () => {
-			await watchTests({ ...FOUR, "gate.js": GATE }, async (session) => {
-				await session.settles("2 failed")
-				session.save("Season.es", gated("one", "two"))
-				await session.shows("printed before one")
-				session.type("u")
-				writeFileSync(path.join(session.directory, "one"), "")
-				writeFileSync(path.join(session.directory, "two"), "")
-				await session.shows("press u again")
-				expect(read(session, "lib/Table.es")).toBe(FOUR["lib/Table.es"])
+		for (let [name, first] of [
+			["the first report", true],
+			["a later report", false],
+		] as const) {
+			it(`nothing for a key that was typed before ${name}`, async () => {
+				let files = { ...FOUR, "gate.js": GATE }
+
+				await watchTests(
+					first
+						? { ...files, "Season.es": gated("one", "two") }
+						: files,
+					async (session) => {
+						if (!first) {
+							await session.settles("2 failed")
+							session.save("Season.es", gated("one", "two"))
+						}
+
+						await session.shows("printed before one")
+
+						let before = session.text().length
+
+						session.type("u")
+						// The terminal has the key once it shows it. Bun sends what is typed only
+						// when the event loop turns, so after a file that is written right away.
+						await session.when(() => session.text().length > before)
+						writeFileSync(path.join(session.directory, "one"), "")
+						writeFileSync(path.join(session.directory, "two"), "")
+						await answered(session)
+						expect(session.window()).toContain("press u again")
+						expect(read(session, "lib/Table.es")).toBe(
+							FOUR["lib/Table.es"],
+						)
+					},
+				)
 			})
+		}
+
+		// It arrives a moment after the report, as a key does that was still on its way. The
+		// session hands itself the key, so that the moment does not depend on the machine.
+		it("nothing for a key that arrives right after the report", async () => {
+			await watchTests(
+				{
+					...FOUR,
+					"press.ts": `let write = process.stderr.write
+let hasPressed = false
+process.stderr.write = function (text: string, ...rest: Array<never>) {
+	if (!hasPressed && text.includes("re-ran 1 of 2")) {
+		hasPressed = true
+		setTimeout(() => process.stdin.emit("data", Buffer.from("u")), 5)
+	}
+	return write.call(process.stderr, text, ...rest)
+} as typeof write
+`,
+				},
+				async (session) => {
+					await session.settles("2 failed")
+					session.save("Season.es", passing(1))
+					await answered(session)
+					expect(session.window()).toContain("press u again")
+					expect(read(session, "lib/Table.es")).toBe(
+						FOUR["lib/Table.es"],
+					)
+
+					// A key pressed later still acts.
+					await record(session)
+					await session.settles("recorded 1 snapshot of lib/Table.es")
+				},
+				{
+					command: [
+						process.execPath,
+						"--preload",
+						"./press.ts",
+						binary,
+						"test",
+						"--watch",
+					],
+				},
+			)
 		})
 	})
 
