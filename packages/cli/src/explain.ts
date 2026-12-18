@@ -6,6 +6,7 @@ import { closestName, UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { proseMeasure, wrap } from "./help"
+import { eachWord } from "./layout"
 import { printLong } from "./pager"
 import type { Token } from "./theme"
 
@@ -76,11 +77,6 @@ const SEVERITIES: Record<string, Token> = {
 type Drawing = {
 	context: CLIContext
 	isCode: (url: string) => boolean
-}
-
-// Styled a word at a time, since `less` ends every style with its line.
-function eachWord(text: string, draw: (word: string) => string): string {
-	return text.replace(/\S+/g, draw)
 }
 
 // Draws one run of text and collects the links in it. Without colour a code span

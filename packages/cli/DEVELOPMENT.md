@@ -343,6 +343,12 @@ only named. So an option that makes a screen too tall is either marked `rare`,
 where few readers look for it, or gets a shorter summary. The manual opens with
 the same screen and describes every option in full. `-h` never opens the pager.
 
+In the table's prose, a flag and a `<placeholder>` are found without any mark.
+Backticks mark whatever else can be typed, such as a command, a key or a
+setting. They are never printed, so a sentence has to read well without them. A
+paragraph that starts with spaces is an example of the project file, and is
+highlighted as JSON.
+
 ## Explaining a code
 
 `essence explain` prints an entry of the website's Diagnostics page. `src/explain.ts` reads the page itself, so there

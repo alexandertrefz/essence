@@ -13,9 +13,9 @@ import { onTerminal } from "./harness"
 const binary = fileURLToPath(import.meta.resolve("../../bin/essence"))
 const help = [process.execPath, binary, "help", "build"]
 
-// The first and the last thing `essence help build` prints.
+// The first and the last thing that `essence help build` prints and only once.
 const START = "Compile Essence sources to JavaScript"
-const END = "Build a bundle JavaScript can load and call"
+const END = "essence build App.es -o dist/app.js --embed"
 
 let folder: string
 let pager: string
@@ -211,7 +211,7 @@ describe("long help on a terminal", () => {
 describe.skipIf(Bun.which("less") === null)("long help in less", () => {
 	it("keeps its colours and names the page", async () => {
 		await onTerminal(help, {}, async ({ exitCode, text, type, until }) => {
-			await until("\x1b[36messence build <file...> [options]\x1b[39m")
+			await until("\x1b[36messence\x1b[39m \x1b[36mbuild\x1b[39m")
 			await until("essence help build  lines 1-")
 			expect(text()).toContain("—")
 

@@ -10,7 +10,8 @@ import {
 	visibleOptions,
 	withProgramName,
 } from "./commands"
-import { columns, padEnd, visibleLength, widest } from "./layout"
+import { highlightJSON } from "./jsonHighlight"
+import { columns, eachWord, padEnd, visibleLength, widest } from "./layout"
 import { type NextStep, overviewSteps, renderNextSteps } from "./nextSteps"
 import type { Palette } from "./theme"
 
@@ -86,6 +87,55 @@ function signature(
 	return `${short}${name}${value}`
 }
 
+// A flag, such as `-h`, `--out` or the bare `--`.
+const FLAG = "--?[a-z][a-z-]*|--(?![a-z-])"
+
+// Something the reader can type, with the parts to fill in as placeholders. A
+// flag in square brackets stays one to type, as in `[--stage <name>]`.
+export function typed(text: string, palette: Palette): string {
+	return text.replace(/<[^>]*>|\[[^\]]*\]|[^\s<[]+/g, (part) => {
+		if (!/^[<[]/.test(part)) {
+			return palette.typeable(part)
+		}
+
+		return part.replace(
+			new RegExp(`(${FLAG})|[^\\s-]+`, "g"),
+			(word, flag) =>
+				flag === undefined
+					? palette.placeholder(word)
+					: palette.typeable(word),
+		)
+	})
+}
+
+// What stands out in the prose of the table: a span in backticks, a flag, which
+// needs none, and a placeholder.
+const INLINE = new RegExp(
+	`\`([^\`]+)\`|(?<![\\w-])(?:${FLAG})|<[a-z][^<>]*>`,
+	"g",
+)
+
+// Draws prose from the table. The backticks are never printed, so a pipe gets the
+// words alone. `draw` styles the words between.
+function prose(
+	text: string,
+	context: HelpContext,
+	draw: (word: string) => string = (word) => word,
+): string {
+	let { palette } = context
+	let source = named(text, context)
+	let drawn = ""
+	let position = 0
+
+	for (let { 0: whole, 1: code, index } of source.matchAll(INLINE)) {
+		drawn += eachWord(source.slice(position, index), draw)
+		drawn += typed(code ?? whole, palette)
+		position = index + whole.length
+	}
+
+	return drawn + eachWord(source.slice(position), draw)
+}
+
 type Row = { left: string; right: string }
 
 // The lines of each row: a name, with its wrapped explanation beside it. The
@@ -135,12 +185,13 @@ function renderExamples(
 			`${INDENT}${INDENT}${palette.typeable(named(example.command, context))}`,
 		)
 
-		for (let line of wrap(
-			named(example.description, context),
-			proseMeasure(context) - INDENT.length * 3,
-		)) {
-			lines.push(`${INDENT}${INDENT}${INDENT}${palette.context(line)}`)
-		}
+		lines.push(
+			...wrap(
+				prose(example.description, context, palette.context),
+				proseMeasure(context),
+				INDENT.repeat(3),
+			),
+		)
 	}
 
 	return lines
@@ -152,7 +203,7 @@ function renderDetailedOptions(
 	context: HelpContext,
 ): Array<string> {
 	let { palette } = context
-	let width = proseMeasure(context) - INDENT.length * 3
+	let measure = proseMeasure(context)
 	let lines: Array<string> = []
 
 	for (let [index, option] of visibleOptions(options).entries()) {
@@ -162,17 +213,14 @@ function renderDetailedOptions(
 
 		lines.push(`${INDENT}${INDENT}${signature(option, palette, false)}`)
 
-		for (let line of wrap(named(option.summary, context), width)) {
-			lines.push(`${INDENT}${INDENT}${INDENT}${line}`)
-		}
-
-		if (option.details !== undefined) {
-			for (let line of wrap(named(option.details, context), width)) {
-				lines.push(
-					`${INDENT}${INDENT}${INDENT}${palette.context(line)}`,
-				)
-			}
-		}
+		lines.push(
+			...wrap(prose(option.summary, context), measure, INDENT.repeat(3)),
+			...wrap(
+				prose(option.details ?? "", context, palette.context),
+				measure,
+				INDENT.repeat(3),
+			),
+		)
 
 		if (option.defaultDescription !== undefined) {
 			lines.push(
@@ -295,7 +343,7 @@ function callingLines(
 		groups.flatMap((group) =>
 			group.options.map((option) => ({
 				left: signature(option, palette),
-				right: named(option.summary, context),
+				right: prose(option.summary, context),
 			})),
 		),
 		besideLabel(context),
@@ -304,10 +352,10 @@ function callingLines(
 		...labelled(
 			"usage",
 			command.usage.flatMap((usage) =>
-				wrap(named(usage, context), besideLabel(context)).map(
-					(line, index) =>
-						(index === 0 ? "" : INDENT) + palette.typeable(line),
-				),
+				wrap(
+					typed(named(usage, context), palette),
+					besideLabel(context),
+				).map((line, index) => (index === 0 ? "" : INDENT) + line),
 			),
 			context,
 		),
@@ -386,8 +434,9 @@ function pointer(
 ): string {
 	let { palette } = context
 
-	return `${INDENT}${palette.context("Run")} ${palette.typeable(
+	return `${INDENT}${palette.context("Run")} ${typed(
 		named(command, context),
+		palette,
 	)} ${palette.context(purpose)}`
 }
 
@@ -430,11 +479,13 @@ export function renderOverview(
 		...labelled(
 			"usage",
 			[
-				palette.typeable(
+				typed(
 					named(`${PROGRAM} <command> [file...] [options]`, context),
+					palette,
 				),
-				`${palette.typeable(
+				`${typed(
 					named(`${PROGRAM} <file.es>`, context),
+					palette,
 				)}  ${palette.context(`the same as ${defaultCommand.name}`)}`,
 			],
 			context,
@@ -478,9 +529,11 @@ export function renderOverview(
 
 	lines.push(...renderNextSteps(nextSteps, context), "")
 	lines.push(
-		`${INDENT}${palette.context("Run")} ${palette.typeable(
-			named(`${PROGRAM} help <command>`, context),
-		)} ${palette.context("for everything a single command can do.")}`,
+		pointer(
+			`${PROGRAM} help <command>`,
+			"for everything a single command can do.",
+			context,
+		),
 	)
 	lines.push("")
 
@@ -492,7 +545,6 @@ export function renderCommandHelp(
 	context: HelpContext,
 	form: HelpForm = "full",
 ): string {
-	let width = proseMeasure(context) - INDENT.length * 2
 	let lines = [
 		"",
 		...commandTitle(command, context),
@@ -521,12 +573,16 @@ export function renderCommandHelp(
 			lines.push("")
 		}
 
-		for (let line of wrap(
-			named(paragraph, context),
-			width - INDENT.length,
-		)) {
-			lines.push(`${INDENT}${INDENT}${line}`)
-		}
+		// An indented paragraph is an example out of the project file.
+		lines.push(
+			...(paragraph.startsWith(INDENT)
+				? [INDENT.repeat(2) + highlightJSON(paragraph, context.palette)]
+				: wrap(
+						prose(paragraph, context),
+						proseMeasure(context) - INDENT.length,
+						INDENT.repeat(2),
+					)),
+		)
 	}
 
 	// In the order of the groups, as `-h` lists them.
@@ -558,7 +614,8 @@ export function renderUsageLine(
 	command: CommandSpec,
 	context: HelpContext,
 ): string {
-	return `${INDENT}${context.palette.context("Usage:")} ${context.palette.typeable(
+	return `${INDENT}${context.palette.context("Usage:")} ${typed(
 		named(command.usage[0], context),
+		context.palette,
 	)}`
 }

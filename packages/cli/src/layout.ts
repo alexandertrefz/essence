@@ -57,6 +57,12 @@ export function widest(texts: Array<string>): number {
 	)
 }
 
+// Styles a text a word at a time, so that it can be wrapped afterwards. `less` ends
+// every style with its line.
+export function eachWord(text: string, draw: (word: string) => string): string {
+	return text.replace(/\S+/g, draw)
+}
+
 export function padEnd(text: string, width: number): string {
 	return text + " ".repeat(Math.max(0, width - visibleLength(text)))
 }

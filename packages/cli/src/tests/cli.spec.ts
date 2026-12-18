@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 
 import {
 	defaultConfiguration,
+	parseProjectConfiguration,
 	PROJECT_FILE_NAME,
 	type ProjectConfiguration,
 	readProjectConfiguration,
@@ -738,10 +739,107 @@ describe("CLI", () => {
 					expect(unwrapped).toContain(
 						`${summary} ${details}`
 							.trim()
-							.replaceAll(PROGRAM, "esc"),
+							.replaceAll(PROGRAM, "esc")
+							.replaceAll("`", ""),
 					)
 				}
 			}
+		})
+
+		let coloured = {
+			...context,
+			palette: createPalette(createTheme(true, true)),
+		}
+		// Both forms of every screen, drawn with and without colour.
+		let screenPairs = (width: number) =>
+			(["short", "full"] as const).flatMap((form) =>
+				[null, ...commands].map((command) => {
+					let [plain = "", styled = ""] = [context, coloured].map(
+						(each) =>
+							command === null
+								? renderOverview({ ...each, width }, form)
+								: renderCommandHelp(
+										command,
+										{ ...each, width },
+										form,
+									),
+					)
+
+					return { plain, styled }
+				}),
+			)
+
+		it("says the same with and without colour, and shows no backtick", () => {
+			for (let width of [60, 80]) {
+				for (let { plain, styled } of screenPairs(width)) {
+					expect(stripAnsi(styled)).toBe(plain)
+					expect(plain).not.toContain("`")
+				}
+			}
+		})
+
+		it("draws every flag and every placeholder as one", () => {
+			let { typeable, placeholder } = coloured.palette
+			// The escape that is in effect at a place.
+			let lastEscape = (text: string): string | undefined =>
+				// oxlint-disable-next-line no-control-regex
+				text.match(/\x1b\[\d+m/g)?.at(-1)
+			let misdrawn = (
+				styled: string,
+				pattern: RegExp,
+				draw: (text: string) => string,
+			): Array<string> =>
+				[...styled.matchAll(pattern)]
+					.filter(
+						({ index }) =>
+							lastEscape(styled.slice(0, index)) !==
+							lastEscape(draw("|").split("|")[0] ?? ""),
+					)
+					.map(([text]) => text)
+
+			for (let { styled } of screenPairs(80)) {
+				expect([
+					...misdrawn(styled, /(?<![\w-])--[a-z[][^\s]*/g, typeable),
+					...misdrawn(styled, /<[a-z][^\s]*/g, placeholder),
+				]).toEqual([])
+			}
+		})
+
+		// `less` ends every style with its line.
+		it("ends every style on the line it began on", () => {
+			// The codes that end bold or dim, italic, and a colour.
+			let ends = new Set(["22", "23", "39"])
+
+			for (let { styled } of screenPairs(60)) {
+				for (let line of styled.split("\n")) {
+					// oxlint-disable-next-line no-control-regex
+					let codes = [...line.matchAll(/\x1b\[(\d+)m/g)].map(
+						([, code = ""]) => code,
+					)
+
+					expect(codes.filter((code) => ends.has(code))).toHaveLength(
+						codes.length / 2,
+					)
+				}
+			}
+		})
+
+		it("shows examples of the project file that are highlighted and valid", () => {
+			let examples = commands.flatMap((command) =>
+				command.description.filter((text) => text.startsWith("    ")),
+			)
+
+			expect(examples.length).toBeGreaterThan(2)
+
+			for (let example of examples) {
+				expect(
+					parseProjectConfiguration(example, "essence.json").problems,
+				).toEqual([])
+			}
+
+			expect(renderCommandHelp(buildCommand, coloured)).toContain(
+				`"out": ${coloured.palette.value('"dist"')}`,
+			)
 		})
 
 		it("offers the Formatter and the Language Server in the overview", () => {

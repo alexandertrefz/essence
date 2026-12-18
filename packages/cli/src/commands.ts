@@ -85,7 +85,7 @@ export const globalOptions: Array<OptionSpec> = [
 		summary: "Show help for a command and exit",
 		details:
 			"-h prints one screen: how to call the command, and its options. " +
-			`--help prints the manual, as ${PROGRAM} help <command> does.`,
+			`--help prints the manual, as \`${PROGRAM} help <command>\` does.`,
 	},
 	{
 		name: "version",
@@ -121,8 +121,8 @@ export const globalOptions: Array<OptionSpec> = [
 		placeholder: "auto|always|never",
 		summary: "When to colour the output",
 		details:
-			"auto colours it when stderr is a terminal, and honours NO_COLOR " +
-			"and FORCE_COLOR. always and never override both.",
+			"`auto` colours it when stderr is a terminal, and honours NO_COLOR " +
+			"and FORCE_COLOR. `always` and `never` override both.",
 		defaultDescription: "auto",
 	},
 	{
@@ -131,9 +131,9 @@ export const globalOptions: Array<OptionSpec> = [
 		placeholder: "full|short|github",
 		summary: "How to write Errors and warnings",
 		details:
-			"full shows the source under each one. short writes one line each, " +
+			"`full` shows the source under each one. `short` writes one line each, " +
 			"as path:line:column: error[code]: message, for an editor or grep. " +
-			"github writes workflow commands, which GitHub Actions turns into " +
+			"`github` writes workflow commands, which GitHub Actions turns into " +
 			"annotations on a pull request. All of them go to stderr.",
 		defaultDescription: "full",
 	},
@@ -204,7 +204,7 @@ const testsOption: OptionSpec = {
 	summary: "Compile the tests section into the bundle",
 	details:
 		"The bundle exports its test registry as `$tests` and runs nothing on " +
-		"its own — `essence test` is what runs a project's tests. What needs " +
+		"its own — `{program} test` is what runs a project's tests. What needs " +
 		"this is a debugger, which has to load a bundle holding the test it is " +
 		"stepping through.",
 }
@@ -319,9 +319,9 @@ const stageOption: OptionSpec = {
 	placeholder: "name",
 	summary: "The stage to print",
 	details:
-		"parsed is the syntax tree, typed is the tree with every Type " +
-		"inferred, simplified and optimised are the trees the JavaScript is " +
-		"written from, before and after optimisation, and javascript is the " +
+		"`parsed` is the syntax tree, `typed` is the tree with every Type " +
+		"inferred, `simplified` and `optimised` are the trees the JavaScript is " +
+		"written from, before and after optimisation, and `javascript` is the " +
 		"entry module's own code, before the runtime is bundled with it.",
 	defaultDescription: "javascript",
 }
@@ -353,7 +353,7 @@ export const commands: Array<CommandSpec> = [
 			'    { "build": { "out": "dist", "sourcemap": true } }',
 			"A flag wins over the setting, and --no-sourcemap, --no-minify and " +
 				"--no-embed are how one run says no to one of them. " +
-				`${PROGRAM} init writes the file to start from.`,
+				`\`${PROGRAM} init\` writes the file to start from.`,
 		],
 		usage: [
 			`${PROGRAM} build <file...> [options]`,
@@ -472,7 +472,7 @@ export const commands: Array<CommandSpec> = [
 				"Combined with --json it produces a Diagnostic list that can be " +
 				"consumed by other tools, each Diagnostic under the file it was " +
 				"written in.",
-			`Every Diagnostic names its code, and ${PROGRAM} explain prints ` +
+			`Every Diagnostic names its code, and \`${PROGRAM} explain\` prints ` +
 				"what a code means and how to fix it.",
 			"Every Module a source imports is checked with it. A file given " +
 				"twice over — named on the command line and imported by another " +
@@ -531,8 +531,8 @@ export const commands: Array<CommandSpec> = [
 			"Every Module the sources import is watched as well, and saving one " +
 				"rebuilds the sources that import it rather than the Module " +
 				"itself.",
-			"While watching, press r to force a rebuild, c to clear the " +
-				"screen and q — or Ctrl+C — to quit.",
+			"While watching, press `r` to force a rebuild, `c` to clear the " +
+				"screen and `q` — or `Ctrl+C` — to quit.",
 			"With --execute, stdout carries only the program's output: what " +
 				`${PROGRAM} says about the builds goes to stderr.`,
 			`Everything the project's ${PROJECT_FILE} says under "build" holds ` +
@@ -626,8 +626,8 @@ export const commands: Array<CommandSpec> = [
 		group: "Test",
 		summary: "Compile the tests and run them",
 		description: [
-			"Compiles every module that writes a tests { … } section — and " +
-				"every *.tests.es file — with the tests enriched, then runs " +
+			"Compiles every module that writes a `tests { … }` section — and " +
+				"every `*.tests.es` file — with the tests enriched, then runs " +
 				"them in this process and reports what held. Without " +
 				"arguments every Essence source under the PROJECT is " +
 				`searched — the directory holding its ${PROJECT_FILE}, or the ` +
@@ -646,7 +646,7 @@ export const commands: Array<CommandSpec> = [
 				"--tag runs only the tests carrying one of the given tags and " +
 				"--skip-tag leaves them out. --skip-tag wins over --tag. A " +
 				"project may skip tags by default by writing them in the " +
-				`${PROJECT_FILE} at its root, which ${PROGRAM} init writes to ` +
+				`${PROJECT_FILE} at its root, which \`${PROGRAM} init\` writes to ` +
 				"start from:",
 			'    { "test": { "skipTags": ["slow"] } }',
 			"A tag that list leaves out still runs when --tag asks for it by " +
@@ -668,11 +668,11 @@ export const commands: Array<CommandSpec> = [
 				"change reached run again — the entries whose module graph " +
 				"holds the file that changed — and the report is cleared and " +
 				"reprinted whole, so what is on screen is the state of the " +
-				"project rather than a log. Press t to filter by the name of " +
-				"a test, as --filter does, p by the path of a file, and " +
-				"Escape to see everything again. f re-runs the tests that " +
-				"failed, u records the snapshots that differ, r re-runs " +
-				"everything, c clears and q — or Ctrl+C — quits.",
+				"project rather than a log. Press `t` to filter by the name of " +
+				"a test, as --filter does, `p` by the path of a file, and " +
+				"`Escape` to see everything again. `f` re-runs the tests that " +
+				"failed, `u` records the snapshots that differ, `r` re-runs " +
+				"everything, `c` clears and `q` — or `Ctrl+C` — quits.",
 			"--json writes the event stream instead of the report: one JSON " +
 				"object per line on stdout and nothing else, the same stream " +
 				"the editor's live session reads. Diagnostics stay on stderr. " +
@@ -684,7 +684,7 @@ export const commands: Array<CommandSpec> = [
 				"deselected. The first measurement is recorded as a baseline " +
 				"in __benchmarks__ beside the source; later runs compare " +
 				"against it, and one a quarter slower FAILS. Accept a new " +
-				"time with --bench --update. A table under the report shows " +
+				"time with `--bench --update`. A table under the report shows " +
 				"each time beside its baseline, with a bar on a log scale. " +
 				"Where several suites of a file hold a benchmark of one " +
 				"name, it also says which suite is faster, and by how much.",
@@ -701,8 +701,8 @@ export const commands: Array<CommandSpec> = [
 				"test reaches, the Compiler is asked to tell one deliberate " +
 				"lie about the code and only the tests that reach it are run " +
 				"again. A mutant nothing notices is named with the sentence " +
-				"that says what was changed. The baseline is the run this " +
-				"project's own `test` is — goals included, where they are " +
+				"that says what was changed. The baseline is the run " +
+				`that \`${PROGRAM} test\` makes — goals included, where they are ` +
 				"asked for — and it has to be green and unfocused: a focus " +
 				"silences most of the suite, which would report every site " +
 				"the silenced tests cover as one no test reaches. " +
@@ -751,7 +751,7 @@ export const commands: Array<CommandSpec> = [
 				summary: "Run only the tests whose name contains this",
 				details:
 					"Matched against the enclosing suites and the name joined " +
-					'by /: -f "totals/sums a column" picks that test in the ' +
+					'by /: `-f "totals/sums a column"` picks that test in the ' +
 					"suite totals rather than every test of its name, and a " +
 					"suite's name picks every test in it. The name is matched " +
 					"as the report shows it and as the template it was written " +
@@ -785,8 +785,8 @@ export const commands: Array<CommandSpec> = [
 				placeholder: "tag",
 				summary: "Run only the tests carrying this tag",
 				details:
-					"Repeatable, and repeats are a union: --tag network --tag " +
-					"slow runs everything carrying either. A test's tags are " +
+					"Repeatable, and repeats are a union: `--tag network --tag " +
+					"slow` runs everything carrying either. A test's tags are " +
 					"its own plus every enclosing suite's.",
 			},
 			{
@@ -808,9 +808,9 @@ export const commands: Array<CommandSpec> = [
 				placeholder: "tree|files|dots",
 				summary: "How to list the tests",
 				details:
-					"tree lists every test under its file and its suites. files " +
+					"`tree` lists every test under its file and its suites. `files` " +
 					"writes one line for each file, and the tree of every file " +
-					"where a test failed. dots writes one character for each " +
+					"where a test failed. `dots` writes one character for each " +
 					"test. Failed tests are reported in full under all of them.",
 				defaultDescription:
 					"dots in CI, files where the tree is taller than the screen, and tree otherwise",
@@ -926,8 +926,8 @@ export const commands: Array<CommandSpec> = [
 				placeholder: "lcov|json",
 				summary: "Write the coverage as a file as well as a table",
 				details:
-					"lcov writes the tracefile every coverage viewer reads, " +
-					"with Match arms written as branches. json writes the " +
+					"`lcov` writes the tracefile every coverage viewer reads, " +
+					"with Match arms written as branches. `json` writes the " +
 					"Compiler's own vocabulary — the arms, the doorways and " +
 					"the scope each point stands in — which lcov has no way of " +
 					"saying. Implies --coverage. A project may name the format " +
@@ -943,8 +943,8 @@ export const commands: Array<CommandSpec> = [
 				summary: "Where --coverage-report writes",
 				details:
 					"Defaults to what `test.coverage.out` names in " +
-					`${PROJECT_FILE}, and to \`coverage\` under the working ` +
-					"directory where nothing does. The file is called " +
+					`${PROJECT_FILE}, and to the folder \`coverage\` in ` +
+					"the working directory where nothing does. The file is called " +
 					"lcov.info or coverage.json after the format.",
 			},
 			{
@@ -953,7 +953,7 @@ export const commands: Array<CommandSpec> = [
 				group: "Run",
 				summary: "Record every snapshot this run produced",
 				details:
-					"An inline `matches snapshot` is written back into the " +
+					"An inline snapshot is written back into the " +
 					"source through the formatter, and a stored one into the " +
 					"file's `__snapshots__` companion. A snapshot nothing has " +
 					"recorded is written whether this is asked for or not — " +
@@ -1053,7 +1053,7 @@ export const commands: Array<CommandSpec> = [
 			"What it writes is a starting point rather than an inventory: the " +
 				"two settings a project reaches for first, both at their " +
 				"defaults, each under the sentence that says what it is for. " +
-				`${PROGRAM} help test and ${PROGRAM} help build document the ` +
+				`\`${PROGRAM} help test\` and \`${PROGRAM} help build\` document the ` +
 				"rest, each beside the flag it mirrors.",
 			"The file is JSON with comments and trailing commas allowed, as " +
 				"tsconfig.json is, because a project file is where the reason " +
