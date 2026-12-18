@@ -329,7 +329,8 @@ reach no Scope, so `programBodies` leaves them out. Selection Ranges reads them.
 
 `createWorkspace` in `src/workspace.ts` holds every file of the workspace folders and everything the server derives
 from each. One file is one Module, named by its canonical path. Everything is keyed on that path rather than on a URI.
-An Editor may spell one file several ways, and two spellings would be two Modules whose Types do not mix.
+An Editor may spell one file several ways, and two spellings would be two Modules whose Types do not mix. What the
+Workspace holds is a `WorkspaceState` record. Its functions take the record, and the `Workspace` binds them to it.
 
 The Workspace keeps three kinds of work apart:
 

@@ -175,1149 +175,1231 @@ type FileEntry = {
 
 const diskVersion = -1
 
-export function createWorkspace(options: WorkspaceOptions = {}) {
-	let folders: Array<string> = []
-	let files = new Map<string, FileEntry>()
-	let discovered: Set<string> | null = null
+// What one workspace knows between calls, which its functions read and
+// move. The `Workspace` the Server holds is the doors onto it.
+type WorkspaceState = {
+	folders: Array<string>
+	files: Map<string, FileEntry>
+	// The files found on disk under the folders, or null until asked.
+	discovered: Set<string> | null
 	// The project file governing each directory. A workspace may hold several
 	// projects, one per `essence.json`.
-	let configurations: ConfigurationCache = createConfigurationCache()
-	let openDocument = options.openDocument ?? (() => undefined)
+	configurations: ConfigurationCache
+	openDocument: (filePath: string) => OpenDocument | undefined
 	// The dependency edges both ways, kept across edits. See "Dependency edges"
 	// in DEVELOPMENT.md.
-	let outEdges = new Map<string, Set<string>>()
-	let inEdges = new Map<string, Set<string>>()
+	outEdges: Map<string, Set<string>>
+	inEdges: Map<string, Set<string>>
 	// Files whose recorded edges may not match their text.
-	let staleEdges = new Set<string>()
+	staleEdges: Set<string>
+	host: ModuleHost
+	// Whether the `tests` section is typed. See `WorkspaceOptions`.
+	tests: boolean | undefined
+}
 
-	// The host the Module graph reads through too, so both see the Editor's
-	// buffer.
-	let host: ModuleHost = {
-		readFile(filePath) {
-			let open = openDocument(filePath)
+type AnalysisOptions = {
+	annotations?: boolean
+	// The file whose annotations the graph collects, when that is not the
+	// analysed one. The Server passes the file being typed in.
+	annotationsFor?: string
+	cancellation?: Cancellation
+}
 
-			if (open !== undefined) {
-				return open.text
-			}
+export function createWorkspace(options: WorkspaceOptions = {}) {
+	let openDocument = options.openDocument ?? (() => undefined)
+	let state: WorkspaceState = {
+		folders: [],
+		files: new Map(),
+		discovered: null,
+		configurations: createConfigurationCache(),
+		openDocument,
+		outEdges: new Map(),
+		inEdges: new Map(),
+		staleEdges: new Set(),
+		tests: options.tests,
+		// The host the Module graph reads through too, so both see the Editor's
+		// buffer.
+		host: {
+			readFile(filePath) {
+				let open = openDocument(filePath)
 
-			try {
-				return readFileSync(filePath, "utf-8")
-			} catch {
-				return undefined
-			}
+				if (open !== undefined) {
+					return open.text
+				}
+
+				try {
+					return readFileSync(filePath, "utf-8")
+				} catch {
+					return undefined
+				}
+			},
 		},
 	}
 
-	function invalidate(filePath: string): void {
-		files.delete(filePath)
+	return {
+		setFolders: (nextFolders: Array<string>) =>
+			setFolders(nextFolders, state),
+		folders: () => state.folders,
+		isInWorkspace: (filePath: string) => isInWorkspace(filePath, state),
+		isExcluded: (filePath: string) => isExcluded(filePath, state),
+		configurationFor: (filePath: string) =>
+			configurationFor(filePath, state),
+		configurationProblems: () => configurationProblems(state),
+		forgetConfiguration: () => forgetConfiguration(state),
+		changed: (filePath: string) => changed(filePath, state),
+		removed: (filePath: string) => removed(filePath, state),
+		knownFiles: () => knownFiles(state),
+		programOf: (filePath: string) => programOf(filePath, state),
+		sourceOf: (filePath: string) => sourceOf(filePath, state),
+		indexOf: (filePath: string) => indexOf(filePath, state),
+		analysisOf: (filePath: string, options?: AnalysisOptions) =>
+			analysisOf(filePath, state, options),
+		isAnalysed: (filePath: string) => isAnalysed(filePath, state),
+		isModuleFile: (filePath: string) => isModuleFile(filePath, state),
+		documentOf: (
+			filePath: string,
+			options?: { cancellation?: Cancellation },
+		) => documentOf(filePath, state, options),
+		enrichedOf: (filePath: string) => enrichedOf(filePath, state),
+		annotationsOf: (
+			filePath: string,
+			options?: { cancellation?: Cancellation },
+		) => annotationsOf(filePath, state, options),
+		dependenciesOf: (filePath: string) => dependenciesOf(filePath, state),
+		componentOf: (filePath: string) => componentOf(filePath, state),
+		dependentsOf: (filePath: string) => dependentsOf(filePath, state),
+		roots: () => roots(state),
+		rootsReaching: (filePaths: Iterable<string>) =>
+			rootsReaching(filePaths, state),
+		exportsOf: (filePath: string) => exportsOf(filePath, state),
+		exportersOf: (name: string) => exportersOf(name, state),
+		offersFor: (filePath: string) => offersFor(filePath, state),
+		namespaceOffersFor: (filePath: string) =>
+			namespaceOffersFor(filePath, state),
+		specifiersFor: (filePath: string) => specifiersFor(filePath, state),
+		symbols: (query: string) => symbols(query, state),
+		symbolAt: (
+			filePath: string,
+			cursor: common.Cursor,
+			options?: { localOnly?: boolean },
+		) => symbolAt(filePath, cursor, state, options),
+		host: state.host,
+	}
+}
+
+function invalidate(filePath: string, state: WorkspaceState): void {
+	state.files.delete(filePath)
+}
+
+// Drops what was derived from the enrichment of every file connected to
+// this one, keeping the parses. See "Dependency edges" in DEVELOPMENT.md.
+function invalidateEnrichment(filePath: string, state: WorkspaceState): void {
+	for (let affected of connectedComponent(filePath, false, state)) {
+		let entry = state.files.get(affected)
+
+		if (entry === undefined) {
+			continue
+		}
+
+		// A file writing neither Module section was enriched from its own
+		// text alone, so an edit elsewhere cannot have moved it.
+		if (!isModule(entry.program, affected)) {
+			continue
+		}
+
+		entry.index = null
+		entry.enriched = null
+		entry.enrichmentAttempted = false
+		entry.annotations = null
+		entry.diagnostics = null
+		entry.dependencyDiagnostics = null
+	}
+}
+
+function setFolders(nextFolders: Array<string>, state: WorkspaceState): void {
+	state.folders = nextFolders.map((folder) => canonicalPath(folder))
+	state.discovered = null
+	state.configurations.clear()
+	state.files.clear()
+	state.outEdges.clear()
+	state.inEdges.clear()
+	state.staleEdges.clear()
+}
+
+function changed(filePath: string, state: WorkspaceState): void {
+	invalidate(filePath, state)
+	invalidateEnrichment(filePath, state)
+	state.staleEdges.add(filePath)
+
+	if (
+		isInWorkspace(filePath, state) &&
+		!isExcluded(filePath, state) &&
+		state.discovered?.has(filePath) === false
+	) {
+		state.discovered.add(filePath)
+		// A new file may be what another file's unresolved specifier names,
+		// so every edge is suspect. Only the watcher reaches this.
+		markEdgesStale(state)
+	}
+}
+
+function removed(filePath: string, state: WorkspaceState): void {
+	invalidateEnrichment(filePath, state)
+	invalidate(filePath, state)
+	state.discovered?.delete(filePath)
+	forgetEdges(filePath, state)
+	// Every specifier that resolved to this file resolves to nothing now.
+	markEdgesStale(state)
+}
+
+function isInWorkspace(filePath: string, state: WorkspaceState): boolean {
+	return state.folders.some(
+		(folder) =>
+			filePath === folder || filePath.startsWith(`${folder}${path.sep}`),
+	)
+}
+
+// The settings of the nearest `essence.json` at or above the file, held
+// per directory until `setFolders` or `forgetConfiguration`.
+function configurationFor(
+	filePath: string,
+	state: WorkspaceState,
+): ProjectConfiguration {
+	return state.configurations.forFile(filePath)
+}
+
+// The problems of every project file the walk met, including an `essence`
+// key in a `package.json`, one entry per file. Each folder's root is read
+// first, so a manifest beside no `.es` file is still reported.
+function configurationProblems(state: WorkspaceState): Array<ProjectProblems> {
+	for (let folder of state.folders) {
+		state.configurations.forDirectory(folder)
 	}
 
-	// Drops what was derived from the enrichment of every file connected to
-	// this one, keeping the parses. See "Dependency edges" in DEVELOPMENT.md.
-	function invalidateEnrichment(filePath: string): void {
-		for (let affected of connectedComponent(filePath, false)) {
-			let entry = files.get(affected)
+	let byFile = new Map<string, ProjectProblems>()
 
-			if (entry === undefined) {
-				continue
+	for (let configuration of state.configurations.known()) {
+		for (let problem of configuration.problems) {
+			if (!byFile.has(problem.filePath)) {
+				byFile.set(problem.filePath, problem)
 			}
-
-			// A file writing neither Module section was enriched from its own
-			// text alone, so an edit elsewhere cannot have moved it.
-			if (!isModule(entry.program, affected)) {
-				continue
-			}
-
-			entry.index = null
-			entry.enriched = null
-			entry.enrichmentAttempted = false
-			entry.annotations = null
-			entry.diagnostics = null
-			entry.dependencyDiagnostics = null
 		}
 	}
 
-	function setFolders(nextFolders: Array<string>): void {
-		folders = nextFolders.map((folder) => canonicalPath(folder))
-		discovered = null
-		configurations.clear()
-		files.clear()
-		outEdges.clear()
-		inEdges.clear()
-		staleEdges.clear()
-	}
+	return [...byFile.values()]
+}
 
-	function changed(filePath: string): void {
-		invalidate(filePath)
-		invalidateEnrichment(filePath)
-		staleEdges.add(filePath)
+// Forgets the settings alone, for a changed `package.json`, which moves no
+// boundary.
+function forgetConfiguration(state: WorkspaceState): void {
+	state.configurations.clear()
+}
 
-		if (
-			isInWorkspace(filePath) &&
-			!isExcluded(filePath) &&
-			discovered?.has(filePath) === false
-		) {
-			discovered.add(filePath)
-			// A new file may be what another file's unresolved specifier names,
-			// so every edge is suspect. Only the watcher reaches this.
-			markEdgesStale()
+// Whether the nearest `essence.json` excludes the file from discovery. An
+// excluded file is still linked when imported, and analysed when opened.
+function isExcluded(filePath: string, state: WorkspaceState): boolean {
+	return isExcludedPath(filePath, configurationFor(filePath, state).exclude)
+}
+
+function knownFiles(state: WorkspaceState): Set<string> {
+	if (state.discovered === null) {
+		state.discovered = new Set()
+
+		for (let folder of state.folders) {
+			collectEssenceFiles(folder, state.discovered, state.configurations)
+		}
+
+		for (let filePath of state.discovered) {
+			state.staleEdges.add(filePath)
 		}
 	}
 
-	function removed(filePath: string): void {
-		invalidateEnrichment(filePath)
-		invalidate(filePath)
-		discovered?.delete(filePath)
-		forgetEdges(filePath)
-		// Every specifier that resolved to this file resolves to nothing now.
-		markEdgesStale()
-	}
+	return state.discovered
+}
 
-	function isInWorkspace(filePath: string): boolean {
-		return folders.some(
-			(folder) =>
-				filePath === folder ||
-				filePath.startsWith(`${folder}${path.sep}`),
-		)
-	}
+/*************************/
+/* The dependency edges  */
+/*************************/
 
-	// The settings of the nearest `essence.json` at or above the file, held
-	// per directory until `setFolders` or `forgetConfiguration`.
-	function configurationFor(filePath: string): ProjectConfiguration {
-		return configurations.forFile(filePath)
-	}
+// The out-edges of one file, and the in-edges that go with them.
+function recordEdges(
+	filePath: string,
+	targets: Iterable<string>,
+	state: WorkspaceState,
+): void {
+	let next = new Set(targets)
+	let previous = state.outEdges.get(filePath)
 
-	// The problems of every project file the walk met, including an `essence`
-	// key in a `package.json`, one entry per file. Each folder's root is read
-	// first, so a manifest beside no `.es` file is still reported.
-	function configurationProblems(): Array<ProjectProblems> {
-		for (let folder of folders) {
-			configurations.forDirectory(folder)
+	for (let target of previous ?? []) {
+		if (!next.has(target)) {
+			dropInEdge(target, filePath, state)
 		}
-
-		let byFile = new Map<string, ProjectProblems>()
-
-		for (let configuration of configurations.known()) {
-			for (let problem of configuration.problems) {
-				if (!byFile.has(problem.filePath)) {
-					byFile.set(problem.filePath, problem)
-				}
-			}
-		}
-
-		return [...byFile.values()]
 	}
 
-	// Forgets the settings alone, for a changed `package.json`, which moves no
-	// boundary.
-	function forgetConfiguration(): void {
-		configurations.clear()
-	}
-
-	// Whether the nearest `essence.json` excludes the file from discovery. An
-	// excluded file is still linked when imported, and analysed when opened.
-	function isExcluded(filePath: string): boolean {
-		return isExcludedPath(filePath, configurationFor(filePath).exclude)
-	}
-
-	function knownFiles(): Set<string> {
-		if (discovered === null) {
-			discovered = new Set()
-
-			for (let folder of folders) {
-				collectEssenceFiles(folder, discovered, configurations)
-			}
-
-			for (let filePath of discovered) {
-				staleEdges.add(filePath)
-			}
-		}
-
-		return discovered
-	}
-
-	/*************************/
-	/* The dependency edges  */
-	/*************************/
-
-	// The out-edges of one file, and the in-edges that go with them.
-	function recordEdges(filePath: string, targets: Iterable<string>): void {
-		let next = new Set(targets)
-		let previous = outEdges.get(filePath)
-
-		for (let target of previous ?? []) {
-			if (!next.has(target)) {
-				dropInEdge(target, filePath)
-			}
-		}
-
-		for (let target of next) {
-			let back = inEdges.get(target)
-
-			if (back === undefined) {
-				back = new Set()
-				inEdges.set(target, back)
-			}
-
-			back.add(filePath)
-		}
-
-		outEdges.set(filePath, next)
-		staleEdges.delete(filePath)
-	}
-
-	// The key goes with its last edge, so no empty Set outlives a rewritten
-	// specifier.
-	function dropInEdge(target: string, dependent: string): void {
-		let back = inEdges.get(target)
+	for (let target of next) {
+		let back = state.inEdges.get(target)
 
 		if (back === undefined) {
-			return
+			back = new Set()
+			state.inEdges.set(target, back)
 		}
 
-		back.delete(dependent)
+		back.add(filePath)
+	}
 
-		if (back.size === 0) {
-			inEdges.delete(target)
+	state.outEdges.set(filePath, next)
+	state.staleEdges.delete(filePath)
+}
+
+// The key goes with its last edge, so no empty Set outlives a rewritten
+// specifier.
+function dropInEdge(
+	target: string,
+	dependent: string,
+	state: WorkspaceState,
+): void {
+	let back = state.inEdges.get(target)
+
+	if (back === undefined) {
+		return
+	}
+
+	back.delete(dependent)
+
+	if (back.size === 0) {
+		state.inEdges.delete(target)
+	}
+}
+
+// The in-edges stay: a deleted file may come back, and its importers are
+// what its return invalidates.
+function forgetEdges(filePath: string, state: WorkspaceState): void {
+	for (let target of state.outEdges.get(filePath) ?? []) {
+		dropInEdge(target, filePath, state)
+	}
+
+	state.outEdges.delete(filePath)
+	state.staleEdges.delete(filePath)
+}
+
+function refreshEdges(filePath: string, state: WorkspaceState): void {
+	recordEdges(filePath, dependenciesOf(filePath, state).values(), state)
+}
+
+// Marks every known file without running discovery, whose walk marks what
+// it finds itself (`knownFiles`).
+function markEdgesStale(state: WorkspaceState): void {
+	for (let filePath of state.discovered ?? []) {
+		state.staleEdges.add(filePath)
+	}
+
+	for (let filePath of state.outEdges.keys()) {
+		state.staleEdges.add(filePath)
+	}
+}
+
+// Brings every stale edge up to the current text, for walks that must be
+// exact. Drained, deleting before each refresh, so the loop ends.
+function refreshAllEdges(state: WorkspaceState): void {
+	knownFiles(state)
+
+	while (state.staleEdges.size > 0) {
+		let [stale] = state.staleEdges
+
+		state.staleEdges.delete(stale!)
+		refreshEdges(stale!, state)
+	}
+}
+
+// Every file that could hold an occurrence of a symbol written in this one,
+// walking edges both ways. Only `exact` refreshes stale edges first.
+function connectedComponent(
+	filePath: string,
+	exact: boolean,
+	state: WorkspaceState,
+): Array<string> {
+	if (exact) {
+		refreshAllEdges(state)
+
+		if (!state.outEdges.has(filePath)) {
+			refreshEdges(filePath, state)
 		}
 	}
 
-	// The in-edges stay: a deleted file may come back, and its importers are
-	// what its return invalidates.
-	function forgetEdges(filePath: string): void {
-		for (let target of outEdges.get(filePath) ?? []) {
-			dropInEdge(target, filePath)
-		}
-
-		outEdges.delete(filePath)
-		staleEdges.delete(filePath)
-	}
-
-	function refreshEdges(filePath: string): void {
-		recordEdges(filePath, dependenciesOf(filePath).values())
-	}
-
-	// Marks every known file without running discovery, whose walk marks what
-	// it finds itself (`knownFiles`).
-	function markEdgesStale(): void {
-		for (let filePath of discovered ?? []) {
-			staleEdges.add(filePath)
-		}
-
-		for (let filePath of outEdges.keys()) {
-			staleEdges.add(filePath)
-		}
-	}
-
-	// Brings every stale edge up to the current text, for walks that must be
-	// exact. Drained, deleting before each refresh, so the loop ends.
-	function refreshAllEdges(): void {
-		knownFiles()
-
-		while (staleEdges.size > 0) {
-			let [stale] = staleEdges
-
-			staleEdges.delete(stale!)
-			refreshEdges(stale!)
-		}
-	}
-
-	// Every file that could hold an occurrence of a symbol written in this one,
-	// walking edges both ways. Only `exact` refreshes stale edges first.
-	function connectedComponent(
-		filePath: string,
-		exact: boolean,
-	): Array<string> {
-		if (exact) {
-			refreshAllEdges()
-
-			if (!outEdges.has(filePath)) {
-				refreshEdges(filePath)
-			}
-		}
-
-		let component = new Set<string>([filePath])
-		let pending = [filePath]
-
-		while (pending.length > 0) {
-			let current = pending.shift()!
-
-			for (let neighbour of [
-				...(outEdges.get(current) ?? []),
-				...(inEdges.get(current) ?? []),
-			]) {
-				if (
-					component.has(neighbour) ||
-					(exact && fileOf(neighbour) === null)
-				) {
-					continue
-				}
-
-				component.add(neighbour)
-				pending.push(neighbour)
-			}
-		}
-
-		return [...component]
-	}
-
-	function componentOf(filePath: string): Array<string> {
-		return connectedComponent(filePath, true)
-	}
-
-	// This file and every file reaching it, the set an edit to it can change
-	// the meaning of. Directed: a file sharing a dependency is unaffected.
-	function dependentsOf(filePath: string): Array<string> {
-		refreshAllEdges()
-
-		if (!outEdges.has(filePath)) {
-			refreshEdges(filePath)
-		}
-
-		let found = new Set<string>([filePath])
-		let pending = [filePath]
-
-		while (pending.length > 0) {
-			let current = pending.shift()!
-
-			for (let dependent of inEdges.get(current) ?? []) {
-				if (found.has(dependent) || fileOf(dependent) === null) {
-					continue
-				}
-
-				found.add(dependent)
-				pending.push(dependent)
-			}
-		}
-
-		return [...found]
-	}
-
-	// These files and the live files they reach. An edge to a missing file
-	// covers nothing.
-	function reachFrom(
-		entryPaths: Iterable<string>,
-		live: Set<string>,
-	): Set<string> {
-		let reached = new Set<string>()
-		let pending: Array<string> = []
-
-		for (let entryPath of entryPaths) {
-			if (live.has(entryPath) && !reached.has(entryPath)) {
-				reached.add(entryPath)
-				pending.push(entryPath)
-			}
-		}
-
-		while (pending.length > 0) {
-			let current = pending.shift()!
-
-			for (let dependency of outEdges.get(current) ?? []) {
-				if (reached.has(dependency) || !live.has(dependency)) {
-					continue
-				}
-
-				reached.add(dependency)
-				pending.push(dependency)
-			}
-		}
-
-		return reached
-	}
-
-	// The files whose graphs between them cover the workspace. See "Roots" in
-	// DEVELOPMENT.md.
-	function roots(): Array<string> {
-		refreshAllEdges()
-
-		let known = [...knownFiles()].filter(
-			(filePath) => fileOf(filePath) !== null,
-		)
-
-		known.sort()
-
-		let live = new Set(known)
-		// An unreadable importer does not count, or what it names would be
-		// covered by nobody.
-		let chosen = known.filter((filePath) =>
-			[...(inEdges.get(filePath) ?? [])].every(
-				(importer) => !live.has(importer),
-			),
-		)
-		let reaches = new Map<string, Set<string>>()
-		let reachOf = (filePath: string): Set<string> => {
-			let reached = reaches.get(filePath)
-
-			if (reached === undefined) {
-				reached = reachFrom([filePath], live)
-				reaches.set(filePath, reached)
-			}
-
-			return reached
-		}
-		let covered = reachFrom(chosen, live)
-
-		while (covered.size < known.length) {
-			let uncovered = known.filter((filePath) => !covered.has(filePath))
-			let closest = uncovered[0]!
-
-			for (let candidate of uncovered) {
-				if (reachOf(candidate).size > reachOf(closest).size) {
-					closest = candidate
-				}
-			}
-
-			chosen.push(closest)
-
-			for (let reached of reachOf(closest)) {
-				covered.add(reached)
-			}
-		}
-
-		return chosen.sort()
-	}
-
-	// The roots reaching these files. A root that only shares a dependency with
-	// them was judged against text that did not move.
-	function rootsReaching(filePaths: Iterable<string>): Array<string> {
-		let chosen = new Set(roots())
-		let reaching = new Set<string>()
-
-		for (let filePath of filePaths) {
-			for (let dependent of dependentsOf(filePath)) {
-				if (chosen.has(dependent)) {
-					reaching.add(dependent)
-				}
-			}
-		}
-
-		return [...reaching].sort()
-	}
-
-	function fileOf(filePath: string): FileEntry | null {
-		let open = openDocument(filePath)
-		let version = open?.version ?? diskVersion
-		let cached = files.get(filePath)
-
-		if (
-			cached !== undefined &&
-			cached.version === version &&
-			(open === undefined || cached.sourceText === open.text)
-		) {
-			return cached
-		}
-
-		let sourceText = open?.text ?? host.readFile(filePath)
-
-		if (sourceText === undefined || isStdlibDocument(filePath)) {
-			files.delete(filePath)
-
-			return null
-		}
-
-		let parsed = parseSafely(sourceText, filePath)
-		let entry: FileEntry = {
-			filePath,
-			sourceText,
-			version,
-			program: parsed.program,
-			parseDiagnostics: parsed.diagnostics,
-			index: null,
-			enriched: null,
-			enrichmentAttempted: false,
-			annotations: null,
-			diagnostics: null,
-			dependencyDiagnostics: null,
-			dependencies: null,
-			module: null,
-		}
-
-		files.set(filePath, entry)
-
-		return entry
-	}
-
-	/*****************/
-	/* The analysis  */
-	/*****************/
-
-	// Every parse goes through here. `fileOf` runs in timer callbacks outside
-	// any `try`, where a Compiler throw would end the process. Reachable: a deep
-	// enough interpolated String overflows the Lexer's stack before the Parser's
-	// depth guard refuses it.
-	function parseSafely(
-		sourceText: string,
-		filePath: string,
-	): { program: parser.Program; diagnostics: Array<common.Diagnostic> } {
-		try {
-			return parseDocument(sourceText, filePath)
-		} catch (error) {
-			return {
-				program: unreadableProgram(sourceText),
-				diagnostics: [internalError(error)],
-			}
-		}
-	}
-
-	// The one producer of typed Programs, indexes, annotations and Diagnostics;
-	// every reader reads what it cached. See "Analysing a graph" in
-	// DEVELOPMENT.md.
-	function analysisOf(
-		filePath: string,
-		options: {
-			annotations?: boolean
-			// The file whose annotations the graph collects, when that is not
-			// the analysed one. The Server passes the file being typed in.
-			annotationsFor?: string
-			cancellation?: Cancellation
-		} = {},
-	): Analysis | null {
-		let entry = fileOf(filePath)
-
-		if (entry === null) {
-			return null
-		}
-
-		if (
-			entry.diagnostics !== null &&
-			!(options.annotations === true && entry.annotations === null)
-		) {
-			return cachedAnalysis(entry)
-		}
-
-		if (isCancelled(options.cancellation)) {
-			return null
-		}
-
-		try {
-			if (isModule(entry.program, filePath)) {
-				if (
-					!analyseGraphFrom(
-						entry,
-						options.cancellation,
-						options.annotationsFor,
-					)
-				) {
-					return null
-				}
-			} else {
-				analyseAloneFrom(entry)
-			}
-		} catch (error) {
-			// A Compiler throw becomes one cached Diagnostic, so later requests
-			// do not throw again. The annotations are cached empty for the same
-			// reason, since a Hover asks for them.
-			entry.diagnostics ??= [internalError(error)]
-			entry.dependencyDiagnostics ??= new Map()
-			entry.annotations ??= []
-			entry.enrichmentAttempted = true
-		}
-
-		return cachedAnalysis(entry)
-	}
-
-	// Whether this file's Diagnostics are cached for its current text, without
-	// reading or parsing it. The Server's coverage check asks this.
-	function isAnalysed(filePath: string): boolean {
-		let open = openDocument(filePath)
-		let cached = files.get(filePath)
-
-		return (
-			cached !== undefined &&
-			cached.diagnostics !== null &&
-			cached.version === (open?.version ?? diskVersion) &&
-			(open === undefined || cached.sourceText === open.text)
-		)
-	}
-
-	// Whether a graph reaching this file judges it. A file writing neither
-	// Module section is analysed alone, whatever graph reaches it.
-	function isModuleFile(filePath: string): boolean {
-		let entry = fileOf(filePath)
-
-		return entry !== null && isModule(entry.program, filePath)
-	}
-
-	function cachedAnalysis(entry: FileEntry): Analysis {
-		return {
-			program: entry.program,
-			enrichedProgram: entry.enriched,
-			diagnostics: entry.diagnostics ?? [],
-			dependencies: entry.dependencyDiagnostics ?? new Map(),
-			imported: entry.module?.imported ?? null,
-		}
-	}
-
-	// The graph reads the entry's own text, so both parses see the same bytes.
-	// False when cancelled, and then nothing was written.
-	function analyseGraphFrom(
-		entry: FileEntry,
-		cancellation: Cancellation | undefined,
-		annotationsFor?: string,
-	): boolean {
-		let entryPath = entry.filePath
-		let graph = loadModuleGraph(entryPath, {
-			readFile: (filePath) =>
-				filePath === entryPath
-					? entry.sourceText
-					: host.readFile(filePath),
-		})
-		// Asking for a file the graph does not hold would collect nobody's.
-		let annotated =
-			annotationsFor !== undefined && graph.modules.has(annotationsFor)
-				? annotationsFor
-				: entryPath
-		let linked = linkModuleGraph(graph, {
-			annotationsFor: annotated,
-			tests: options.tests,
-		})
-		let analyses = analyseLinkedGraph(linked, { cancellation })
-
-		if (analyses === null) {
-			return false
-		}
-
-		// One view per Module, so a probe needs no graph of its own.
-		let views = moduleViewsOf(linked)
-
-		// The graph's edges, plus the lexical resolutions, which also name
-		// files that do not exist yet and must invalidate their importers.
-		for (let [modulePath, module] of linked.modules) {
-			recordEdges(modulePath, [
-				...module.module.dependencies,
-				...dependenciesOf(modulePath).values(),
-			])
-		}
-
-		for (let [modulePath, module] of linked.modules) {
-			let moduleEntry = fileOf(modulePath)
-
-			// The text moved since the graph read it.
+	let component = new Set<string>([filePath])
+	let pending = [filePath]
+
+	while (pending.length > 0) {
+		let current = pending.shift()!
+
+		for (let neighbour of [
+			...(state.outEdges.get(current) ?? []),
+			...(state.inEdges.get(current) ?? []),
+		]) {
 			if (
-				moduleEntry === null ||
-				moduleEntry.sourceText !== module.module.sourceText
+				component.has(neighbour) ||
+				(exact && fileOf(neighbour, state) === null)
 			) {
 				continue
 			}
 
-			// A file writing neither Module section keeps its own analysis.
-			if (!isModule(moduleEntry.program, modulePath)) {
+			component.add(neighbour)
+			pending.push(neighbour)
+		}
+	}
+
+	return [...component]
+}
+
+function componentOf(filePath: string, state: WorkspaceState): Array<string> {
+	return connectedComponent(filePath, true, state)
+}
+
+// This file and every file reaching it, the set an edit to it can change
+// the meaning of. Directed: a file sharing a dependency is unaffected.
+function dependentsOf(filePath: string, state: WorkspaceState): Array<string> {
+	refreshAllEdges(state)
+
+	if (!state.outEdges.has(filePath)) {
+		refreshEdges(filePath, state)
+	}
+
+	let found = new Set<string>([filePath])
+	let pending = [filePath]
+
+	while (pending.length > 0) {
+		let current = pending.shift()!
+
+		for (let dependent of state.inEdges.get(current) ?? []) {
+			if (found.has(dependent) || fileOf(dependent, state) === null) {
 				continue
 			}
 
-			// The first graph to reach a Module keeps its typed Program, so its
-			// identity stays stable. See "Analysing a graph" in DEVELOPMENT.md.
-			if (!moduleEntry.enrichmentAttempted) {
-				moduleEntry.enriched = module.program
-				moduleEntry.enrichmentAttempted = true
-				moduleEntry.module = views.get(modulePath) ?? null
-			}
-
-			if (modulePath === annotated && moduleEntry.annotations === null) {
-				moduleEntry.annotations = module.annotations
-			}
-
-			if (moduleEntry.diagnostics === null) {
-				moduleEntry.diagnostics =
-					modulePath === entryPath
-						? [
-								...linked.diagnostics,
-								...(analyses.get(modulePath) ?? []),
-							]
-						: (analyses.get(modulePath) ?? [])
-				moduleEntry.dependencyDiagnostics = reachedDiagnostics(
-					modulePath,
-					linked,
-					analyses,
-				)
-			}
+			found.add(dependent)
+			pending.push(dependent)
 		}
-
-		// The graph could not read the entry as a Module; its Diagnostics say so.
-		if (entry.diagnostics === null) {
-			entry.diagnostics = [...linked.diagnostics]
-			entry.dependencyDiagnostics = new Map()
-			entry.enrichmentAttempted = true
-		}
-
-		return true
 	}
 
-	function analyseAloneFrom(entry: FileEntry): void {
-		let analysed = analyseEnrichedDocument(
-			entry.program,
-			entry.parseDiagnostics,
-			entry.filePath,
-			{
-				annotations: true,
-				tests: options.tests,
-				source: entry.sourceText,
-			},
-		)
+	return [...found]
+}
 
-		recordEdges(entry.filePath, [])
+// These files and the live files they reach. An edge to a missing file
+// covers nothing.
+function reachFrom(
+	entryPaths: Iterable<string>,
+	live: Set<string>,
+	state: WorkspaceState,
+): Set<string> {
+	let reached = new Set<string>()
+	let pending: Array<string> = []
 
-		if (!entry.enrichmentAttempted) {
-			entry.enriched = analysed.enrichedProgram
-			entry.enrichmentAttempted = true
+	for (let entryPath of entryPaths) {
+		if (live.has(entryPath) && !reached.has(entryPath)) {
+			reached.add(entryPath)
+			pending.push(entryPath)
 		}
-
-		entry.annotations ??= analysed.annotations
-		entry.diagnostics ??= analysed.diagnostics
-		entry.dependencyDiagnostics ??= new Map()
 	}
 
-	// The Diagnostics of what this Module reaches, not of the whole graph. The
-	// Server publishes and owns these, so no unreached file may be among them.
-	function reachedDiagnostics(
-		modulePath: string,
-		linked: LinkedGraph,
-		analyses: Map<string, Array<common.Diagnostic>>,
-	): Map<string, Array<common.Diagnostic>> {
-		let reached = new Map<string, Array<common.Diagnostic>>()
-		let pending = [
-			...(linked.modules.get(modulePath)?.module.dependencies ?? []),
-		]
+	while (pending.length > 0) {
+		let current = pending.shift()!
 
-		while (pending.length > 0) {
-			let current = pending.shift()!
-
-			if (current === modulePath || reached.has(current)) {
+		for (let dependency of state.outEdges.get(current) ?? []) {
+			if (reached.has(dependency) || !live.has(dependency)) {
 				continue
 			}
 
-			reached.set(current, analyses.get(current) ?? [])
-			pending.push(
-				...(linked.modules.get(current)?.module.dependencies ?? []),
-			)
+			reached.add(dependency)
+			pending.push(dependency)
+		}
+	}
+
+	return reached
+}
+
+// The files whose graphs between them cover the workspace. See "Roots" in
+// DEVELOPMENT.md.
+function roots(state: WorkspaceState): Array<string> {
+	refreshAllEdges(state)
+
+	let known = [...knownFiles(state)].filter(
+		(filePath) => fileOf(filePath, state) !== null,
+	)
+
+	known.sort()
+
+	let live = new Set(known)
+	// An unreadable importer does not count, or what it names would be
+	// covered by nobody.
+	let chosen = known.filter((filePath) =>
+		[...(state.inEdges.get(filePath) ?? [])].every(
+			(importer) => !live.has(importer),
+		),
+	)
+	let reaches = new Map<string, Set<string>>()
+	let reachOf = (filePath: string): Set<string> => {
+		let reached = reaches.get(filePath)
+
+		if (reached === undefined) {
+			reached = reachFrom([filePath], live, state)
+			reaches.set(filePath, reached)
 		}
 
 		return reached
 	}
+	let covered = reachFrom(chosen, live, state)
 
-	function enrichedOf(filePath: string): common.typed.Program | null {
-		return analysisOf(filePath)?.enrichedProgram ?? null
-	}
+	while (covered.size < known.length) {
+		let uncovered = known.filter((filePath) => !covered.has(filePath))
+		let closest = uncovered[0]!
 
-	// This file's annotations, resolved against its graph so imported names do
-	// not read as `Error`.
-	function annotationsOf(
-		filePath: string,
-		options: { cancellation?: Cancellation } = {},
-	): Array<common.TypeAnnotation> {
-		analysisOf(filePath, { ...options, annotations: true })
-
-		return fileOf(filePath)?.annotations ?? []
-	}
-
-	function indexOf(filePath: string): ProgramIndex | null {
-		let entry = fileOf(filePath)
-
-		if (entry === null) {
-			return null
-		}
-
-		if (entry.index === null) {
-			entry.index = indexProgram(entry.program, enrichedOf(filePath))
-		}
-
-		return entry.index
-	}
-
-	// What a request about a document needs: the parse, the typed Program, the
-	// rename index and the Module view. The index is cached, since building one
-	// rebuilds the builtin top level Scope.
-	function documentOf(
-		filePath: string,
-		options: { cancellation?: Cancellation } = {},
-	): DocumentAnalysis | null {
-		let analysis = analysisOf(filePath, options)
-		let entry = files.get(filePath)
-
-		// Null when there is nothing here or the work was cancelled. Half an
-		// analysis would call good names `Error`.
-		if (analysis === null || analysis.program === null) {
-			return null
-		}
-
-		return {
-			program: analysis.program,
-			enrichedProgram: analysis.enrichedProgram,
-			index: indexOf(filePath),
-			module: entry?.module ?? null,
-		}
-	}
-
-	function programOf(filePath: string): parser.Program | null {
-		return fileOf(filePath)?.program ?? null
-	}
-
-	function sourceOf(filePath: string): string | null {
-		return fileOf(filePath)?.sourceText ?? null
-	}
-
-	// The files both Module sections name, since a re-export is a dependency
-	// too, keyed by the specifier as written.
-	function dependenciesOf(filePath: string): Map<string, string> {
-		let file = fileOf(filePath)
-		let resolutions = new Map<string, string>()
-
-		if (file === null) {
-			return resolutions
-		}
-
-		if (file.dependencies !== null) {
-			return file.dependencies
-		}
-
-		let sources = [
-			...(file.program.imports?.entries ?? []).map(
-				(entry) => entry.source,
-			),
-			...(file.program.exports?.entries ?? []).flatMap((entry) =>
-				entry.source === null ? [] : [entry.source],
-			),
-		]
-
-		for (let source of sources) {
-			if (resolutions.has(source.path)) {
-				continue
-			}
-
-			let resolution = resolveSpecifier(source.path, filePath)
-
-			if (resolution.kind === "module") {
-				resolutions.set(source.path, resolution.filePath)
+		for (let candidate of uncovered) {
+			if (reachOf(candidate).size > reachOf(closest).size) {
+				closest = candidate
 			}
 		}
 
-		file.dependencies = resolutions
+		chosen.push(closest)
 
-		return resolutions
+		for (let reached of reachOf(closest)) {
+			covered.add(reached)
+		}
 	}
 
-	// What a Module publishes, read off the parses. A re-export's kind comes
-	// from the end of its chain, which stops at a Module already seen.
-	function exportsOf(filePath: string): Array<WorkspaceExport> {
-		let program = programOf(filePath)
+	return chosen.sort()
+}
 
-		if (program === null || program.exports === null) {
-			return []
-		}
+// The roots reaching these files. A root that only shares a dependency with
+// them was judged against text that did not move.
+function rootsReaching(
+	filePaths: Iterable<string>,
+	state: WorkspaceState,
+): Array<string> {
+	let chosen = new Set(roots(state))
+	let reaching = new Set<string>()
 
-		return program.exports.entries.flatMap((entry) => {
-			let published = entry.alias ?? entry.name
-			let declaration = declarationBehind(
-				filePath,
-				entry,
-				new Set<string>(),
-			)
-
-			if (declaration === null) {
-				return []
+	for (let filePath of filePaths) {
+		for (let dependent of dependentsOf(filePath, state)) {
+			if (chosen.has(dependent)) {
+				reaching.add(dependent)
 			}
-
-			return [
-				{
-					name: published.content,
-					kind: declaration.kind,
-					filePath,
-					declaredIn: declaration.filePath,
-					position: declaration.position,
-				},
-			]
-		})
+		}
 	}
 
-	function declarationBehind(
-		filePath: string,
-		entry: parser.ExportNode,
-		visited: Set<string>,
-	): {
-		kind: DeclarationKind
-		filePath: string
-		position: common.Position
-	} | null {
-		if (visited.has(filePath)) {
-			return null
-		}
+	return [...reaching].sort()
+}
 
-		visited.add(filePath)
+function fileOf(filePath: string, state: WorkspaceState): FileEntry | null {
+	let open = state.openDocument(filePath)
+	let version = open?.version ?? diskVersion
+	let cached = state.files.get(filePath)
 
-		if (entry.source === null) {
-			let program = programOf(filePath)
-			let declaration =
-				program === null
-					? undefined
-					: topLevelDeclarations(program).get(entry.name.content)
+	if (
+		cached !== undefined &&
+		cached.version === version &&
+		(open === undefined || cached.sourceText === open.text)
+	) {
+		return cached
+	}
 
-			return declaration === undefined
-				? null
-				: { ...declaration, filePath }
-		}
+	let sourceText = open?.text ?? state.host.readFile(filePath)
 
-		let dependencyPath = dependenciesOf(filePath).get(entry.source.path)
-		let dependency =
-			dependencyPath === undefined ? null : programOf(dependencyPath)
-
-		if (dependencyPath === undefined || dependency === null) {
-			return null
-		}
-
-		for (let forwarded of dependency.exports?.entries ?? []) {
-			if (
-				(forwarded.alias ?? forwarded.name).content !==
-				entry.name.content
-			) {
-				continue
-			}
-
-			return declarationBehind(dependencyPath, forwarded, visited)
-		}
+	if (sourceText === undefined || isStdlibDocument(filePath)) {
+		state.files.delete(filePath)
 
 		return null
 	}
 
-	// Every Module publishing this name, each offered as an import of an
-	// unknown name.
-	function exportersOf(name: string): Array<WorkspaceExport> {
-		return [...knownFiles()].flatMap((candidate) =>
-			exportsOf(candidate).filter((exported) => exported.name === name),
-		)
+	let parsed = parseSafely(sourceText, filePath)
+	let entry: FileEntry = {
+		filePath,
+		sourceText,
+		version,
+		program: parsed.program,
+		parseDiagnostics: parsed.diagnostics,
+		index: null,
+		enriched: null,
+		enrichmentAttempted: false,
+		annotations: null,
+		diagnostics: null,
+		dependencyDiagnostics: null,
+		dependencies: null,
+		module: null,
 	}
 
-	// Every name this file could import and has not, read off the parses. A
-	// name it already binds is never offered: the Compiler refuses the collision.
-	function offersFor(filePath: string): Array<WorkspaceOffer> {
-		let program = programOf(filePath)
+	state.files.set(filePath, entry)
 
-		if (program === null) {
-			return []
-		}
+	return entry
+}
 
-		let taken = namesBoundBy(program)
+/*****************/
+/* The analysis  */
+/*****************/
 
-		return [...knownFiles()].flatMap((candidate) => {
-			if (candidate === filePath) {
-				return []
-			}
-
-			let specifier = relativeSpecifier(filePath, candidate)
-
-			return exportsOf(candidate).flatMap((exported) =>
-				taken.has(exported.name)
-					? []
-					: [
-							{
-								name: exported.name,
-								kind: exported.kind,
-								specifier,
-								filePath: candidate,
-								declaredIn: exported.declaredIn,
-								position: exported.position,
-							},
-						],
-			)
-		})
-	}
-
-	// Every other Module as this file would write its specifier, sorted.
-	function specifiersFor(filePath: string): Array<string> {
-		return [...knownFiles()]
-			.filter((candidate) => candidate !== filePath)
-			.map((candidate) => relativeSpecifier(filePath, candidate))
-			.sort()
-	}
-
-	// The Namespace Types behind the offers, so a Method Completion can offer
-	// to import its Namespace. Only Modules exporting a Namespace are enriched.
-	function namespaceOffersFor(
-		filePath: string,
-	): Array<{ offer: WorkspaceOffer; namespace: common.NamespaceType }> {
-		let found: Array<{
-			offer: WorkspaceOffer
-			namespace: common.NamespaceType
-		}> = []
-
-		for (let offer of offersFor(filePath)) {
-			// The declaring Module is enriched, since a facade has no Namespace
-			// of its own.
-			let program =
-				offer.kind === "namespace" ? enrichedOf(offer.declaredIn) : null
-
-			if (program === null) {
-				continue
-			}
-
-			// The implementation alone: an export can only name what it
-			// declares, never a Namespace of the `tests` section.
-			for (let node of program.implementation.nodes) {
-				if (
-					node.nodeType === "NamespaceDefinitionStatement" &&
-					samePosition(node.name.position, offer.position)
-				) {
-					found.push({
-						offer,
-						// Under its published name, which the import would bind.
-						namespace: { ...node.type, name: offer.name },
-					})
-				}
-			}
-		}
-
-		return found
-	}
-
-	// The document symbols of every file, open or not, read off the parses
-	// with the outline's own walk.
-	function symbols(query: string): Array<WorkspaceSymbolEntry> {
-		let entries: Array<WorkspaceSymbolEntry> = []
-		let lowercased = query.toLowerCase()
-
-		for (let filePath of knownFiles()) {
-			let program = programOf(filePath)
-
-			if (program === null) {
-				continue
-			}
-
-			let published = new Set(
-				(program.exports?.entries ?? []).map(
-					(entry) => entry.name.content,
-				),
-			)
-
-			let collect = (
-				symbol: DocumentSymbolEntry,
-				container: string | null,
-			) => {
-				if (matchesQuery(symbol.name, lowercased)) {
-					entries.push({
-						name: symbol.name,
-						kind: symbol.kind,
-						container,
-						filePath,
-						range: symbol.range,
-						selectionRange: symbol.selectionRange,
-						exported:
-							container === null && published.has(symbol.name),
-					})
-				}
-
-				for (let child of symbol.children) {
-					collect(child, symbol.name)
-				}
-			}
-
-			for (let symbol of findDocumentSymbols(program)) {
-				// The export entries would repeat the declarations' names.
-				if (symbol.kind === "export") {
-					continue
-				}
-
-				collect(symbol, null)
-			}
-		}
-
-		return entries
-	}
-
-	/*******************/
-	/* The symbol join */
-	/*******************/
-
-	// `localOnly` joins this file alone, for Document Highlight. See "The
-	// symbol join" in DEVELOPMENT.md.
-	function symbolAt(
-		filePath: string,
-		cursor: common.Cursor,
-		options: { localOnly?: boolean } = {},
-	): WorkspaceSymbol | null {
-		let index = indexOf(filePath)
-
-		if (index === null) {
-			return null
-		}
-
-		let occurrence = occurrenceAt(index.index, cursor)
-
-		if (occurrence !== null && occurrence.declaration.builtin) {
-			return null
-		}
-
-		let joined = joinComponent(
-			options.localOnly === true ? [filePath] : componentOf(filePath),
-			indexOf,
-			programOf,
-			dependenciesOf,
-		)
-		// Asked by Position too: in `PI as Pi` and `squared as square`, one
-		// side is in no Scope and still renameable.
-		let symbol =
-			(occurrence === null
-				? null
-				: joined.symbolFor(filePath, occurrence.declaration)) ??
-			joined.symbolAtPosition(filePath, cursor)
-
-		if (symbol !== null) {
-			return symbol
-		}
-
-		if (occurrence === null) {
-			return null
-		}
-
-		// Nothing crossed a Module boundary, so the file's answer stands.
+// Every parse goes through here. `fileOf` runs in timer callbacks outside
+// any `try`, where a Compiler throw would end the process. Reachable: a deep
+// enough interpolated String overflows the Lexer's stack before the Parser's
+// depth guard refuses it.
+function parseSafely(
+	sourceText: string,
+	filePath: string,
+): { program: parser.Program; diagnostics: Array<common.Diagnostic> } {
+	try {
+		return parseDocument(sourceText, filePath)
+	} catch (error) {
 		return {
-			name: occurrence.name,
-			kind: occurrence.declaration.kind,
-			labelled: occurrence.declaration.labelled,
-			filePath,
-			definition: occurrence.declaration.definition,
-			declaredIn: [filePath],
-			answersBuiltin: occurrence.declaration.answersBuiltin,
-			occurrences: occurrence.declaration.occurrences.map((site) => ({
-				filePath,
-				position: site.position,
-				edits: site.edits,
-				access: "read" as const,
-			})),
+			program: unreadableProgram(sourceText),
+			diagnostics: [internalError(error)],
 		}
+	}
+}
+
+// The one producer of typed Programs, indexes, annotations and Diagnostics;
+// every reader reads what it cached. See "Analysing a graph" in
+// DEVELOPMENT.md.
+function analysisOf(
+	filePath: string,
+	state: WorkspaceState,
+	options: AnalysisOptions = {},
+): Analysis | null {
+	let entry = fileOf(filePath, state)
+
+	if (entry === null) {
+		return null
+	}
+
+	if (
+		entry.diagnostics !== null &&
+		!(options.annotations === true && entry.annotations === null)
+	) {
+		return cachedAnalysis(entry)
+	}
+
+	if (isCancelled(options.cancellation)) {
+		return null
+	}
+
+	try {
+		if (isModule(entry.program, filePath)) {
+			if (
+				!analyseGraphFrom(
+					entry,
+					options.cancellation,
+					state,
+					options.annotationsFor,
+				)
+			) {
+				return null
+			}
+		} else {
+			analyseAloneFrom(entry, state)
+		}
+	} catch (error) {
+		// A Compiler throw becomes one cached Diagnostic, so later requests
+		// do not throw again. The annotations are cached empty for the same
+		// reason, since a Hover asks for them.
+		entry.diagnostics ??= [internalError(error)]
+		entry.dependencyDiagnostics ??= new Map()
+		entry.annotations ??= []
+		entry.enrichmentAttempted = true
+	}
+
+	return cachedAnalysis(entry)
+}
+
+// Whether this file's Diagnostics are cached for its current text, without
+// reading or parsing it. The Server's coverage check asks this.
+function isAnalysed(filePath: string, state: WorkspaceState): boolean {
+	let open = state.openDocument(filePath)
+	let cached = state.files.get(filePath)
+
+	return (
+		cached !== undefined &&
+		cached.diagnostics !== null &&
+		cached.version === (open?.version ?? diskVersion) &&
+		(open === undefined || cached.sourceText === open.text)
+	)
+}
+
+// Whether a graph reaching this file judges it. A file writing neither
+// Module section is analysed alone, whatever graph reaches it.
+function isModuleFile(filePath: string, state: WorkspaceState): boolean {
+	let entry = fileOf(filePath, state)
+
+	return entry !== null && isModule(entry.program, filePath)
+}
+
+function cachedAnalysis(entry: FileEntry): Analysis {
+	return {
+		program: entry.program,
+		enrichedProgram: entry.enriched,
+		diagnostics: entry.diagnostics ?? [],
+		dependencies: entry.dependencyDiagnostics ?? new Map(),
+		imported: entry.module?.imported ?? null,
+	}
+}
+
+// The graph reads the entry's own text, so both parses see the same bytes.
+// False when cancelled, and then nothing was written.
+function analyseGraphFrom(
+	entry: FileEntry,
+	cancellation: Cancellation | undefined,
+	state: WorkspaceState,
+	annotationsFor?: string,
+): boolean {
+	let entryPath = entry.filePath
+	let graph = loadModuleGraph(entryPath, {
+		readFile: (filePath) =>
+			filePath === entryPath
+				? entry.sourceText
+				: state.host.readFile(filePath),
+	})
+	// Asking for a file the graph does not hold would collect nobody's.
+	let annotated =
+		annotationsFor !== undefined && graph.modules.has(annotationsFor)
+			? annotationsFor
+			: entryPath
+	let linked = linkModuleGraph(graph, {
+		annotationsFor: annotated,
+		tests: state.tests,
+	})
+	let analyses = analyseLinkedGraph(linked, { cancellation })
+
+	if (analyses === null) {
+		return false
+	}
+
+	// One view per Module, so a probe needs no graph of its own.
+	let views = moduleViewsOf(linked)
+
+	// The graph's edges, plus the lexical resolutions, which also name
+	// files that do not exist yet and must invalidate their importers.
+	for (let [modulePath, module] of linked.modules) {
+		recordEdges(
+			modulePath,
+			[
+				...module.module.dependencies,
+				...dependenciesOf(modulePath, state).values(),
+			],
+			state,
+		)
+	}
+
+	for (let [modulePath, module] of linked.modules) {
+		let moduleEntry = fileOf(modulePath, state)
+
+		// The text moved since the graph read it.
+		if (
+			moduleEntry === null ||
+			moduleEntry.sourceText !== module.module.sourceText
+		) {
+			continue
+		}
+
+		// A file writing neither Module section keeps its own analysis.
+		if (!isModule(moduleEntry.program, modulePath)) {
+			continue
+		}
+
+		// The first graph to reach a Module keeps its typed Program, so its
+		// identity stays stable. See "Analysing a graph" in DEVELOPMENT.md.
+		if (!moduleEntry.enrichmentAttempted) {
+			moduleEntry.enriched = module.program
+			moduleEntry.enrichmentAttempted = true
+			moduleEntry.module = views.get(modulePath) ?? null
+		}
+
+		if (modulePath === annotated && moduleEntry.annotations === null) {
+			moduleEntry.annotations = module.annotations
+		}
+
+		if (moduleEntry.diagnostics === null) {
+			moduleEntry.diagnostics =
+				modulePath === entryPath
+					? [
+							...linked.diagnostics,
+							...(analyses.get(modulePath) ?? []),
+						]
+					: (analyses.get(modulePath) ?? [])
+			moduleEntry.dependencyDiagnostics = reachedDiagnostics(
+				modulePath,
+				linked,
+				analyses,
+			)
+		}
+	}
+
+	// The graph could not read the entry as a Module; its Diagnostics say so.
+	if (entry.diagnostics === null) {
+		entry.diagnostics = [...linked.diagnostics]
+		entry.dependencyDiagnostics = new Map()
+		entry.enrichmentAttempted = true
+	}
+
+	return true
+}
+
+function analyseAloneFrom(entry: FileEntry, state: WorkspaceState): void {
+	let analysed = analyseEnrichedDocument(
+		entry.program,
+		entry.parseDiagnostics,
+		entry.filePath,
+		{
+			annotations: true,
+			tests: state.tests,
+			source: entry.sourceText,
+		},
+	)
+
+	recordEdges(entry.filePath, [], state)
+
+	if (!entry.enrichmentAttempted) {
+		entry.enriched = analysed.enrichedProgram
+		entry.enrichmentAttempted = true
+	}
+
+	entry.annotations ??= analysed.annotations
+	entry.diagnostics ??= analysed.diagnostics
+	entry.dependencyDiagnostics ??= new Map()
+}
+
+// The Diagnostics of what this Module reaches, not of the whole graph. The
+// Server publishes and owns these, so no unreached file may be among them.
+function reachedDiagnostics(
+	modulePath: string,
+	linked: LinkedGraph,
+	analyses: Map<string, Array<common.Diagnostic>>,
+): Map<string, Array<common.Diagnostic>> {
+	let reached = new Map<string, Array<common.Diagnostic>>()
+	let pending = [
+		...(linked.modules.get(modulePath)?.module.dependencies ?? []),
+	]
+
+	while (pending.length > 0) {
+		let current = pending.shift()!
+
+		if (current === modulePath || reached.has(current)) {
+			continue
+		}
+
+		reached.set(current, analyses.get(current) ?? [])
+		pending.push(
+			...(linked.modules.get(current)?.module.dependencies ?? []),
+		)
+	}
+
+	return reached
+}
+
+function enrichedOf(
+	filePath: string,
+	state: WorkspaceState,
+): common.typed.Program | null {
+	return analysisOf(filePath, state)?.enrichedProgram ?? null
+}
+
+// This file's annotations, resolved against its graph so imported names do
+// not read as `Error`.
+function annotationsOf(
+	filePath: string,
+	state: WorkspaceState,
+	options: { cancellation?: Cancellation } = {},
+): Array<common.TypeAnnotation> {
+	analysisOf(filePath, state, { ...options, annotations: true })
+
+	return fileOf(filePath, state)?.annotations ?? []
+}
+
+function indexOf(filePath: string, state: WorkspaceState): ProgramIndex | null {
+	let entry = fileOf(filePath, state)
+
+	if (entry === null) {
+		return null
+	}
+
+	if (entry.index === null) {
+		entry.index = indexProgram(entry.program, enrichedOf(filePath, state))
+	}
+
+	return entry.index
+}
+
+// What a request about a document needs: the parse, the typed Program, the
+// rename index and the Module view. The index is cached, since building one
+// rebuilds the builtin top level Scope.
+function documentOf(
+	filePath: string,
+	state: WorkspaceState,
+	options: { cancellation?: Cancellation } = {},
+): DocumentAnalysis | null {
+	let analysis = analysisOf(filePath, state, options)
+	let entry = state.files.get(filePath)
+
+	// Null when there is nothing here or the work was cancelled. Half an
+	// analysis would call good names `Error`.
+	if (analysis === null || analysis.program === null) {
+		return null
 	}
 
 	return {
-		setFolders,
-		folders: () => folders,
-		isInWorkspace,
-		isExcluded,
-		configurationFor,
-		configurationProblems,
-		forgetConfiguration,
-		changed,
-		removed,
-		knownFiles,
-		programOf,
-		sourceOf,
-		indexOf,
-		analysisOf,
-		isAnalysed,
-		isModuleFile,
-		documentOf,
-		enrichedOf,
-		annotationsOf,
-		dependenciesOf,
-		componentOf,
-		dependentsOf,
-		roots,
-		rootsReaching,
-		exportsOf,
-		exportersOf,
-		offersFor,
-		namespaceOffersFor,
-		specifiersFor,
-		symbols,
-		symbolAt,
-		host,
+		program: analysis.program,
+		enrichedProgram: analysis.enrichedProgram,
+		index: indexOf(filePath, state),
+		module: entry?.module ?? null,
+	}
+}
+
+function programOf(
+	filePath: string,
+	state: WorkspaceState,
+): parser.Program | null {
+	return fileOf(filePath, state)?.program ?? null
+}
+
+function sourceOf(filePath: string, state: WorkspaceState): string | null {
+	return fileOf(filePath, state)?.sourceText ?? null
+}
+
+// The files both Module sections name, since a re-export is a dependency
+// too, keyed by the specifier as written.
+function dependenciesOf(
+	filePath: string,
+	state: WorkspaceState,
+): Map<string, string> {
+	let file = fileOf(filePath, state)
+	let resolutions = new Map<string, string>()
+
+	if (file === null) {
+		return resolutions
+	}
+
+	if (file.dependencies !== null) {
+		return file.dependencies
+	}
+
+	let sources = [
+		...(file.program.imports?.entries ?? []).map((entry) => entry.source),
+		...(file.program.exports?.entries ?? []).flatMap((entry) =>
+			entry.source === null ? [] : [entry.source],
+		),
+	]
+
+	for (let source of sources) {
+		if (resolutions.has(source.path)) {
+			continue
+		}
+
+		let resolution = resolveSpecifier(source.path, filePath)
+
+		if (resolution.kind === "module") {
+			resolutions.set(source.path, resolution.filePath)
+		}
+	}
+
+	file.dependencies = resolutions
+
+	return resolutions
+}
+
+// What a Module publishes, read off the parses. A re-export's kind comes
+// from the end of its chain, which stops at a Module already seen.
+function exportsOf(
+	filePath: string,
+	state: WorkspaceState,
+): Array<WorkspaceExport> {
+	let program = programOf(filePath, state)
+
+	if (program === null || program.exports === null) {
+		return []
+	}
+
+	return program.exports.entries.flatMap((entry) => {
+		let published = entry.alias ?? entry.name
+		let declaration = declarationBehind(
+			filePath,
+			entry,
+			new Set<string>(),
+			state,
+		)
+
+		if (declaration === null) {
+			return []
+		}
+
+		return [
+			{
+				name: published.content,
+				kind: declaration.kind,
+				filePath,
+				declaredIn: declaration.filePath,
+				position: declaration.position,
+			},
+		]
+	})
+}
+
+function declarationBehind(
+	filePath: string,
+	entry: parser.ExportNode,
+	visited: Set<string>,
+	state: WorkspaceState,
+): {
+	kind: DeclarationKind
+	filePath: string
+	position: common.Position
+} | null {
+	if (visited.has(filePath)) {
+		return null
+	}
+
+	visited.add(filePath)
+
+	if (entry.source === null) {
+		let program = programOf(filePath, state)
+		let declaration =
+			program === null
+				? undefined
+				: topLevelDeclarations(program).get(entry.name.content)
+
+		return declaration === undefined ? null : { ...declaration, filePath }
+	}
+
+	let dependencyPath = dependenciesOf(filePath, state).get(entry.source.path)
+	let dependency =
+		dependencyPath === undefined ? null : programOf(dependencyPath, state)
+
+	if (dependencyPath === undefined || dependency === null) {
+		return null
+	}
+
+	for (let forwarded of dependency.exports?.entries ?? []) {
+		if (
+			(forwarded.alias ?? forwarded.name).content !== entry.name.content
+		) {
+			continue
+		}
+
+		return declarationBehind(dependencyPath, forwarded, visited, state)
+	}
+
+	return null
+}
+
+// Every Module publishing this name, each offered as an import of an
+// unknown name.
+function exportersOf(
+	name: string,
+	state: WorkspaceState,
+): Array<WorkspaceExport> {
+	return [...knownFiles(state)].flatMap((candidate) =>
+		exportsOf(candidate, state).filter(
+			(exported) => exported.name === name,
+		),
+	)
+}
+
+// Every name this file could import and has not, read off the parses. A
+// name it already binds is never offered: the Compiler refuses the collision.
+function offersFor(
+	filePath: string,
+	state: WorkspaceState,
+): Array<WorkspaceOffer> {
+	let program = programOf(filePath, state)
+
+	if (program === null) {
+		return []
+	}
+
+	let taken = namesBoundBy(program)
+
+	return [...knownFiles(state)].flatMap((candidate) => {
+		if (candidate === filePath) {
+			return []
+		}
+
+		let specifier = relativeSpecifier(filePath, candidate)
+
+		return exportsOf(candidate, state).flatMap((exported) =>
+			taken.has(exported.name)
+				? []
+				: [
+						{
+							name: exported.name,
+							kind: exported.kind,
+							specifier,
+							filePath: candidate,
+							declaredIn: exported.declaredIn,
+							position: exported.position,
+						},
+					],
+		)
+	})
+}
+
+// Every other Module as this file would write its specifier, sorted.
+function specifiersFor(filePath: string, state: WorkspaceState): Array<string> {
+	return [...knownFiles(state)]
+		.filter((candidate) => candidate !== filePath)
+		.map((candidate) => relativeSpecifier(filePath, candidate))
+		.sort()
+}
+
+// The Namespace Types behind the offers, so a Method Completion can offer
+// to import its Namespace. Only Modules exporting a Namespace are enriched.
+function namespaceOffersFor(
+	filePath: string,
+	state: WorkspaceState,
+): Array<{ offer: WorkspaceOffer; namespace: common.NamespaceType }> {
+	let found: Array<{
+		offer: WorkspaceOffer
+		namespace: common.NamespaceType
+	}> = []
+
+	for (let offer of offersFor(filePath, state)) {
+		// The declaring Module is enriched, since a facade has no Namespace
+		// of its own.
+		let program =
+			offer.kind === "namespace"
+				? enrichedOf(offer.declaredIn, state)
+				: null
+
+		if (program === null) {
+			continue
+		}
+
+		// The implementation alone: an export can only name what it
+		// declares, never a Namespace of the `tests` section.
+		for (let node of program.implementation.nodes) {
+			if (
+				node.nodeType === "NamespaceDefinitionStatement" &&
+				samePosition(node.name.position, offer.position)
+			) {
+				found.push({
+					offer,
+					// Under its published name, which the import would bind.
+					namespace: { ...node.type, name: offer.name },
+				})
+			}
+		}
+	}
+
+	return found
+}
+
+// The document symbols of every file, open or not, read off the parses
+// with the outline's own walk.
+function symbols(
+	query: string,
+	state: WorkspaceState,
+): Array<WorkspaceSymbolEntry> {
+	let entries: Array<WorkspaceSymbolEntry> = []
+	let lowercased = query.toLowerCase()
+
+	for (let filePath of knownFiles(state)) {
+		let program = programOf(filePath, state)
+
+		if (program === null) {
+			continue
+		}
+
+		let published = new Set(
+			(program.exports?.entries ?? []).map((entry) => entry.name.content),
+		)
+
+		let collect = (
+			symbol: DocumentSymbolEntry,
+			container: string | null,
+		) => {
+			if (matchesQuery(symbol.name, lowercased)) {
+				entries.push({
+					name: symbol.name,
+					kind: symbol.kind,
+					container,
+					filePath,
+					range: symbol.range,
+					selectionRange: symbol.selectionRange,
+					exported: container === null && published.has(symbol.name),
+				})
+			}
+
+			for (let child of symbol.children) {
+				collect(child, symbol.name)
+			}
+		}
+
+		for (let symbol of findDocumentSymbols(program)) {
+			// The export entries would repeat the declarations' names.
+			if (symbol.kind === "export") {
+				continue
+			}
+
+			collect(symbol, null)
+		}
+	}
+
+	return entries
+}
+
+/*******************/
+/* The symbol join */
+/*******************/
+
+// `localOnly` joins this file alone, for Document Highlight. See "The
+// symbol join" in DEVELOPMENT.md.
+function symbolAt(
+	filePath: string,
+	cursor: common.Cursor,
+	state: WorkspaceState,
+	options: { localOnly?: boolean } = {},
+): WorkspaceSymbol | null {
+	let index = indexOf(filePath, state)
+
+	if (index === null) {
+		return null
+	}
+
+	let occurrence = occurrenceAt(index.index, cursor)
+
+	if (occurrence !== null && occurrence.declaration.builtin) {
+		return null
+	}
+
+	let joined = joinComponent(
+		options.localOnly === true ? [filePath] : componentOf(filePath, state),
+		(filePath) => indexOf(filePath, state),
+		(filePath) => programOf(filePath, state),
+		(filePath) => dependenciesOf(filePath, state),
+	)
+	// Asked by Position too: in `PI as Pi` and `squared as square`, one
+	// side is in no Scope and still renameable.
+	let symbol =
+		(occurrence === null
+			? null
+			: joined.symbolFor(filePath, occurrence.declaration)) ??
+		joined.symbolAtPosition(filePath, cursor)
+
+	if (symbol !== null) {
+		return symbol
+	}
+
+	if (occurrence === null) {
+		return null
+	}
+
+	// Nothing crossed a Module boundary, so the file's answer stands.
+	return {
+		name: occurrence.name,
+		kind: occurrence.declaration.kind,
+		labelled: occurrence.declaration.labelled,
+		filePath,
+		definition: occurrence.declaration.definition,
+		declaredIn: [filePath],
+		answersBuiltin: occurrence.declaration.answersBuiltin,
+		occurrences: occurrence.declaration.occurrences.map((site) => ({
+			filePath,
+			position: site.position,
+			edits: site.edits,
+			access: "read" as const,
+		})),
 	}
 }
 

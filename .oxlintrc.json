@@ -177,7 +177,7 @@
 			"rules": {
 				"max-lines-per-function": [
 					"error",
-					{ "max": 845, "skipComments": true, "skipBlankLines": true }
+					{ "max": 443, "skipComments": true, "skipBlankLines": true }
 				]
 			}
 		},
