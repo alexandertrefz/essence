@@ -112,15 +112,15 @@ import { reportUnusedNames } from "./unusedNames"
 
 type CurrentFunctionContext = common.typed.FunctionDefinitionNode | null
 
-let run: ValidationRun = freshRun(null, {})
-
-function bodyCanWait(): boolean {
+function bodyCanWait(run: ValidationRun): boolean {
 	return (run.waitingBodies.at(-1) ?? true) === true
 }
 
 // The barrier that refused, for a Help naming the edit it leaves. Null for a
 // body that answers something other than a Future.
-function completionBarrier(): enricher.CompletionBarrier | null {
+function completionBarrier(
+	run: ValidationRun,
+): enricher.CompletionBarrier | null {
 	let top = run.waitingBodies.at(-1)
 
 	return top === undefined || top === true || top === "plain-body"
@@ -132,6 +132,7 @@ function completionBarrier(): enricher.CompletionBarrier | null {
 function insideBody(
 	state: true | enricher.CompletionBarrier | "plain-body",
 	walk: () => void,
+	run: ValidationRun,
 ): void {
 	run.waitingBodies.push(state)
 
@@ -157,7 +158,7 @@ export const validate = (
 	program: common.typed.Program,
 	options: ValidateOptions = {},
 ): Array<common.Diagnostic> => {
-	run = freshRun(program, options)
+	let run = freshRun(program, options)
 
 	for (let [index, node] of program.implementation.nodes.entries()) {
 		run.executingTopLevelIndex = index
@@ -165,7 +166,7 @@ export const validate = (
 		// A throw here is a compiler bug, reported at the Statement so the
 		// rest of the Program is still validated.
 		try {
-			validateImplementationNode(node, null)
+			validateImplementationNode(node, null, run)
 			reportReachedNamespaces(
 				run.declarationOrder,
 				index,
@@ -175,7 +176,7 @@ export const validate = (
 			run.diagnostics.reportInternalError(error, node.position)
 		}
 
-		raiseTopLevelStatementFloor(node)
+		raiseTopLevelStatementFloor(node, run)
 	}
 
 	// Only a compile that asked for the tests carries a section here. A
@@ -183,26 +184,30 @@ export const validate = (
 	// `top-level-return`.
 	for (let node of program.tests?.nodes ?? []) {
 		try {
-			validateTestsNode(node)
+			validateTestsNode(node, run)
 		} catch (error) {
 			run.diagnostics.reportInternalError(error, node.position)
 		}
 
-		raiseTopLevelStatementFloor(node)
+		raiseTopLevelStatementFloor(node, run)
 	}
 
 	reportUntypedReads(run.declarationOrder, run.diagnostics)
 	reportCapturedVariables(program, run.diagnostics)
 	reportLazyParameters(program, run.diagnostics)
 	reportDiscardedValues(program, run.diagnostics)
-	reportUnassertedTests(program, partiallyRead, run.diagnostics)
+	reportUnassertedTests(
+		program,
+		(position) => partiallyRead(position, run),
+		run.diagnostics,
+	)
 	reportNegativePositions(program, run.diagnostics)
 
 	let diagnostics = [...run.diagnostics.reported]
 
 	// Unused names wait until the Program compiles. A read a stage refused
 	// never reached the tree, and a half-written body reads little yet.
-	if (railsStandDown() || containsErrors(diagnostics)) {
+	if (railsStandDown(run) || containsErrors(diagnostics)) {
 		return diagnostics
 	}
 
@@ -216,6 +221,7 @@ export const validate = (
 // Raises `topLevelStatementFloor` past a walked Statement other than a `<-`.
 function raiseTopLevelStatementFloor(
 	node: common.typed.ImplementationNode | common.typed.TestsNode,
+	run: ValidationRun,
 ): void {
 	if (node.nodeType === "ReturnStatement") {
 		return
@@ -230,7 +236,7 @@ function raiseTopLevelStatementFloor(
 // Whether the parser abandoned text on any line the construct spans. Asked
 // by every check about a construct being whole. See "After a parse recovery" in
 // DEVELOPMENT.md.
-function partiallyRead(position: common.Position): boolean {
+function partiallyRead(position: common.Position, run: ValidationRun): boolean {
 	if (run.abandonedLines.size === 0) {
 		return false
 	}
@@ -244,10 +250,13 @@ function partiallyRead(position: common.Position): boolean {
 	return false
 }
 
-function validateTestsNode(node: common.typed.TestsNode): void {
+function validateTestsNode(
+	node: common.typed.TestsNode,
+	run: ValidationRun,
+): void {
 	if (node.nodeType === "Test" || node.nodeType === "Suite") {
 		for (let binding of node.host) {
-			validateExpression(binding.value)
+			validateExpression(binding.value, run)
 		}
 	}
 
@@ -255,17 +264,17 @@ function validateTestsNode(node: common.typed.TestsNode): void {
 		// The rows and what a Pattern Parameter binds off them are part of
 		// the test like its body.
 		for (let row of node.table?.rows ?? []) {
-			validateExpression(row)
+			validateExpression(row, run)
 		}
 
 		for (let binding of node.table?.bindings ?? []) {
-			validateImplementationNode(binding, null)
+			validateImplementationNode(binding, null, run)
 		}
 
 		// A generator's own Expressions are emitted into this test too,
 		// though the compiler wrote them.
 		for (let parameter of node.properties?.parameters ?? []) {
-			validateGenerator(parameter.generator)
+			validateGenerator(parameter.generator, run)
 		}
 
 		// A `test` body may wait. A property body and a benchmark body may
@@ -278,9 +287,10 @@ function validateTestsNode(node: common.typed.TestsNode): void {
 					: "property-body",
 			() => {
 				for (let child of node.body) {
-					validateImplementationNode(child, null)
+					validateImplementationNode(child, null, run)
 				}
 			},
+			run,
 		)
 
 		return
@@ -288,54 +298,57 @@ function validateTestsNode(node: common.typed.TestsNode): void {
 
 	if (node.nodeType === "Suite") {
 		for (let child of node.nodes) {
-			validateTestsNode(child)
+			validateTestsNode(child, run)
 		}
 
 		return
 	}
 
-	validateImplementationNode(node, null)
+	validateImplementationNode(node, null, run)
 }
 
-function validateGenerator(generator: common.typed.TestGenerator): void {
+function validateGenerator(
+	generator: common.typed.TestGenerator,
+	run: ValidationRun,
+): void {
 	switch (generator.kind) {
 		case "list":
-			validateGenerator(generator.item)
+			validateGenerator(generator.item, run)
 
 			return
 		case "dictionary":
-			validateGenerator(generator.key)
-			validateGenerator(generator.value)
+			validateGenerator(generator.key, run)
+			validateGenerator(generator.value, run)
 
 			return
 		case "record":
 		case "case":
 			for (let member of generator.members) {
-				validateGenerator(member.generator)
+				validateGenerator(member.generator, run)
 			}
 
 			return
 		case "union":
 			for (let member of generator.members) {
-				validateGenerator(member)
+				validateGenerator(member, run)
 			}
 
 			return
 		case "recursive":
-			validateGenerator(generator.body)
+			validateGenerator(generator.body, run)
 
 			return
 		case "refined":
-			validateGenerator(generator.base)
+			validateGenerator(generator.base, run)
 
 			for (let check of generator.checks) {
-				validateExpression(check)
+				validateExpression(check, run)
 			}
 
 			return
 		case "generated":
-			validateExpression(generator.call)
-			validateExpression(generator.shrink)
+			validateExpression(generator.call, run)
+			validateExpression(generator.shrink, run)
 
 			return
 		default:
@@ -346,6 +359,7 @@ function validateGenerator(generator: common.typed.TestGenerator): void {
 function validateImplementationNode(
 	node: common.typed.ImplementationNode,
 	currentFunctionContext: CurrentFunctionContext,
+	run: ValidationRun,
 ): common.typed.ImplementationNode {
 	switch (node.nodeType) {
 		case "MethodInvocation":
@@ -374,9 +388,9 @@ function validateImplementationNode(
 		case "RefusedValue":
 			// A Statement drops its Expression's value, which is a mistake for
 			// work. The same Expression inside another one is fine.
-			reportDiscardedWork(node)
+			reportDiscardedWork(node, run)
 
-			return validateExpression(node)
+			return validateExpression(node, run)
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
 		case "PatternDeclarationStatement":
@@ -389,12 +403,12 @@ function validateImplementationNode(
 		case "IfStatement":
 		case "ReturnStatement":
 		case "FunctionStatement":
-			return validateStatement(node, currentFunctionContext)
+			return validateStatement(node, currentFunctionContext, run)
 		case "ExpectStatement":
 		case "RequireStatement":
-			return validateAssertion(node)
+			return validateAssertion(node, run)
 		case "RefutableConstantStatement":
-			return validateRefutableConstant(node, currentFunctionContext)
+			return validateRefutableConstant(node, currentFunctionContext, run)
 	}
 }
 
@@ -402,43 +416,44 @@ function validateImplementationNode(
 
 function validateExpression(
 	node: common.typed.ExpressionNode,
+	run: ValidationRun,
 ): common.typed.ExpressionNode {
 	switch (node.nodeType) {
 		case "MethodInvocation":
-			return validateMethodInvocation(node)
+			return validateMethodInvocation(node, run)
 		case "FunctionInvocation":
-			return validateFunctionInvocation(node)
+			return validateFunctionInvocation(node, run)
 		case "Lookup":
-			return validateLookup(node)
+			return validateLookup(node, run)
 		case "Identifier":
-			return validateIdentifier(node)
+			return validateIdentifier(node, run)
 		case "Match":
-			return validateMatch(node)
+			return validateMatch(node, run)
 		case "Define":
-			return validateDefine(node)
+			return validateDefine(node, run)
 		case "CaseValue":
-			return validateCaseValue(node)
+			return validateCaseValue(node, run)
 		case "FunctionValue":
-			return validateFunctionValue(node)
+			return validateFunctionValue(node, run)
 		case "RationalValue":
-			return validateRationalValue(node)
+			return validateRationalValue(node, run)
 		case "RecordValue":
-			return validateRecordValue(node)
+			return validateRecordValue(node, run)
 		case "ListValue":
-			return validateListValue(node)
+			return validateListValue(node, run)
 		case "DictionaryValue":
-			return validateDictionaryValue(node)
+			return validateDictionaryValue(node, run)
 		case "InterpolatedStringValue":
-			return validateInterpolatedStringValue(node)
+			return validateInterpolatedStringValue(node, run)
 		case "Combination":
-			return validateCombination(node)
+			return validateCombination(node, run)
 		case "Start":
 		case "Complete":
-			validateValue(node.expression)
+			validateValue(node.expression, run)
 
 			return node
 		case "ExistentialValue":
-			validateValue(node.value)
+			validateValue(node.value, run)
 
 			return node
 		case "StringValue":
@@ -466,7 +481,10 @@ function holdsWork(type: common.Type, kind: "Future" | "Started"): boolean {
 // An Expression Statement whose value is work. A dropped `Future` runs
 // nothing, so it is an Error. A dropped `Started` runs unobserved, which may be
 // meant, so it is an Information. The Type decides, not the Keywords.
-function reportDiscardedWork(node: common.typed.ExpressionNode): void {
+function reportDiscardedWork(
+	node: common.typed.ExpressionNode,
+	run: ValidationRun,
+): void {
 	let type = node.type
 
 	if (holdsWork(type, "Future")) {
@@ -526,14 +544,17 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 
 // An Expression written where a value stands, which a Function refused as a
 // value can not be.
-function validateValue(node: common.typed.ExpressionNode): void {
-	validateExpression(node)
+function validateValue(
+	node: common.typed.ExpressionNode,
+	run: ValidationRun,
+): void {
+	validateExpression(node, run)
 	validateNoBoundFunctionValue(node, run.refusedValues, run.diagnostics)
 }
 
 // Whether the invariant rails stand down. See "Compiler invariant rails" in
 // DEVELOPMENT.md.
-function railsStandDown(): boolean {
+function railsStandDown(run: ValidationRun): boolean {
 	return run.alreadyReported
 }
 
@@ -571,9 +592,10 @@ function checkConformanceArity(
 		| common.typed.FunctionInvocationNode,
 	calleeType: common.Type | undefined,
 	describeCallee: () => string,
+	run: ValidationRun,
 ): void {
 	if (
-		railsStandDown() ||
+		railsStandDown(run) ||
 		calleeType === undefined ||
 		typeContainsError(calleeType)
 	) {
@@ -631,9 +653,10 @@ function checkCommittedOverload(
 		| common.OverloadedMethodType
 		| common.OverloadedStaticMethodType,
 	describeCallee: () => string,
+	run: ValidationRun,
 ): void {
 	if (
-		railsStandDown() ||
+		railsStandDown(run) ||
 		node.overloadedMethodIndex === null ||
 		typeContainsError(node.type) ||
 		node.arguments.some((argumentNode) =>
@@ -689,8 +712,9 @@ function checkCommittedOverload(
 function checkWitnessScope(
 	conformances: Array<common.Conformance>,
 	describeSite: () => string,
+	run: ValidationRun,
 ): void {
-	if (railsStandDown()) {
+	if (railsStandDown(run)) {
 		return
 	}
 
@@ -699,13 +723,14 @@ function checkWitnessScope(
 			checkWitnessScope(
 				witnessConditionsOf(conformance.source),
 				describeSite,
+				run,
 			)
 
 			continue
 		}
 
 		if (conformance.source.kind === "composition") {
-			checkWitnessScope(conformance.source.parts, describeSite)
+			checkWitnessScope(conformance.source.parts, describeSite, run)
 
 			continue
 		}
@@ -742,6 +767,7 @@ function checkWitnessNamespacesAreDeclared(
 	conformances: Array<common.Conformance>,
 	position: common.Position,
 	describeUse: (protocolName: string) => string,
+	run: ValidationRun,
 ): void {
 	let protocolsByNamespace = new Map<string, string>()
 
@@ -775,25 +801,27 @@ function checkWitnessNamespacesAreDeclared(
 			namespaceName,
 			position,
 			describeUse(displayProtocolName(protocolName)),
+			run,
 		)
 	}
 }
 
 function validateMethodInvocation(
 	node: common.typed.MethodInvocationNode,
+	run: ValidationRun,
 ): common.typed.MethodInvocationNode {
 	for (let argumentNode of node.arguments) {
-		validateValue(argumentNode.value)
+		validateValue(argumentNode.value, run)
 	}
 
-	validateValue(node.base)
+	validateValue(node.base, run)
 
 	if (node.dispatch !== null) {
 		// Each dispatch branch carries its own compilation of a contextually
 		// typed Argument, which is emitted, so each copy is checked too.
 		for (let dispatchCase of node.dispatch) {
 			for (let { argument } of dispatchCase.contextualArguments) {
-				validateValue(argument.value)
+				validateValue(argument.value, run)
 			}
 		}
 
@@ -814,18 +842,21 @@ function validateMethodInvocation(
 			node,
 			node.namespace.type.methods[node.member.name],
 			describeCallee,
+			run,
 		)
-		checkWitnessScope(node.conformances, describeCallee)
+		checkWitnessScope(node.conformances, describeCallee, run)
 		checkNamespaceIsDeclared(
 			node.namespace.name,
 			node.member.position,
 			"this Method comes from it",
+			run,
 		)
 		checkWitnessNamespacesAreDeclared(
 			node.conformances,
 			node.member.position,
 			(protocolName) =>
 				`this call's ${protocolName} conformance comes from it`,
+			run,
 		)
 	} else {
 		for (let dispatchCase of node.dispatch) {
@@ -835,17 +866,20 @@ function validateMethodInvocation(
 				dispatchCase.conformances,
 				() =>
 					`'${dispatchCase.namespaceName}::${node.member.name}', ${branch},`,
+				run,
 			)
 			checkNamespaceIsDeclared(
 				dispatchCase.namespaceName,
 				node.member.position,
 				`${branch} takes this Method from it`,
+				run,
 			)
 			checkWitnessNamespacesAreDeclared(
 				dispatchCase.conformances,
 				node.member.position,
 				(protocolName) =>
 					`${branch} takes its ${protocolName} conformance from it`,
+				run,
 			)
 		}
 	}
@@ -855,11 +889,12 @@ function validateMethodInvocation(
 
 function validateFunctionInvocation(
 	node: common.typed.FunctionInvocationNode,
+	run: ValidationRun,
 ): common.typed.FunctionInvocationNode {
 	const functionType = node.name.type
 
 	for (let argumentNode of node.arguments) {
-		validateValue(argumentNode.value)
+		validateValue(argumentNode.value, run)
 	}
 
 	// A name or a static path is the Function called, so it is not walked as an
@@ -874,12 +909,13 @@ function validateFunctionInvocation(
 			node.name.base.content,
 			node.name.base.position,
 			"this names it",
+			run,
 		)
-		checkPropertyIsBound(node.name)
+		checkPropertyIsBound(node.name, run)
 	} else if (node.name.nodeType === "Lookup") {
-		validateValue(node.name.base)
+		validateValue(node.name.base, run)
 	} else if (node.name.nodeType !== "Identifier") {
-		validateExpression(node.name)
+		validateExpression(node.name, run)
 	}
 
 	// Only an Identifier callee has a name to give.
@@ -888,13 +924,14 @@ function validateFunctionInvocation(
 			? `'${node.name.content}'`
 			: "This call"
 
-	checkConformanceArity(node, functionType, describeCallee)
-	checkWitnessScope(node.conformances, describeCallee)
+	checkConformanceArity(node, functionType, describeCallee, run)
+	checkWitnessScope(node.conformances, describeCallee, run)
 	checkWitnessNamespacesAreDeclared(
 		node.conformances,
 		node.name.position,
 		(protocolName) =>
 			`this call's ${protocolName} conformance comes from it`,
+		run,
 	)
 
 	if (
@@ -925,7 +962,7 @@ function validateFunctionInvocation(
 		functionType.kind === "Function" ||
 		functionType.kind === "StaticMethod"
 	) {
-		validateSimpleFunctionInvocation(functionType, node)
+		validateSimpleFunctionInvocation(functionType, node, run)
 	} else {
 		// A Method called through `.`, as `Namespace.method(…)`, or an
 		// Overload set.
@@ -933,9 +970,9 @@ function validateFunctionInvocation(
 			functionType.kind === "OverloadedMethod" ||
 			functionType.kind === "OverloadedStaticMethod"
 		) {
-			checkCommittedOverload(node, functionType, describeCallee)
+			checkCommittedOverload(node, functionType, describeCallee, run)
 		} else {
-			reportArgumentRefusal(functionType, node)
+			reportArgumentRefusal(functionType, node, run)
 		}
 	}
 
@@ -945,6 +982,7 @@ function validateFunctionInvocation(
 function validateFunctionDefinition(
 	node: common.typed.FunctionDefinitionNode,
 	position: common.Position,
+	run: ValidationRun,
 ): common.typed.FunctionDefinitionNode {
 	// A written Type is never a refused Function, so a Parameter holding one
 	// took it from a value refused where it was written.
@@ -1001,16 +1039,20 @@ function validateFunctionDefinition(
 	try {
 		// A default runs in the body's frame when the Function is called. It is
 		// held to the body's rules, except that it may not wait.
-		insideBody("parameter-default", () => {
-			for (let defaultValue of parameterDefaults(node.parameters)) {
-				validateValue(defaultValue)
-			}
-		})
+		insideBody(
+			"parameter-default",
+			() => {
+				for (let defaultValue of parameterDefaults(node.parameters)) {
+					validateValue(defaultValue, run)
+				}
+			},
+			run,
+		)
 
 		// A Parameter's Pattern is judged as the Constants it is written out
 		// as, as a Pattern Declaration is.
 		;[...writtenOutParameterPatterns(node.parameters), ...node.body].map(
-			(bodyNode) => validateImplementationNode(bodyNode, node),
+			(bodyNode) => validateImplementationNode(bodyNode, node, run),
 		)
 	} finally {
 		run.executingTopLevelIndex = enclosingIndex
@@ -1020,13 +1062,14 @@ function validateFunctionDefinition(
 		run.writtenBounds.pop()
 	}
 
-	validateDefiniteReturn(node, position)
+	validateDefiniteReturn(node, position, run)
 
 	return node
 }
 
 function writtenBoundOf(
 	parameter: common.GenericUse & { constraint: string },
+	run: ValidationRun,
 ): string {
 	for (let index = run.writtenBounds.length - 1; index >= 0; index -= 1) {
 		let written = run.writtenBounds[index].get(parameter.name)
@@ -1041,7 +1084,10 @@ function writtenBoundOf(
 
 // A native Method has no body, so only its synthesized frame for defaults is
 // checked.
-function validateNativeShim(shim: common.typed.NativeShimNode): void {
+function validateNativeShim(
+	shim: common.typed.NativeShimNode,
+	run: ValidationRun,
+): void {
 	let enclosingIndex = run.executingTopLevelIndex
 	let enclosingProperty = run.initialisingProperty
 
@@ -1051,7 +1097,7 @@ function validateNativeShim(shim: common.typed.NativeShimNode): void {
 
 	try {
 		for (let defaultValue of parameterDefaults(shim.parameters)) {
-			validateValue(defaultValue)
+			validateValue(defaultValue, run)
 		}
 	} finally {
 		run.executingTopLevelIndex = enclosingIndex
@@ -1062,16 +1108,20 @@ function validateNativeShim(shim: common.typed.NativeShimNode): void {
 
 function validateLookup(
 	node: common.typed.LookupNode,
+	run: ValidationRun,
 ): common.typed.LookupNode {
-	validateExpression(node.base)
-	checkPropertyIsBound(node)
+	validateExpression(node.base, run)
+	checkPropertyIsBound(node, run)
 
 	return node
 }
 
 // A static Property initialiser reading a Property of its own Namespace not
 // yet bound. See "Use before declaration" in DEVELOPMENT.md.
-function checkPropertyIsBound(node: common.typed.LookupNode): void {
+function checkPropertyIsBound(
+	node: common.typed.LookupNode,
+	run: ValidationRun,
+): void {
 	if (
 		run.initialisingProperty === null ||
 		node.base.nodeType !== "Identifier" ||
@@ -1108,9 +1158,15 @@ function checkPropertyIsBound(node: common.typed.LookupNode): void {
 // before its Declaration.
 function validateIdentifier(
 	node: common.typed.IdentifierNode,
+	run: ValidationRun,
 ): common.typed.IdentifierNode {
 	if (node.type.kind === "Namespace") {
-		checkNamespaceIsDeclared(node.content, node.position, "this names it")
+		checkNamespaceIsDeclared(
+			node.content,
+			node.position,
+			"this names it",
+			run,
+		)
 	}
 
 	return node
@@ -1119,7 +1175,10 @@ function validateIdentifier(
 // Whether a verdict about this Match means anything: neither its value nor a
 // runtime Matcher is a hole, and the parser read it whole. See "Holes" in
 // DEVELOPMENT.md.
-function matchIsJudgeable(node: common.typed.MatchNode): boolean {
+function matchIsJudgeable(
+	node: common.typed.MatchNode,
+	run: ValidationRun,
+): boolean {
 	// The runtime Matchers, where a requirement naming an undeclared member
 	// leaves its hole.
 	let holes = node.handlers.map(runtimeMatcherOf).filter(typeContainsError)
@@ -1132,22 +1191,25 @@ function matchIsJudgeable(node: common.typed.MatchNode): boolean {
 			(node.value.type.kind !== "Union" &&
 				!isLiteralMatch(node) &&
 				holes.some((hole) => hole.kind !== "Error"))) &&
-		!partiallyRead(node.position)
+		!partiallyRead(node.position, run)
 	)
 }
 
-function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
-	validateExpression(node.value)
+function validateMatch(
+	node: common.typed.MatchNode,
+	run: ValidationRun,
+): common.typed.MatchNode {
+	validateExpression(node.value, run)
 
-	if (!matchIsJudgeable(node)) {
+	if (!matchIsJudgeable(node, run)) {
 		// The Handlers' bodies are still walked.
-		validateMatchHandlers(node)
+		validateMatchHandlers(node, run)
 
 		return node
 	}
 
 	if (node.handlers.some((handler) => checksBelowTop(handler.pattern))) {
-		validatePatternTreeMatch(node)
+		validatePatternTreeMatch(node, run)
 	} else if (node.value.type.kind === "Union") {
 		// Flattened, so a nested Union is discharged by Handlers for its
 		// members. See "Match" in DEVELOPMENT.md.
@@ -1172,9 +1234,9 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 			)
 		}
 
-		judgeUnionClaims(node, node.value.type)
+		judgeUnionClaims(node, node.value.type, run)
 	} else if (isLiteralMatch(node)) {
-		validateLiteralMatchShape(node)
+		validateLiteralMatchShape(node, run)
 	} else if (node.value.type.kind !== "Error") {
 		run.diagnostics.reportError(
 			"Match Expressions require a Union Type",
@@ -1198,7 +1260,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 		)
 	}
 
-	validateMatchHandlers(node)
+	validateMatchHandlers(node, run)
 
 	return node
 }
@@ -1206,7 +1268,10 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 // A Match some Matcher of which checks a value below its top, judged on the
 // Pattern trees. A Union's members are still claimed as for any Match, so the
 // erasure reports hold. See "Pattern trees" in DEVELOPMENT.md.
-function validatePatternTreeMatch(node: common.typed.MatchNode): void {
+function validatePatternTreeMatch(
+	node: common.typed.MatchNode,
+	run: ValidationRun,
+): void {
 	// A hole was reported where it was left, and any verdict would guess.
 	if (node.handlers.some((handler) => patternHoldsError(handler.pattern))) {
 		return
@@ -1214,7 +1279,7 @@ function validatePatternTreeMatch(node: common.typed.MatchNode): void {
 
 	let reported =
 		node.value.type.kind === "Union"
-			? judgeUnionClaims(node, node.value.type)
+			? judgeUnionClaims(node, node.value.type, run)
 			: new Set<number>()
 	let coverage = judgeCoverage(
 		node.value.type,
@@ -1263,20 +1328,33 @@ function validatePatternTreeMatch(node: common.typed.MatchNode): void {
 	}
 }
 
+// What `judgeUnionClaims` keeps about a Match's Union across its Handlers.
+type UnionClaims = {
+	memberTypes: Array<common.Type>
+	// The index of the Handler that claimed each Union member.
+	claimedBy: Array<number | null>
+	// The members an erasure Warning was given for, one Warning each.
+	reported: Set<number>
+	runtimeMatchers: Array<common.Type>
+}
+
 // Which Handlers each member of a Union reaches, reporting a Handler none
 // reaches, or one whose members earlier Handlers all claim. Answers the
 // indices of the Handlers it reported. See "Match" in DEVELOPMENT.md.
 function judgeUnionClaims(
 	node: common.typed.MatchNode,
 	subject: common.UnionType,
+	run: ValidationRun,
 ): Set<number> {
 	let memberTypes = flattenUnionMembers(subject)
 	let dead = new Set<number>()
-	// The index of the Handler that claimed each Union member.
-	let claimedBy: Array<number | null> = memberTypes.map(() => null)
-	// The members an erasure Warning was given for, one Warning each.
-	let reported = new Set<number>()
-	let runtimeMatchers = node.handlers.map(runtimeMatcherOf)
+	let union: UnionClaims = {
+		memberTypes,
+		claimedBy: memberTypes.map(() => null),
+		reported: new Set(),
+		runtimeMatchers: node.handlers.map(runtimeMatcherOf),
+	}
+	let { claimedBy, runtimeMatchers } = union
 
 	for (
 		let handlerIndex = 0;
@@ -1354,16 +1432,14 @@ function judgeUnionClaims(
 		// Every Type this Handler could match is claimed, so it never runs.
 		if (claims.length === matchedMemberIndices.length) {
 			dead.add(handlerIndex)
-			reportClaimedCase(node, handler, runtimeMatcher, claims)
+			reportClaimedCase(node, handler, runtimeMatcher, claims, run)
 		} else {
 			reportErasedOverlap(
 				node,
 				handlerIndex,
 				matchedMemberIndices,
-				memberTypes,
-				runtimeMatchers,
-				claimedBy,
-				reported,
+				union,
+				run,
 			)
 
 			if (claimsWhatItsTestAccepts(handler)) {
@@ -1391,6 +1467,7 @@ function reportClaimedCase(
 	handler: MatchHandler,
 	runtimeMatcher: common.Type,
 	claims: Array<Claim>,
+	run: ValidationRun,
 ): void {
 	// Covered through erasure, the Program answers with the wrong value, so the
 	// report is an Error.
@@ -1407,7 +1484,7 @@ function reportClaimedCase(
 						node.value.nodeType === "Identifier"
 							? node.value.content
 							: null,
-						writtenBoundOf,
+						(parameter) => writtenBoundOf(parameter, run),
 					)
 				: [
 						`Write this Case above 'case ${spellType(claimer.matcher, run.readerSpelling)}', which can only ever be the last one.`,
@@ -1444,16 +1521,19 @@ function reportClaimedCase(
 
 // Validates every Handler's Guard, literals and body, whatever the verdict on
 // the Match.
-function validateMatchHandlers(node: common.typed.MatchNode): void {
+function validateMatchHandlers(
+	node: common.typed.MatchNode,
+	run: ValidationRun,
+): void {
 	for (let handler of node.handlers) {
 		// A Guard is a Condition like any other.
 		if (handler.guard !== null) {
-			validateCondition(handler.guard, "A Case Guard")
+			validateCondition(handler.guard, "A Case Guard", run)
 		}
 
 		// A Matcher's literals are Expressions too, such as `case 1/0`.
 		for (let test of testsOf(handler)) {
-			validateTestLiterals(test)
+			validateTestLiterals(test, run)
 		}
 
 		// A Handler is validated as a Function body, so its `<-` Statements
@@ -1470,10 +1550,10 @@ function validateMatchHandlers(node: common.typed.MatchNode): void {
 		}
 
 		for (let bodyNode of handler.body) {
-			validateImplementationNode(bodyNode, handlerContext)
+			validateImplementationNode(bodyNode, handlerContext, run)
 		}
 
-		validateDefiniteReturn(handlerContext, node.position)
+		validateDefiniteReturn(handlerContext, node.position, run)
 	}
 }
 
@@ -1481,26 +1561,30 @@ function validateMatchHandlers(node: common.typed.MatchNode): void {
 // not visited here is not validated at all.
 function validateDefine(
 	node: common.typed.DefineNode,
+	run: ValidationRun,
 ): common.typed.DefineNode {
-	reportCaselessDefine(node)
+	reportCaselessDefine(node, run)
 
 	for (let arm of node.arms) {
-		checkDefineAnswer(node, arm.value)
+		checkDefineAnswer(node, arm.value, run)
 
 		// An arm's Condition must be a Boolean, as an `if`'s must.
-		validateCondition(arm.condition, "A Define Condition")
+		validateCondition(arm.condition, "A Define Condition", run)
 	}
 
-	checkDefineAnswer(node, node.otherwise.value)
+	checkDefineAnswer(node, node.otherwise.value, run)
 
 	return node
 }
 
 // A `define` whose only arm is the `otherwise` one asks nothing. A Warning
 // tagged `unnecessary`, since a ladder being written has this shape.
-function reportCaselessDefine(node: common.typed.DefineNode): void {
+function reportCaselessDefine(
+	node: common.typed.DefineNode,
+	run: ValidationRun,
+): void {
 	// Silent where the parser dropped the arms. See `partiallyRead`.
-	if (node.arms.length > 0 || partiallyRead(node.position)) {
+	if (node.arms.length > 0 || partiallyRead(node.position, run)) {
 		return
 	}
 
@@ -1523,8 +1607,9 @@ function reportCaselessDefine(node: common.typed.DefineNode): void {
 function checkDefineAnswer(
 	node: common.typed.DefineNode,
 	value: common.typed.ExpressionNode,
+	run: ValidationRun,
 ): void {
-	validateValue(value)
+	validateValue(value, run)
 
 	let measured = measuredValue(value)
 
@@ -1564,15 +1649,15 @@ function checkDefineAnswer(
 				...asynchronyHelps(
 					node.type,
 					measured.type,
-					bodyCanWait(),
-					completionBarrier(),
+					bodyCanWait(run),
+					completionBarrier(run),
 				),
 				...record.helps,
 				...evidence.helps,
 				...undecided.helps,
 			],
 			data:
-				asynchronyData(node.type, measured.type, bodyCanWait()) ??
+				asynchronyData(node.type, measured.type, bodyCanWait(run)) ??
 				record.data,
 		},
 	)
@@ -1585,11 +1670,10 @@ function reportErasedOverlap(
 	node: common.typed.MatchNode,
 	handlerIndex: number,
 	matchedMemberIndices: Array<number>,
-	memberTypes: Array<common.Type>,
-	runtimeMatchers: Array<common.Type>,
-	claimedBy: Array<number | null>,
-	reported: Set<number>,
+	union: UnionClaims,
+	run: ValidationRun,
 ): void {
+	let { memberTypes, runtimeMatchers, claimedBy, reported } = union
 	let handler = node.handlers[handlerIndex]
 	// A Case taking every value of the matched Type binds no member in place
 	// of the Cases. A crossing inside a member is not its to report.
@@ -1682,7 +1766,10 @@ function isLiteralMatch(node: common.typed.MatchNode): boolean {
 }
 
 // One Diagnostic per misplaced Case, and one for a missing last Case.
-function validateLiteralMatchShape(node: common.typed.MatchNode): void {
+function validateLiteralMatchShape(
+	node: common.typed.MatchNode,
+	run: ValidationRun,
+): void {
 	let scrutinee = eraseRefinements(node.value.type)
 	let matchedValue = () =>
 		secondary(
@@ -1913,9 +2000,10 @@ function graftRequirement(
 // Type resolves either way and a wrong payload stays one Diagnostic.
 function validateCaseValue(
 	node: common.typed.CaseValueNode,
+	run: ValidationRun,
 ): common.typed.CaseValueNode {
 	if (node.value !== null) {
-		validateValue(node.value)
+		validateValue(node.value, run)
 	}
 
 	if (node.type.kind !== "Case") {
@@ -1975,7 +2063,7 @@ function validateCaseValue(
 			},
 		)
 	} else if (
-		reportUnmergedPayloadPathKey(payloadType, node.type, node.value)
+		reportUnmergedPayloadPathKey(payloadType, node.type, node.value, run)
 	) {
 		// Reported already, at the path key the default does not reach.
 	} else if (casePayloadIsPartial(node.type, node.value)) {
@@ -1986,7 +2074,7 @@ function validateCaseValue(
 		)
 
 		if (missing.length > 0) {
-			reportIncompleteCasePayload(node.type, missing, node.value)
+			reportIncompleteCasePayload(node.type, missing, node.value, run)
 		}
 	} else if (
 		!matchesType(payloadType, casePayloadType(node.type, node.value)) ||
@@ -2092,6 +2180,7 @@ function reportIncompleteCasePayload(
 	caseType: common.CaseType,
 	missing: Array<string>,
 	value: common.typed.ExpressionNode,
+	run: ValidationRun,
 ): void {
 	let filled = caseType.payloadDefault?.members ?? []
 
@@ -2121,14 +2210,16 @@ function reportIncompleteCasePayload(
 
 function validateFunctionValue(
 	node: common.typed.FunctionValueNode,
+	run: ValidationRun,
 ): common.typed.FunctionValueNode {
-	validateFunctionDefinition(node.value, node.position)
+	validateFunctionDefinition(node.value, node.position, run)
 
 	return node
 }
 
 function validateRationalValue(
 	node: common.typed.RationalValueNode,
+	run: ValidationRun,
 ): common.typed.RationalValueNode {
 	if (BigInt(node.denominator) === 0n) {
 		run.diagnostics.reportError(
@@ -2148,9 +2239,10 @@ function validateRationalValue(
 // enricher's business.
 function validateRecordValue(
 	node: common.typed.RecordValueNode,
+	run: ValidationRun,
 ): common.typed.RecordValueNode {
 	for (let member of Object.values(node.members)) {
-		validateValue(member)
+		validateValue(member, run)
 	}
 
 	return node
@@ -2158,9 +2250,10 @@ function validateRecordValue(
 
 function validateListValue(
 	node: common.typed.ListValueNode,
+	run: ValidationRun,
 ): common.typed.ListValueNode {
 	for (let value of node.values) {
-		validateValue(value)
+		validateValue(value, run)
 	}
 
 	return node
@@ -2169,10 +2262,11 @@ function validateListValue(
 // Both halves of every entry, held to what a List's items are.
 function validateDictionaryValue(
 	node: common.typed.DictionaryValueNode,
+	run: ValidationRun,
 ): common.typed.DictionaryValueNode {
 	for (let entry of node.entries) {
-		validateValue(entry.key)
-		validateValue(entry.value)
+		validateValue(entry.key, run)
+		validateValue(entry.value, run)
 	}
 
 	return node
@@ -2182,10 +2276,11 @@ function validateDictionaryValue(
 // enricher as not Printable.
 function validateInterpolatedStringValue(
 	node: common.typed.InterpolatedStringValueNode,
+	run: ValidationRun,
 ): common.typed.InterpolatedStringValueNode {
 	for (let segment of node.segments) {
 		if (segment.kind === "expression") {
-			validateValue(segment.expression)
+			validateValue(segment.expression, run)
 		}
 	}
 
@@ -2196,9 +2291,10 @@ function validateInterpolatedStringValue(
 // enricher's business.
 function validateCombination(
 	node: common.typed.CombinationNode,
+	run: ValidationRun,
 ): common.typed.CombinationNode {
-	validateExpression(node.lhs)
-	validateExpression(node.rhs)
+	validateExpression(node.lhs, run)
+	validateExpression(node.rhs, run)
 
 	return node
 }
@@ -2217,32 +2313,37 @@ function validateStatement(
 		| common.typed.RefutableConstantStatementNode
 	>,
 	currentFunctionContext: CurrentFunctionContext,
+	run: ValidationRun,
 ): common.typed.StatementNode {
 	switch (node.nodeType) {
 		case "ConstantDeclarationStatement":
-			return validateConstantDeclarationStatement(node)
+			return validateConstantDeclarationStatement(node, run)
 		case "VariableDeclarationStatement":
-			return validateVariableDeclarationStatement(node)
+			return validateVariableDeclarationStatement(node, run)
 		case "PatternDeclarationStatement":
-			return validatePatternDeclarationStatement(node)
+			return validatePatternDeclarationStatement(node, run)
 		case "VariableAssignmentStatement":
-			return validateVariableAssignmentStatement(node)
+			return validateVariableAssignmentStatement(node, run)
 		case "TypeAliasStatement":
-			return validateTypeAliasStatement(node)
+			return validateTypeAliasStatement(node, run)
 		case "ChoiceDeclarationStatement":
-			return validateChoiceDeclarationStatement(node)
+			return validateChoiceDeclarationStatement(node, run)
 		case "ProtocolDeclarationStatement":
-			return validateProtocolDeclarationStatement(node)
+			return validateProtocolDeclarationStatement(node, run)
 		case "NamespaceDefinitionStatement":
-			return validateNamespaceDefinitionStatement(node)
+			return validateNamespaceDefinitionStatement(node, run)
 		case "IfElseStatement":
-			return validateIfElseStatementNode(node, currentFunctionContext)
+			return validateIfElseStatementNode(
+				node,
+				currentFunctionContext,
+				run,
+			)
 		case "IfStatement":
-			return validateIfStatement(node, currentFunctionContext)
+			return validateIfStatement(node, currentFunctionContext, run)
 		case "ReturnStatement":
-			return validateReturnStatement(node, currentFunctionContext)
+			return validateReturnStatement(node, currentFunctionContext, run)
 		case "FunctionStatement":
-			return validateFunctionStatement(node)
+			return validateFunctionStatement(node, run)
 	}
 }
 
@@ -2251,6 +2352,7 @@ function validateStatement(
 // below it.
 function validateTypeAliasStatement(
 	node: common.typed.TypeAliasStatementNode,
+	run: ValidationRun,
 ): common.typed.TypeAliasStatementNode {
 	let enclosingIndex = run.executingTopLevelIndex
 
@@ -2258,7 +2360,7 @@ function validateTypeAliasStatement(
 
 	try {
 		if (node.predicate !== null) {
-			validateExpression(node.predicate)
+			validateExpression(node.predicate, run)
 		}
 	} finally {
 		run.executingTopLevelIndex = enclosingIndex
@@ -2269,6 +2371,7 @@ function validateTypeAliasStatement(
 
 function validateConstantDeclarationStatement(
 	node: common.typed.ConstantDeclarationStatementNode,
+	run: ValidationRun,
 ): common.typed.ConstantDeclarationStatementNode {
 	if (node.declaredType !== null) {
 		if (!fitsExpectedType(node.declaredType, node.value)) {
@@ -2277,11 +2380,12 @@ function validateConstantDeclarationStatement(
 				node.synthesized === "subject" ? null : node.name.content,
 				node.declaredType,
 				measuredValue(node.value),
+				run,
 			)
 		}
 	}
 
-	validateValue(node.value)
+	validateValue(node.value, run)
 	rememberRefusedValue(run.refusedValues, node.name.content, node.value.type)
 
 	return node
@@ -2289,6 +2393,7 @@ function validateConstantDeclarationStatement(
 
 function validateVariableDeclarationStatement(
 	node: common.typed.VariableDeclarationStatementNode,
+	run: ValidationRun,
 ): common.typed.VariableDeclarationStatementNode {
 	if (node.declaredType !== null) {
 		if (!fitsExpectedType(node.declaredType, node.value)) {
@@ -2297,11 +2402,12 @@ function validateVariableDeclarationStatement(
 				node.name.content,
 				node.declaredType,
 				measuredValue(node.value),
+				run,
 			)
 		}
 	}
 
-	validateValue(node.value)
+	validateValue(node.value, run)
 	rememberRefusedValue(run.refusedValues, node.name.content, node.value.type)
 
 	return node
@@ -2312,6 +2418,7 @@ function validateVariableDeclarationStatement(
 // off a value holding a refused Function stands down like any other read.
 function validatePatternDeclarationStatement(
 	node: common.typed.PatternDeclarationStatementNode,
+	run: ValidationRun,
 ): common.typed.PatternDeclarationStatementNode {
 	if (
 		node.declaredType !== null &&
@@ -2322,10 +2429,11 @@ function validatePatternDeclarationStatement(
 			null,
 			node.declaredType,
 			measuredValue(node.value),
+			run,
 		)
 	}
 
-	validateValue(node.value)
+	validateValue(node.value, run)
 
 	let [base, ...bindings] = writtenOutPattern(node)
 
@@ -2333,9 +2441,9 @@ function validatePatternDeclarationStatement(
 
 	for (let binding of bindings) {
 		if (binding.nodeType === "ConstantDeclarationStatement") {
-			validateConstantDeclarationStatement(binding)
+			validateConstantDeclarationStatement(binding, run)
 		} else {
-			validateVariableDeclarationStatement(binding)
+			validateVariableDeclarationStatement(binding, run)
 		}
 	}
 
@@ -2350,6 +2458,7 @@ function reportDeclarationMismatch(
 	name: string | null,
 	declaredType: common.Type,
 	value: common.typed.ExpressionNode,
+	run: ValidationRun,
 ): void {
 	let evidence = refinementEvidence(declaredType, value)
 	let subject = name === null ? "the Pattern" : `${kind} '${name}'`
@@ -2380,14 +2489,14 @@ function reportDeclarationMismatch(
 				...asynchronyHelps(
 					declaredType,
 					value.type,
-					bodyCanWait(),
-					completionBarrier(),
+					bodyCanWait(run),
+					completionBarrier(run),
 				),
 				...record.helps,
 				...evidence.helps,
 			],
 			data:
-				asynchronyData(declaredType, value.type, bodyCanWait()) ??
+				asynchronyData(declaredType, value.type, bodyCanWait(run)) ??
 				record.data,
 		},
 	)
@@ -2395,6 +2504,7 @@ function reportDeclarationMismatch(
 
 function validateVariableAssignmentStatement(
 	node: common.typed.VariableAssignmentStatementNode,
+	run: ValidationRun,
 ): common.typed.VariableAssignmentStatementNode {
 	let assigned = measuredValue(node.value)
 
@@ -2452,8 +2562,8 @@ function validateVariableAssignmentStatement(
 					...asynchronyHelps(
 						node.name.type,
 						assigned.type,
-						bodyCanWait(),
-						completionBarrier(),
+						bodyCanWait(run),
+						completionBarrier(run),
 					),
 					...record.helps,
 					...undecided.helps,
@@ -2463,13 +2573,13 @@ function validateVariableAssignmentStatement(
 					asynchronyData(
 						node.name.type,
 						assigned.type,
-						bodyCanWait(),
+						bodyCanWait(run),
 					) ?? record.data,
 			},
 		)
 	}
 
-	validateValue(node.value)
+	validateValue(node.value, run)
 
 	return node
 }
@@ -2523,12 +2633,13 @@ function checkInfiniteRecursion(
 	definition: common.typed.FunctionDefinitionNode,
 	position: common.Position,
 	identity: MethodIdentity,
+	run: ValidationRun,
 ): void {
 	let returns = collectTopLevelReturns(definition.body)
 
 	// Silent without returns of its own, or where the parser dropped part of
 	// the Method, which may have been the base case.
-	if (returns.length === 0 || partiallyRead(position)) {
+	if (returns.length === 0 || partiallyRead(position, run)) {
 		return
 	}
 
@@ -2568,9 +2679,10 @@ function checkInfiniteRecursion(
 // Expression is.
 function validateChoiceDeclarationStatement(
 	node: common.typed.ChoiceDeclarationStatementNode,
+	run: ValidationRun,
 ): common.typed.ChoiceDeclarationStatementNode {
 	for (let defaultValue of caseDefaults(node.cases)) {
-		validateValue(defaultValue)
+		validateValue(defaultValue, run)
 	}
 
 	return node
@@ -2579,6 +2691,7 @@ function validateChoiceDeclarationStatement(
 // A Protocol's provided Methods are held to what a Namespace's Methods are.
 function validateProtocolDeclarationStatement(
 	node: common.typed.ProtocolDeclarationStatementNode,
+	run: ValidationRun,
 ): common.typed.ProtocolDeclarationStatementNode {
 	for (let methodName in node.methods) {
 		let method = node.methods[methodName]
@@ -2590,7 +2703,11 @@ function validateProtocolDeclarationStatement(
 			continue
 		}
 
-		validateFunctionDefinition(method.method.value, method.method.position)
+		validateFunctionDefinition(
+			method.method.value,
+			method.method.position,
+			run,
+		)
 		checkInfiniteRecursion(
 			method.name,
 			method.method.value,
@@ -2600,6 +2717,7 @@ function validateProtocolDeclarationStatement(
 				methodName: method.name.content,
 				overloadIndex: null,
 			},
+			run,
 		)
 	}
 
@@ -2608,6 +2726,7 @@ function validateProtocolDeclarationStatement(
 
 function validateNamespaceDefinitionStatement(
 	node: common.typed.NamespaceDefinitionStatementNode,
+	run: ValidationRun,
 ): common.typed.NamespaceDefinitionStatementNode {
 	// A static Property's initialiser is held to what a Constant's value is.
 	// Walked in written order, so `unbound` shrinks as each is passed.
@@ -2629,13 +2748,14 @@ function validateNamespaceDefinitionStatement(
 				qualifiedName,
 				property.type,
 				measuredValue(property.value),
+				run,
 			)
 		}
 
 		run.initialisingProperty = { namespaceName: node.name.content, unbound }
 
 		try {
-			validateValue(property.value)
+			validateValue(property.value, run)
 			rememberRefusedValue(
 				run.refusedValues,
 				qualifiedName,
@@ -2658,6 +2778,7 @@ function validateNamespaceDefinitionStatement(
 			validateFunctionDefinition(
 				method.method.value,
 				method.method.position,
+				run,
 			)
 			checkInfiniteRecursion(
 				method.name,
@@ -2668,6 +2789,7 @@ function validateNamespaceDefinitionStatement(
 					methodName: method.name.content,
 					overloadIndex: null,
 				},
+				run,
 			)
 		} else {
 			for (let index = 0; index < method.methods.length; index++) {
@@ -2676,6 +2798,7 @@ function validateNamespaceDefinitionStatement(
 				validateFunctionDefinition(
 					overloadedMethod.value,
 					overloadedMethod.position,
+					run,
 				)
 				checkInfiniteRecursion(
 					method.name,
@@ -2686,13 +2809,14 @@ function validateNamespaceDefinitionStatement(
 						methodName: method.name.content,
 						overloadIndex: method.overloadIndices[index],
 					},
+					run,
 				)
 			}
 		}
 	}
 
 	for (let shim of node.nativeShims) {
-		validateNativeShim(shim)
+		validateNativeShim(shim, run)
 	}
 
 	return node
@@ -2701,14 +2825,15 @@ function validateNamespaceDefinitionStatement(
 function validateIfElseStatementNode(
 	node: common.typed.IfElseStatementNode,
 	currentFunctionContext: CurrentFunctionContext,
+	run: ValidationRun,
 ): common.typed.IfElseStatementNode {
-	validateCondition(node.condition, "An If Condition")
+	validateCondition(node.condition, "An If Condition", run)
 
 	node.trueBody.map((node) =>
-		validateImplementationNode(node, currentFunctionContext),
+		validateImplementationNode(node, currentFunctionContext, run),
 	)
 	node.falseBody.map((node) =>
-		validateImplementationNode(node, currentFunctionContext),
+		validateImplementationNode(node, currentFunctionContext, run),
 	)
 
 	return node
@@ -2717,11 +2842,12 @@ function validateIfElseStatementNode(
 function validateIfStatement(
 	node: common.typed.IfStatementNode,
 	currentFunctionContext: CurrentFunctionContext,
+	run: ValidationRun,
 ): common.typed.IfStatementNode {
-	validateCondition(node.condition, "An If Condition")
+	validateCondition(node.condition, "An If Condition", run)
 
 	node.body.map((node) =>
-		validateImplementationNode(node, currentFunctionContext),
+		validateImplementationNode(node, currentFunctionContext, run),
 	)
 
 	return node
@@ -2729,7 +2855,7 @@ function validateIfStatement(
 
 // Whether a head was abandoned after `topLevelStatementFloor` and at or
 // before `line`. See "Top-level returns" in DEVELOPMENT.md.
-function aHeadWasAbandonedAbove(line: number): boolean {
+function aHeadWasAbandonedAbove(line: number, run: ValidationRun): boolean {
 	for (let headLine of run.abandonedHeadLines) {
 		if (headLine > run.topLevelStatementFloor && headLine <= line) {
 			return true
@@ -2742,13 +2868,14 @@ function aHeadWasAbandonedAbove(line: number): boolean {
 function validateReturnStatement(
 	node: common.typed.ReturnStatementNode,
 	currentFunctionContext: CurrentFunctionContext,
+	run: ValidationRun,
 ): common.typed.ReturnStatementNode {
 	if (currentFunctionContext === null) {
 		// Silent where the parser could have dropped the body this `<-`
 		// belongs in. See "Top-level returns" in DEVELOPMENT.md.
 		if (
-			!partiallyRead(node.position) &&
-			!aHeadWasAbandonedAbove(node.position.start.line)
+			!partiallyRead(node.position, run) &&
+			!aHeadWasAbandonedAbove(node.position.start.line, run)
 		) {
 			run.diagnostics.reportError(
 				"There is nothing here to return from",
@@ -2831,15 +2958,16 @@ function validateReturnStatement(
 		)
 	}
 
-	validateValue(node.expression)
+	validateValue(node.expression, run)
 
 	return node
 }
 
 function validateFunctionStatement(
 	node: common.typed.FunctionStatementNode,
+	run: ValidationRun,
 ): common.typed.FunctionStatementNode {
-	validateFunctionDefinition(node.value, node.position)
+	validateFunctionDefinition(node.value, node.position, run)
 
 	return node
 }
@@ -2854,6 +2982,7 @@ function checkNamespaceIsDeclared(
 	namespaceName: string,
 	position: common.Position,
 	useLabel: string,
+	run: ValidationRun,
 ): void {
 	if (run.executingTopLevelIndex !== null) {
 		reportNamespaceUse(
@@ -2875,6 +3004,7 @@ function checkNamespaceIsDeclared(
 // Condition must. A Matcher was checked where it was resolved.
 function validateAssertion(
 	node: common.typed.ExpectStatementNode | common.typed.RequireStatementNode,
+	run: ValidationRun,
 ): common.typed.ImplementationNode {
 	// A snapshot compares the rendered value, which the enricher required to
 	// be Printable.
@@ -2906,12 +3036,12 @@ function validateAssertion(
 		)
 	}
 
-	validateExpression(node.value)
+	validateExpression(node.value, run)
 
 	for (let test of node.matcher === null
 		? []
 		: (node.matcher.alternatives ?? [node.matcher])) {
-		validateTestLiterals(test)
+		validateTestLiterals(test, run)
 	}
 
 	return node
@@ -2922,15 +3052,16 @@ function validateAssertion(
 function validateRefutableConstant(
 	node: common.typed.RefutableConstantStatementNode,
 	currentFunctionContext: CurrentFunctionContext,
+	run: ValidationRun,
 ): common.typed.RefutableConstantStatementNode {
-	validateExpression(node.value)
+	validateExpression(node.value, run)
 
 	for (let test of node.matcher.alternatives ?? [node.matcher]) {
-		validateTestLiterals(test)
+		validateTestLiterals(test, run)
 	}
 
 	for (let statement of node.otherwise) {
-		validateImplementationNode(statement, currentFunctionContext)
+		validateImplementationNode(statement, currentFunctionContext, run)
 	}
 
 	return node
@@ -2939,13 +3070,14 @@ function validateRefutableConstant(
 // The literals a Matcher compares against, each an Expression of its own.
 function validateTestLiterals(
 	test: Pick<HandlerTest, "literal" | "memberLiterals">,
+	run: ValidationRun,
 ): void {
 	if (test.literal !== null) {
-		validateExpression(test.literal)
+		validateExpression(test.literal, run)
 	}
 
 	for (let literal of Object.values(test.memberLiterals ?? {})) {
-		validateExpression(literal)
+		validateExpression(literal, run)
 	}
 }
 
@@ -2953,26 +3085,28 @@ function validateTestLiterals(
 function validateCondition(
 	condition: common.typed.ExpressionNode,
 	description: string,
+	run: ValidationRun,
 ): void {
 	if (condition.type.kind !== "Boolean" && condition.type.kind !== "Error") {
 		reportConditionNotBoolean(
 			condition,
 			description,
 			{
-				canWait: bodyCanWait(),
-				barrier: completionBarrier(),
+				canWait: bodyCanWait(run),
+				barrier: completionBarrier(run),
 				spell: run.boundSpelling,
 			},
 			run.diagnostics,
 		)
 	}
 
-	validateExpression(condition)
+	validateExpression(condition, run)
 }
 
 function validateDefiniteReturn(
 	definition: common.typed.FunctionDefinitionNode,
 	position: common.Position,
+	run: ValidationRun,
 ): void {
 	// The inner Type for a completing body, so `-> Future<{}>` needs no `<-`.
 	let returnType = returnedTypeOf(
@@ -2989,7 +3123,7 @@ function validateDefiniteReturn(
 	}
 
 	// A body the parser did not read whole may have lost its `<-`.
-	if (partiallyRead(position)) {
+	if (partiallyRead(position, run)) {
 		return
 	}
 
@@ -3067,6 +3201,7 @@ function reportArityMismatch(
 	parameterTypes: Array<common.Parameter>,
 	argumentCount: number,
 	position: common.Position,
+	run: ValidationRun,
 ): void {
 	run.diagnostics.reportError(
 		"This call passes the wrong number of Arguments",
@@ -3091,6 +3226,7 @@ function reportArgumentLabelMismatch(
 	parameter: common.Parameter,
 	index: number,
 	argumentNode: common.typed.ArgumentNode,
+	run: ValidationRun,
 ): void {
 	let carried =
 		argumentNode.name === null
@@ -3174,6 +3310,7 @@ function reportIncompleteRecordArgument(
 	name: string,
 	missing: Array<string>,
 	argumentNode: common.typed.ArgumentNode,
+	run: ValidationRun,
 ): void {
 	let filled = parameter.defaultMembers ?? []
 
@@ -3215,6 +3352,7 @@ function reportUnmergedPathKey(
 	nesting: common.DefaultNesting | undefined,
 	value: common.typed.ExpressionNode,
 	subject: string,
+	run: ValidationRun,
 ): boolean {
 	if (into.kind !== "Record" || value.nodeType !== "RecordValue") {
 		return false
@@ -3289,6 +3427,7 @@ function reportUnmergedPathKey(
 				nesting?.[name],
 				member,
 				`'${name}'`,
+				run,
 			)
 		) {
 			return true
@@ -3303,6 +3442,7 @@ function reportUnmergedPayloadPathKey(
 	payloadType: common.RecordType,
 	caseType: common.CaseType,
 	value: common.typed.ExpressionNode,
+	run: ValidationRun,
 ): boolean {
 	return reportUnmergedPathKey(
 		payloadType,
@@ -3310,6 +3450,7 @@ function reportUnmergedPayloadPathKey(
 		caseType.payloadDefault?.nesting,
 		value,
 		`Case '#${caseType.name}'`,
+		run,
 	)
 }
 
@@ -3318,6 +3459,7 @@ function reportArgumentMismatch(
 	mismatch: ArgumentMismatch,
 	argumentIndex: number,
 	argumentNodes: Array<common.typed.ArgumentNode>,
+	run: ValidationRun,
 ): void {
 	let index = mismatch.parameterForArgument[argumentIndex]
 	let argumentNode = argumentNodes[argumentIndex]
@@ -3329,6 +3471,7 @@ function reportArgumentMismatch(
 			parameter,
 			index,
 			argumentNode,
+			run,
 		)
 
 		return
@@ -3351,6 +3494,7 @@ function reportArgumentMismatch(
 				parameter.defaultNesting,
 				argumentNode.value,
 				name,
+				run,
 			)
 		) {
 			return
@@ -3364,6 +3508,7 @@ function reportArgumentMismatch(
 				name,
 				missing,
 				argumentNode,
+				run,
 			)
 
 			return
@@ -3415,8 +3560,8 @@ function reportArgumentMismatch(
 					: asynchronyHelps(
 							parameter.type,
 							argumentNode.value.type,
-							bodyCanWait(),
-							completionBarrier(),
+							bodyCanWait(run),
+							completionBarrier(run),
 						)),
 				...(record?.helps ?? []),
 				...evidence.helps,
@@ -3427,7 +3572,7 @@ function reportArgumentMismatch(
 					: (asynchronyData(
 							parameter.type,
 							argumentNode.value.type,
-							bodyCanWait(),
+							bodyCanWait(run),
 						) ?? record?.data),
 		},
 	)
@@ -3472,12 +3617,13 @@ function partialSpellingEvidence(
 function validateSimpleFunctionInvocation(
 	functionType: common.FunctionType | common.StaticMethodType,
 	node: common.typed.FunctionInvocationNode,
+	run: ValidationRun,
 ) {
 	for (let argumentNode of node.arguments) {
-		validateExpression(argumentNode.value)
+		validateExpression(argumentNode.value, run)
 	}
 
-	reportArgumentRefusal(functionType, node)
+	reportArgumentRefusal(functionType, node, run)
 }
 
 // Reports why a lone signature refused this call's Arguments, as the enricher
@@ -3485,6 +3631,7 @@ function validateSimpleFunctionInvocation(
 function reportArgumentRefusal(
 	callee: common.BaseFunction,
 	node: common.typed.FunctionInvocationNode,
+	run: ValidationRun,
 ): void {
 	let refusal = node.refusal
 
@@ -3493,6 +3640,7 @@ function reportArgumentRefusal(
 			callee.parameterTypes,
 			node.arguments.length,
 			node.position,
+			run,
 		)
 	} else if (refusal?.type === "ArgumentMismatch") {
 		let mismatch: ArgumentMismatch = {
@@ -3501,7 +3649,7 @@ function reportArgumentRefusal(
 		}
 
 		for (let i of refusal.mismatchedArgumentIndices) {
-			reportArgumentMismatch(callee, mismatch, i, node.arguments)
+			reportArgumentMismatch(callee, mismatch, i, node.arguments, run)
 		}
 	}
 }

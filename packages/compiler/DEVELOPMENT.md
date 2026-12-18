@@ -226,9 +226,8 @@ Enricher, including `types/`:
 - `cachedStdlib` and `canonicalStdlib` in `stdlib/load.ts`. `loadStdlib` fills both once. `useStdlib`
   installs another library, for a test, and returns the previous one so the caller can put it back.
 
-Validator: one validation's state is a `ValidationRun` (`validator/run.ts`), and `validate` replaces it with a
-fresh one on entry, so a new field can not be left out of a reset. `insideBody` pushes and pops its
-`waitingBodies`. The run is module state, so `validate` is not re-entrant.
+Validator: none. One validation's state is a `ValidationRun` (`validator/run.ts`), which `validate` makes and hands
+down as a parameter.
 
 Simplifier: `staticMethodDepth`, set by `withinStaticMethod` and `withoutStaticMethodBarrier`, and
 `testLowering`, set while a tests section is lowered. Both are restored in `finally`.

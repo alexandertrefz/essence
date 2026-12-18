@@ -3,16 +3,15 @@
 The reasoning behind `validate.ts`. The validator checks a typed Program for the mistakes the enricher's Types can
 not rule out, and reports Diagnostics only. Where it runs in the pipeline is in the compiler's own DEVELOPMENT.md.
 
-## Module state
+## One validation's state
 
 One validation's state is a `ValidationRun` (`run.ts`): the stacks of enclosing bodies, the declaration order, the
 values holding a Function refused as a value, the parser's abandoned lines, how a report spells a name, and the
-`diagnostics` collector every report lands in. The alternative is threading each through every `validate…` function,
-and only one Program is validated at a time. A check in a module of its own, such as `unusedNames.ts`, takes the
-collector as its last parameter.
-`validate` replaces the run with a fresh one on entry, so no Program is checked against state another Program left,
-and a field added to the run can not be left out of a reset. The stacks `waitingBodies`, `witnessScopes` and
-`writtenBounds` are pushed and popped in a `finally`, so a throw mid-walk can not leave them wrong.
+`diagnostics` collector every report lands in. `validate` makes a fresh one and hands it to every function that reads
+it, so no Program is checked against state another Program left, and two validations never share one. A check in a
+module of its own, such as `unusedNames.ts`, takes only the collector as its last parameter.
+The stacks `waitingBodies`, `witnessScopes` and `writtenBounds` are pushed and popped in a `finally`, so a throw
+mid-walk can not leave them wrong.
 
 The order check's refused uses travel on the `DeclarationOrder` it fills, which `untypedReads.ts` reads.
 
