@@ -24,10 +24,13 @@ import { headOf, shownFrame, systemFailureOf, topFrame } from "./trace"
 // What the command line says when the toolchain itself throws. See "Crash reports" in
 // DEVELOPMENT.md.
 
+// `format` is no stage of a compile, but it works on one file too.
+type CrashStage = StageName | "format"
+
 export type Crash = {
 	// The stage that threw, where one did. A crash outside of a compile has neither
 	// a stage nor a file.
-	stage: StageName | null
+	stage: CrashStage | null
 	fileName: string | null
 	trace: string
 }
@@ -72,11 +75,11 @@ export function crashesOf(
 
 // What the toolchain was doing, such as `while inferring types in Standings.es`.
 export function renderCrashPlace(
-	stage: StageName | null,
+	stage: CrashStage | null,
 	fileNames: Array<string>,
 	name: (fileName: string) => string = shownPath,
 ): string {
-	let doing: Record<StageName, string> = {
+	let doing: Record<CrashStage, string> = {
 		read: "reading",
 		parse: "parsing",
 		enrich: "inferring types in",
@@ -86,6 +89,7 @@ export function renderCrashPlace(
 		generate: "generating JavaScript for",
 		bundle: "bundling",
 		write: "writing the output of",
+		format: "formatting",
 	}
 
 	return `while ${stage === null ? "compiling" : doing[stage]} ${nameFiles(
@@ -209,12 +213,14 @@ function writeReport(
 // #region What the screen shows
 
 // The crashes with the same cause as one entry, in the order they came.
-function byCause(
-	crashes: Array<Crash>,
-): Array<{ stage: StageName | null; fileNames: Array<string>; trace: string }> {
+function byCause(crashes: Array<Crash>): Array<{
+	stage: CrashStage | null
+	fileNames: Array<string>
+	trace: string
+}> {
 	let causes = new Map<
 		string,
-		{ stage: StageName | null; fileNames: Set<string>; trace: string }
+		{ stage: CrashStage | null; fileNames: Set<string>; trace: string }
 	>()
 
 	for (let { stage, fileName, trace } of crashes) {
@@ -379,7 +385,7 @@ export type JSONCrash = {
 	issue: string
 	places: Array<{
 		file: string | null
-		stage: StageName | null
+		stage: CrashStage | null
 		message: string
 		frame: string | null
 	}>

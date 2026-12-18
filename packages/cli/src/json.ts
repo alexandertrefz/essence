@@ -152,7 +152,12 @@ export function toJSONFormatReport(
 		diff: string | null
 		diagnostics: Array<common.Diagnostic>
 	}>,
-	details: { command: string; version: string; duration: number },
+	details: {
+		command: string
+		version: string
+		duration: number
+		crash: JSONCrash | null
+	},
 ): JSONFormatReport {
 	let diagnostics = files.flatMap((file) => file.diagnostics)
 	let errors = diagnostics.filter(({ severity }) => severity === "error")
@@ -175,6 +180,7 @@ export function toJSONFormatReport(
 				),
 			}
 		}),
+		...(details.crash === null ? {} : { crash: details.crash }),
 	}
 }
 

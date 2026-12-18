@@ -109,7 +109,10 @@ export function crashIssueAddress(
 	crashes: Array<Crash>,
 ): URL {
 	let [{ stage, trace } = { stage: null, trace: "" }] = crashes
-	let doing = stage === null ? "" : ` while ${stageLabels[stage]}`
+	let doing =
+		stage === null
+			? ""
+			: ` while ${stage === "format" ? "formatting" : stageLabels[stage]}`
 	let name = errorName(trace)
 	let frames = ownFrames(trace)
 	let address = (shown: Array<string>): URL =>

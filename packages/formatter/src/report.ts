@@ -62,6 +62,8 @@ export type ReportStyle = {
 		// The result of the run. It stands once, on the line that closes the report.
 		badge: { worked: Paint; failed: Paint; lookHere: Paint }
 	}
+	// The words of the badge where the formatter threw on a file.
+	crashed?: string
 	symbols: {
 		success: string
 		error: string
@@ -358,7 +360,11 @@ function closingLine(
 	let { formatDuration, palette, shownPath } = style
 	let words = badges[mode]
 	let badge = !succeeded(run)
-		? palette.badge.failed(words.failed)
+		? palette.badge.failed(
+				files.some((file) => file.refusal?.trace !== undefined)
+					? (style.crashed ?? words.failed)
+					: words.failed,
+			)
 		: files.some((file) => stateOf(file, run) === "wouldChange")
 			? palette.badge.lookHere(words.lookHere)
 			: palette.badge.worked(words.worked)

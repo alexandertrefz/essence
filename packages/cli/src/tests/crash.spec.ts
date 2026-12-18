@@ -60,6 +60,7 @@ type Place =
 	| "enrich"
 	| "validate"
 	| "mutant"
+	| "format"
 	| "command"
 	| "rejection"
 	| "workerEnds"
@@ -253,6 +254,52 @@ describe("a crash of the compiler", () => {
 		expect(code).toBe(0)
 		expect(stderr).toMatch(/ {2}⚠ the compiler crashed on \d+ mutants?\n/)
 		expect(stderr).toContain("full report")
+	})
+})
+
+describe("a crash of the formatter", () => {
+	it("reports the files it left as they were", async () => {
+		let { code, stderr, stdout } = await crash(
+			"format",
+			{ "Main.es": FINE, "Other.es": FINE },
+			["format", "Main.es", "Other.es"],
+		)
+
+		expect(code).toBe(1)
+		expect(stdout).toBe("")
+		expect(stderr).toContain("This is a bug in the formatter")
+		expect(stderr).toMatch(
+			/\n {2}COMPILER CRASHED {2}.*\n {4}while formatting Main\.es and Other\.es\n {4}at .*formatter\/src\/index\.ts:\d+:\d+\)\n {4}full report {2}\S+\n/,
+		)
+		expect(reportIn(stderr)).toContain("TypeError: no such kind")
+		expect(stderr).not.toContain("FORMAT FAILED")
+		expect(stderr).toContain(
+			"title=Compiler+crash+while+formatting:+TypeError",
+		)
+	})
+
+	it("is a part of the document under --json", async () => {
+		let { code, stdout } = await crash("format", { "Main.es": FINE }, [
+			"format",
+			"Main.es",
+			"--check",
+			"--json",
+		])
+		let { crash: crashed, files, ok } = JSON.parse(stdout)
+
+		expect(code).toBe(1)
+		expect(ok).toBe(false)
+		expect(files[0].diagnostics[0].code).toBe("internal-error")
+		expect(crashed.places).toEqual([
+			{
+				file: "Main.es",
+				stage: "format",
+				message: "TypeError: no such kind",
+				frame: expect.stringMatching(
+					/^at .*formatter\/src\/index\.ts:\d+:\d+\)$/,
+				),
+			},
+		])
 	})
 })
 

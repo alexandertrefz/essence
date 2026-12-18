@@ -1141,7 +1141,7 @@ Note: This is a bug in the Compiler, not in the Program.
 
 </div>
 
-It names what the compiler was doing, the file, and the place in the toolchain that threw. The report file has the whole trace, the version, the platform and the command line, without the arguments after `--`. The other files of a batch still compile, the other tests of `test` still run, and `watch` and `test --watch` go on.
+It names what the compiler was doing, the file, and the place in the toolchain that threw. `essence format` ends the same way where the formatter crashes on a file, and leaves that file unchanged. The report file has the whole trace, the version, the platform and the command line, without the arguments after `--`. The other files of a batch still compile, the other tests of `test` still run, and `watch` and `test --watch` go on.
 
 The words `Open a new issue on GitHub` are a link in a terminal that draws links. Any other terminal, a pipe and a log get the whole address on a line of its own. It opens the form for a new issue, with the version, the platform, the command with the names of its options, the kind of error and the first places in the toolchain. Nothing else is filled in: no source, no file name, no path of your computer, no value of an option and no message of the error, since the message can quote your program. `essence` never opens the address or sends anything, and you can change the text before you post it.
 

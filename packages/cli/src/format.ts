@@ -4,11 +4,12 @@ import { EXIT_FAILURE, EXIT_SUCCESS } from "./actions"
 import { UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
+import { type Crash, crashForJSON, printCrashes } from "./crash"
 import { type DiagnosticFile, renderDiagnosticFiles } from "./diagnosticFormats"
 import { toJSONFormatReport } from "./json"
 import { printLong } from "./pager"
 import { shownPath } from "./paths"
-import { formatDuration } from "./report"
+import { formatDuration, verdicts } from "./report"
 
 // `essence format`. The Formatter does the work and lays out the report, and knows
 // nothing about the CLI. So the theme and the terminal are handed to it here.
@@ -88,8 +89,18 @@ export async function runFormat(
 	// Standard output belongs to the source or the diff, where there is one.
 	print(stdin || diff ? err : out, report.out)
 	print(err, report.err)
+	printCrashes(context, crashesIn(run))
 
 	return code
+}
+
+// The files that the formatter threw on. It left them as they were.
+function crashesIn({ files }: FormatRun): Array<Crash> {
+	return files.flatMap(({ fileName, refusal }) =>
+		refusal?.trace === undefined
+			? []
+			: [{ stage: "format", fileName, trace: refusal.trace }],
+	)
 }
 
 function refuseContradictions(
@@ -166,6 +177,7 @@ async function styleOf(
 	return {
 		programName: `${programName} format`,
 		palette,
+		crashed: verdicts.crash.failed,
 		symbols: theme.symbols,
 		shownPath,
 		renderDiagnostics: () => reports,
@@ -220,10 +232,12 @@ function print(write: (text: string) => void, lines: Array<string>): void {
 }
 
 function printJSON(
-	{ options, terminal, version }: CLIContext,
+	context: CLIContext,
 	{ patchOf }: Formatter,
-	{ duration, files, mode }: FormatRun,
+	run: FormatRun,
 ): void {
+	let { options, terminal, version } = context
+	let { duration, files, mode } = run
 	let report = toJSONFormatReport(
 		files.map((file) => {
 			let { changed, changes, fileName, refusal } = file
@@ -238,7 +252,12 @@ function printJSON(
 				diagnostics: refusal?.diagnostics ?? [],
 			}
 		}),
-		{ command: "format", version, duration },
+		{
+			command: "format",
+			version,
+			duration,
+			crash: crashForJSON(context, crashesIn(run)),
+		},
 	)
 
 	terminal.out(JSON.stringify(report, null, 2))

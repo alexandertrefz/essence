@@ -309,7 +309,8 @@ signal then, so it is started with `endWithRunner.ts`, which ends it with its st
 A throw of the toolchain takes one of two ways. A stage that throws becomes an `internal-error` Diagnostic with a
 `stack` and a `stage`, so that the rest of a batch still compiles. `crashesOf` in `src/crash.ts` reads the crashes of
 a run off its Diagnostics. Anything else comes to `reportFailure` in `src/failure.ts`, from the `catch` in `run` or
-from the handlers that `main` installs for what nobody caught.
+from the handlers that `main` installs for what nobody caught. `essence format` has no outcomes, so it reads the crashes
+of its run off the `trace` of each refusal.
 
 `src/trace.ts` decides whose fault a throw is, and only the toolchain's is a crash:
 
