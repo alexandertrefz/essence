@@ -129,6 +129,154 @@ describe("the colour of essence format", () => {
 	}
 })
 
+// The time is the one part of a report that differs between two runs.
+function withoutTimes(text: string): string {
+	return text.replace(/ [·*] [\d.]+ m?s$/gm, "")
+}
+
+describe("essence format --check", () => {
+	let files = {
+		"src/App.es": MESSY,
+		"src/Broken.es": BROKEN,
+		"src/Done.es": FORMATTED,
+		"src/Other.es": FORMATTED,
+	}
+
+	it("gives each file a verdict, and counts them all", async () => {
+		await withFiles(files, async (directory) => {
+			let { code, out, err } = await formatIn(directory, [
+				"--check",
+				"--color=never",
+				"src",
+			])
+
+			expect(code).toBe(EXIT_FAILURE)
+			expect(out).toBe("")
+			expect(withoutTimes(stripAnsi(err))).toBe(
+				[
+					"  essence format --check · 4 files",
+					"",
+					"    ✎ would change    src/App.es",
+					"    ✖ does not parse  src/Broken.es",
+					"    ✔ formatted       2 files",
+					"",
+					"src/Broken.es:2:11: Expected an Identifier but found '='.",
+					"",
+					"  FORMAT CHECK FAILED  1 of 4 files would change · 1 does not parse · 2 formatted",
+					"",
+				].join("\n"),
+			)
+		})
+	})
+
+	it("says how many do not parse where none would change", async () => {
+		await withFiles(
+			{ "A.es": BROKEN, "B.es": BROKEN, "C.es": FORMATTED },
+			async (directory) => {
+				let { err } = await formatIn(directory, ["--check", "."])
+
+				expect(stripAnsi(err)).toContain(
+					"2 of 3 files do not parse · 1 formatted",
+				)
+				// One formatted file is named, since a count says less.
+				expect(stripAnsi(err)).toContain("✔ formatted       C.es")
+			},
+		)
+	})
+
+	it("counts a file it can not read", async () => {
+		await withFiles(files, async (directory) => {
+			let { code, err } = await formatIn(directory, [
+				"--check",
+				"src/Done.es",
+				"src/Gone.es",
+			])
+
+			expect(code).toBe(EXIT_FAILURE)
+			expect(stripAnsi(err)).toContain(
+				"1 of 2 files could not be read · 1 formatted",
+			)
+		})
+	})
+
+	it("prints one line however many files are formatted", async () => {
+		let many = Object.fromEntries(
+			Array.from({ length: 100 }, (_, index) => [
+				`File${index}.es`,
+				FORMATTED,
+			]),
+		)
+
+		await withFiles(many, async (directory) => {
+			let { code, out, err } = await formatIn(directory, ["--check", "."])
+
+			expect(code).toBe(EXIT_SUCCESS)
+			expect(err).toBe("")
+			expect(withoutTimes(stripAnsi(out))).toBe(
+				"  FORMAT CHECK PASSED  100 files\n",
+			)
+		})
+	})
+
+	it("names every file under --verbose, and none under --quiet", async () => {
+		await withFiles(files, async (directory) => {
+			let verbose = await formatIn(directory, [
+				"--check",
+				"--verbose",
+				"src",
+			])
+			let quiet = await formatIn(directory, ["--check", "-q", "src"])
+
+			expect(stripAnsi(verbose.err)).toContain(
+				"✔ formatted       src/Other.es",
+			)
+			expect(stripAnsi(quiet.err)).not.toContain("src/App.es")
+			expect(stripAnsi(quiet.err)).toContain("src/Broken.es:2:11")
+			expect(stripAnsi(quiet.err)).toContain("FORMAT CHECK FAILED")
+		})
+	})
+
+	it("closes the check of one file with its name", async () => {
+		await withFiles(files, async (directory) => {
+			for (let [fileName, closing] of [
+				["src/App.es", "FORMAT CHECK FAILED  src/App.es would change"],
+				[
+					"src/Broken.es",
+					"FORMAT CHECK FAILED  src/Broken.es does not parse",
+				],
+				["src/Done.es", "FORMAT CHECK PASSED  src/Done.es"],
+			] as Array<[string, string]>) {
+				let { out, err } = await formatIn(directory, [
+					"--check",
+					fileName,
+				])
+
+				expect(
+					withoutTimes(stripAnsi(out + err))
+						.trimEnd()
+						.split("\n")
+						.at(-1),
+				).toBe(`  ${closing}`)
+			}
+		})
+	})
+
+	it("reads without Unicode", async () => {
+		await withFiles(files, async (cwd) => {
+			let { stderr } = await spawnFormat(["--check", "src"], {
+				cwd,
+				variables: { ESSENCE_UNICODE: "0" },
+			})
+
+			// oxlint-disable-next-line no-control-regex
+			expect(stderr).toMatch(/^[\x00-\x7f]*$/)
+			expect(stderr).toContain("~ would change")
+			expect(stderr).toContain("x does not parse")
+			expect(stderr).toContain("+ formatted")
+		})
+	})
+})
+
 describe("essence format --json", () => {
 	it("writes one document that counts every file", async () => {
 		await withFiles(

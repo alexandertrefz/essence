@@ -1020,9 +1020,9 @@ export const commands: Array<CommandSpec> = [
 				type: "boolean",
 				summary: "Name the files that are not formatted; write nothing",
 				details:
-					"Every file that would change is named, and the exit code is " +
-					"non-zero if there is one. This is the form intended for CI " +
-					"checks and pre-commit hooks.",
+					"Each file that would change or does not parse is named, and " +
+					"the exit code is non-zero if there is one. This is the form " +
+					"intended for CI checks and pre-commit hooks.",
 			},
 			{
 				name: "stdin",

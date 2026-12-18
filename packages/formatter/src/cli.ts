@@ -365,8 +365,10 @@ export async function run(
 		// Standard output holds the formatted source and nothing else.
 		if (isFormatted && !check) {
 			process.stdout.write(text)
-		} else if (!isFormatted) {
-			writeLines(process.stderr, renderReport(run, style).err)
+		} else {
+			let { out, err } = renderReport(run, style)
+
+			writeLines(process.stderr, [...out, ...err])
 		}
 
 		return isFormatted ? EXIT_SUCCESS : EXIT_FAILURE

@@ -264,7 +264,7 @@ essence test
 
 Keep the quotes. With them, `essence` expands the glob itself, and `**` reaches every directory under `src/`. Without them, the shell expands the glob before `essence` sees it, and bash then skips the files directly in `src/`. `check` does not take a directory: `essence check src` is refused with a [`not-a-file`](/docs/reference/diagnostics#not-a-file) error.
 
-[`essence format --check`](/docs/reference/cli#format--check) is `prettier --check`: it changes nothing, prints the name of each file that is not formatted, and exits with 1 if there is one. [Formatting](/docs/guides/formatting) covers the formatter. [`--quiet`](/docs/reference/cli#global--quiet) makes `check` print its Errors and Warnings without the per-file table or progress. A clean run prints one line, such as `✔ 3 files checked`. `essence test` finds the tests in the project and runs them, as [Running tests](/docs/guides/running-tests) explains.
+[`essence format --check`](/docs/reference/cli#format--check) is `prettier --check`: it changes nothing, names each file that is not formatted, and exits with 1 if there is one. [Formatting](/docs/guides/formatting) covers the formatter. [`--quiet`](/docs/reference/cli#global--quiet) makes `check` print its Errors and Warnings without the per-file table or progress. A clean run prints one line, such as `✔ 3 files checked`. `essence test` finds the tests in the project and runs them, as [Running tests](/docs/guides/running-tests) explains.
 
 Every command reports through its exit code:
 

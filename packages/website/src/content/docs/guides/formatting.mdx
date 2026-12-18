@@ -53,16 +53,14 @@ It compiles and runs as it stands. Being unformatted is not an error.
 
 <StepItem title="Check first">
 
-`--check` names every file that is not formatted, and writes nothing:
+`--check` says whether each file is formatted, and writes nothing:
 
 ```sh
 $ essence format --check inventory.es
-inventory.es
-
-1 of 1 files are not formatted.
+  FORMAT CHECK FAILED  inventory.es would change · 7.1 ms
 ```
 
-The file names go to stdout, one per line, so a script can read them. The count goes to stderr. `--check` is also Prettier's name for this flag.
+Over several files it lists each one that would change or does not parse, and counts them all in its last line. A failed check goes to stderr. A script gets the same facts from [`--json`](/docs/reference/cli#global--json). `--check` is also Prettier's name for this flag.
 
 Three exit codes are all there are. `0` means everything was already formatted, or, without `--check`, was formatted successfully. `1` means a file was unformatted, could not be read, or would not parse. `2` means the arguments did not make sense: an unknown flag, no files at all, paths that match no `.es` file, `--stdin-filepath` with no path after it, `--stdin-filepath` without `--stdin`, or `--stdin` handed file arguments.
 
@@ -139,12 +137,11 @@ implementation {
 }
 ```
 
-The program prints the same line as before. Each change follows one of the layout rules below. Run `--check` again. It prints nothing and exits `0`:
+The program prints the same line as before. Each change follows one of the layout rules below. Run `--check` again, and it exits with `0`:
 
 ```sh
 $ essence format --check inventory.es
-$ echo $?
-0
+  FORMAT CHECK PASSED  inventory.es · 7.5 ms
 ```
 
 Only a file that changes is written. A file that was already formatted is not touched, so its modification time stays as it was.
@@ -180,7 +177,7 @@ implementation {
 }
 ```
 
-`--stdin-filepath <path>` says which file the buffer is, so a refusal names that path instead of `<stdin>`. Prettier uses the same flag name. Combined with `--check`, `--stdin` writes nothing to standard output and reports through the exit code. A buffer that does not parse still prints its refusal.
+`--stdin-filepath <path>` says which file the buffer is, so a refusal names that path instead of `<stdin>`. Prettier uses the same flag name. Combined with `--check`, `--stdin` writes nothing to standard output. The verdict goes to stderr and into the exit code.
 
 Your editor can run the formatter for you. The VS Code extension makes itself the formatter for `.es` files, so Format Document and Format on Save use this same formatter. On a file that does not parse, Format on Save changes nothing and shows no message. The file's errors already say what is wrong. [Editor setup](/docs/guides/editor-setup) covers installing the extension.
 

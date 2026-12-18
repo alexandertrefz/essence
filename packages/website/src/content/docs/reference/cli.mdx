@@ -988,15 +988,25 @@ With [`--json`](/docs/reference/cli#global--json), each entry under `files` says
 
 ### <span id="format--check">`--check`</span>
 
-Writes nothing, as `prettier --check` does. It prints the name of each file that is not formatted, then a count, and exits with 1 if there is one:
+Writes nothing, as `prettier --check` does. It says what it found for each file, and exits with 1 unless every file is formatted:
+
+<div class="error-output">
 
 ```
-src/A.es
+  essence format --check · 4 files
 
-1 of 2 files are not formatted.
+    ✎ would change    src/App.es
+    ✖ does not parse  src/Broken.es
+    ✔ formatted       2 files
+
+src/Broken.es:2:11: Expected an Identifier but found '='.
+
+  FORMAT CHECK FAILED  1 of 4 files would change · 1 does not parse · 2 formatted · 17 ms
 ```
 
-When every file is formatted, it prints nothing and exits with 0. This is the form for CI and pre-commit hooks.
+</div>
+
+The counts of the last line add up to the number of files. The formatted files share one row, and `--verbose` gives each its own. A single file has only the last line. A failed check goes to stderr as a whole, so a script reads the files from [`--json`](/docs/reference/cli#global--json). When every file is formatted, the check prints `FORMAT CHECK PASSED  4 files · 17 ms` to stdout and exits with 0. This is the form for CI and pre-commit hooks.
 
 ### <span id="format--stdin">`--stdin`</span>
 

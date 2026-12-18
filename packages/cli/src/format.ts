@@ -4,6 +4,7 @@ import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { type Reportable, toJSONFormatReport } from "./json"
 import { shownPath } from "./paths"
+import { formatDuration } from "./report"
 
 // `essence format`. The Formatter does the work and lays out the report, and knows
 // nothing about the CLI. So the theme and the terminal are handed to it here.
@@ -39,13 +40,12 @@ export async function runFormat(
 			return printJSON(context, formatter, run)
 		}
 
-		if (!formatter.succeeded(run)) {
-			print(context.terminal.err, reportOf(context, formatter, run).err)
+		let { out, err } = reportOf(context, formatter, run)
 
-			return EXIT_FAILURE
-		}
+		// Standard output is where the source goes, so no report does.
+		print(context.terminal.err, [...out, ...err])
 
-		return EXIT_SUCCESS
+		return formatter.succeeded(run) ? EXIT_SUCCESS : EXIT_FAILURE
 	}
 
 	let files = await formatter.resolveFiles(patterns)
@@ -120,15 +120,18 @@ function refuseContradictions(
 }
 
 function reportOf(
-	{ options, palette, programName }: CLIContext,
+	{ options, palette, programName, theme }: CLIContext,
 	{ renderReport }: Formatter,
 	run: FormatRun,
 ): ReturnType<Formatter["renderReport"]> {
 	return renderReport(run, {
 		programName: `${programName} format`,
 		palette,
+		symbols: theme.symbols,
 		shownPath,
+		formatDuration,
 		quiet: options.quiet,
+		verbose: options.verbose,
 	})
 }
 

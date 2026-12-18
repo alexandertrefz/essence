@@ -286,10 +286,13 @@ describe("cli", () => {
 	describe("--check", () => {
 		it("names an unformatted file without writing to it", async () => {
 			let messy = await file("Messy.es", MESSY)
-			let { code, stdout } = await runCaptured(["--check", messy])
+			let { code, stdout, stderr } = await runCaptured(["--check", messy])
 
 			expect(code).toBe(EXIT_FAILURE)
-			expect(stdout).toContain("Messy.es")
+			expect(stdout).toBe("")
+			expect(stderr).toBe(
+				`  FORMAT CHECK FAILED  ${messy} would change\n`,
+			)
 			expect(await readFile(messy, "utf8")).toBe(MESSY)
 		})
 
@@ -349,8 +352,10 @@ describe("cli", () => {
 			let { code, stdout, stderr } = await runCaptured(["--check", "."])
 
 			expect(code).toBe(EXIT_FAILURE)
-			expect(stdout).toBe("Ordinary.es\n")
-			expect(stderr).toContain("1 of 1 files are not formatted.")
+			expect(stdout).toBe("")
+			expect(stderr).toBe(
+				"  FORMAT CHECK FAILED  Ordinary.es would change\n",
+			)
 		})
 
 		it("leaves skipped directories and the project's exclude out of a glob", async () => {
@@ -360,8 +365,10 @@ describe("cli", () => {
 			])
 
 			expect(code).toBe(EXIT_FAILURE)
-			expect(stdout).toBe("Ordinary.es\n")
-			expect(stderr).toContain("1 of 1 files are not formatted.")
+			expect(stdout).toBe("")
+			expect(stderr).toBe(
+				"  FORMAT CHECK FAILED  Ordinary.es would change\n",
+			)
 		})
 
 		it("formats a skipped or excluded file it is handed by name", async () => {
