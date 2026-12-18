@@ -1,7 +1,11 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { Diagnostics, primary } from "../diagnostics/index"
-import { NotHoistedYet, takePendingCopies } from "../types/pendingRefinements"
+import {
+	fillWhenRead,
+	NotHoistedYet,
+	takePendingCopies,
+} from "../types/pendingRefinements"
 import {
 	type DeclarationDemand,
 	scopeTable,
@@ -147,72 +151,94 @@ function readPendingPredicates(
 ): Map<PendingPredicate, common.RefinementType | null> {
 	let waiting = new Map<PendingPredicate, common.RefinementType | null>()
 
-	for (let index = pending.length - 1; index >= 0; index--) {
-		let entry = pending[index]
-		let { node, refinement } = entry
-		let trial = entry.enrichment.trial()
-		let result: Array<common.PredicateConjunct> | null
-
-		try {
-			result =
-				node.predicate === null
-					? null
-					: resolveRefinementConjuncts(
-							node.predicate,
-							refinement.base,
-							// Rebuilt per attempt, so a Namespace hoisted since is
-							// in Scope.
-							trial.within(refinementPredicateScope(node, trial)),
-						)
-		} catch (error) {
-			if (!(error instanceof NotHoistedYet)) {
-				throw error
-			}
-
-			waiting.set(entry, error.refinement)
-
+	// Newest first. A reading may fill another predicate where it reads it,
+	// which takes that one off the list.
+	for (let entry of [...pending].reverse()) {
+		if (!pending.includes(entry)) {
 			continue
 		}
 
-		if (
-			pass === "round" &&
-			(trial.diagnostics.containsErrors() || result === null)
-		) {
-			continue
+		let reading = readPredicate(entry, sink, hoistedTypes, pass, unread)
+
+		if (reading === "settled") {
+			pending.splice(pending.indexOf(entry), 1)
+		} else if (reading !== "kept") {
+			waiting.set(entry, reading.waitsOn)
 		}
-
-		// Conjuncts are written once, so a leaf naming an unread alias
-		// waits for a later round.
-		if (
-			pass === "round" &&
-			result !== null &&
-			result.some(unread ?? (() => false))
-		) {
-			continue
-		}
-
-		if (result === null) {
-			// A distinct Type keeps its hoisted Type, so no in-order reading
-			// reports the clause. Its reasons are reported here instead.
-			if (refinement.distinct !== undefined) {
-				sink(node, trial.diagnostics)
-			}
-
-			abandonPendingPredicate(entry, hoistedTypes)
-		} else {
-			sink(node, trial.diagnostics)
-			refinement.predicate.conjuncts = result
-			takePendingCopies(refinement.predicate)
-
-			// A written receiver skips a pending Alias, so the answers worked
-			// out before this fill are dropped.
-			countTypeDeclaration()
-		}
-
-		pending.splice(index, 1)
 	}
 
 	return waiting
+}
+
+// One attempt at reading a pending predicate. It is settled once filled, or
+// abandoned in the final pass. A round keeps one with an Error or an unread
+// leaf. A reading that throws `NotHoistedYet` waits on the refinement named.
+function readPredicate(
+	entry: PendingPredicate,
+	sink: HoistDiagnosticSink,
+	hoistedTypes: HoistedTypes,
+	pass: HoistPass,
+	unread?: (conjunct: common.PredicateConjunct) => boolean,
+): "settled" | "kept" | { waitsOn: common.RefinementType | null } {
+	let { node, refinement } = entry
+	let trial = entry.enrichment.trial()
+	let result: Array<common.PredicateConjunct> | null
+
+	try {
+		result =
+			node.predicate === null
+				? null
+				: resolveRefinementConjuncts(
+						node.predicate,
+						refinement.base,
+						// Rebuilt per attempt, so a Namespace hoisted since is in
+						// Scope.
+						trial.within(refinementPredicateScope(node, trial)),
+					)
+	} catch (error) {
+		if (!(error instanceof NotHoistedYet)) {
+			throw error
+		}
+
+		return { waitsOn: error.refinement }
+	}
+
+	if (
+		pass === "round" &&
+		(trial.diagnostics.containsErrors() || result === null)
+	) {
+		return "kept"
+	}
+
+	// Conjuncts are written once, so a leaf naming an unread alias waits for a
+	// later round.
+	if (
+		pass === "round" &&
+		result !== null &&
+		result.some(unread ?? (() => false))
+	) {
+		return "kept"
+	}
+
+	if (result === null) {
+		// A distinct Type keeps its hoisted Type, so no in-order reading
+		// reports the clause. Its reasons are reported here instead.
+		if (refinement.distinct !== undefined) {
+			sink(node, trial.diagnostics)
+		}
+
+		abandonPendingPredicate(entry, hoistedTypes)
+	} else {
+		sink(node, trial.diagnostics)
+		refinement.predicate.conjuncts = result
+		takePendingCopies(refinement.predicate)
+
+		// A written receiver skips a pending Alias, so the answers worked out
+		// before this fill are dropped.
+		countTypeDeclaration()
+	}
+
+	return "settled"
 }
 
 // Each copy is poisoned to its own instantiated base, so a signature keeps
@@ -920,6 +946,10 @@ type Hoist = {
 	cyclicProtocols: ReadonlySet<parser.ProtocolDeclarationStatementNode>
 	hoistedTypes: HoistedTypes
 	pendingPredicates: Array<PendingPredicate>
+	// The predicates a reader may fill where it meets them, until the rounds
+	// end. A reading inside a fill never fills its own predicate again.
+	fillsWhenRead: Array<common.RefinementPredicate>
+	filling: Set<PendingPredicate>
 	aliases: UnreadAliases
 	// The declarations still to hoist, and the Protocols among them per Scope.
 	unhoisted: Set<PendingDeclaration>
@@ -998,6 +1028,8 @@ function hoistInRounds(
 		cyclicProtocols,
 		hoistedTypes: new Map(),
 		pendingPredicates: [],
+		fillsWhenRead: [],
+		filling: new Set(),
 		aliases: new UnreadAliases(),
 		unhoisted: new Set(pendingNodes),
 		pendingProtocols: pendingProtocolNames(pendingNodes),
@@ -1009,10 +1041,17 @@ function hoistInRounds(
 	}
 	let { hoistedTypes, pendingPredicates, aliases } = hoist
 
-	pendingNodes = withDeclarationDemands(
-		declarationDemands(hoist, units, pendingNodes),
-		() => hoistRounds(hoist, units, pendingNodes),
-	)
+	try {
+		pendingNodes = withDeclarationDemands(
+			declarationDemands(hoist, units, pendingNodes),
+			() => hoistRounds(hoist, units, pendingNodes),
+		)
+	} finally {
+		// Past the rounds, a reader meeting an unread predicate is refused.
+		for (let predicate of hoist.fillsWhenRead) {
+			fillWhenRead(predicate, null)
+		}
+	}
 
 	// The last declarations to hoist were never offered to the seeding, and
 	// an import naming one still has to bind before the bodies.
@@ -1342,11 +1381,45 @@ function bindHoisted(
 		let refinement = pendingRefinementIn(result as common.Type)
 
 		if (refinement !== null) {
-			hoist.pendingPredicates.push({ node, enrichment, refinement })
+			let entry = { node, enrichment, refinement }
+
+			hoist.pendingPredicates.push(entry)
+			hoist.fillsWhenRead.push(refinement.predicate)
+			fillWhenRead(refinement.predicate, () => fillOnRead(hoist, entry))
 		}
 	}
 
 	hoist.hoistedTypes.set(node, result)
+}
+
+// Fills a predicate a reader met unread, if it can be read now. A filled one
+// counts as an arrival, as a round's fill does.
+function fillOnRead(hoist: Hoist, entry: PendingPredicate): void {
+	if (hoist.filling.has(entry)) {
+		return
+	}
+
+	hoist.filling.add(entry)
+
+	try {
+		let reading = readPredicate(
+			entry,
+			hoist.sink,
+			hoist.hoistedTypes,
+			"round",
+			hoist.aliases.blocks,
+		)
+
+		if (reading === "settled") {
+			hoist.pendingPredicates.splice(
+				hoist.pendingPredicates.indexOf(entry),
+				1,
+			)
+			hoist.aliases.advance()
+		}
+	} finally {
+		hoist.filling.delete(entry)
+	}
 }
 
 // Each unit Scope's demand. A lookup there that misses a name hoists the

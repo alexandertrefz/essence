@@ -32,16 +32,41 @@ const pendingCopies = new WeakMap<
 	Array<common.RefinementType>
 >()
 
-// A predicate is unread only while the hoist resolves declarations, and the
-// rounds read its reader again once the predicate is filled. Past the hoist
-// every predicate is read, so this reaching a compile is a Compiler bug.
-export function refusePendingPredicate(
+// How the hoist fills each predicate still unread, while its rounds run.
+const fills = new WeakMap<common.RefinementPredicate, () => void>()
+
+// Lets a reader that meets the predicate unread fill it there and then. Null
+// takes the fill away once the rounds end.
+export function fillWhenRead(
+	predicate: common.RefinementPredicate,
+	fill: (() => void) | null,
+): void {
+	if (fill === null) {
+		fills.delete(predicate)
+	} else {
+		fills.set(predicate, fill)
+	}
+}
+
+// The conjuncts of a predicate a reader met unread. The hoist fills it on the
+// spot where it can be read now. Otherwise this throws `NotHoistedYet`, and
+// the rounds run the reader again once the predicate is filled. Past the hoist
+// every predicate is read, so the throw reaching a compile is a Compiler bug.
+export function pendingConjuncts(
 	refinement: common.RefinementType,
-): never {
-	throw new NotHoistedYet(
-		`the predicate of refinement '${refinement.name}' was read before it resolved`,
-		refinement,
-	)
+): Array<common.PredicateConjunct> {
+	let { predicate } = refinement
+
+	fills.get(predicate)?.()
+
+	if (predicate.conjuncts === null) {
+		throw new NotHoistedYet(
+			`the predicate of refinement '${refinement.name}' was read before it resolved`,
+			refinement,
+		)
+	}
+
+	return predicate.conjuncts
 }
 
 // Every copy of a refinement goes through here. A copy shares its source's

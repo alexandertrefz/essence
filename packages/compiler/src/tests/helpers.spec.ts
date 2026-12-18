@@ -58,6 +58,7 @@ import {
 	resolveUnknownSlots,
 } from "../types/inference"
 import {
+	fillWhenRead,
 	NotHoistedYet,
 	refinementWithTypeArguments,
 	takePendingCopies,
@@ -3410,6 +3411,42 @@ describe("Helpers", () => {
 					expect(thrown).toBeInstanceOf(NotHoistedYet)
 					expect((thrown as NotHoistedYet).refinement).toBe(pending)
 					expect(String(thrown)).toContain("read before it resolved")
+				}
+			})
+
+			// The hoist fills a predicate where a reader meets it, so the
+			// reader need not wait for the next round.
+			it("should fill a pending predicate where it is read", () => {
+				let pending = pendingFilled()
+				let copy = copyOf(pending, new Map([["Item", string]]))
+
+				fillWhenRead(pending.predicate, () => {
+					pending.predicate.conjuncts = [isNotZero]
+				})
+
+				try {
+					expect(provenConjuncts(copy)).toEqual([isNotZero])
+					expect(conformanceKey("Equatable", pending)).toBeString()
+				} finally {
+					fillWhenRead(pending.predicate, null)
+				}
+			})
+
+			it("should refuse a pending predicate its fill can not read yet", () => {
+				let pending = pendingFilled()
+				let fills = 0
+
+				fillWhenRead(pending.predicate, () => {
+					fills++
+				})
+
+				try {
+					expect(() => provenConjuncts(pending)).toThrow(
+						"read before it resolved",
+					)
+					expect(fills).toBe(1)
+				} finally {
+					fillWhenRead(pending.predicate, null)
 				}
 			})
 

@@ -4,7 +4,7 @@
 
 import type { common } from "@essence-lang/interfaces"
 
-import { refusePendingPredicate } from "./pendingRefinements"
+import { pendingConjuncts } from "./pendingRefinements"
 
 // The key that makes two leaves one question: Namespace, Method, negation and
 // Arguments, without the spelling. See "Predicate conjuncts" in DEVELOPMENT.md.
@@ -236,18 +236,13 @@ function boundArgument(
 		: { numerator, denominator }
 }
 
-// A refinement's conjuncts, refused while still null, as they are while the
-// Namespace answering the predicate waits to hoist.
+// A refinement's conjuncts. They are still null while the Namespace answering
+// the predicate waits to hoist, and then `pendingConjuncts` fills or refuses
+// them.
 export function provenConjuncts(
 	refinement: common.RefinementType,
 ): Array<common.PredicateConjunct> {
-	let { conjuncts } = refinement.predicate
-
-	if (conjuncts === null) {
-		refusePendingPredicate(refinement)
-	}
-
-	return conjuncts
+	return refinement.predicate.conjuncts ?? pendingConjuncts(refinement)
 }
 
 // The canonical conjunct set: sorted by key, duplicates dropped, so one

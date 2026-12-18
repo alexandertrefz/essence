@@ -2183,7 +2183,9 @@ above it may then resolve to it rather than to a Namespace for the refinement's 
 
 A refined Alias hoists as its skeleton (see "Reading a refined Alias") and joins the pending predicates.
 `fillPendingPredicates` reads them at the top of each round, before the declarations, so whatever reads conjuncts
-in that round finds them written in. A reading with an Error waits for a later round. So does one with a leaf that
+in that round finds them written in. Until the rounds end, a reader that meets one still unread also fills it on the
+spot (`fillWhenRead`, `fillOnRead`). A fill never enters its own predicate again, so a predicate that checks a value
+against itself still waits. A reading with an Error waits for a later round. So does one with a leaf that
 names a Namespace whose predicate aliases are still unread, or a Method of such a Protocol. Conjuncts are written
 once, and such a leaf would keep a name that later asks a different question.
 
@@ -2199,7 +2201,7 @@ without a report, and the in-order enrichment reports it with the Program's Cons
 
 A Namespace or Protocol whose Methods could not all be read as predicate aliases is offered again at the top of a
 later round. That happens only once something it could have waited for has arrived: a Namespace hoisting, an
-import binding or a predicate filling. `hoistGeneration` counts those arrivals.
+import binding or a predicate filling. `UnreadAliases` counts those arrivals as its generation.
 
 ### Recursive declarations
 
@@ -2473,9 +2475,10 @@ The Argument tried is the union of the members each side requires (`parameterOve
 ## Pending refinement copies
 
 The Enricher hoists declarations in rounds. A declaration that reads something not hoisted yet throws
-`NotHoistedYet`, the one throw the rounds retry. `refusePendingPredicate` throws it for a refinement whose predicate
-is still unread, so the reader runs again once the predicate is filled. Past the hoist every predicate is read, so
-the same throw reaching a compile is an internal error.
+`NotHoistedYet`, the one throw the rounds retry. A reader meeting a refinement whose predicate is still unread asks
+`pendingConjuncts`. The hoist fills the predicate there and then where it can be read now, and otherwise the throw
+sends the reader back to a later round. Past the hoist every predicate is read, so the same throw reaching a compile
+is an internal error.
 
 A refinement holds its predicate as a `RefinementPredicate`, an object holding its conjuncts, which every copy of
 the refinement shares. A copy is a spread of the refinement, so it takes the reference along. The fill writes the

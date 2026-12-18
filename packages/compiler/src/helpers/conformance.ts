@@ -1,7 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { findFulfillingMethod } from "../types/inference"
-import { refusePendingPredicate } from "../types/pendingRefinements"
+import { pendingConjuncts } from "../types/pendingRefinements"
 import {
 	applyGenericBindings,
 	type GenericBindings,
@@ -157,12 +157,13 @@ function stableSerialize(value: unknown): string {
 			}
 
 			// A refinement whose predicate is still pending must not become a
-			// memo key, so this refuses it as `provenConjuncts` does.
+			// memo key, so it is filled first or refused, as `provenConjuncts`
+			// does.
 			if (
 				(value as Record<string, unknown>).kind === "Refinement" &&
 				(value as common.RefinementType).predicate.conjuncts === null
 			) {
-				refusePendingPredicate(value as common.RefinementType)
+				pendingConjuncts(value as common.RefinementType)
 			}
 
 			let spelled = (value as Record<string, unknown>).kind === "Record"
