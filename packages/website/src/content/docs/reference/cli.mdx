@@ -123,7 +123,7 @@ Prints the compiler's version, such as `0.5.0`, and exits with 0.
 
 ### <span id="global--verbose">`--verbose`</span>
 
-Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. A test that stopped with an error keeps the JavaScript stack trace under it. When the compiler itself crashes, `--verbose` prints its stack trace. The stage timings, described under [`build`](/docs/reference/cli#build), print with or without it.
+Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When the compiler itself crashes, `--verbose` prints its stack trace. The stage timings, described under [`build`](/docs/reference/cli#build), print with or without it.
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
@@ -246,8 +246,8 @@ Given several files, the report has a row for each output, and one line for the 
 
 ```sh
 $ essence build greeting.es Settings.es -o dist/
-    ✔ greeting.es  → dist/greeting.js  7.2 kB  73 ms
-    ✔ Settings.es  → dist/Settings.js   716 B  71 ms
+    ✔ greeting.es  → dist/greeting.js  7.2 kB
+    ✔ Settings.es  → dist/Settings.js   716 B
 
   BUILD SUCCESSFUL  2 files · 7.9 kB · 74 ms
 ```

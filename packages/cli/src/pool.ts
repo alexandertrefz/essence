@@ -39,6 +39,10 @@ export type CompileDispatcher = {
 	) => Promise<CompileOutcome>
 	dispose: () => Promise<void>
 	readonly size: number
+	// The entries of the run whose graphs overlap, a list for each group. A worker
+	// compiles one entry at a time, so the times of a group add up. Null in
+	// process, where the entries take turns and their times overlap.
+	readonly groups: Array<Array<string>> | null
 }
 
 // Never more workers than entries, since an idle worker is a wasted boot, and
@@ -85,6 +89,7 @@ export function createInlineDispatcher(): CompileDispatcher {
 		compile: (request, onStage) => compileFile(request, onStage, session),
 		dispose: async () => {},
 		size: 1,
+		groups: null,
 	}
 }
 
@@ -178,6 +183,7 @@ export function createWorkerPool(size: number): CompileDispatcher {
 	let nextId = 0
 	let nextSlot = 0
 	let disposed = false
+	let groups: Array<Array<string>> = []
 	// The run's mode, kept because a worker boots on its first job, after
 	// `begin` has passed.
 	let mode = completeMode()
@@ -299,8 +305,7 @@ export function createWorkerPool(size: number): CompileDispatcher {
 
 	return {
 		begin: (inputFileNames, begun) => {
-			let groups = groupEntries(inputFileNames)
-
+			groups = groupEntries(inputFileNames)
 			active = Math.max(1, Math.min(size, groups.length))
 			assignment = assignSlots(slots, active, groups)
 			mode = completeMode(begun)
@@ -330,6 +335,9 @@ export function createWorkerPool(size: number): CompileDispatcher {
 		},
 		get size() {
 			return active
+		},
+		get groups() {
+			return groups
 		},
 	}
 }

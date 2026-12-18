@@ -48,6 +48,8 @@ export type CompilationResult = {
 	outcomes: Array<CompileOutcome>
 	duration: number
 	workers: number
+	// See `CompileDispatcher.groups`.
+	groups: Array<Array<string>> | null
 }
 
 export async function planCompilation(
@@ -178,6 +180,7 @@ export async function runCompilation(
 		outcomes: attributeDiagnostics(outcomes),
 		duration: performance.now() - started,
 		workers: plan.dispatcher.size,
+		groups: plan.dispatcher.groups,
 	}
 }
 
@@ -259,6 +262,10 @@ export function printCompilationResult(
 			workers: result.workers,
 			duration: result.duration,
 			verdict,
+			groups:
+				context.options.verbose && context.options.jobs !== undefined
+					? result.groups
+					: null,
 		}),
 	)
 }

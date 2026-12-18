@@ -1297,13 +1297,16 @@ describe("CLI", () => {
 				context = report,
 				verdict = verdicts.check,
 				workers = 1,
+				groups = null,
 			}: {
 				context?: typeof report
 				verdict?: VerdictWords | null
 				workers?: number
+				groups?: Array<Array<string>> | null
 			} = {},
 		) =>
 			renderBatchReport(outcomes, context, {
+				groups,
 				workers,
 				duration: 113,
 				verdict,
@@ -1325,7 +1328,7 @@ describe("CLI", () => {
 				]),
 			).toEqual([
 				"    ✖ Broken.es  2 errors, 1 warning",
-				"    ⚠ Warned.es  1 warning            12 ms",
+				"    ⚠ Warned.es  1 warning",
 				"    ✔ 2 clean files",
 				"",
 				"  CHECK FAILED  2 errors in 1 of 4 files · 113 ms · 2 warnings",
@@ -1347,8 +1350,8 @@ describe("CLI", () => {
 					{ verdict: verdicts.build },
 				),
 			).toEqual([
-				"    ✔ Source.es  → Source.js   2.0 kB  12 ms",
-				"    ⚠ Other.es   → Other.js   12.3 kB  12 ms  1 warning",
+				"    ✔ Source.es  → Source.js   2.0 kB",
+				"    ⚠ Other.es   → Other.js   12.3 kB  1 warning",
 				"",
 				"  BUILD SUCCESSFUL  2 files · 14.4 kB · 113 ms · 1 warning",
 			])
@@ -1376,6 +1379,75 @@ describe("CLI", () => {
 				"  CHECK PASSED  2 files · 113 ms",
 			])
 		})
+
+		it("names what each module graph cost, the slowest first", () => {
+			expect(
+				render(
+					[
+						checked("Small.es", { duration: 9 }),
+						checked("Main.es", { duration: 300 }),
+						checked("Table.es", { duration: 20 }),
+						checked("Season.es", { duration: 1 }),
+					],
+					{
+						groups: [
+							["Small.es"],
+							["Main.es", "Table.es", "Season.es"],
+						],
+					},
+				),
+			).toEqual([
+				"    time per module graph",
+				"      321 ms  Main.es and 2 more",
+				"      9.0 ms  Small.es",
+				"",
+				"  CHECK PASSED  4 files · 113 ms",
+			])
+		})
+
+		it("asks for the times of the graphs with --verbose and --jobs", () =>
+			withFiles(
+				{
+					"Main.es":
+						'import {\n\tfrom "./Name.es" { name }\n}\n\nimplementation {\n\tconstant _a = name\n}\n',
+					"Name.es":
+						'implementation {\n\tconstant name = "a"\n}\n\nexport {\n\tname\n}\n',
+					"Other.es": "implementation {}\n",
+				},
+				async (directory) => {
+					let check = async (...flags: Array<string>) => {
+						let { out } = await capture(() =>
+							run(
+								[
+									"check",
+									"--color",
+									"never",
+									...flags,
+									path.join(directory, "*.es"),
+								],
+								PROGRAM,
+							),
+						)
+
+						return out
+					}
+					let times = await check("--verbose", "--jobs", "2")
+
+					expect(times).toContain("    time per module graph\n")
+					expect(times).toMatch(/ ms {2}\S*Main\.es and 1 more\n/)
+					expect(times).toMatch(/ ms {2}\S*Other\.es\n/)
+
+					for (let flags of [
+						["--verbose"],
+						["--jobs", "2"],
+						["--verbose", "--jobs", "1"],
+					]) {
+						expect(await check(...flags)).not.toContain(
+							"module graph",
+						)
+					}
+				},
+			))
 
 		it("has a mark in place of the badge where no verdict is given", () => {
 			let last = (outcomes: Array<CompileOutcome>) =>

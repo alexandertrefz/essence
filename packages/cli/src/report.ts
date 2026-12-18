@@ -508,10 +508,8 @@ function batchRow(
 		return [name, counts === "" ? palette.failed("failed") : counts]
 	}
 
-	let duration = palette.context(formatDuration(outcome.duration))
-
 	if (outcome.outputFileName === null) {
-		return [name, counts, duration]
+		return [name, counts]
 	}
 
 	let output = palette.path(shownPath(outcome.outputFileName))
@@ -522,7 +520,6 @@ function batchRow(
 		palette.measure(
 			outcome.bytes === null ? "" : formatBytes(outcome.bytes),
 		),
-		duration,
 		counts,
 	]
 }
@@ -545,7 +542,7 @@ function batchRows(
 
 	let rows = columns(
 		named.map((outcome) => batchRow(outcome, context)),
-		{ alignEnd: emits ? [2, 3] : [2] },
+		{ alignEnd: [2] },
 	)
 
 	if (folded > 0) {
@@ -610,9 +607,48 @@ function batchVerdict(
 	)}`
 }
 
+// What each module graph of a batch cost, the slowest first. Files that share
+// modules compile together, so no time belongs to one of them.
+function graphTimes(
+	outcomes: Array<CompileOutcome>,
+	groups: Array<Array<string>>,
+	{ palette }: ReportContext,
+): Array<string> {
+	let durations = new Map(
+		outcomes.map(({ inputFileName, duration }) => [
+			inputFileName,
+			duration,
+		]),
+	)
+	let graphs = groups
+		.map((fileNames) => ({
+			fileNames,
+			duration: fileNames.reduce(
+				(total, fileName) => total + (durations.get(fileName) ?? 0),
+				0,
+			),
+		}))
+		.sort((left, right) => right.duration - left.duration)
+	let rows = graphs.map(({ fileNames: [first = "", ...rest], duration }) => [
+		palette.measure(formatDuration(duration)),
+		`${palette.path(shownPath(first))}${
+			rest.length === 0 ? "" : palette.context(` and ${rest.length} more`)
+		}`,
+	])
+
+	return [
+		`${INDENT}${INDENT}${palette.context("time per module graph")}`,
+		...columns(rows, { alignEnd: [0] }).map(
+			(row) => `${INDENT}${INDENT}${INDENT}${row}`,
+		),
+	]
+}
+
 type BatchDetails = {
 	workers: number
 	duration: number
+	// The entries of each module graph, to name what each one cost.
+	groups?: Array<Array<string>> | null
 	// The badge. Without one a mark takes its place.
 	verdict?: VerdictWords | null
 }
@@ -624,7 +660,17 @@ export function renderBatchReport(
 	details: BatchDetails,
 ): string {
 	let verdict = batchVerdict(outcomes, context, details)
-	let rows = context.quiet ? [] : batchRows(outcomes, context)
 
-	return (rows.length === 0 ? [verdict] : [...rows, "", verdict]).join("\n")
+	if (context.quiet) {
+		return verdict
+	}
+
+	return [
+		batchRows(outcomes, context),
+		details.groups ? graphTimes(outcomes, details.groups, context) : [],
+		[verdict],
+	]
+		.filter((block) => block.length > 0)
+		.map((block) => block.join("\n"))
+		.join("\n\n")
 }
