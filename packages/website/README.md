@@ -89,6 +89,14 @@ Bun from the root (this package resolves through the workspace's
 `packages/website/dist`. A broken link fails the deploy. `tests/deploy.spec.ts`
 holds its `BUN_VERSION` to `.bun-version`.
 
+A build runs only when something the site is built from has changed.
+`scripts/skipDeploy.sh` lists those files and decides. It compares a pull
+request with `master`, and a push to `master` with the commit the live site
+names in `/commit.txt`. A skipped preview shows on the pull request as "Deploy
+Preview canceled", which counts as passed. A page that starts reading a file
+from another package needs that file in the list, and `tests/deploy.spec.ts`
+fails until it is there.
+
 The old GitHub Pages workflow and the root `docs` symlink are gone. The one URL
 that outlived them, `/diagnostics`, is a 301 in `netlify.toml` to
 `/docs/reference/diagnostics`; `/optimisations` sits beside it, for the address

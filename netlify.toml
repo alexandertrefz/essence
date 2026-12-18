@@ -8,6 +8,8 @@
 [build]
 command = "bun install --frozen-lockfile && bun run --cwd packages/website build && bun run --cwd packages/website check:links"
 publish = "packages/website/dist"
+# Skips the build when nothing the site is built from has changed.
+ignore = "bash ./packages/website/scripts/skipDeploy.sh"
 
 [build.environment]
 # `packages/website/tests/deploy.spec.ts` holds this to `.bun-version`.
