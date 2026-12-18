@@ -172,8 +172,9 @@ bar counts every mutant that ran, hung and invalid ones included. Sites that no 
 first mutant, so their count stands from the start.
 
 Under `--json`, each verdict is streamed as it is reached. The baseline's events are written only on an early exit,
-before a `mutation-end` of zeros. They are not streamed live, because a passing test's event carries its duration, so
-two runs at one seed would write different streams.
+before a `mutation-end` of zeros. Those of a baseline that did not compile are its `not-compiled` events. They are not
+streamed live, because a passing test's event carries its duration, so two runs at one seed would write different
+streams.
 
 ### The mutant Worker
 

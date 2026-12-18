@@ -44,6 +44,7 @@ import {
 	reportUnmatchedFilter,
 	resolveContracts,
 	resolveFilters,
+	runEndEvent,
 	runSuites,
 	type TestFilters,
 	writeCoverageReport,
@@ -54,11 +55,11 @@ import {
 	collectCorpusChanges,
 	collectSnapshots,
 	collectTestRun,
+	type TestRun,
 	readBenchmarks,
 	readCorpus,
 	readSnapshots,
 	renderNoTests,
-	type TestRun,
 	writeBenchmarks,
 	writeCorpus,
 	writeSnapshots,
@@ -963,6 +964,7 @@ async function testAndReport(
 				counterexamples: corpus.stores,
 			},
 			benchmarks: baselines,
+			notCompiled: compilation?.outcomes.filter(({ ok }) => !ok),
 			// The rows of what does not run again keep their results.
 			onPlan: (tests) => {
 				let planned = Map.groupBy(tests, (test) => test.entry)
@@ -1117,7 +1119,9 @@ async function testAndReport(
 				)
 			}
 
-			writeRunEnd(current, session)
+			session.writeEvent(
+				`${JSON.stringify(runEndEvent(current, broken.length))}\n`,
+			)
 		} else if (shown.length === 0) {
 			printNoTests(session)
 		} else {
@@ -1335,7 +1339,7 @@ async function writeStores(
 
 // Why files do not compile, for every file where that is so. A run clears the
 // screen, so it also repeats the errors of those that it did not compile again.
-// They go to stderr even under `--json`, since they are not events. A stream
+// They go to stderr even under `--json`, where a person may read along. A stream
 // keeps what it was given, so nothing is repeated there.
 function printCompileProblems(
 	compilation: CompilationResult | null,
@@ -1412,21 +1416,6 @@ function printNoTests({
 		}),
 	)
 	context.terminal.out("")
-}
-
-function writeRunEnd(run: TestRun, session: WatchSession): void {
-	session.writeEvent(
-		`${JSON.stringify({
-			schema: 1,
-			kind: "run-end",
-			passed: run.counts.passed,
-			failed: run.counts.failed,
-			skipped: run.counts.skipped,
-			deselected: run.counts.notFocused + run.counts.deselected,
-			duration: run.duration,
-			focused: run.focused,
-		})}\n`,
-	)
 }
 
 // Waits for `q` or Ctrl+C, then ends the session with success.

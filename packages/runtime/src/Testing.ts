@@ -1,3 +1,5 @@
+import type { common } from "@essence-lang/interfaces"
+
 import { memoryFiles } from "./Files"
 import {
 	decode,
@@ -1671,6 +1673,14 @@ export type TestEvent =
 			// What is below its minimum, and by how many lines or branches.
 			short: Array<{ measure: "lines" | "branches"; missing: number }>
 	  }
+	// A file whose tests could not run, since it did not compile. The command line
+	// writes it, after `run-start`.
+	| {
+			schema: 1
+			kind: "not-compiled"
+			entry: string
+			diagnostics: Array<ReportedDiagnostic>
+	  }
 	// That the events which follow were replayed from a cached run. The
 	// command line writes it, never the runtime.
 	| { schema: 1; kind: "results-cached"; entry: string; tests: number }
@@ -1724,7 +1734,23 @@ export type TestEvent =
 			deselected: number
 			duration: number
 			focused: boolean
+			// How many files did not compile. The command line adds it, since a
+			// bundle only knows of itself.
+			notCompiled?: number
 	  }
+
+// A Diagnostic as every JSON output of the command line has it. Without a
+// Position, the places are null.
+export type ReportedDiagnostic = {
+	file: string
+	severity: common.DiagnosticSeverity
+	message: string
+	code: string | null
+	line: number | null
+	column: number | null
+	endLine: number | null
+	endColumn: number | null
+}
 
 // One suite's measurement of a benchmark that others hold too.
 export type ComparedBenchmark = {

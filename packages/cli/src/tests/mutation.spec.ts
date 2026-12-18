@@ -709,6 +709,27 @@ describe("essence test --mutate", () => {
 		})
 	})
 
+	it("names a file that did not compile, and judges nothing", async () => {
+		await withFiles(
+			{ "Grading.es": WEAK, "Broken.tests.es": "tests {\n\tno\n}\n" },
+			async (directory) => {
+				let { code, out } = await mutate(directory, ["--json"])
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(eventsOf(out)).toEqual([
+					expect.objectContaining({
+						kind: "not-compiled",
+						entry: expect.stringMatching(/Broken\.tests\.es$/),
+						diagnostics: [
+							expect.objectContaining({ severity: "error" }),
+						],
+					}),
+					expect.objectContaining({ kind: "mutation-end", sites: 0 }),
+				])
+			},
+		)
+	})
+
 	// The baseline runs as the project's own `essence test`, goals included, and
 	// goals kill mutants. `Tally::floor` has no written test, so only its goal
 	// reaches it.

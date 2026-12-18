@@ -1103,10 +1103,27 @@ describe("essence test — running", () => {
 
 	it("keeps every error under `--json`", async () => {
 		await withFiles(stopped, async (directory) => {
-			let { code, err } = await runTests(directory, ["--json"])
+			let { code, err, out } = await runTests(directory, ["--json"])
+			let told = out
+				.trimEnd()
+				.split("\n")
+				.map((line) => JSON.parse(line) as TestEvent)
+				.filter((event) => event.kind === "not-compiled")
 
 			expect(err.split("dependency-has-errors")).toHaveLength(3)
 			expect(err).not.toContain("because of")
+			// The shared mistake stands under its own file, and each entry has an error.
+			expect(
+				told.flatMap(({ diagnostics }) =>
+					diagnostics.map(
+						({ code, file }) => `${path.basename(file)} ${code}`,
+					),
+				),
+			).toEqual([
+				"Table.es unknown-name",
+				"Main.es dependency-has-errors",
+				"Other.es dependency-has-errors",
+			])
 			expect(code).toBe(EXIT_FAILURE)
 		})
 	})
@@ -1160,7 +1177,28 @@ describe("essence test — running", () => {
 					.map((line) => JSON.parse(line) as TestEvent)
 
 				expect(events[0]?.kind).toBe("run-start")
-				expect(events.at(-1)?.kind).toBe("run-end")
+				expect(events[1]).toEqual({
+					schema: 1,
+					kind: "not-compiled",
+					entry: expect.stringMatching(/Broken\.tests\.es$/),
+					diagnostics: [
+						{
+							file: expect.stringMatching(/Broken\.tests\.es$/),
+							severity: "error",
+							code: "expect-not-boolean",
+							message: expect.any(String),
+							line: 3,
+							column: expect.any(Number),
+							endLine: 3,
+							endColumn: expect.any(Number),
+						},
+					],
+				})
+				expect(events.at(-1)).toMatchObject({
+					kind: "run-end",
+					failed: 0,
+					notCompiled: 1,
+				})
 				expect(
 					events.some(
 						(event) =>
@@ -1261,6 +1299,7 @@ describe("essence test --json", () => {
 				passed: 2,
 				failed: 0,
 				skipped: 1,
+				notCompiled: 0,
 			})
 			expect(code).toBe(EXIT_SUCCESS)
 		})

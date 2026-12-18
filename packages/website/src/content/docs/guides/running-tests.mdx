@@ -544,11 +544,11 @@ The language server also reports three things about tests. `essence test` compil
 
 ## The event stream
 
-`--json` writes events instead of the report: one JSON object per line (newline-delimited JSON) on standard output, and nothing else. Diagnostics stay on standard error. The editor's live session reads the same events. These are the first and last lines of `essence test --json --skip-tag slow` in `league/`, with `Winners.tests.es` in place:
+`--json` writes events instead of the report: one JSON object per line (newline-delimited JSON) on standard output, and nothing else. Diagnostics also go to standard error. The editor's live session reads the same events. These are the first and last lines of `essence test --json --skip-tag slow` in `league/`, with `Winners.tests.es` in place:
 
 ```
 {"schema":1,"kind":"run-start","tests":7,"focused":false}
-{"schema":1,"kind":"run-end","passed":7,"failed":0,"skipped":0,"deselected":1,"duration":1.2429580000000016,"focused":false}
+{"schema":1,"kind":"run-end","passed":7,"failed":0,"skipped":0,"deselected":1,"duration":1.2429580000000016,"focused":false,"notCompiled":0}
 ```
 
 With `--watch`, the stream holds one `run-start` to `run-end` pair for each run. Every event carries `schema: 1` and a `kind`:
@@ -568,8 +568,9 @@ With `--watch`, the stream holds one `run-start` to `run-end` pair for each run.
 | `output` | Text a test printed. |
 | `coverage` | One module's coverage, in a `--coverage` run. |
 | `coverage-total` | The coverage of all modules together, and whether it reaches the project's minimum. |
+| `not-compiled` | A file did not compile, so its tests did not run. Its `diagnostics` say why. |
 | `results-cached` | The events that follow were replayed from the result cache. |
-| `run-end` | The totals. |
+| `run-end` | The totals, with `notCompiled` for the files that did not compile. |
 
 A consumer should ignore any kind it does not know.
 

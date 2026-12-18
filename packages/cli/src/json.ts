@@ -1,5 +1,9 @@
 import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
+import type {
+	ReportedDiagnostic,
+	TestEvent,
+} from "@essence-lang/runtime/Testing"
 
 import type { CLIContext } from "./context"
 import type { JSONCrash } from "./crash"
@@ -7,17 +11,6 @@ import { type CompileOutcome, ownDiagnostics } from "./pipeline"
 
 // The machine-readable form of a run. Positions are plain line and column
 // numbers, and every field is present on every entry.
-
-type JSONDiagnostic = {
-	file: string
-	severity: common.DiagnosticSeverity
-	message: string
-	code: string | null
-	line: number | null
-	column: number | null
-	endLine: number | null
-	endColumn: number | null
-}
 
 type JSONFile = {
 	input: string
@@ -27,7 +20,7 @@ type JSONFile = {
 	gzipBytes: number | null
 	durationMs: number
 	stages: Record<string, number>
-	diagnostics: Array<JSONDiagnostic>
+	diagnostics: Array<ReportedDiagnostic>
 }
 
 export type JSONReport = {
@@ -45,7 +38,7 @@ export type JSONReport = {
 function toJSONDiagnostic(
 	diagnostic: common.Diagnostic,
 	file: string,
-): JSONDiagnostic {
+): ReportedDiagnostic {
 	return {
 		file,
 		severity: diagnostic.severity,
@@ -55,6 +48,31 @@ function toJSONDiagnostic(
 		column: diagnostic.position?.start.column ?? null,
 		endLine: diagnostic.position?.end.line ?? null,
 		endColumn: diagnostic.position?.end.column ?? null,
+	}
+}
+
+// Every Diagnostic under the file it was written in, which with Modules is often
+// not the compiled entry.
+function toJSONDiagnostics(outcome: CompileOutcome): Array<ReportedDiagnostic> {
+	return [
+		...outcome.modules.flatMap((module) =>
+			module.diagnostics.map((diagnostic) =>
+				toJSONDiagnostic(diagnostic, displayPath(module.fileName)),
+			),
+		),
+		...ownDiagnostics(outcome).map((diagnostic) =>
+			toJSONDiagnostic(diagnostic, outcome.inputFileName),
+		),
+	]
+}
+
+// What a test run says of a file that did not compile.
+export function notCompiledEvent(outcome: CompileOutcome): TestEvent {
+	return {
+		schema: 1,
+		kind: "not-compiled",
+		entry: outcome.inputFileName,
+		diagnostics: toJSONDiagnostics(outcome),
 	}
 }
 
@@ -97,21 +115,7 @@ export function toJSONReport(
 			gzipBytes: outcome.gzipBytes,
 			durationMs: round(outcome.duration),
 			stages,
-			// Every Diagnostic under the file it was written in, which with Modules is often
-			// not the compiled entry.
-			diagnostics: [
-				...outcome.modules.flatMap((module) =>
-					module.diagnostics.map((diagnostic) =>
-						toJSONDiagnostic(
-							diagnostic,
-							displayPath(module.fileName),
-						),
-					),
-				),
-				...ownDiagnostics(outcome).map((diagnostic) =>
-					toJSONDiagnostic(diagnostic, outcome.inputFileName),
-				),
-			],
+			diagnostics: toJSONDiagnostics(outcome),
 		}
 	})
 
@@ -138,7 +142,7 @@ export type JSONFormatReport = Omit<JSONReport, "files"> & {
 		written: boolean
 		// As a patch, or null for a run without `--diff`.
 		diff: string | null
-		diagnostics: Array<JSONDiagnostic>
+		diagnostics: Array<ReportedDiagnostic>
 	}>
 }
 

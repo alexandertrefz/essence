@@ -1259,11 +1259,11 @@ Every command that takes the global options reports a refused command line in th
 
 ## The test event stream
 
-`essence test --json` writes one JSON object per line to stdout, and nothing else. Compile Diagnostics still go to stderr, and the exit codes stay the same. Under `--watch`, each run writes its own `run-start` to `run-end`. A file that does not compile adds nothing to the counts of `run-end`, and its Diagnostics are on stderr. These are the first and last events for `greeting.es`:
+`essence test --json` writes one JSON object per line to stdout, and nothing else. Compile Diagnostics also go to stderr, and the exit codes stay the same. Under `--watch`, each run writes its own `run-start` to `run-end`. The tests of a file that does not compile are in no count of `run-end`, so a run worked only where `failed` and `notCompiled` are both 0. These are the first and last events for `greeting.es`:
 
 ```json
 {"schema":1,"kind":"run-start","tests":1,"focused":false}
-{"schema":1,"kind":"run-end","passed":1,"failed":0,"skipped":0,"deselected":0,"duration":0.49687500000000284,"focused":false}
+{"schema":1,"kind":"run-end","passed":1,"failed":0,"skipped":0,"deselected":0,"duration":0.49687500000000284,"focused":false,"notCompiled":0}
 ```
 
 Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: its module's absolute path, its suites and its name joined by `/`, with any `/` inside a part written as `\/`. A reader of the stream should skip any kind it does not know. The `values` of an `expect` that failed leave out functions, futures and random sources, which always print as the same word.
@@ -1283,11 +1283,12 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 | `test-fail` | A test failed | `id`, `name`, `duration`, `expectations`, `failures`, `error` |
 | `test-skip` | A `skipped` test was reached | `id`, `name`, `suitePath`, `module`, `reason`, `row` |
 | `test-deselected` | A test was left out | `id`, `name`, `suitePath`, `module`, `reason` (`filter`, `tag` or `not-focused`), `row` |
+| `not-compiled` | A file did not compile, so its tests did not run. It follows `run-start` | `entry`, `diagnostics`, as in [the JSON report](/docs/reference/cli#the-json-report) |
 | `results-cached` | An entry's results are replayed from the result cache | `entry`, `tests` |
 | `coverage` | Under `--coverage`, once per module | `module`, `points`, `choices`, `loaded` |
 | `coverage-total` | Under `--coverage`, once before `run-end` | `lines`, `branches` and `cases`, each with `covered` and `total`; `minimum`; `result` (`met`, `short`, `not-checked`, or null without a minimum); `short`, what is below its minimum and how many are `missing` |
-| `crash` | The compiler crashed. Where the whole run did, no `run-end` follows | `report`, `issue`, `places`, as in [the JSON report](/docs/reference/cli#the-json-report) |
-| `run-end` | The run ends | `passed`, `failed`, `skipped`, `deselected`, `duration`, `focused` |
+| `crash` | The compiler crashed. Where the whole run did, no `run-end` follows. Where it crashed on a file, that file has a `not-compiled` too | `report`, `issue`, `places`, as in [the JSON report](/docs/reference/cli#the-json-report) |
+| `run-end` | The run ends | `passed`, `failed`, `skipped`, `deselected`, `duration`, `focused`, `notCompiled` |
 
 </div>
 

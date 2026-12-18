@@ -67,7 +67,9 @@ import {
 	printCrashes,
 } from "./crash"
 import { discoverTestFiles } from "./discovery"
+import { notCompiledEvent } from "./json"
 import { shownPath } from "./paths"
+import type { CompileOutcome } from "./pipeline"
 import { renderNotCompiled, testVerdict, verdicts } from "./report"
 import { rerunOptionsOf } from "./rerun"
 import {
@@ -319,6 +321,7 @@ export async function runSuites(
 		properties = {},
 		benchmarks = {},
 		replay = {},
+		notCompiled = [],
 		onPlan,
 	}: {
 		// `true` reads the whole table and nothing per test.
@@ -333,6 +336,8 @@ export async function runSuites(
 		benchmarks?: Record<string, BenchmarkStore>
 		// Counted into the plan and written into the stream in their own place.
 		replay?: ReplayOptions
+		// The files that did not compile, which the events name first.
+		notCompiled?: Array<CompileOutcome>
 		// Told before the first event which tests the events will be about.
 		onPlan?: (tests: Array<PlannedTest>) => void
 	} = {},
@@ -425,6 +430,10 @@ export async function runSuites(
 		}),
 	)
 	emit({ schema: 1, kind: "run-start", tests: planned, focused }, null)
+
+	for (let outcome of notCompiled) {
+		emit(notCompiledEvent(outcome), null)
+	}
 
 	for (let inputFileName of sequence) {
 		let entry = replays.get(inputFileName)
@@ -1043,7 +1052,10 @@ async function writeRecords(
 	}
 }
 
-function runEndEvent({ counts, duration, focused }: TestRun): TestEvent {
+export function runEndEvent(
+	{ counts, duration, focused }: TestRun,
+	notCompiled: number,
+): TestEvent {
 	return {
 		schema: 1,
 		kind: "run-end",
@@ -1053,6 +1065,7 @@ function runEndEvent({ counts, duration, focused }: TestRun): TestEvent {
 		deselected: counts.notFocused + counts.deselected,
 		duration,
 		focused,
+		notCompiled,
 	}
 }
 
@@ -1114,8 +1127,8 @@ export async function runTest(
 }
 
 // Compile Diagnostics, and the files that they left out of the run. They go to
-// stderr even under `--json`, since they are not events. A report has them between
-// its list and the failures.
+// stderr even under `--json`, where a person may read along. A report has them
+// between its list and the failures.
 function printNotCompiled(
 	context: CLIContext,
 	compilation: CompilationResult,
@@ -1205,7 +1218,7 @@ async function testFiles(
 
 	if (inputFileNames.length === 0) {
 		emit({ schema: 1, kind: "run-start", tests: 0, focused: false })
-		emit(runEndEvent(emptyRun))
+		emit(runEndEvent(emptyRun, 0))
 
 		if (!context.options.json && !context.options.quiet) {
 			context.terminal.out("")
@@ -1247,8 +1260,8 @@ async function testFiles(
 
 	progress.endCompile()
 
-	// An entry that would not compile is named on stderr and left out, the rest
-	// run, and the run ends non-zero. A stream always gets its `run-start`.
+	// An entry that would not compile is reported and left out, the rest run, and
+	// the run ends non-zero. A stream always gets its `run-start`.
 	let broken = compilation.outcomes.filter(
 		(outcome) => !outcome.ok || outcome.outputFileName === null,
 	)
@@ -1475,6 +1488,7 @@ async function testFiles(
 				},
 				benchmarks: baselines,
 				replay: { entries: cached, order: ordered },
+				notCompiled: broken,
 				onPlan: (tests) => progress?.plan(tests),
 			},
 		)
@@ -1504,7 +1518,7 @@ async function testFiles(
 			emit(coverageTotalEvent(coverage.check))
 		}
 
-		emit(runEndEvent({ ...run, focused }))
+		emit(runEndEvent({ ...run, focused }, broken.length))
 	} finally {
 		restore()
 	}

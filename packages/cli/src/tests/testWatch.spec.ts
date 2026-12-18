@@ -969,10 +969,42 @@ describe("essence test --watch", () => {
 					expect(runs[0]!.at(-1)).toMatchObject({ passed: 2 })
 					// Neither run again from its last bundle, nor in the totals.
 					expect(namesOf(runs[1]!)).toEqual([])
+					expect(runs[1]![1]).toMatchObject({
+						kind: "not-compiled",
+						entry: expect.stringMatching(/Other\.tests\.es$/),
+						diagnostics: [{ severity: "error", line: 3 }],
+					})
 					expect(runs[1]!.at(-1)).toMatchObject({
 						kind: "run-end",
 						passed: 1,
 						failed: 0,
+						notCompiled: 1,
+					})
+
+					// A run of the other file says that this one is still broken.
+					writeFileSync(
+						path.join(directory, "More.tests.es"),
+						`${reader2}\n`,
+					)
+
+					runs = await session.waitForRuns(3)
+
+					expect(runs[2]!.map(({ kind }) => kind)).toEqual([
+						"run-start",
+						"test-start",
+						"expect",
+						"test-pass",
+						"run-end",
+					])
+					expect(runs[2]!.at(-1)).toMatchObject({ notCompiled: 1 })
+
+					writeFileSync(path.join(directory, "Other.tests.es"), other)
+
+					runs = await session.waitForRuns(4)
+
+					expect(runs[3]!.at(-1)).toMatchObject({
+						passed: 2,
+						notCompiled: 0,
 					})
 				} finally {
 					await session.stop()

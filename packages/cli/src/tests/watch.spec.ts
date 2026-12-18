@@ -1563,9 +1563,10 @@ describe("the status line", () => {
 					shown.type("q")
 					await shown.exitCode
 
-					// Every error is there for a tool that reads them.
+					// Every error is there for a tool, in the events and on stderr, which
+					// this terminal shows together.
 					expect(countOf(shown.text(), "dependency-has-errors")).toBe(
-						2,
+						4,
 					)
 					expect(badges(shown.text().split("\n"))).toEqual([])
 					expect(shown.text()).not.toMatch(

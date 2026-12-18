@@ -19,12 +19,7 @@ import { randomSeed, type TestEvent } from "@essence-lang/runtime/Testing"
 import { EXIT_FAILURE, EXIT_FOCUSED, EXIT_SUCCESS } from "./actions"
 import { optimiserOptionsFor } from "./args"
 import type { CommandSpec } from "./commands"
-import {
-	hasFailures,
-	planCompilation,
-	printDiagnostics,
-	runCompilation,
-} from "./compile"
+import { planCompilation, printDiagnostics, runCompilation } from "./compile"
 import type { CLIContext } from "./context"
 import {
 	type Crash,
@@ -35,6 +30,7 @@ import {
 } from "./crash"
 import { discoverTestFiles } from "./discovery"
 import { GLOB_PATTERN } from "./inputs"
+import { notCompiledEvent } from "./json"
 import type {
 	MutantPhase,
 	MutantStores,
@@ -443,9 +439,10 @@ export async function runMutation(
 			observer: progress,
 		})
 		// The baseline must compile and pass, since every verdict rests on it.
-		let isBroken =
-			hasFailures(compilation) ||
-			compilation.outcomes.some((outcome) => !outcome.heldFileName)
+		let notCompiled = compilation.outcomes
+			.filter((outcome) => !outcome.ok || !outcome.heldFileName)
+			.map(notCompiledEvent)
+		let isBroken = notCompiled.length > 0
 
 		if (isBroken) {
 			progress.stop()
@@ -468,7 +465,7 @@ export async function runMutation(
 				printCrashes(context, crashed)
 			}
 
-			return stopEarly(EXIT_FAILURE)
+			return stopEarly(EXIT_FAILURE, notCompiled)
 		}
 
 		if (isBroken) {
@@ -478,7 +475,7 @@ export async function runMutation(
 				)} the project did not compile — a mutation run needs a baseline that does`,
 			)
 
-			return stopEarly(EXIT_FAILURE)
+			return stopEarly(EXIT_FAILURE, notCompiled)
 		}
 
 		let sources = new Map<string, string>()
