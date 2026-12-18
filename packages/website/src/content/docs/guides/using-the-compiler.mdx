@@ -227,15 +227,15 @@ Hello, Essence!
 
 Saving `Settings.es` rebuilt `greeting.es`, the source that imports it, and ran it again. `--execute`, or `-e`, runs the output after every successful rebuild. With it, stdout holds only the program's output, and everything `watch` says goes to stderr, as under `run`. [`--clear`](/docs/reference/cli#watch--clear) clears the screen before each rebuild.
 
-Now save a mistake. Change the line in `Settings.es` to `constant name: Integer = "Essence"`. `watch` prints the same report `check` would — the mistake under `Settings.es`, and `greeting.es` saying that a module it imports did not compile — and ends with:
+Now save a mistake. Change the line in `Settings.es` to `constant name: Integer = "Essence"`. `watch` prints the report of the mistake in `Settings.es` and ends with:
 
 ```
-  ✖ 00:50:20  greeting.es  2 errors
+  ✖ 00:50:20  greeting.es  1 error · Settings.es did not compile
 
   · watching for changes  r rebuild · c clear · q quit
 ```
 
-Nothing runs, and `greeting.js` keeps the last build that compiled. Change the line back and save, and `watch` rebuilds and runs the program again.
+`check` counts 2 errors here, since it also reports [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) on the import in `greeting.es`. `watch` counts only the mistake, and names the file that stopped the build. Nothing runs, and `greeting.js` keeps the last build that compiled. Change the line back and save, and `watch` rebuilds and runs the program again.
 
 While `watch` runs, `r` forces a rebuild, `c` clears the screen, and `q` or Ctrl+C quits. `essence build greeting.es` with [`--watch`](/docs/reference/cli#build--watch) starts the same session. `watch` also takes the output flags of `build`, such as `-o` and `--sourcemap`.
 

@@ -10,6 +10,12 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import {
+	attributeDiagnostics,
+	type CompileOutcome,
+	compileFile,
+	foldFollowOnErrors,
+} from "../pipeline"
 import { clearScreen } from "../terminal"
 import { emulateTerminal, withFiles } from "./harness"
 
@@ -97,24 +103,27 @@ async function collect(
 	}
 }
 
-// One session with both streams piped: it builds, rebuilds once after a save,
-// and is ended by Ctrl+C's signal.
-async function pipedSession(
+type PipedSession = {
+	directory: string
+	stdout: () => string
+	stderr: () => string
+	// Waits for the session to say, for the given time, that it is watching.
+	waiting: (count: number) => Promise<void>
+	// Ends the session with Ctrl+C's signal and reads both streams to their end.
+	end: () => Promise<number>
+}
+
+// A session with both streams piped, over the files it is given.
+async function inPipes<Value>(
+	files: Record<string, string>,
 	commandLine: Array<string>,
-	executes: boolean,
-): Promise<{ stdout: string; stderr: string; code: number }> {
-	return withFiles({ "Main.es": program("first") }, async (directory) => {
+	body: (session: PipedSession) => Promise<Value>,
+): Promise<Value> {
+	return withFiles(files, async (directory) => {
 		let stdout = ""
 		let stderr = ""
 		let child = Bun.spawn(
-			[
-				process.execPath,
-				binary,
-				...commandLine,
-				"Main.es",
-				"--color",
-				"never",
-			],
+			[process.execPath, binary, ...commandLine, "--color", "never"],
 			{
 				cwd: directory,
 				env: environment(),
@@ -127,30 +136,60 @@ async function pipedSession(
 			collect(child.stdout, (text) => (stdout += text)),
 			collect(child.stderr, (text) => (stderr += text)),
 		])
-		let built = (count: number, line: string) =>
-			until(
-				() =>
-					countOf(stdout + stderr, FOOTER) >= count &&
-					(!executes || stdout.includes(line)),
-				`build ${count} of \`${commandLine.join(" ")}\``,
-			)
 
 		try {
-			await built(1, "first")
-			save(directory, program("the second"))
-			await built(2, "the second")
-			child.kill("SIGINT")
+			return await body({
+				directory,
+				stdout: () => stdout,
+				stderr: () => stderr,
+				waiting: (count) =>
+					until(
+						() => countOf(stdout + stderr, FOOTER) >= count,
+						`build ${count} of \`${commandLine.join(" ")}\``,
+					),
+				end: async () => {
+					child.kill("SIGINT")
 
-			let code = await child.exited
+					let code = await child.exited
 
-			await read
+					await read
 
-			return { stdout, stderr, code }
+					return code
+				},
+			})
 		} finally {
 			child.kill("SIGKILL")
 			await child.exited
 		}
 	})
+}
+
+// It builds, rebuilds once after a save, and is ended.
+async function pipedSession(
+	commandLine: Array<string>,
+	executes: boolean,
+): Promise<{ stdout: string; stderr: string; code: number }> {
+	return inPipes(
+		{ "Main.es": program("first") },
+		[...commandLine, "Main.es"],
+		async ({ directory, stdout, stderr, waiting, end }) => {
+			let built = async (count: number, line: string) => {
+				await waiting(count)
+				await until(
+					() => !executes || stdout().includes(line),
+					`the line "${line}"`,
+				)
+			}
+
+			await built(1, "first")
+			save(directory, program("the second"))
+			await built(2, "the second")
+
+			let code = await end()
+
+			return { stdout: stdout(), stderr: stderr(), code }
+		},
+	)
 }
 
 // One session on a pseudo-terminal: it builds, rebuilds after a save, clears on
@@ -243,6 +282,143 @@ describe("the streams of a watching command", () => {
 		expect(countOf(stdout, FOOTER)).toBe(2)
 		expect(stderr).toBe("")
 		expect(code).toBe(0)
+	})
+})
+
+describe("errors that follow from a broken import", () => {
+	const table = (rows: string): string =>
+		`implementation {\n\tconstant rows = ${rows}\n}\n\nexport {\n\trows\n}\n`
+	const reader = (from: string, name: string, exported: string): string =>
+		[
+			"import {",
+			`\tfrom "./${from}" { ${name} }`,
+			"}",
+			"",
+			"implementation {",
+			`\tconstant ${exported} = ${name}`,
+			"}",
+			"",
+			"export {",
+			`\t${exported}`,
+			"}",
+			"",
+		].join("\n")
+	const files = {
+		"Table.es": table("1"),
+		"Main.es": reader("Table.es", "rows", "main"),
+		"Other.es": reader("Main.es", "main", "other"),
+	}
+
+	it("counts the mistake once, and says what stopped every other file", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es", "Other.es"],
+			async ({ directory, stdout, stderr, waiting, end }) => {
+				await waiting(1)
+				save(directory, table("missing"), "Table.es")
+				await waiting(2)
+				save(directory, table("2"), "Table.es")
+				await waiting(3)
+				await end()
+
+				expect(stdout()).toMatch(
+					/✖ \S+ {2}Main\.es {2}1 error · Table\.es did not compile\n/,
+				)
+				expect(stdout()).toMatch(
+					/✖ \S+ {2}Other\.es {2}not built · Table\.es did not compile\n/,
+				)
+				expect(countOf(stderr(), "'missing' is not declared")).toBe(1)
+				expect(stderr()).not.toContain("dependency-has-errors")
+				expect(countOf(stdout(), "did not compile")).toBe(2)
+			},
+		)
+	})
+
+	for (let entries of [["Main.es"], ["Main.es", "Other.es"]]) {
+		it(`folds them in the first build of ${entries.join(" and ")}`, async () => {
+			await inPipes(
+				{ ...files, "Table.es": table("missing") },
+				["watch", ...entries],
+				async ({ stdout, stderr, waiting, end }) => {
+					await waiting(1)
+					await end()
+
+					expect(stdout()).toContain(
+						"1 error · Table.es did not compile",
+					)
+					expect(countOf(stdout(), "not built")).toBe(
+						entries.length - 1,
+					)
+					expect(stderr()).toContain("'missing' is not declared")
+					expect(stderr()).not.toContain("dependency-has-errors")
+				},
+			)
+		})
+	}
+
+	// The whole list, since an error dropped by mistake would leave no trace.
+	it("keeps every error but the ones it folds", async () => {
+		await withFiles(
+			{
+				...files,
+				"Table.es": table("missing"),
+				"Main.es": reader("Table.es", "rows", "main").replace(
+					"= rows",
+					"= absent",
+				),
+			},
+			async (directory) => {
+				let outcomes = await Promise.all(
+					["Main.es", "Other.es"].map((fileName) =>
+						compileFile({
+							inputFileName: path.join(directory, fileName),
+							outputFileName: null,
+							minify: false,
+							sourcemap: false,
+						}),
+					),
+				)
+				let [main, other] = foldFollowOnErrors(
+					attributeDiagnostics(outcomes),
+				)
+				let errors = (folded: CompileOutcome) =>
+					folded.diagnostics
+						.filter(({ severity }) => severity === "error")
+						.map(({ message }) => message)
+				let names = (folded: CompileOutcome) =>
+					folded.brokenBy?.map((fileName) => path.basename(fileName))
+
+				expect(errors(main!)).toEqual([
+					"'missing' is not declared",
+					"'absent' is not declared",
+				])
+				expect(names(main!)).toEqual(["Table.es"])
+				expect(errors(other!)).toEqual([])
+				expect(names(other!)).toEqual(["Table.es", "Main.es"])
+				expect(other!.ok).toBe(false)
+			},
+		)
+	})
+
+	it("keeps an error whose cause it can not find", async () => {
+		await withFiles(
+			{ ...files, "Table.es": table("missing") },
+			async (directory) => {
+				let outcome = await compileFile({
+					inputFileName: path.join(directory, "Main.es"),
+					outputFileName: null,
+					minify: false,
+					sourcemap: false,
+				})
+				let alone = {
+					...outcome,
+					modules: outcome.modules.slice(-1),
+					diagnostics: outcome.modules.at(-1)!.diagnostics,
+				}
+
+				expect(foldFollowOnErrors([alone])).toEqual([alone])
+			},
+		)
 	})
 })
 

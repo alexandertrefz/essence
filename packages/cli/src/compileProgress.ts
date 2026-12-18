@@ -43,6 +43,9 @@ type CompileProgressOptions = {
 	// Whether the compile leaves the main thread free, which the progress in the
 	// terminal's tab needs. See `TabProgress`.
 	isInWorkers: boolean
+	// Which file each Diagnostic is reported under, `attributeDiagnostics` when
+	// absent. It has to be what the report does, so that a row never changes.
+	arrange?: (outcomes: Array<CompileOutcome>) => Array<CompileOutcome>
 	pace?: Pace
 }
 
@@ -56,6 +59,7 @@ export class CompileProgress {
 	private hasRows: boolean
 	private layout: BatchLayout
 	private heading: Array<string>
+	private arrange: NonNullable<CompileProgressOptions["arrange"]>
 	private progress: Progress
 	// The lines of the report that left the region, which are on the screen for good.
 	private printed: Array<string> = []
@@ -93,6 +97,7 @@ export class CompileProgress {
 			this.files.length,
 			context.report,
 		)
+		this.arrange = options.arrange ?? attributeDiagnostics
 		this.progress = new Progress({
 			terminal: context.terminal,
 			theme: context.theme,
@@ -167,7 +172,7 @@ export class CompileProgress {
 
 		let finished = this.files.flatMap(({ outcome }) => outcome ?? [])
 		let attributed = new Map(
-			attributeDiagnostics(finished).map((outcome) => [
+			this.arrange(finished).map((outcome) => [
 				outcome.inputFileName,
 				outcome,
 			]),

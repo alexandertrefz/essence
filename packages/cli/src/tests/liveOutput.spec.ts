@@ -9,7 +9,11 @@ import { emptyOptions } from "../args"
 import { type CompilationResult, printCompilationResult } from "../compile"
 import { CompileProgress } from "../compileProgress"
 import { type CLIContext, createContext } from "../context"
-import { attributeDiagnostics, type CompileOutcome } from "../pipeline"
+import {
+	attributeDiagnostics,
+	type CompileOutcome,
+	foldFollowOnErrors,
+} from "../pipeline"
 import { verdicts } from "../report"
 import { Progress } from "../spinner"
 import {
@@ -120,18 +124,35 @@ function diagnostic(severity: common.DiagnosticSeverity): common.Diagnostic {
 	} as common.Diagnostic
 }
 
-type Module = { fileName: string; found?: Array<common.DiagnosticSeverity> }
+type Module = {
+	fileName: string
+	found?: Array<common.DiagnosticSeverity>
+	// Whether it also has the error that only says an import is broken.
+	followsOn?: boolean
+}
 
 function compiled(
 	inputFileName: string,
 	outputFileName: string | null,
 	modules: Array<Module>,
 ): CompileOutcome {
-	let compiledModules = modules.map(({ fileName, found = [] }) => ({
-		fileName,
-		sourceText: "",
-		diagnostics: found.map(diagnostic),
-	}))
+	let compiledModules = modules.map(
+		({ fileName, found = [], followsOn = false }) => ({
+			fileName,
+			sourceText: "",
+			diagnostics: [
+				...found.map(diagnostic),
+				...(followsOn
+					? [
+							{
+								...diagnostic("error"),
+								code: "dependency-has-errors" as const,
+							},
+						]
+					: []),
+			],
+		}),
+	)
 	let diagnostics = compiledModules.flatMap((module) => module.diagnostics)
 	let ok = diagnostics.every(({ severity }) => severity !== "error")
 	let bytes =
@@ -159,8 +180,12 @@ const real = (name: string) => path.resolve(name)
 function startBatch(
 	window: Window,
 	names: Array<string>,
-	{ emits }: { emits: boolean },
+	{ emits, folds = false }: { emits: boolean; folds?: boolean },
 ) {
+	let arrange = (finished: Array<CompileOutcome>) =>
+		folds
+			? foldFollowOnErrors(attributeDiagnostics(finished))
+			: attributeDiagnostics(finished)
 	let context = contextOn(window.terminal)
 	let heading = emits ? "essence build" : "essence check"
 	let outputs = emits
@@ -177,14 +202,13 @@ function startBatch(
 		reports: true,
 		heading,
 		isInWorkers: false,
+		arrange,
 		pace: EVERY_CHANGE,
 	})
 	let outcomes = new Map<string, CompileOutcome>()
 	let report = (target: CLIContext, shown: CompileProgress | null) => {
 		let result: CompilationResult = {
-			outcomes: attributeDiagnostics(
-				names.map((name) => outcomes.get(name)!),
-			),
+			outcomes: arrange(names.map((name) => outcomes.get(name)!)),
 			duration: 113,
 			workers: 1,
 			groups: null,
@@ -422,7 +446,10 @@ describe("the progress of a batch", () => {
 					found[pick(found.length)]!,
 				]),
 			)
-			let batch = startBatch(window, names, { emits: pick(2) === 0 })
+			let batch = startBatch(window, names, {
+				emits: pick(2) === 0,
+				folds: pick(2) === 0,
+			})
 			let left = [...names]
 
 			while (left.length > 0) {
@@ -435,11 +462,21 @@ describe("the progress of a batch", () => {
 				]
 
 				batch.stage(name!, pick(2) === 0 ? "enrich" : "bundle")
+				// A shared file says the same in every graph, so it never gets one.
+				let followsOn =
+					!shared.includes(real(name!)) &&
+					modules
+						.slice(0, -1)
+						.some((module) =>
+							perModule.get(module)!.includes("error"),
+						)
+
 				batch.finish(
 					name!,
 					modules.map((fileName) => ({
 						fileName,
 						found: perModule.get(fileName),
+						followsOn: followsOn && fileName === real(name!),
 					})),
 				)
 			}

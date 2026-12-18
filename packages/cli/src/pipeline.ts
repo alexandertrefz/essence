@@ -168,6 +168,9 @@ export type CompileOutcome = {
 	// shared Module yields the same sites under each entry, so callers key them
 	// by Module.
 	mutations?: Array<MutationSite>
+	// The imported files whose errors stopped this entry. Only a fold sets it. See
+	// `foldFollowOnErrors`.
+	brokenBy?: Array<string>
 }
 
 type ProgressReporter = (stage: StageName) => void
@@ -344,6 +347,58 @@ export function attributeDiagnostics(
 				...modules.flatMap((module) => module.diagnostics),
 				...own,
 			],
+		}
+	})
+}
+
+function isFollowOn({ code }: common.Diagnostic): boolean {
+	return code === "dependency-has-errors"
+}
+
+// Takes out the errors that only say an import did not compile, and names the
+// broken files in `brokenBy` instead. They stay where no file with an error of
+// its own is found, so a failure never loses its reason.
+export function foldFollowOnErrors(
+	outcomes: Array<CompileOutcome>,
+): Array<CompileOutcome> {
+	// Looked for in every outcome, since `attributeDiagnostics` may have left a
+	// shared file's errors under another entry.
+	let broken = new Set(
+		outcomes
+			.flatMap((outcome) => outcome.modules)
+			.filter((module) =>
+				containsErrors(
+					module.diagnostics.filter(
+						(diagnostic) => !isFollowOn(diagnostic),
+					),
+				),
+			)
+			.map((module) => module.fileName),
+	)
+
+	return outcomes.map((outcome) => {
+		let reached = outcome.modules.filter((module) =>
+			broken.has(module.fileName),
+		)
+
+		if (reached.length === 0) {
+			return outcome
+		}
+
+		let keep = (diagnostics: Array<common.Diagnostic>) =>
+			diagnostics.filter((diagnostic) => !isFollowOn(diagnostic))
+		let entry = outcome.modules.at(-1)
+
+		return {
+			...outcome,
+			modules: outcome.modules.map((module) => ({
+				...module,
+				diagnostics: keep(module.diagnostics),
+			})),
+			diagnostics: keep(outcome.diagnostics),
+			brokenBy: reached
+				.filter((module) => module !== entry)
+				.map((module) => module.fileName),
 		}
 	})
 }

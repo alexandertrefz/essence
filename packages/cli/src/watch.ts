@@ -47,6 +47,17 @@ export async function runWatch(
 
 	let dependents = createDependentsIndex()
 
+	// One mistake in a shared file counts once, however many files import it.
+	let compile = (
+		inputFileNames: Array<string>,
+		options: { report?: { heading: string | null } } = {},
+	): Promise<CompilationResult> =>
+		runCompilation(
+			context,
+			{ ...plan, inputFileNames },
+			{ ...options, foldsFollowOn: true },
+		)
+
 	let recordGraphs = (result: CompilationResult): void => {
 		for (let outcome of result.outcomes) {
 			// A JavaScript file a Module imports from changes the bundle too.
@@ -105,10 +116,7 @@ export async function runWatch(
 			clearScreen(logStream)
 		}
 
-		let result = await runCompilation(context, {
-			...plan,
-			inputFileNames: targets,
-		})
+		let result = await compile(targets)
 
 		recordGraphs(result)
 		await watchGraph()
@@ -170,7 +178,7 @@ export async function runWatch(
 	)
 
 	// It has no heading of its own, since the session has just printed one.
-	let initial = await runCompilation(context, plan, {
+	let initial = await compile(plan.inputFileNames, {
 		report: { heading: null },
 	})
 

@@ -158,6 +158,43 @@ function renderCounts(
 	return counts.join(", ")
 }
 
+// The files that stopped an entry, such as `Table.es and 2 more`.
+function nameBroken(fileNames: Array<string>): string {
+	let [first, second] = fileNames.map(shownPath)
+
+	return fileNames.length === 1
+		? first!
+		: fileNames.length === 2
+			? `${first} and ${second}`
+			: `${first} and ${fileNames.length - 1} more`
+}
+
+// What a failed file's line says: its counts, and which imports did not compile
+// where that was folded. An entry can be left with no error of its own, so it
+// then says that it was not built.
+export function renderFailureDetail(
+	outcome: CompileOutcome,
+	context: ReportContext,
+): string {
+	let { palette, theme } = context
+	let { brokenBy = [], diagnostics } = outcome
+	let counts = renderCounts(diagnostics, context)
+
+	if (brokenBy.length === 0) {
+		return counts === "" ? palette.failed("failed") : counts
+	}
+
+	let { errors } = countDiagnostics(diagnostics)
+	let verdict = [
+		...(errors === 0 ? [palette.failed("not built")] : []),
+		...(counts === "" ? [] : [counts]),
+	].join(", ")
+
+	return `${verdict} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
+		`${nameBroken(brokenBy)} did not compile`,
+	)}`
+}
+
 // One row per code, the most frequent first. Errors come before the rest, since
 // they are why the compile failed.
 function renderCodeCounts(
@@ -290,8 +327,7 @@ function renderFailure(
 	let { diagnostics } = outcome
 	let lead = outcomeLead(outcome, context, verdict)
 	let input = palette.path(shownPath(outcome.inputFileName))
-	let counts = renderCounts(diagnostics, context)
-	let detail = counts === "" ? palette.failed("failed") : counts
+	let detail = renderFailureDetail(outcome, context)
 
 	return [
 		`${INDENT}${lead} ${input} ${detail}`,
@@ -439,14 +475,14 @@ export function renderWatchLine(
 	let time = palette.chrome(timestamp)
 	let input = palette.path(shownPath(outcome.inputFileName))
 
-	let counts = renderCounts(outcome.diagnostics, context)
-
 	if (!outcome.ok) {
-		return `${INDENT}${symbol} ${time}  ${input}  ${
-			counts === "" ? palette.failed("failed") : counts
-		}`
+		return `${INDENT}${symbol} ${time}  ${input}  ${renderFailureDetail(
+			outcome,
+			context,
+		)}`
 	}
 
+	let counts = renderCounts(outcome.diagnostics, context)
 	let size =
 		outcome.bytes === null
 			? ""
@@ -575,13 +611,12 @@ export function renderBatchRow(
 	let name = `${outcomeSymbol(outcome, context)} ${palette.path(
 		shownPath(outcome.inputFileName),
 	)}`
-	let counts = renderCounts(outcome.diagnostics, context)
 
 	if (!outcome.ok) {
-		let detail = counts === "" ? palette.failed("failed") : counts
-
-		return batchLine([name, detail], layout)
+		return batchLine([name, renderFailureDetail(outcome, context)], layout)
 	}
+
+	let counts = renderCounts(outcome.diagnostics, context)
 
 	if (outcome.outputFileName === null) {
 		return batchLine([name, counts], layout)

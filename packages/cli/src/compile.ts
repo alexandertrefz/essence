@@ -9,7 +9,11 @@ import {
 	resolveOutputFiles,
 	totalSourceBytes,
 } from "./inputs"
-import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
+import {
+	attributeDiagnostics,
+	type CompileOutcome,
+	foldFollowOnErrors,
+} from "./pipeline"
 import {
 	type CompileDispatcher,
 	createInlineDispatcher,
@@ -109,16 +113,29 @@ export async function runCompilation(
 		// Given by a run that passes its result to `printCompilationResult`. Its
 		// progress stays up until then. `heading` is the line over a batch's rows.
 		report?: { heading: string | null }
+		// Whether an error that only follows from a broken import is left out. See
+		// `foldFollowOnErrors`.
+		foldsFollowOn?: boolean
 	},
 ): Promise<CompilationResult> {
 	let started = performance.now()
 	let heading = options?.report?.heading ?? null
+	// A file two entries reach is reported by one of them, so a shared dependency's
+	// errors print once. The progress shows the rows the report will.
+	let arrange = (outcomes: Array<CompileOutcome>): Array<CompileOutcome> => {
+		let attributed = attributeDiagnostics(outcomes)
+
+		return options?.foldsFollowOn === true
+			? foldFollowOnErrors(attributed)
+			: attributed
+	}
 	let progress = new CompileProgress(context, plan.inputFileNames, {
 		outputs: plan.outputs,
 		emits: plan.outputs !== null || options?.cacheOutput === true,
 		reports: options?.report !== undefined,
 		heading,
 		isInWorkers: plan.dispatcher.groups !== null,
+		arrange,
 	})
 
 	// All entries begin before any request, since overlapping graphs decide how
@@ -167,9 +184,7 @@ export async function runCompilation(
 	}
 
 	return {
-		// A file two entries reach is reported by one of them, so a shared dependency's
-		// errors print once.
-		outcomes: attributeDiagnostics(outcomes),
+		outcomes: arrange(outcomes),
 		duration: performance.now() - started,
 		workers: plan.dispatcher.size,
 		groups: plan.dispatcher.groups,
