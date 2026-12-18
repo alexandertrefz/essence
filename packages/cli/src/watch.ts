@@ -1,4 +1,5 @@
 import type { ChildProcess } from "node:child_process"
+import { constants } from "node:os"
 import * as path from "node:path"
 
 import { EXIT_SUCCESS } from "./actions"
@@ -13,8 +14,11 @@ import {
 import type { CLIContext } from "./context"
 import { startProgram } from "./execute"
 import { renderChangeLine, renderWatchFooter, renderWatchLine } from "./report"
+import { createTabTitle, watchTitle } from "./tabTitle"
 import { clearScreen } from "./terminal"
 import { createDependentsIndex, createSourceWatcher } from "./watcher"
+import { createSessionRecord } from "./watchState"
+
 const CTRL_C = "\u0003"
 
 function timestamp(): string {
@@ -46,8 +50,16 @@ export async function runWatch(
 	// them.
 	let pending = { entries: new Set<string>(), changed: new Set<string>() }
 	let building = false
+	let stopped = false
 
 	let dependents = createDependentsIndex()
+	let session = createSessionRecord()
+	let title = createTabTitle(context)
+
+	let showVerdict = (result: CompilationResult): void => {
+		session.record(result.outcomes)
+		title.set(watchTitle(session.state(), context))
+	}
 
 	// One mistake in a shared file counts once, however many files import it.
 	let compile = (
@@ -133,6 +145,11 @@ export async function runWatch(
 
 		let result = await compile(targets)
 
+		// The session may have ended during the build.
+		if (stopped) {
+			return
+		}
+
 		recordGraphs(result)
 		await watchGraph()
 
@@ -145,6 +162,7 @@ export async function runWatch(
 			maybeExecute(result.outcomes[0].outputFileName)
 		}
 
+		showVerdict(result)
 		footer()
 
 		building = false
@@ -212,13 +230,25 @@ export async function runWatch(
 		maybeExecute(initial.outcomes[0].outputFileName)
 	}
 
+	showVerdict(initial)
 	footer()
 
 	return new Promise<number>((resolve) => {
-		let shutdown = async () => {
+		// What the session changed outside itself, undone at once.
+		let release = () => {
+			stopped = true
 			watcher.close()
 			stopProgram()
 			restoreInput()
+			title.restore()
+		}
+
+		let shutdown = async () => {
+			if (stopped) {
+				return
+			}
+
+			release()
 			await plan.dispatcher.dispose()
 			log("")
 			resolve(EXIT_SUCCESS)
@@ -265,5 +295,13 @@ export async function runWatch(
 		process.on("SIGINT", () => {
 			void shutdown()
 		})
+
+		// With the status a shell reports for the signal.
+		for (let signal of ["SIGTERM", "SIGHUP"] as const) {
+			process.on(signal, () => {
+				release()
+				process.exit(128 + constants.signals[signal])
+			})
+		}
 	})
 }

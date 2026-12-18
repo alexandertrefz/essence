@@ -246,6 +246,12 @@ describe("terminal capabilities", () => {
 			expect(detect({ CI: "true" }).tabTitle).toBe(false)
 			expect(detect({}, { stderr: pipe }).tabTitle).toBe(false)
 			expect(detect({ ESSENCE_TAB_TITLE: "0" }).tabTitle).toBe(false)
+			expect(
+				detect({ ESSENCE_TAB_TITLE: "1", TERM: "dumb" }).tabTitle,
+			).toBe(true)
+			expect(
+				detect({ ESSENCE_TAB_TITLE: "1" }, { stderr: pipe }).tabTitle,
+			).toBe(false)
 		})
 
 		it("send progress only to a terminal known to draw it", () => {

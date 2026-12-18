@@ -272,7 +272,10 @@ export function detectCapabilities(
 		hyperlinks:
 			switchFor(env.FORCE_HYPERLINK) ??
 			(readsSequences && knowsHyperlinks(env)),
-		tabTitle: switchFor(env.ESSENCE_TAB_TITLE) ?? readsSequences,
+		// No switch can give a pipe a tab.
+		tabTitle:
+			stderr.isTTY === true &&
+			(switchFor(env.ESSENCE_TAB_TITLE) ?? readsSequences),
 		tabProgress:
 			switchFor(env.ESSENCE_TAB_PROGRESS) ??
 			(readsSequences && knowsTabProgress(env)),

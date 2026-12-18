@@ -16,8 +16,11 @@ import {
 	compileFile,
 	foldFollowOnErrors,
 } from "../pipeline"
+import { createTabTitle, watchTitle } from "../tabTitle"
 import { clearScreen } from "../terminal"
-import { emulateTerminal, withFiles } from "./harness"
+import { createTheme } from "../theme"
+import { createSessionRecord } from "../watchState"
+import { emulateTerminal, onTerminal, type Screen, withFiles } from "./harness"
 
 // Which stream a watching command writes to, and where it clears the screen. A
 // session is a child process, and every wait is for its output.
@@ -109,6 +112,8 @@ type PipedSession = {
 	stderr: () => string
 	// Waits for the session to say, for the given time, that it is watching.
 	waiting: (count: number) => Promise<void>
+	// Ends the session with a signal, and answers with its exit code.
+	signal: (name: NodeJS.Signals) => Promise<number>
 	// Ends the session with Ctrl+C's signal and reads both streams to their end.
 	end: () => Promise<number>
 }
@@ -118,6 +123,7 @@ async function inPipes<Value>(
 	files: Record<string, string>,
 	commandLine: Array<string>,
 	body: (session: PipedSession) => Promise<Value>,
+	variables: Record<string, string> = {},
 ): Promise<Value> {
 	return withFiles(files, async (directory) => {
 		let stdout = ""
@@ -126,7 +132,7 @@ async function inPipes<Value>(
 			[process.execPath, binary, ...commandLine, "--color", "never"],
 			{
 				cwd: directory,
-				env: environment(),
+				env: { ...environment(), ...variables },
 				stdin: "ignore",
 				stdout: "pipe",
 				stderr: "pipe",
@@ -147,6 +153,11 @@ async function inPipes<Value>(
 						() => countOf(stdout + stderr, FOOTER) >= count,
 						`build ${count} of \`${commandLine.join(" ")}\``,
 					),
+				signal: (name) => {
+					child.kill(name)
+
+					return child.exited
+				},
 				end: async () => {
 					child.kill("SIGINT")
 
@@ -480,6 +491,259 @@ describe("why a rebuild starts", () => {
 				await end()
 
 				expect(stdout()).not.toContain("✎")
+			},
+		)
+	})
+})
+
+describe("the verdict in the tab's title", () => {
+	// Every title a tab was given, and the one it is left with. The tab starts out
+	// as the shell's.
+	function titlesIn(output: string): { given: Array<string>; last: string } {
+		let given: Array<string> = []
+		let saved: Array<string> = []
+		let last = "zsh"
+
+		for (let [sequence, title] of output.matchAll(
+			// oxlint-disable-next-line no-control-regex
+			/\x1b\[2[23];0t|\x1b\]2;(.*?)\x1b\\/g,
+		)) {
+			if (title !== undefined) {
+				given.push(title)
+				last = title
+			} else if (sequence === "\x1b[22;0t") {
+				saved.push(last)
+			} else {
+				last = saved.pop() ?? last
+			}
+		}
+
+		return { given, last }
+	}
+
+	const watching = [process.execPath, binary, "watch", "--color", "never"]
+	const env = { ESSENCE_CLI_CACHE: path.join(caches, "bundles") }
+
+	for (let [name, leave, status] of [
+		["q", ({ type }) => type("q"), 0],
+		["Ctrl+C", ({ type }) => type("\x03"), 0],
+		["SIGINT", ({ signal }) => signal("SIGINT"), 0],
+		["SIGTERM", ({ signal }) => signal("SIGTERM"), 143],
+	] as Array<[string, (screen: Screen) => void, number]>) {
+		it(`follows the builds, and ${name} gives the old one back`, async () => {
+			await withFiles(
+				{ ...files, "Table.es": table("missing") },
+				async (directory) => {
+					await onTerminal(
+						[...watching, "Main.es"],
+						{ cwd: directory, columns: 120, env },
+						async (screen) => {
+							await screen.until(FOOTER)
+							save(directory, table("1"), "Table.es")
+							await screen.until(FOOTER)
+							leave(screen)
+
+							expect(await screen.exitCode).toBe(status)
+							expect(titlesIn(screen.text())).toEqual({
+								given: [
+									`✖ 1 error · essence watch · ${path.basename(directory)}`,
+									`✔ essence watch · ${path.basename(directory)}`,
+									"",
+								],
+								last: "zsh",
+							})
+						},
+					)
+				},
+			)
+		})
+	}
+
+	it("gives the old one back after a crash", async () => {
+		let script = [
+			`import { createTabTitle } from ${JSON.stringify(
+				fileURLToPath(import.meta.resolve("../tabTitle")),
+			)}`,
+			"let title = createTabTitle({",
+			"	capabilities: { tabTitle: true },",
+			"	terminal: { stderr: process.stderr },",
+			"})",
+			'title.set("one")',
+			'throw new Error("a crash")',
+		].join("\n")
+
+		await onTerminal(
+			[process.execPath, "-e", script],
+			{},
+			async ({ exitCode, text }) => {
+				expect(await exitCode).toBe(1)
+				expect(text()).toContain("a crash")
+				expect(titlesIn(text())).toEqual({
+					given: ["one", ""],
+					last: "zsh",
+				})
+			},
+		)
+	})
+
+	it("sends none into a pipe, even when it is asked for", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es"],
+			async ({ stdout, stderr, waiting, end }) => {
+				await waiting(1)
+				await end()
+
+				expect(stdout() + stderr()).not.toContain("\x1b")
+			},
+			{ ESSENCE_TAB_TITLE: "1" },
+		)
+	})
+
+	it("stays the shell's once it is given back", () => {
+		let written = ""
+		let title = createTabTitle({
+			capabilities: { tabTitle: true },
+			terminal: {
+				stderr: { write: (text: string) => (written += text) },
+			},
+		} as unknown as Parameters<typeof createTabTitle>[0])
+
+		title.set("one")
+		title.restore()
+		title.set("two")
+		title.restore()
+
+		expect(titlesIn(written)).toEqual({ given: ["one", ""], last: "zsh" })
+	})
+
+	it("drops the control characters of a folder's name", () => {
+		let written = ""
+		let title = createTabTitle({
+			capabilities: { tabTitle: true },
+			terminal: {
+				stderr: { write: (text: string) => (written += text) },
+			},
+		} as unknown as Parameters<typeof createTabTitle>[0])
+
+		title.set("a\x1b\\b\x07c")
+		title.restore()
+
+		expect(titlesIn(written).given[0]).toBe("a\\bc")
+	})
+
+	it("says what each verdict needs a reader to know", () => {
+		let titleOf = (
+			verdict: "worked" | "failed" | "lookHere",
+			errors: number,
+			warnings: number,
+			unicode = true,
+		) =>
+			watchTitle({ verdict, errors, warnings }, {
+				configuration: { root: "/work/league" },
+				programName: "essence",
+				theme: createTheme(false, unicode),
+			} as Parameters<typeof watchTitle>[1])
+
+		expect(titleOf("worked", 0, 0)).toBe("✔ essence watch · league")
+		expect(titleOf("failed", 2, 1)).toBe(
+			"✖ 2 errors · essence watch · league",
+		)
+		expect(titleOf("lookHere", 0, 1)).toBe(
+			"⚠ 1 warning · essence watch · league",
+		)
+		expect(titleOf("worked", 0, 0, false)).toBe("+ essence watch * league")
+	})
+})
+
+describe("how a whole session stands", () => {
+	const compile = (directory: string, fileName: string) =>
+		compileFile({
+			inputFileName: path.join(directory, fileName),
+			outputFileName: null,
+			minify: false,
+			sourcemap: false,
+		})
+
+	it("counts a shared file once, whenever its entries were built", async () => {
+		await withFiles(
+			{ ...files, "Table.es": table("missing") },
+			async (directory) => {
+				let session = createSessionRecord()
+
+				for (let fileName of ["Main.es", "Other.es"]) {
+					session.record(
+						foldFollowOnErrors([
+							await compile(directory, fileName),
+						]),
+					)
+				}
+
+				expect(session.state()).toEqual({
+					verdict: "failed",
+					errors: 1,
+					warnings: 0,
+				})
+			},
+		)
+	})
+
+	it("stays failed while one entry is, whatever else builds", async () => {
+		await withFiles(
+			{ "Broken.es": table("missing"), "Fine.es": table("1") },
+			async (directory) => {
+				let session = createSessionRecord()
+
+				session.record([await compile(directory, "Broken.es")])
+				session.record([await compile(directory, "Fine.es")])
+				expect(session.state().verdict).toBe("failed")
+
+				save(directory, table("1"), "Broken.es")
+				session.record([await compile(directory, "Broken.es")])
+				expect(session.state()).toEqual({
+					verdict: "worked",
+					errors: 0,
+					warnings: 0,
+				})
+			},
+		)
+	})
+})
+
+describe("ending a session with SIGTERM", () => {
+	function isRunning(id: number): boolean {
+		try {
+			return process.kill(id, 0)
+		} catch {
+			return false
+		}
+	}
+
+	// In pipes, since a terminal that closes ends the program by itself.
+	it("stops the program it runs", async () => {
+		await inPipes(
+			{
+				"forever.js":
+					"export function stay() { setInterval(() => {}, 1000); return String(process.pid) }\n",
+				"Main.es": program("id {stay()}.").replace(
+					"\tfrom host { terminal }\n",
+					'\tfrom host { terminal }\n\tfrom javascript "./forever.js" {\n\t\tstay() -> String\n\t}\n',
+				),
+			},
+			["watch", "--execute", "Main.es"],
+			async ({ stdout, signal }) => {
+				await until(() => /id \d+\./.test(stdout()), "the program's id")
+
+				let id = Number(/id (\d+)\./.exec(stdout())![1])
+
+				try {
+					expect(await signal("SIGTERM")).toBe(143)
+					await until(() => !isRunning(id), "the program's end")
+				} finally {
+					if (isRunning(id)) {
+						process.kill(id, "SIGKILL")
+					}
+				}
 			},
 		)
 	})

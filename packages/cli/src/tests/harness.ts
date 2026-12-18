@@ -74,12 +74,13 @@ export async function within<Value>(
 	}
 }
 
-type Screen = {
+export type Screen = {
 	// Everything written so far, with the escapes.
 	text: () => string
 	// Resolves once the text appears after what the last call found.
 	until: (text: string) => Promise<void>
 	type: (keys: string) => void
+	signal: (name: NodeJS.Signals) => void
 	exitCode: Promise<number>
 }
 
@@ -90,10 +91,12 @@ export async function onTerminal<Value>(
 	{
 		rows = 24,
 		columns = 80,
+		cwd,
 		env = {},
 	}: {
 		rows?: number
 		columns?: number
+		cwd?: string
 		env?: Record<string, string>
 	},
 	body: (screen: Screen) => Promise<Value>,
@@ -110,11 +113,14 @@ export async function onTerminal<Value>(
 		LESS: _less,
 		NO_COLOR: _noColor,
 		FORCE_COLOR: _forceColor,
+		ESSENCE_KEYS: _keys,
+		ESSENCE_TAB_TITLE: _tabTitle,
 		...inherited
 	} = process.env
 	// The last output can arrive after the exit, and the end of the stream can not.
 	let drained = Promise.withResolvers<void>()
 	let child = Bun.spawn(command, {
+		cwd,
 		env: { ...inherited, TERM: "xterm-256color", ...env },
 		terminal: {
 			rows,
@@ -159,6 +165,9 @@ export async function onTerminal<Value>(
 			},
 			type: (keys) => {
 				child.terminal?.write(keys)
+			},
+			signal: (name) => {
+				child.kill(name)
 			},
 			exitCode,
 		})

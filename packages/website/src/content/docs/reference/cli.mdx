@@ -610,6 +610,8 @@ essence build <file...> --watch
 
 `watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. A line says why a rebuild starts, such as `✎ Table.es changed → rebuilding Main.es`. It is left out under [`--quiet`](/docs/reference/cli#global--quiet) and after `r`. The `build` settings in `essence.json` apply as they do for `build`. The status line lists the keys, `r rebuild · c clear · q quit`: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C. When stdin is not a terminal, or in CI, the keys are off and not listed, and only Ctrl+C quits.
 
+In a terminal, the title of the tab shows how the session stands, so you can read it from another tab: `✔ essence watch · league`, or `✖ 1 error · essence watch · league`. `league` is the project's folder. It covers every source you watch, so it stays `✖` until the last broken one builds. Quitting gives the tab its old title back. `ESSENCE_TAB_TITLE=0` turns the title off.
+
 One mistake in a module can stop every source that imports it. `watch` reports and counts the mistake once, and leaves out the [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) Errors that follow from it. The line of each source names the module instead: `✖ 10:38:55  Main.es  1 error · Table.es did not compile`. A source with no Error left to count says `not built` in place of the count.
 
 ### <span id="watch--out">`-o`, `--out <path>`</span>
@@ -1050,13 +1052,14 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 | `ESSENCE_PAGER`, `PAGER` | Name the pager for long text, described under [`--no-pager`](/docs/reference/cli#global--no-pager) |
 | `ESSENCE_TAB_PROGRESS` | Turns the progress in the terminal's tab on or off, whatever the terminal says about itself |
 | `ESSENCE_UNICODE` | Turns Unicode symbols on or off, whatever the locale says |
+| `ESSENCE_TAB_TITLE` | Turns the title that `watch` gives the tab on or off. It always needs a terminal on stderr |
 | `FORCE_HYPERLINK` | Turns links on or off, whatever the terminal says about itself |
 | `ESSENCE_EDITOR` | The editor a click on a Diagnostic's location opens |
 | `COLUMNS` | The width to use when neither stdout nor stderr is a terminal. It is 80 without it |
 
 </div>
 
-`0`, `off`, `false` or `no` turns `CI`, `ESSENCE_KEYS`, `ESSENCE_TAB_PROGRESS`, `ESSENCE_UNICODE` or `FORCE_HYPERLINK` off, and any other value turns it on. An empty value counts as unset.
+`0`, `off`, `false` or `no` turns `CI`, `ESSENCE_KEYS`, `ESSENCE_TAB_PROGRESS`, `ESSENCE_UNICODE`, `ESSENCE_TAB_TITLE` or `FORCE_HYPERLINK` off, and any other value turns it on. An empty value counts as unset.
 
 A long compile also shows its progress in the terminal's tab or the taskbar, and turns it red once a file fails. Ghostty, Windows Terminal, ConEmu and recent versions of iTerm2 draw it. Only a compile in worker threads sends it, as described under [`--jobs`](/docs/reference/cli#build--jobs).
 

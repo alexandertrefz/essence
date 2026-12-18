@@ -11,7 +11,7 @@ const GAP = 2
 
 // The string terminator that ends an OSC sequence, and the OSC 8 that opens a
 // link. Opening a link to nowhere closes the one before it.
-const ST = "\x1b\\"
+export const ST = "\x1b\\"
 const LINK = "\x1b]8;;"
 
 export function visibleLength(text: string): number {
