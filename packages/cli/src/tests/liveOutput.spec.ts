@@ -30,7 +30,7 @@ import {
 	type Terminal,
 } from "../terminal"
 import { printReport } from "../test"
-import { TestProgress } from "../testProgress"
+import { type PlannedTest, TestProgress, testsIn } from "../testProgress"
 import { collectTestRun } from "../testReport"
 import { createPalette, createTheme } from "../theme"
 import {
@@ -565,14 +565,21 @@ function startTests(
 		isInWorkers = false,
 		tabProgress = false,
 		pace = EVERY_CHANGE,
+		rerun = null,
 	}: {
 		hasRows?: boolean
 		isInWorkers?: boolean
 		tabProgress?: boolean
 		pace?: typeof EVERY_CHANGE
+		// What a watch session kept of its last run, and the files it compiles again.
+		rerun?: {
+			compiles: Array<string>
+			earlier: Map<string, Array<TestEvent>>
+			notCompiled: Array<string>
+		} | null
 	} = {},
 ) {
-	let heading = "essence test"
+	let heading = rerun === null ? "essence test" : null
 	let context = contextOn(window.terminal)
 	let progress = new TestProgress(
 		{
@@ -580,22 +587,47 @@ function startTests(
 			capabilities: { ...context.capabilities, tabProgress },
 		},
 		names,
-		{ hasRows, heading, isInWorkers, pace },
+		{
+			hasRows,
+			heading,
+			isInWorkers,
+			pace,
+			...(rerun === null
+				? {}
+				: {
+						compiles: rerun.compiles,
+						notCompiled: rerun.notCompiled,
+						earlier: names.flatMap((name) =>
+							testsIn(name, rerun.earlier.get(name) ?? []),
+						),
+						below: 2,
+					}),
+		},
 	)
-	let events: Array<TestEvent> = []
-	let notCompiled: Array<string> = []
+	// By the entry whose bundle holds the tests.
+	let events = new Map(rerun?.earlier ?? [])
+	let notCompiled = [...(rerun?.notCompiled ?? [])]
 	let idOf = (fileName: string, test: Test) => `${fileName}/${test.name}`
 	let report = (target: CLIContext, shown: TestProgress | null) => {
-		let run = { ...collectTestRun(events), duration: 113 }
-		let print = (printed: number): void =>
+		let run = {
+			...collectTestRun(names.flatMap((name) => events.get(name) ?? [])),
+			duration: 113,
+		}
+		let print = (printed: number): void => {
 			printReport(target, run, new Map(), {
 				reporter: hasRows ? "files" : "dots",
 				files: names,
 				notCompiled,
 				heading,
 				printed,
+				isLog: rerun !== null,
 				verdict: testVerdict(run.counts, notCompiled.length > 0),
 			})
+
+			if (rerun !== null) {
+				target.terminal.live.pin(["the status line"])
+			}
+		}
 
 		if (shown === null) {
 			print(0)
@@ -608,6 +640,14 @@ function startTests(
 
 	return {
 		progress,
+		// What each entry said, for a rerun to start from.
+		events,
+		notCompiled,
+		hasFailed: () =>
+			notCompiled.length > 0 ||
+			[...events.values()]
+				.flat()
+				.some((event) => event.kind === "test-fail"),
 		compile: (name: string) => progress.stage(name),
 		finish: (name: string, ok = true) => {
 			if (!ok) {
@@ -616,17 +656,37 @@ function startTests(
 
 			progress.finish({ ...compiled(name, null, []), ok })
 		},
-		plan: (files: Record<string, Array<Test>>) =>
-			progress.plan(
-				Object.entries(files).flatMap(([fileName, tests]) =>
-					tests.map((test) => ({
+		// The tests of a file are in its own bundle, unless `entries` names another.
+		plan: (
+			files: Record<string, Array<Test>>,
+			entries: Record<string, string> = {},
+		) => {
+			let planned = new Map<string, Array<PlannedTest>>()
+
+			for (let [fileName, tests] of Object.entries(files)) {
+				let entry = entries[fileName] ?? fileName
+
+				events.set(entry, [])
+				planned.set(entry, [
+					...(planned.get(entry) ?? []),
+					...tests.map((test) => ({
 						id: idOf(fileName, test),
+						entry,
 						module: real(fileName),
 						isShown: test.state !== "deselect",
 					})),
+				])
+			}
+
+			progress.plan(
+				names.flatMap(
+					(name): Array<PlannedTest> =>
+						planned.get(name) ??
+						testsIn(name, events.get(name) ?? []),
 				),
-			),
-		run: (fileName: string, test: Test) => {
+			)
+		},
+		run: (fileName: string, test: Test, entry = fileName) => {
 			let about = {
 				schema: 1 as const,
 				id: idOf(fileName, test),
@@ -657,7 +717,7 @@ function startTests(
 			}[test.state]()
 
 			for (let event of told) {
-				events.push(event)
+				events.get(entry)!.push(event)
 				progress.event(event)
 			}
 		},
@@ -834,59 +894,91 @@ describe("the progress of the tests", () => {
 		])
 	})
 
-	it("ends as the report alone would look, in any run", () => {
-		// A fixed sequence, so a failure comes back.
-		let state = 11
+	// Rounds of random runs, each in a window of its own. A fixed sequence, so a failure
+	// comes back.
+	const STATES = ["pass", "pass", "pass", "fail", "skip", "deselect"] as const
+
+	function randomRuns(seed: number) {
+		let state = seed
 		let pick = (count: number) => {
 			state = (state * 48_271) % 2_147_483_647
 
 			return state % count
 		}
-		let states = [
-			"pass",
-			"pass",
-			"pass",
-			"fail",
-			"skip",
-			"deselect",
-		] as const
+		let randomTests = (): Array<Test> =>
+			Array.from({ length: pick(50) }, (_, index) => ({
+				name: `${index}`,
+				state: STATES[pick(STATES.length)]!,
+			}))
+
+		return {
+			pick,
+			size: () => ({ rows: 7 + pick(20), columns: 34 + pick(60) }),
+			names: () =>
+				Array.from(
+					{ length: 1 + pick(30) },
+					(_, index) => `${"d/".repeat(pick(4))}File${index}.es`,
+				),
+			// Compiles these files and runs what they hold, and sometimes a Module that
+			// came with one of them.
+			drive: (
+				tests: ReturnType<typeof startTests>,
+				compiled: Array<string>,
+				alsoRun: Array<string> = [],
+			) => {
+				let files: Record<string, Array<Test>> = {}
+				let entries: Record<string, string> = {}
+
+				for (let name of compiled) {
+					tests.compile(name)
+
+					let ok = pick(8) !== 0
+
+					tests.finish(name, ok)
+
+					if (ok) {
+						files[name] = randomTests()
+					}
+				}
+
+				for (let name of alsoRun) {
+					files[name] ??= randomTests()
+				}
+
+				for (let entry of Object.keys(files)) {
+					if (pick(6) === 0) {
+						let shared = `Shared of ${path.basename(entry)}`
+
+						files[shared] = randomTests().slice(0, 3)
+						entries[shared] = entry
+					}
+				}
+
+				tests.plan(files, entries)
+
+				for (let entry of Object.keys(files)) {
+					for (let [name, each] of Object.entries(files)) {
+						if ((entries[name] ?? name) === entry) {
+							for (let test of each) {
+								tests.run(name, test, entry)
+							}
+						}
+					}
+				}
+			},
+		}
+	}
+
+	it("ends as the report alone would look, in any run", () => {
+		let { drive, names: randomNames, size: randomSize } = randomRuns(11)
 
 		for (let round = 0; round < 100; round += 1) {
-			let size = { rows: 7 + pick(20), columns: 34 + pick(60) }
+			let size = randomSize()
 			let window = openWindow(size)
-			let names = Array.from(
-				{ length: 1 + pick(30) },
-				(_, index) => `${"d/".repeat(pick(4))}File${index}.es`,
-			)
+			let names = randomNames()
 			let tests = startTests(window, names)
-			let files: Record<string, Array<Test>> = {}
 
-			for (let name of names) {
-				tests.compile(name)
-
-				let ok = pick(8) !== 0
-
-				tests.finish(name, ok)
-				files[name] = ok
-					? Array.from({ length: pick(50) }, (_, index) => ({
-							name: `${index}`,
-							state: states[pick(states.length)]!,
-						}))
-					: []
-			}
-
-			// A Module that came with one of the files.
-			if (pick(3) === 0) {
-				files["Shared.es"] = passing("a", "b")
-			}
-
-			tests.plan(files)
-
-			for (let [name, each] of Object.entries(files)) {
-				for (let test of each) {
-					tests.run(name, test)
-				}
-			}
+			drive(tests, names)
 
 			let before = window.seen.length
 
@@ -898,6 +990,133 @@ describe("the progress of the tests", () => {
 			// Nothing is drawn between the last frame and the report.
 			expect(window.seen.length - before).toBeLessThanOrEqual(1)
 		}
+	})
+
+	it("ends as the report alone would look, when only some files run again", () => {
+		let {
+			drive,
+			names: randomNames,
+			pick,
+			size: randomSize,
+		} = randomRuns(23)
+
+		for (let round = 0; round < 100; round += 1) {
+			let names = randomNames()
+			let first = startTests(openWindow(), names)
+
+			drive(first, names)
+			first.progress.stop()
+
+			let size = randomSize()
+			let window = openWindow(size)
+			let compiles = names.filter(() => pick(4) === 0)
+			let tests = startTests(window, names, {
+				rerun: {
+					compiles,
+					earlier: first.events,
+					notCompiled: first.notCompiled.filter(
+						(name) => !compiles.includes(name),
+					),
+				},
+			})
+
+			// A Module can move between entries, so more may run than was compiled.
+			drive(
+				tests,
+				compiles,
+				names.filter(
+					(name) =>
+						!first.notCompiled.includes(name) && pick(8) === 0,
+				),
+			)
+
+			let before = window.screen.lines().length
+
+			tests.end()
+			expect({ round, lines: window.screen.lines() }).toEqual({
+				round,
+				lines: tests.expected(size),
+			})
+
+			let isShort = tests.expected(size).length < size.rows
+
+			// The bar's line is the one of the counts, and two more follow it.
+			if (isShort && !tests.hasFailed()) {
+				expect(window.screen.lines().length - before).toBe(2)
+			}
+		}
+	})
+
+	it("shows what it knows of the files that do not run again", () => {
+		let first = startTests(openWindow(), ["A.es", "B.es", "C.es"])
+		let file = { name: "a", state: "pass" } as const
+
+		for (let name of ["A.es", "B.es", "C.es"]) {
+			first.finish(name, name !== "C.es")
+		}
+
+		first.plan(
+			{
+				"A.es": [file],
+				"From A.es": [file, { name: "b", state: "deselect" }],
+				"Left out.es": [{ name: "b", state: "deselect" }],
+				"B.es": [file],
+				"From B.es": [file],
+			},
+			{
+				"From A.es": "A.es",
+				"Left out.es": "A.es",
+				"From B.es": "B.es",
+			},
+		)
+		first.run("A.es", file)
+		first.run("From A.es", file, "A.es")
+		first.run("From A.es", { name: "b", state: "deselect" }, "A.es")
+		first.run("Left out.es", { name: "b", state: "deselect" }, "A.es")
+		first.run("B.es", file)
+		first.run("From B.es", file, "B.es")
+		first.progress.stop()
+
+		let window = openWindow()
+		let tests = startTests(window, ["A.es", "B.es", "C.es"], {
+			rerun: {
+				compiles: ["A.es"],
+				earlier: first.events,
+				notCompiled: ["C.es"],
+			},
+		})
+
+		tests.compile("A.es")
+		expect(window.screen.lines()).toEqual([
+			"",
+			"    ⠋ A.es  compiling",
+			"    ✓ B.es  1 passed",
+			"    ✗ C.es  did not compile",
+			"    ✓ From A.es  1 passed · 1 deselected",
+			"    ✓ From B.es  1 passed",
+			"",
+			`  ${"░".repeat(24)}  0 of 1 files`,
+		])
+
+		tests.finish("A.es")
+		tests.plan(
+			{
+				"A.es": [file],
+				"From A.es": [file, { name: "c", state: "pass" }],
+			},
+			{ "From A.es": "A.es" },
+		)
+		expect(window.screen.lines()).toEqual([
+			"",
+			"    ◌ A.es  ○   0 of 1",
+			"    ✓ B.es  1 passed",
+			"    ✗ C.es  did not compile",
+			"    ◌ From A.es  ○○  0 of 2",
+			"    ✓ From B.es  1 passed",
+			"",
+			`  ${"█".repeat(12)}${"░".repeat(12)}  0 of 3 tests`,
+		])
+		tests.progress.stop()
 	})
 
 	it("gives a pipe the whole report, and no sequence", () => {

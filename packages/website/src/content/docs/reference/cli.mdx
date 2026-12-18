@@ -739,13 +739,15 @@ Stays running and runs the tests again on every save. Only the entries whose mod
 
 It watches every directory it searches for tests, so a new test file runs as soon as you save it, wherever it is in the project. So do the first tests you write into an existing file. The directories that the search skips, and those that `exclude` names, are not watched. In a project without tests, it says `no tests yet under the working directory` and waits for the first one.
 
+In a project too large for a list of every test, the screen has a line for each file from the start of a run. The tests of the files that run again fill in as dots, and the other files keep their last result. A test that never ends can be stopped with Ctrl+C.
+
 In a terminal, one line stays at the bottom between two runs, as under [`watch`](/docs/reference/cli#watch):
 
 ```
   TESTS PASSED  01:01:32  r re-run · c clear · q quit
 ```
 
-It says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The line goes while the tests run, since what they print goes to the same screen. The title of the tab says the same: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. The report above it ends with the counts alone. A pipe, a CI log and a terminal with `TERM=dumb` have no such line. There each report ends with `TESTS PASSED` or `TESTS FAILED` itself, and the log says `watching for changes` once. All of it goes to stdout, and only the reports of errors and failed tests go to stderr. With `--json` there is only the event stream.
+It says `TESTS FAILED` while a test fails or a file does not compile, and `NO TESTS RAN` in yellow when there was none to run, for example because the filter matches none. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. The line goes while the tests run. The title of the tab says the same: `✔ essence test · league`, or `✖ 2 failed · essence test · league`. The report above it ends with the counts alone. A pipe, a CI log and a terminal with `TERM=dumb` have no such line. There each report ends with `TESTS PASSED` or `TESTS FAILED` itself, and the log says `watching for changes` once. All of it goes to stdout, and only the reports of errors and failed tests go to stderr. With `--json` there is only the event stream.
 
 ### <span id="test--notify">`--notify`</span>
 

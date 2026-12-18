@@ -16,18 +16,54 @@ import { renderTestFileRow, testFilesLayout } from "./testReport"
 // for each file draws those lines from the start, and they stay where they are. Any
 // other run draws one line.
 
-// A test that the run will report, in the order of its events.
+// A test that the report will hold, in the order of its events.
 export type PlannedTest = {
 	id: string
+	// The entry whose bundle holds it.
+	entry: string
 	module: string | null
 	// Whether it gets a dot. A test that a filter left out does not.
 	isShown: boolean
+	// What an earlier run said of it, where a watch session does not run it again.
+	earlier?: Array<TestEvent>
+}
+
+// The tests that the events of an earlier run tell of.
+export function testsIn(
+	entry: string,
+	events: Array<TestEvent>,
+): Array<PlannedTest & { earlier: Array<TestEvent> }> {
+	let tests = new Map<string, PlannedTest & { earlier: Array<TestEvent> }>()
+
+	for (let event of events) {
+		switch (event.kind) {
+			case "test-start":
+			case "test-skip":
+			case "test-deselected":
+				tests.set(event.id, {
+					id: event.id,
+					entry,
+					module: event.module,
+					isShown: event.kind !== "test-deselected",
+					earlier: [event],
+				})
+				break
+			default:
+				if ("id" in event) {
+					tests.get(event.id)?.earlier.push(event)
+				}
+		}
+	}
+
+	return [...tests.values()]
 }
 
 type Mark = "pending" | "passed" | "failed" | "skipped"
 
 type FileProgress = {
 	fileName: string
+	// Whether this run compiles it.
+	isCompiled: boolean
 	compile: "waiting" | "compiling" | "done" | "failed"
 	startedAt: number
 	// The tests that have a dot, and what became of them.
@@ -43,7 +79,19 @@ type FileProgress = {
 type TestProgressOptions = {
 	// Whether the run ends in a line for each file.
 	hasRows: boolean
-	heading: string
+	// The line over the files, or null where one stands there already.
+	heading: string | null
+	// The files that this run compiles, where it is not all of them. The others show
+	// what an earlier run said of them.
+	compiles?: Array<string>
+	earlier?: Array<PlannedTest>
+	// Those of the others that did not compile then.
+	notCompiled?: Array<string>
+	// How many lines the report has under the one that takes the bar's place. They are
+	// kept free, so that a full screen does not scroll at the end.
+	below?: number
+	// Called before the first frame is drawn.
+	onShow?: () => void
 	// Whether the compile leaves the main thread free, which the progress in the
 	// terminal's tab needs. See `TabProgress`.
 	isInWorkers: boolean
@@ -54,7 +102,10 @@ type TestProgressOptions = {
 const GAP = "  "
 
 export class TestProgress {
+	readonly hasRows: boolean
 	private context: CLIContext
+	// The files the run is about, and after them the Modules that came with one.
+	private asked: Array<FileProgress>
 	private files: Array<FileProgress>
 	// By the path a Module is known under.
 	private byPath: Map<string, FileProgress>
@@ -63,10 +114,10 @@ export class TestProgress {
 		string,
 		{ file: FileProgress; dot: number | null }
 	>()
-	private hasRows: boolean
 	private heading: Array<string>
 	private rows: LiveRows
 	private layout: number
+	private below: Array<string>
 	private progress: Progress
 	private isCompiling = true
 	private isRunning = false
@@ -79,7 +130,14 @@ export class TestProgress {
 		let { palette, report, terminal } = context
 
 		this.context = context
-		this.files = inputFileNames.map(createFile)
+		this.asked = inputFileNames.map((fileName) => ({
+			...createFile(fileName),
+			isCompiled: options.compiles?.includes(fileName) ?? true,
+			compile: options.notCompiled?.includes(fileName)
+				? "failed"
+				: "waiting",
+		}))
+		this.files = this.asked
 		this.byName = new Map(this.files.map((file) => [file.fileName, file]))
 		this.byPath = new Map(
 			this.files.map((file) => [canonicalPath(file.fileName), file]),
@@ -95,6 +153,7 @@ export class TestProgress {
 				report,
 			),
 		]
+		this.below = Array.from({ length: options.below ?? 0 }, () => "")
 		this.rows = new LiveRows(terminal.live, palette)
 		this.progress = new Progress({
 			terminal,
@@ -112,7 +171,8 @@ export class TestProgress {
 									? {
 											share: this.share(),
 											hasFailed: this.files.some(
-												({ compile }) =>
+												({ compile, isCompiled }) =>
+													isCompiled &&
 													compile === "failed",
 											),
 										}
@@ -120,8 +180,10 @@ export class TestProgress {
 						}
 					: null,
 			pace: options.pace,
+			onShow: options.onShow,
 			draw: (spinner) => this.draw(spinner),
 		})
+		this.take(options.earlier ?? [])
 	}
 
 	start(): void {
@@ -157,19 +219,58 @@ export class TestProgress {
 		this.progress.flush()
 	}
 
-	// Says which tests will run, once every bundle is loaded. A Module that is not
-	// one of the files brings a row of its own.
+	// Says which tests will run, once every bundle is loaded. It takes the place of
+	// what the rows showed of an earlier run.
 	plan(tests: Array<PlannedTest>): void {
 		this.isRunning = true
+		this.files = this.asked
+		this.byPath = new Map()
 
-		for (let { id, module, isShown } of tests) {
+		for (let file of this.files) {
+			this.byPath.set(canonicalPath(file.fileName), file)
+			file.events = []
+			file.settled = null
+		}
+
+		this.take(tests)
+
+		// The last frame that is sure to come before the tests. Rows settle in place, so
+		// they do no harm in a run that ends at once.
+		if (this.hasRows && this.tests().total > 0) {
+			this.progress.showNow()
+		}
+
+		this.progress.update()
+		this.progress.flush()
+	}
+
+	// Gives each test to the row of its Module. A Module that is not one of the files
+	// brings a row of its own, where the report has one.
+	private take(tests: Array<PlannedTest>): void {
+		let listed = new Set(
+			tests
+				.filter(({ isShown }) => isShown || this.context.report.verbose)
+				.map(({ module }) => module),
+		)
+
+		for (let { earlier, id, isShown, module } of tests) {
 			let path = module ?? ""
 			let file = this.byPath.get(path)
 
 			if (file === undefined) {
-				file = { ...createFile(path), compile: "done" }
+				if (!listed.has(module)) {
+					continue
+				}
+
+				file = createFile(path)
 				this.byPath.set(path, file)
-				this.files.push(file)
+				this.files = [...this.files, file]
+			}
+
+			if (earlier !== undefined) {
+				file.events.push(...earlier)
+
+				continue
 			}
 
 			file.expected += 1
@@ -180,12 +281,10 @@ export class TestProgress {
 		}
 
 		for (let file of this.files) {
-			this.settle(file)
+			if (this.isRunning || !file.isCompiled) {
+				this.settle(file)
+			}
 		}
-
-		// The last frame that is sure to come before the tests.
-		this.progress.update()
-		this.progress.flush()
 	}
 
 	event(event: TestEvent): void {
@@ -242,14 +341,12 @@ export class TestProgress {
 	}
 
 	private draw(spinner: string): Drawing {
-		let [only] = this.files
-
 		if (this.hasRows) {
 			let unsettled = this.files.findIndex((file) => !this.isFinal(file))
 
 			return this.rows.draw({
 				heading: this.heading,
-				foot: ["", this.progressBar()],
+				foot: ["", this.progressBar(), ...this.below],
 				length: this.files.length,
 				row: (position) =>
 					this.row(this.files[position] as FileProgress, spinner),
@@ -259,12 +356,23 @@ export class TestProgress {
 			})
 		}
 
+		let [only, ...others] = this.files.filter(
+			({ isCompiled, marks }) => isCompiled || marks.length > 0,
+		)
+
 		return {
 			lines: [
-				this.files.length === 1 && only !== undefined
+				only !== undefined && others.length === 0
 					? truncate(
 							// One step to the left of a row, as it stands alone.
-							this.pendingRow(only, spinner).slice(GAP.length),
+							this.pendingRow(
+								only,
+								spinner,
+								testFilesLayout(
+									[only.fileName],
+									this.context.report,
+								),
+							).slice(GAP.length),
 							this.context.terminal.width,
 						)
 					: this.progressBar(),
@@ -277,12 +385,14 @@ export class TestProgress {
 	}
 
 	private row(file: FileProgress, spinner: string): string {
-		return file.settled !== null && this.isFinal(file)
-			? file.settled
-			: this.pendingRow(file, spinner)
+		return file.settled ?? this.pendingRow(file, spinner)
 	}
 
-	private pendingRow(file: FileProgress, spinner: string): string {
+	private pendingRow(
+		file: FileProgress,
+		spinner: string,
+		layout: number = this.layout,
+	): string {
 		let { palette, report, theme } = this.context
 		let isActive =
 			file.compile === "compiling" ||
@@ -292,7 +402,7 @@ export class TestProgress {
 			return renderTestFileRow(
 				{ fileName: file.fileName, tests: [], hasCompiled: false },
 				report,
-				this.layout,
+				layout,
 			)
 		}
 
@@ -302,10 +412,12 @@ export class TestProgress {
 				mark: isActive
 					? palette.context(spinner)
 					: palette.chrome(theme.symbols.pending),
-				detail: this.isRunning ? this.dots(file) : this.activity(file),
+				detail: this.isRunning
+					? this.dots(file, layout)
+					: this.activity(file),
 			},
 			report,
-			this.layout,
+			layout,
 		)
 	}
 
@@ -329,7 +441,7 @@ export class TestProgress {
 
 	// A dot for each test, and how many are done. A file with more tests than the
 	// window has room for gets a dot for every few of them.
-	private dots(file: FileProgress): string {
+	private dots(file: FileProgress, layout: number): string {
 		let { palette, terminal, theme } = this.context
 		let counts = this.files.map(({ marks }) =>
 			visibleLength(`${marks.length} of ${marks.length}`),
@@ -338,7 +450,7 @@ export class TestProgress {
 		let room =
 			terminal.width -
 			2 * GAP.length -
-			this.layout -
+			layout -
 			2 * GAP.length -
 			countWidth
 		let width = Math.max(
@@ -381,15 +493,24 @@ export class TestProgress {
 	// How much of the work is done. The compile is one half of it, and the tests are
 	// the other.
 	private share(): number {
-		let { done, total } = this.tests()
-		let compiled = this.files.filter(
-			({ compile }) => compile === "done" || compile === "failed",
-		).length
+		let tests = this.tests()
+		let files = this.compiled()
 
 		return (
-			(compiled / this.files.length + (total === 0 ? 0 : done / total)) /
-			2
+			(files.total === 0 ? 1 : files.done / files.total) / 2 +
+			(tests.total === 0 ? 0 : tests.done / tests.total) / 2
 		)
+	}
+
+	private compiled(): { done: number; total: number } {
+		let files = this.files.filter(({ isCompiled }) => isCompiled)
+
+		return {
+			done: files.filter(
+				({ compile }) => compile === "done" || compile === "failed",
+			).length,
+			total: files.length,
+		}
 	}
 
 	private tests(): { done: number; total: number } {
@@ -404,15 +525,12 @@ export class TestProgress {
 	private progressBar(): string {
 		let { palette, report } = this.context
 		let active = this.files.find(({ compile }) => compile === "compiling")
-		let compiled = this.files.filter(
-			({ compile }) => compile === "done" || compile === "failed",
-		).length
 
 		return renderProgressBar(
 			{
 				...(this.isRunning
 					? { ...this.tests(), unit: "tests" }
-					: { done: compiled, total: this.files.length }),
+					: this.compiled()),
 				share: this.share(),
 				activity:
 					this.hasRows || active === undefined
@@ -426,10 +544,12 @@ export class TestProgress {
 	}
 }
 
+// A file that this run does not compile.
 function createFile(fileName: string): FileProgress {
 	return {
 		fileName,
-		compile: "waiting",
+		isCompiled: false,
+		compile: "done",
 		startedAt: 0,
 		marks: [],
 		expected: 0,

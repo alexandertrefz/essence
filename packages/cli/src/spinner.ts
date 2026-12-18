@@ -32,6 +32,8 @@ type ProgressOptions = {
 	enabled: boolean
 	// Draws the state of the run as it is now.
 	draw: (spinner: string) => Drawing
+	// Called before the first frame.
+	onShow?: () => void
 	tab?: Tab | null
 	pace?: Pace
 }
@@ -43,6 +45,7 @@ export class Progress {
 	private region: LiveRegion
 	private enabled: boolean
 	private draw: (spinner: string) => Drawing
+	private onShow: () => void
 	private tab: Tab | null
 	private pace: Pace
 	private frame = 0
@@ -56,6 +59,7 @@ export class Progress {
 		this.region = options.terminal.live
 		this.enabled = options.enabled && options.terminal.isInteractive
 		this.draw = options.draw
+		this.onShow = options.onShow ?? (() => {})
 		this.tab = options.tab ?? null
 		this.pace = options.pace ?? PACE
 	}
@@ -95,6 +99,14 @@ export class Progress {
 		}
 	}
 
+	// Draws the first frame without waiting for the delay, where the thread may be busy
+	// for good from now on.
+	showNow(): void {
+		if (this.state === "delayed") {
+			this.show()
+		}
+	}
+
 	stop(): void {
 		this.replace(() => {})
 	}
@@ -122,6 +134,7 @@ export class Progress {
 
 	private show(): void {
 		this.state = "visible"
+		this.onShow()
 		this.render()
 		this.tick()
 	}

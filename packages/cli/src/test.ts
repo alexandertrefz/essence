@@ -79,7 +79,7 @@ import {
 import { redirectOutput, redirectStdout } from "./running"
 import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
-import { type PlannedTest, TestProgress } from "./testProgress"
+import { type PlannedTest, TestProgress, testsIn } from "./testProgress"
 import {
 	chooseReporter,
 	collectTestRun,
@@ -295,24 +295,6 @@ export async function holdsFocus(
 	return false
 }
 
-// The test that a replayed event is the first of.
-function plannedIn(event: TestEvent): Array<PlannedTest> {
-	switch (event.kind) {
-		case "test-start":
-		case "test-skip":
-		case "test-deselected":
-			return [
-				{
-					id: event.id,
-					module: event.module,
-					isShown: event.kind !== "test-deselected",
-				},
-			]
-		default:
-			return []
-	}
-}
-
 // One run over several bundles. `all` is every bundle the run knows and
 // `running` the ones to drive; a watch session drives fewer but decides focus
 // across all. Once one bundle holds a focused test, every other runs nothing.
@@ -399,25 +381,6 @@ export async function runSuites(
 		entries.reduce((total, entry) => total + entry.planned, 0) +
 		replayed.reduce((total, entry) => total + entry.tests, 0)
 
-	onPlan?.([
-		...replayed.flatMap((entry) => entry.events.flatMap(plannedIn)),
-		...all.flatMap((suite, index) => {
-			let selection = selected[index]!
-			let isSilenced = focused && !selection.focused
-
-			return running.includes(suite)
-				? selection.selections.map(({ state, test }) => ({
-						id: test.entry.id,
-						module: test.module.module,
-						isShown:
-							state === "skip" ||
-							(state === "run" && !isSilenced),
-					}))
-				: []
-		}),
-	])
-	emit({ schema: 1, kind: "run-start", tests: planned, focused }, null)
-
 	let replays = new Map(replayed.map((entry) => [entry.inputFileName, entry]))
 	let live = new Map(running.map((suite) => [suite.inputFileName, suite]))
 	// Without an order, every replay still goes out, ahead of the suites.
@@ -425,6 +388,35 @@ export async function runSuites(
 		...replays.keys(),
 		...running.map((suite) => suite.inputFileName),
 	]
+
+	onPlan?.(
+		sequence.flatMap((entry): Array<PlannedTest> => {
+			let held = replays.get(entry)
+
+			if (held !== undefined) {
+				return testsIn(entry, held.events).map(
+					({ earlier: _, ...test }) => test,
+				)
+			}
+
+			let suite = live.get(entry)
+
+			if (suite === undefined) {
+				return []
+			}
+
+			let selection = selected[all.indexOf(suite)]!
+			let isSilenced = focused && !selection.focused
+
+			return selection.selections.map(({ state, test }) => ({
+				id: test.entry.id,
+				entry,
+				module: test.module.module,
+				isShown: state === "skip" || (state === "run" && !isSilenced),
+			}))
+		}),
+	)
+	emit({ schema: 1, kind: "run-start", tests: planned, focused }, null)
 
 	for (let inputFileName of sequence) {
 		let entry = replays.get(inputFileName)
@@ -942,18 +934,25 @@ async function rowsOfTree(
 	return counts.reduce((sum, count) => sum + count, 0)
 }
 
+// Whether the run was asked for some tests only. Most files then have none to run.
+export function isNarrowed({ filter, tags }: TestFilters): boolean {
+	return filter !== null || tags.length > 0
+}
+
 // Whether the run draws a line for each file from the start, which its report then
 // takes the place of. That is only sure where the tree can not fit. A filter leaves
 // most files without a test to run, so it gets no rows.
-async function drawsRows(
+export async function drawsRows(
 	{ capabilities, options, terminal }: CLIContext,
 	fileNames: Array<string>,
-	isNarrowed: boolean,
+	filters: TestFilters,
+	// The rows on the screen beside the list of the tests.
+	around: number = REPORT_ROWS,
 ): Promise<boolean> {
 	if (
 		!capabilities.liveRegion ||
 		terminal.stdout.isTTY !== true ||
-		isNarrowed
+		isNarrowed(filters)
 	) {
 		return false
 	}
@@ -962,7 +961,7 @@ async function drawsRows(
 		return options.reporter === "files"
 	}
 
-	let room = capabilities.height - REPORT_ROWS
+	let room = capabilities.height - around
 
 	return (await rowsOfTree(fileNames, room)) > room
 }
@@ -1216,10 +1215,8 @@ async function testFiles(
 		tests: true,
 		contracts,
 	})
-	let isNarrowed = filters.filter !== null || filters.tags.length > 0
 	let heading = `${context.programName} ${command.name}`
-	let hasRows =
-		isLive && (await drawsRows(context, inputFileNames, isNarrowed))
+	let hasRows = isLive && (await drawsRows(context, inputFileNames, filters))
 	let compilation
 
 	progress = new TestProgress(context, plan.inputFileNames, {
@@ -1571,7 +1568,7 @@ async function testFiles(
 				problems: printProblems,
 				// What was drawn decides, so that the rows can stay where they are.
 				reporter: hasRows ? "files" : context.options.reporter,
-				files: isNarrowed ? null : inputFileNames,
+				files: isNarrowed(filters) ? null : inputFileNames,
 				heading,
 				printed,
 				focused: isLeftFocused ? focusedTests(suites) : [],

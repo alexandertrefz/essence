@@ -234,9 +234,15 @@ read, so they always agree. The result of `test --watch` adds the counts of the 
 Code of the project writes to the same screen without going through `Terminal`, so it would write over a pinned line:
 
 - `watch --execute` pins nothing and draws no progress while a program runs.
-- `test --watch` pins nothing while the tests load and run. A timer that a test left behind can still write after that,
-  so between two runs `redirectOutput` prints everything above the line. The session writes through
-  `createOwnTerminal`, which a redirection does not reach.
+- `test --watch` runs the project's code in its own process, and a timer that a test left behind can write long after
+  its run. So for the whole session, `redirectOutput` prints everything above the live lines. The session writes
+  through `createOwnTerminal`, which a redirection does not reach.
+
+Nothing in the process reacts while a test keeps the thread busy, neither a signal handler nor the reader of the keys. In
+raw mode, Ctrl+C is only a key, so a test that never ends could not be stopped. So `listen` in `src/testWatch.ts` takes
+both away before the project's code runs, and before a compile on the main thread. The terminal then turns Ctrl+C into a
+signal, and that ends the process at once. It also finds the terminal in its usual mode, since Bun no longer restores it
+at a signal once a handler for that signal was removed. What is typed meanwhile is read when the run ends.
 
 In `src/watch.ts`, one function, `release`, undoes what a session changed outside itself, for `q` and for every signal. It aborts a
 signal that ends the progress of a running build as well, since a build whose workers are gone never settles.
@@ -357,7 +363,15 @@ Every other run draws one line, and `chooseReporter` picks the reporter at the e
   Without a region, `redirectStdout` sends it to stderr as it comes.
 - Compile errors wait for the report, and stand between the rows and the failures.
 
-`test --watch` draws no rows. It shows the bar of its compile, and clears the screen for each report.
+`test --watch` draws the same for each of its runs, and clears the screen for each report:
+
+- With rows, it clears the screen before the first frame, so that they stand under the new header from the start. A run
+  that ends before that has cleared nothing yet, and shows no empty screen.
+- With one line, the last report stays above it until the compile is over.
+- The rows stand for every file of the session. A file that does not run again shows its last result, and `testsIn`
+  reads that from the events the session kept. `onPlan` decides, since a run can reach more than what was compiled.
+- The bar counts only what this run compiles and runs.
+- `below` keeps two lines free for the status line, so that a full screen does not scroll when it comes back.
 
 To add a live report, render its rows with the function the report uses, and fix the width of every column before the
 first frame. A batch taller than the screen lets the rows at the top go, but only once they can not change. Then the

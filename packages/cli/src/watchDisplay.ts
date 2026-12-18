@@ -144,38 +144,80 @@ export function createWatchDisplay(
 	}
 }
 
-// Reads single keypresses until the answer is called, which gives the terminal its
-// lines back. Raw mode also delivers Ctrl+C as data rather than as a signal.
+export type KeyInput = {
+	// Gives the terminal its lines back for a while. Ctrl+C is a signal again then, which
+	// ends a process whose thread is busy. What is typed meanwhile is read later.
+	pause(): void
+	resume(): void
+	// Gives them back for good.
+	end(): void
+}
+
+// Reads single keypresses until it is ended. Raw mode also delivers Ctrl+C as data
+// rather than as a signal.
 export function readKeys(
 	{ capabilities }: Pick<CLIContext, "capabilities">,
 	keys: { again: () => void; clear: () => void; quit: () => void },
-): () => void {
+): KeyInput {
+	let { stdin } = process
+
 	if (!capabilities.keys) {
-		return () => {}
+		return { pause() {}, resume() {}, end() {} }
 	}
 
-	let onKey = (chunk: Buffer): void => {
-		switch (chunk.toString()) {
-			case "q":
-			case CTRL_C:
-				keys.quit()
-				break
-			case "r":
-				keys.again()
-				break
-			case "c":
-				keys.clear()
-				break
+	let state: "reading" | "paused" | "ended" = "reading"
+	let onData = (chunk: Buffer): void => {
+		let text = chunk.toString()
+
+		// Such as an arrow key, which is several characters.
+		if (text.startsWith("\x1b")) {
+			return
+		}
+
+		// Keys typed while the thread was busy arrive together.
+		for (let key of text) {
+			switch (key) {
+				case "q":
+				case CTRL_C:
+					keys.quit()
+					break
+				case "r":
+					keys.again()
+					break
+				case "c":
+					keys.clear()
+					break
+			}
 		}
 	}
 
-	process.stdin.setRawMode(true)
-	process.stdin.resume()
-	process.stdin.on("data", onKey)
+	stdin.setRawMode(true)
+	stdin.resume()
+	stdin.on("data", onData)
 
-	return () => {
-		process.stdin.setRawMode(false)
-		process.stdin.pause()
-		process.stdin.off("data", onKey)
+	return {
+		pause() {
+			if (state === "reading") {
+				state = "paused"
+				stdin.setRawMode(false)
+			}
+		},
+		resume() {
+			if (state !== "paused") {
+				return
+			}
+
+			state = "reading"
+			// What was typed meanwhile is only handed over on the second change.
+			stdin.setRawMode(true)
+			stdin.setRawMode(false)
+			stdin.setRawMode(true)
+		},
+		end() {
+			state = "ended"
+			stdin.setRawMode(false)
+			stdin.pause()
+			stdin.off("data", onData)
+		},
 	}
 }

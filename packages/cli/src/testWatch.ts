@@ -30,7 +30,9 @@ import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
 import {
 	claimRegistries,
+	drawsRows,
 	holdsFocus,
+	isNarrowed,
 	type LoadedBundle,
 	type LoadedSuite,
 	loadBundles,
@@ -42,6 +44,7 @@ import {
 	type TestFilters,
 	writeCoverageReport,
 } from "./test"
+import { type PlannedTest, TestProgress, testsIn } from "./testProgress"
 import {
 	collectBenchmarks,
 	collectCorpusChanges,
@@ -58,6 +61,7 @@ import {
 } from "./testReport"
 import {
 	createWatchDisplay,
+	type KeyInput,
 	readKeys,
 	timestamp,
 	type WatchDisplay,
@@ -89,22 +93,34 @@ function openReport({ entries, changed }: Reach, session: WatchSession): void {
 	let { context, cycles, display, inputFileNames } = session
 	let { options, palette, report, terminal, theme } = context
 
-	if (cycles > 1) {
-		display.clear(terminal.stdout)
+	if (session.isOpen || options.json) {
+		return
 	}
 
-	terminal.out("")
-	terminal.out(
-		`  ${palette.strong(
-			`${context.programName} test`,
-		)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-			pluralise(inputFileNames.length, "file"),
-		)}  ${palette.chrome(timestamp())}`,
-	)
+	session.isOpen = true
+	// The next picture has the header and whatever is drawn under it.
+	terminal.live.hold(() => {
+		display.hide()
 
-	if (changed.length > 0 && !options.quiet) {
-		terminal.out(renderChangeLine(changed, entries, report, "re-running"))
-	}
+		if (cycles > 1) {
+			display.clear(terminal.stdout)
+		}
+
+		terminal.out("")
+		terminal.out(
+			`  ${palette.strong(
+				`${context.programName} test`,
+			)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
+				pluralise(inputFileNames.length, "file"),
+			)}  ${palette.chrome(timestamp())}`,
+		)
+
+		if (changed.length > 0 && !options.quiet) {
+			terminal.out(
+				renderChangeLine(changed, entries, report, "re-running"),
+			)
+		}
+	})
 }
 
 // The ids of the tests a suite claims. When a shared Module moves between
@@ -147,18 +163,21 @@ type WatchSession = {
 	// suite reruns.
 	focused: boolean
 	running: boolean
-	// Puts stdout back while a cycle has it redirected, and null otherwise.
-	restoreStdout: (() => void) | null
-	// Puts the output back that is redirected while the status line is pinned.
-	restoreOutput: (() => void) | null
+	// Whether the header of the running cycle's report is on the screen, and the
+	// report itself is not.
+	isOpen: boolean
+	// What the running cycle draws.
+	progress: TestProgress | null
+	// Puts back what the code of the project writes to, where that is redirected.
+	restoreOutput: () => void
 	// What a change reached while a cycle ran.
 	pending: PendingWork
 	// Whether the project is being searched for test files.
 	searching: boolean
 	// Whether a file appeared while a cycle or a search ran.
 	searchAgain: boolean
-	// Whether the keys work, which the status line lists.
-	listening: boolean
+	// The keys, once the first run has ended.
+	input: KeyInput | null
 	// Aborted when the session ends, which ends the progress of a compile too.
 	ended: AbortController
 	stopOnSignal: Map<StopSignal, () => void>
@@ -267,15 +286,29 @@ export async function runTestWatch(
 		cycles: 0,
 		focused: false,
 		running: false,
-		restoreStdout: null,
-		restoreOutput: null,
+		isOpen: false,
+		progress: null,
+		restoreOutput: () => {},
 		pending: createPendingWork(),
 		searching: false,
 		searchAgain: false,
-		listening: false,
+		input: null,
 		ended: new AbortController(),
 		stopOnSignal: signalStoppers(context, staging, display),
 		handlingSignals: false,
+	}
+
+	// A timer that a test left behind may write at any time. So on a screen that is
+	// redrawn, everything the project writes goes above the live lines for good.
+	if (display.isLive) {
+		session.restoreOutput = redirectOutput((text, stream) => {
+			terminal.live.print(
+				text,
+				stream === "stdout" && !session.running
+					? terminal.stdout
+					: terminal.stderr,
+			)
+		})
 	}
 
 	// A file may have been written before its directory was watched. The first report
@@ -295,31 +328,11 @@ function warn(context: CLIContext, message: string): void {
 	)
 }
 
-// Pins the status line, and prints above it whatever the process writes until the
-// next run. Most reports end in a blank line of their own.
-function showStatus(session: WatchSession): void {
-	let { context, display } = session
-	let { live, stderr, stdout } = context.terminal
-
-	if (!session.listening) {
-		return
+// Pins the status line. Most reports end in a blank line of their own.
+function showStatus({ context, display, input }: WatchSession): void {
+	if (input !== null) {
+		display.show({ gap: context.options.quiet })
 	}
-
-	display.show({ gap: context.options.quiet })
-
-	if (display.isLive && session.restoreOutput === null) {
-		session.restoreOutput = redirectOutput((text, stream) => {
-			live.print(text, stream === "stdout" ? stdout : stderr)
-		})
-	}
-}
-
-// Takes the status line away before code of the project runs, which writes to the
-// screen itself.
-function hideStatus(session: WatchSession): void {
-	session.restoreOutput?.()
-	session.restoreOutput = null
-	session.display.hide()
 }
 
 // A signal ends the session at once, with the status a shell reports
@@ -346,9 +359,18 @@ function signalStoppers(
 	)
 }
 
-function handleSignals(handled: boolean, session: WatchSession): void {
+// Whether the session reacts to the keys and the signals. Neither reaches it while the
+// thread is busy, so a test that never ends could not be stopped. Without them, the
+// terminal turns Ctrl+C into a signal, and that ends the process at once.
+function listen(handled: boolean, session: WatchSession): void {
 	if (handled === session.handlingSignals) {
 		return
+	}
+
+	if (handled) {
+		session.input?.resume()
+	} else {
+		session.input?.pause()
 	}
 
 	session.handlingSignals = handled
@@ -359,13 +381,6 @@ function handleSignals(handled: boolean, session: WatchSession): void {
 		} else {
 			process.off(signal, stop)
 		}
-	}
-}
-
-function restoreStdout(session: WatchSession): void {
-	if (session.restoreStdout !== null) {
-		session.restoreStdout()
-		session.restoreStdout = null
 	}
 }
 
@@ -464,6 +479,13 @@ async function rediscover(session: WatchSession): Promise<void> {
 	await cycle({ entries: added, changed: added }, session)
 }
 
+function restoreLog(session: WatchSession): void {
+	if (!session.display.isLive) {
+		session.restoreOutput()
+		session.restoreOutput = () => {}
+	}
+}
+
 // One turn of the session: compile what changed, load it, run what must
 // run, and reprint the report. A change during a cycle waits for it to end.
 async function cycle(reach: Reach, session: WatchSession): Promise<void> {
@@ -479,46 +501,69 @@ async function cycle(reach: Reach, session: WatchSession): Promise<void> {
 
 	session.running = true
 
-	// A handler only runs once the thread is free, and a cycle compiles and
-	// runs tests on it. So until its report, a cycle leaves each signal its
-	// default action. The turn first lets a signal already caught run.
+	// The compile and the tests keep the thread busy, unless workers compile. The turn
+	// first lets a key or a signal that is there already have its effect.
 	await new Promise((resolve) => setImmediate(resolve))
-	handleSignals(false, session)
-	session.cycles += 1
 
-	let started = performance.now()
-	let compilation = await compileTargets(reach.entries, session)
-
-	// The session may have ended during the compile.
 	if (session.ended.signal.aborted) {
 		return
 	}
 
-	hideStatus(session)
-
-	if (!session.context.options.json) {
-		openReport(reach, session)
+	if (session.plan.dispatcher.groups === null) {
+		listen(false, session)
 	}
 
-	if (compilation !== null) {
-		session.compiles.record(compilation.outcomes)
-		recordGraphs(compilation, session)
-		await session.watcher.watch([
-			...session.inputFileNames.map((fileName) => path.resolve(fileName)),
-			...session.dependents.files(),
-		])
-	}
+	session.cycles += 1
 
-	// stdout carries the events or the report, so what a Module prints as it
-	// loads goes to stderr until the run ends.
-	session.restoreStdout = redirectStdout()
+	let started = performance.now()
+	let progress = await createProgress(reach, session)
+
+	session.progress = progress
+	progress.start()
 
 	try {
-		await testAndReport(reach.entries, compilation, started, session)
+		let compilation = await compileTargets(reach.entries, session)
+
+		// The session may have ended during the compile.
+		if (session.ended.signal.aborted) {
+			return
+		}
+
+		progress.endCompile()
+		listen(false, session)
+		openReport(reach, session)
+
+		if (compilation !== null) {
+			session.compiles.record(compilation.outcomes)
+			recordGraphs(compilation, session)
+			await session.watcher.watch([
+				...session.inputFileNames.map((fileName) =>
+					path.resolve(fileName),
+				),
+				...session.dependents.files(),
+			])
+		}
+
+		// In a log, stdout is for the report or the events. What the project's code prints
+		// goes to stderr until its tests have run.
+		if (!session.display.isLive) {
+			session.restoreOutput = redirectStdout()
+		}
+
+		await testAndReport(
+			reach.entries,
+			compilation,
+			progress,
+			started,
+			session,
+		)
 	} finally {
-		restoreStdout(session)
-		handleSignals(true, session)
+		restoreLog(session)
+		progress.stop()
+		session.progress = null
+		session.isOpen = false
 		session.running = false
+		listen(true, session)
 	}
 
 	let next = session.pending.take()
@@ -536,14 +581,59 @@ async function cycle(reach: Reach, session: WatchSession): Promise<void> {
 	}
 }
 
+// The rows of a report beside the list of its tests. They are the header, the change, the
+// counts, the status line and the blank lines between them.
+const REPORT_ROWS = 10
+
+// The live output of a cycle. Its rows stand for every file of the session, as those
+// of the report do.
+async function createProgress(
+	{ entries, changed }: Reach,
+	session: WatchSession,
+): Promise<TestProgress> {
+	let { context, display, filters, inputFileNames } = session
+	let hasRows =
+		display.isLive &&
+		!context.options.quiet &&
+		inputFileNames.length > 0 &&
+		(await drawsRows(context, inputFileNames, filters, REPORT_ROWS))
+
+	return new TestProgress(context, inputFileNames, {
+		hasRows,
+		heading: null,
+		compiles: entriesAmong(entries, session),
+		earlier: inputFileNames.flatMap((fileName) =>
+			testsIn(fileName, session.eventsByEntry.get(fileName) ?? []),
+		),
+		notCompiled: session.compiles
+			.broken()
+			.map((outcome) => outcome.inputFileName)
+			.filter((fileName) => !entries.includes(fileName)),
+		isInWorkers: session.plan.dispatcher.groups !== null,
+		// The blank line and the status line.
+		below: hasRows ? 2 : 0,
+		// Rows stand under the header. A single line is drawn under the last report, so that
+		// it stays readable until the tests run.
+		onShow: hasRows
+			? () => openReport({ entries, changed }, session)
+			: undefined,
+	})
+}
+
+// The targets that are still entries.
+function entriesAmong(
+	targets: Array<string>,
+	{ inputFileNames }: WatchSession,
+): Array<string> {
+	return targets.filter((target) => inputFileNames.includes(target))
+}
+
 // Compiles the targets that are still entries, or nothing when none is.
 async function compileTargets(
 	targets: Array<string>,
 	session: WatchSession,
 ): Promise<CompilationResult | null> {
-	let compiled = targets.filter((target) =>
-		session.inputFileNames.includes(target),
-	)
+	let compiled = entriesAmong(targets, session)
 
 	// A session that has ended has removed its staging already.
 	if (compiled.length === 0 || session.ended.signal.aborted) {
@@ -563,15 +653,17 @@ async function compileTargets(
 			// A tool that reads the JSON gets every error.
 			foldsFollowOn: !session.context.options.json,
 			signal: session.ended.signal,
+			observer: session.progress ?? undefined,
 		},
 	)
 }
 
-// The part of a cycle that runs with stdout redirected. It loads what compiled,
-// runs the suites that must run, writes the stores and prints the report.
+// Loads what compiled, runs the suites that must run, writes the stores and prints the
+// report.
 async function testAndReport(
 	targets: Array<string>,
 	compilation: CompilationResult | null,
+	progress: TestProgress,
 	started: number,
 	session: WatchSession,
 ): Promise<void> {
@@ -611,6 +703,8 @@ async function testAndReport(
 		toRun,
 		filters,
 		(event, suite) => {
+			progress.event(event)
+
 			if (suite !== null) {
 				session.eventsByEntry.get(suite.inputFileName)?.push(event)
 			}
@@ -630,6 +724,21 @@ async function testAndReport(
 				counterexamples: corpus.stores,
 			},
 			benchmarks: baselines,
+			// The rows of the entries that do not run again keep their results.
+			onPlan: (tests) => {
+				let planned = Map.groupBy(tests, (test) => test.entry)
+
+				progress.plan(
+					session.inputFileNames.flatMap(
+						(fileName): Array<PlannedTest> =>
+							planned.get(fileName) ??
+							testsIn(
+								fileName,
+								session.eventsByEntry.get(fileName) ?? [],
+							),
+					),
+				)
+			},
 		},
 	)
 
@@ -637,7 +746,7 @@ async function testAndReport(
 
 	// Module output is done, so stdout returns to the report. What tests
 	// wrote was captured by the runtime.
-	restoreStdout(session)
+	restoreLog(session)
 
 	// Over every entry's events, so the report and coverage describe the
 	// whole project rather than the save.
@@ -695,54 +804,60 @@ async function testAndReport(
 		problems()
 	}
 
-	// Before the cycle says it has ended, so that a signal sent
-	// on seeing that finds the handler there.
-	handleSignals(true, session)
+	// Before the cycle says it has ended, so that a key or a signal sent
+	// on seeing that finds the session there.
+	listen(true, session)
 
-	if (context.options.json) {
-		// As the other events do, they cover the files that ran this time.
-		for (let comparison of compareBenchmarks(collectTestRun(cycled))) {
-			session.writeEvent(`${JSON.stringify(comparison)}\n`)
+	let finish = (printed: number): void => {
+		if (context.options.json) {
+			// As the other events do, they cover the files that ran this time.
+			for (let comparison of compareBenchmarks(collectTestRun(cycled))) {
+				session.writeEvent(`${JSON.stringify(comparison)}\n`)
+			}
+
+			if (coverage !== null) {
+				session.writeEvent(
+					`${JSON.stringify(coverageTotalEvent(coverage.check))}\n`,
+				)
+			}
+
+			writeRunEnd(current, session)
+		} else if (session.inputFileNames.length === 0) {
+			printNoTests(session)
+		} else {
+			printReport(context, run, session.sources, {
+				coverage: coverage && {
+					...coverage,
+					isOnlyFault: result.words === verdicts.coverage,
+				},
+				snapshots: written,
+				cacheWarm,
+				baselines: recorded,
+				notCompiled: broken.map((outcome) => outcome.inputFileName),
+				around: REPORT_ROWS,
+				earlier: ranIn(run) - ranIn(current),
+				problems,
+				// What was drawn decides, so that the rows can stay where they are.
+				reporter:
+					progress.hasRows === true
+						? "files"
+						: context.options.reporter,
+				files: isNarrowed(filters) ? null : session.inputFileNames,
+				printed,
+				isLog: true,
+				// The badge of a session is in the status line under its log.
+				verdict: session.display.isLive ? null : result.verdict,
+			})
 		}
 
-		if (coverage !== null) {
-			session.writeEvent(
-				`${JSON.stringify(coverageTotalEvent(coverage.check))}\n`,
-			)
+		// The session may have ended while the tests ran.
+		if (!session.ended.signal.aborted) {
+			session.display.record(result)
+			showStatus(session)
 		}
-
-		writeRunEnd(current, session)
-	} else if (session.inputFileNames.length === 0) {
-		printNoTests(session)
-	} else {
-		printReport(context, run, session.sources, {
-			coverage: coverage && {
-				...coverage,
-				isOnlyFault: result.words === verdicts.coverage,
-			},
-			snapshots: written,
-			cacheWarm,
-			baselines: recorded,
-			notCompiled: broken.map((outcome) => outcome.inputFileName),
-			// The header and the status line are on the screen too.
-			around: 10,
-			earlier: ranIn(run) - ranIn(current),
-			problems,
-			files:
-				filters.filter === null && filters.tags.length === 0
-					? session.inputFileNames
-					: null,
-			isLog: true,
-			// The badge of a session is in the status line under its log.
-			verdict: session.display.isLive ? null : result.verdict,
-		})
 	}
 
-	// The session may have ended while the tests ran.
-	if (!session.ended.signal.aborted) {
-		session.display.record(result)
-		showStatus(session)
-	}
+	progress.replace(finish)
 
 	// The coverage file is written under `--json` too.
 	await writeCoverageReport(context, coverage?.summary ?? null)
@@ -958,15 +1073,17 @@ function untilQuit(session: WatchSession): Promise<number> {
 
 			ended.abort()
 			session.watcher.close()
-			hideStatus(session)
+			session.progress?.stop()
 			display.end()
-			restoreInput()
+			session.restoreOutput()
+			session.input?.end()
 			await session.plan.dispatcher.dispose()
 			await rm(session.staging, { recursive: true, force: true })
 			resolve(EXIT_SUCCESS)
 		}
 
-		let restoreInput = readKeys(context, {
+		// The first run has ended, and only now the keys work.
+		session.input = readKeys(context, {
 			quit: () => {
 				void quit()
 			},
@@ -978,15 +1095,13 @@ function untilQuit(session: WatchSession): Promise<number> {
 			},
 			clear: () => {
 				// What a running cycle has printed belongs to its report.
-				if (session.restoreStdout === null && !ended.signal.aborted) {
+				if (!session.isOpen && !ended.signal.aborted) {
 					display.clear(terminal.stdout)
 					display.sayReady()
 				}
 			},
 		})
 
-		// The first run has ended, and only now the keys work.
-		session.listening = true
 		display.sayReady()
 		showStatus(session)
 	})

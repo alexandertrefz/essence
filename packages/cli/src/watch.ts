@@ -313,7 +313,7 @@ export async function runWatch(
 			programs.stop()
 			display.end()
 			await programs.ended()
-			restoreInput()
+			input.end()
 		}
 
 		let shutdown = async () => {
@@ -326,7 +326,7 @@ export async function runWatch(
 			resolve(EXIT_SUCCESS)
 		}
 
-		let restoreInput = readKeys(context, {
+		let input = readKeys(context, {
 			quit: () => {
 				void shutdown()
 			},
