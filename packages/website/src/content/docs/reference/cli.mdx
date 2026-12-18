@@ -751,6 +751,28 @@ Runs only the tests that carry the tag. A test carries the tags written after it
 
 Leaves out the tests that carry the tag, and counts them as deselected. It is repeatable, it wins over `--tag`, and its tag is lower-case too. A tag that no test carries gets the same warning as under `--tag`.
 
+### <span id="test--reporter">`--reporter <tree|files|dots>`</span>
+
+How to list the tests. Under all three, every failed test is reported in full, and the last line is the same.
+
+- `tree` lists every test under its file and its suites.
+- `files` writes one line for each file. A file with a failed test has its tree below them.
+- `dots` writes one character for each test: `●` passed, `✗` failed and `–` skipped.
+
+`essence test --reporter files` in a project of three files:
+
+```
+  essence test · 3 files
+
+    ✓ Version.es       26 passed
+    ✓ Range.es         19 passed · 1 skipped
+    ✓ Semver.tests.es  2 passed · 1 deselected
+
+  TESTS PASSED  47 passed · 1 skipped · 1 deselected · 23 ms
+```
+
+Without the flag, a CI log gets `dots`. A terminal gets `tree` when it fits on the screen, and `files` when it does not. A pipe gets `tree`, and so does every run under [`--verbose`](/docs/reference/cli#global--verbose). Any other value is refused with exit code 2, and so is the flag beside `--json` or `--mutate`, which write something else.
+
 ### <span id="test--coverage">`--coverage`</span>
 
 Compiles the tests with counters in them, and prints a table of what ran after the report. For a function `sign` whose `else` branch no test reaches:

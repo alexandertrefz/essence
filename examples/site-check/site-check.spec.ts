@@ -80,7 +80,16 @@ afterAll(() => {
 describe("examples/site-check", () => {
 	it("passes the survey's own tests", async () => {
 		let run = await spawnAndWait(
-			[process.execPath, ESSENCE, "test", "survey", "--color", "never"],
+			[
+				process.execPath,
+				ESSENCE,
+				"test",
+				"survey",
+				"--reporter",
+				"tree",
+				"--color",
+				"never",
+			],
 			{
 				cwd: EXAMPLE,
 				env: {

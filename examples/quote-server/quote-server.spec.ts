@@ -69,7 +69,16 @@ afterAll(() => {
 describe("examples/quote-server", () => {
 	it("passes the rules' own tests", async () => {
 		let run = await spawnAndWait(
-			[process.execPath, ESSENCE, "test", "rules", "--color", "never"],
+			[
+				process.execPath,
+				ESSENCE,
+				"test",
+				"rules",
+				"--reporter",
+				"tree",
+				"--color",
+				"never",
+			],
 			{
 				cwd: EXAMPLE,
 				env: {

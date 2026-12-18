@@ -39,6 +39,9 @@ async function test(
 			ESSENCE,
 			"test",
 			...essenceArguments,
+			// CI gets dots otherwise.
+			"--reporter",
+			"tree",
 			"--color",
 			"never",
 		],

@@ -718,6 +718,19 @@ export const commands: Array<CommandSpec> = [
 					"counted rather than failed.",
 			},
 			{
+				name: "reporter",
+				type: "string",
+				placeholder: "tree|files|dots",
+				summary: "How to list the tests",
+				details:
+					"tree lists every test under its file and its suites. files " +
+					"writes one line for each file, and the tree of every file " +
+					"where a test failed. dots writes one character for each " +
+					"test. Failed tests are reported in full under all of them.",
+				defaultDescription:
+					"dots in CI, files where the tree is taller than the screen, and tree otherwise",
+			},
+			{
 				name: "bench",
 				type: "boolean",
 				summary: "Measure the benchmarks as well as running the tests",

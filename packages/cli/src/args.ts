@@ -45,6 +45,11 @@ export class UsageError extends Error {
 	}
 }
 
+// How `essence test` lists its tests. See `chooseReporter`.
+export const testReporters = ["tree", "files", "dots"] as const
+
+export type TestReporter = (typeof testReporters)[number]
+
 export type OptionValues = {
 	help: boolean
 	version: boolean
@@ -82,6 +87,8 @@ export type OptionValues = {
 	filter: string | undefined
 	tag: Array<string>
 	skipTag: Array<string>
+	// Null where the run picks one itself.
+	reporter: TestReporter | null
 	// `coverage` turns the instrumentation pass on. `coverageReport` names a file
 	// format to write beside the table, and `coverageOut` a directory.
 	coverage: boolean
@@ -152,6 +159,7 @@ export const emptyOptions: OptionValues = {
 	filter: undefined,
 	tag: [],
 	skipTag: [],
+	reporter: null,
 	coverage: false,
 	coverageReport: null,
 	coverageOut: undefined,
@@ -365,6 +373,39 @@ function readDiagnosticFormat(
 	}
 
 	return format
+}
+
+function readReporter(
+	values: Record<string, unknown>,
+	command: CommandSpec,
+): TestReporter | null {
+	let { reporter: raw } = values
+
+	if (raw === undefined) {
+		return null
+	}
+
+	let reporter = testReporters.find((name) => name === raw)
+
+	if (reporter === undefined) {
+		throw new UsageError(
+			`--reporter expects tree, files or dots, but got "${String(raw)}".`,
+			command,
+			"Try --reporter files.",
+		)
+	}
+
+	// Each of the two writes something else instead of the list of tests.
+	for (let other of ["json", "mutate"]) {
+		if (values[other] === true) {
+			throw new UsageError(
+				`--${other} and --reporter contradict each other — say one.`,
+				command,
+			)
+		}
+	}
+
+	return reporter
 }
 
 // One run has no earlier result to compare with. `watch` has no `--watch`, since it
@@ -647,6 +688,7 @@ export function parseArguments(
 				"--skip-tag",
 				command,
 			),
+			reporter: readReporter(values, command),
 			// Naming a report format asks for coverage.
 			coverage:
 				values.coverage === true ||

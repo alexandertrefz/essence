@@ -34,7 +34,10 @@ import { resolveContracts, resolveFilters } from "../test"
 import {
 	collectTestRun,
 	focusedTestsDiagnostic,
+	chooseReporter,
+	renderTestDots,
 	renderTestFailures,
+	renderTestFiles,
 	renderTestSummary,
 	renderTestTree,
 	testFailureDiagnostic,
@@ -50,8 +53,12 @@ let bundleCache = mkdtempSync(path.join(tmpdir(), "essence-test-cache-"))
 let resultCache = mkdtempSync(path.join(tmpdir(), "essence-test-results-"))
 let previousCache: string | undefined
 let previousResults: string | undefined
+// A CI machine lists the tests as dots, and these specs read the tree.
+let previousCI: string | undefined
 
 beforeAll(() => {
+	previousCI = process.env.CI
+	delete process.env.CI
 	previousCache = process.env.ESSENCE_CLI_CACHE
 	previousResults = process.env.ESSENCE_RESULTS_CACHE
 	process.env.ESSENCE_CLI_CACHE = bundleCache
@@ -59,6 +66,10 @@ beforeAll(() => {
 })
 
 afterAll(() => {
+	if (previousCI !== undefined) {
+		process.env.CI = previousCI
+	}
+
 	if (previousCache === undefined) {
 		delete process.env.ESSENCE_CLI_CACHE
 	} else {
@@ -744,6 +755,42 @@ describe("essence test — running", () => {
 				expect(err).toContain("2 goals is a win")
 				expect(err).not.toContain("{scored} goals is a win")
 			},
+		)
+	})
+
+	it("lists the tests as --reporter says", async () => {
+		await withFiles({ "Rules.es": passing }, async (directory) => {
+			let files = await runTests(directory, ["--reporter", "files"])
+			let dots = await runTests(directory, ["--reporter", "dots"])
+
+			expect(files.out).toMatch(
+				/^\n {2}essence test · 1 file\n\n {4}✓ \S*Rules\.es {2}2 passed · 1 skipped\n\n {2}TESTS PASSED {2}2 passed/,
+			)
+			expect(dots.out).toMatch(
+				/^\n {2}[●–]{3}\n\n {2}TESTS PASSED {2}2 passed/,
+			)
+		})
+	})
+
+	it("refuses a reporter it does not have, and one beside another report", () => {
+		let refusal = (...argv: Array<string>): string => {
+			try {
+				parseArguments(["test", ...argv])
+			} catch (error) {
+				return (error as Error).message
+			}
+
+			throw new Error("It was not refused.")
+		}
+
+		expect(refusal("--reporter", "list")).toBe(
+			'--reporter expects tree, files or dots, but got "list".',
+		)
+		expect(refusal("--reporter", "tree", "--json")).toBe(
+			"--json and --reporter contradict each other — say one.",
+		)
+		expect(refusal("--reporter", "tree", "--mutate")).toBe(
+			"--mutate and --reporter contradict each other — say one.",
 		)
 	})
 
@@ -1463,6 +1510,93 @@ describe("the test reporter", () => {
 		expect(testVerdict({ passed: 1, failed: 0 }, true)).toBe("failed")
 		expect(testVerdict({ passed: 0, failed: 0 }, true)).toBe("failed")
 		expect(testVerdict({ passed: 0, failed: 0 }, false)).toBe("lookHere")
+	})
+
+	it("chooses the reporter by what there is to read it on", () => {
+		let run = {
+			requested: null,
+			verbose: false,
+			ci: false,
+			rows: 24,
+			height: 24,
+		}
+
+		expect(chooseReporter(run)).toBe("tree")
+		expect(chooseReporter({ ...run, rows: 25 })).toBe("files")
+		// A pipe has no screen to fit on.
+		expect(chooseReporter({ ...run, rows: 25, height: null })).toBe("tree")
+		expect(chooseReporter({ ...run, ci: true })).toBe("dots")
+		expect(chooseReporter({ ...run, ci: true, verbose: true })).toBe("tree")
+		expect(chooseReporter({ ...run, rows: 25, verbose: true })).toBe("tree")
+		expect(chooseReporter({ ...run, ci: true, requested: "files" })).toBe(
+			"files",
+		)
+		expect(
+			chooseReporter({ ...run, verbose: true, requested: "dots" }),
+		).toBe("dots")
+	})
+
+	const several: Array<TestEvent> = [
+		...ranFor("fast", 1),
+		...ranFor("slow", 340),
+		...rowsOf("sum", ["pass", "fail", "filter"]),
+		{
+			schema: 1,
+			kind: "test-skip",
+			id: "/Later.es/later",
+			name: "later",
+			suitePath: [],
+			module: "/Later.es",
+			reason: "not yet",
+			row: null,
+		},
+		{
+			schema: 1,
+			kind: "test-deselected",
+			id: "/Bench.es/sorts",
+			name: "sorts",
+			suitePath: [],
+			module: "/Bench.es",
+			reason: "bench",
+			row: null,
+		},
+	]
+
+	it("writes a line for each file, and the tree of one that failed", () => {
+		expect(
+			renderTestFiles(collectTestRun(several), reportContext, {
+				heading: "essence test",
+				notCompiled: ["/Broken.es"],
+			}),
+		).toEqual([
+			"  essence test · 4 files",
+			"",
+			"    ✓ /Slow.es    2 passed · 341 ms",
+			"    ✗ /Rows.es    1 passed · 1 failed · 1 deselected",
+			"    – /Later.es   1 skipped",
+			"    ✗ /Broken.es  did not compile",
+			"",
+			"  /Rows.es",
+			"    sum",
+			"      ✓ sum filled 0",
+			"      ✗ sum filled 1",
+		])
+		expect(renderTestFiles(collectTestRun([]), reportContext)).toEqual([])
+	})
+
+	it("writes a dot for each test, as wide as the window", () => {
+		let run = collectTestRun(several)
+		let terminal = { ...reportContext.terminal, width: 5 }
+
+		expect(renderTestDots(run, reportContext)).toEqual(["  ●●●✗–"])
+		expect(
+			renderTestDots(run, {
+				...reportContext,
+				terminal,
+				theme: createTheme(false, false),
+			}),
+		).toEqual(["  ...", "  x-"])
+		expect(renderTestDots(collectTestRun([]), reportContext)).toEqual([])
 	})
 
 	// The compile cache note is shown only when every entry was cached, which the

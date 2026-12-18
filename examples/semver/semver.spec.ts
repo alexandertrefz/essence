@@ -42,7 +42,15 @@ async function essence(
 	essenceArguments: Array<string>,
 ): Promise<{ code: number | null; out: string; err: string }> {
 	let run = await spawnAndWait(
-		[process.execPath, ESSENCE, ...essenceArguments, "--color", "never"],
+		[
+			process.execPath,
+			ESSENCE,
+			...essenceArguments,
+			// CI gets dots otherwise.
+			...(essenceArguments[0] === "test" ? ["--reporter", "tree"] : []),
+			"--color",
+			"never",
+		],
 		{
 			cwd: directory,
 			env: {

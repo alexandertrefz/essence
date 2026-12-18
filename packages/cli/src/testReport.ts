@@ -25,11 +25,17 @@ import {
 } from "@essence-lang/compiler/testing"
 import type { common } from "@essence-lang/interfaces"
 
+import type { TestReporter } from "./args"
 import { diagnosticOptions } from "./diagnosticFormats"
 import { columns, spread, visibleLength } from "./layout"
 import { shownPath } from "./paths"
 import type { ReportContext } from "./report"
-import { formatDuration, pluralise, verdicts } from "./report"
+import {
+	formatDuration,
+	pluralise,
+	renderBatchHeading,
+	verdicts,
+} from "./report"
 import type { Verdict } from "./theme"
 
 // Everything a person reads about a test run, rendered as strings so specs can
@@ -317,20 +323,8 @@ export function renderTestTree(
 ): Array<string> {
 	let { palette } = context
 	let lines: Array<TreeLine> = []
-	let modules = new Map<string, Array<TestRecord>>()
 
-	for (let test of run.tests) {
-		let key = moduleLabel(test.module)
-		let existing = modules.get(key)
-
-		if (existing === undefined) {
-			modules.set(key, [test])
-		} else {
-			existing.push(test)
-		}
-	}
-
-	for (let [module, tests] of modules) {
+	for (let [module, tests] of byModule(run.tests)) {
 		if (!tests.some((test) => isListed(test, context))) {
 			continue
 		}
@@ -377,6 +371,24 @@ export function renderTestTree(
 	return alignMetadata(lines, context.terminal.width)
 }
 
+// The tests of each file, in the order the files were met.
+function byModule(tests: Array<TestRecord>): Map<string, Array<TestRecord>> {
+	let modules = new Map<string, Array<TestRecord>>()
+
+	for (let test of tests) {
+		let key = moduleLabel(test.module)
+		let existing = modules.get(key)
+
+		if (existing === undefined) {
+			modules.set(key, [test])
+		} else {
+			existing.push(test)
+		}
+	}
+
+	return modules
+}
+
 function indentAt(depth: number): string {
 	return INDENT.repeat(depth + 2)
 }
@@ -395,6 +407,153 @@ function alignMetadata(lines: Array<TreeLine>, width: number): Array<string> {
 	return lines.map(({ label, metadata }) =>
 		spread(label, metadata, Math.min(edge, width)),
 	)
+}
+
+// #endregion
+
+// #region The other reporters
+
+// What lists the tests of a run, where `--reporter` does not say. A tree of all
+// tests is the most there is to read, so it has to fit on the screen. `height` is
+// null for a pipe, which has no screen to fit on.
+export function chooseReporter({
+	requested,
+	verbose,
+	ci,
+	rows,
+	height,
+}: {
+	requested: TestReporter | null
+	verbose: boolean
+	ci: boolean
+	// The rows of the report with the tree in it.
+	rows: number
+	height: number | null
+}): TestReporter {
+	if (requested !== null) {
+		return requested
+	}
+
+	// Only the tree has room for what `--verbose` adds.
+	if (verbose) {
+		return "tree"
+	}
+
+	return ci ? "dots" : height === null || rows <= height ? "tree" : "files"
+}
+
+// What became of the tests of a file, as the closing line counts them.
+function tally(tests: Array<TestRecord>, context: ReportContext): string {
+	let { palette } = context
+	let count = (
+		state: TestRecord["state"],
+		word: string,
+		paint: (text: string) => string = palette.context,
+	): string => {
+		let number = tests.filter((test) => test.state === state).length
+
+		return number === 0 ? "" : paint(`${number} ${word}`)
+	}
+	let duration = tests.reduce((total, test) => total + test.duration, 0)
+
+	return joined(
+		[
+			count("passed", "passed", (text) => text),
+			count("failed", "failed", palette.failed),
+			count("skipped", "skipped"),
+			count("not-focused", "not focused"),
+			count("deselected", "deselected"),
+			tests.some(isSlow)
+				? palette.lookHere(formatDuration(duration))
+				: context.verbose
+					? palette.context(formatDuration(duration))
+					: "",
+		],
+		context,
+	)
+}
+
+// One line for each file. A file with a failed test has its tree below them, since
+// the tests beside a failed one help to place it.
+export function renderTestFiles(
+	run: TestRun,
+	context: ReportContext,
+	{
+		heading = null,
+		notCompiled = [],
+	}: {
+		// The command, as the line over the files names it.
+		heading?: string | null
+		// The files that did not compile.
+		notCompiled?: Array<string>
+	} = {},
+): Array<string> {
+	let { palette, theme } = context
+	let { fail, pass, skip } = theme.symbols
+	let modules = [...byModule(run.tests)].filter(([, tests]) =>
+		tests.some((test) => isListed(test, context)),
+	)
+	let rows = [
+		...modules.map(([module, tests]) => {
+			let states = new Set(tests.map((test) => test.state))
+			let mark = states.has("failed")
+				? palette.failed(fail)
+				: states.has("passed")
+					? palette.worked(pass)
+					: palette.context(skip)
+
+			return [`${mark} ${palette.path(module)}`, tally(tests, context)]
+		}),
+		...notCompiled.map((fileName) => [
+			`${palette.failed(fail)} ${palette.path(shownPath(fileName))}`,
+			palette.failed("did not compile"),
+		]),
+	]
+
+	if (rows.length === 0) {
+		return []
+	}
+
+	let failed = new Set(
+		run.tests
+			.filter((test) => test.state === "failed")
+			.map((test) => test.module),
+	)
+	let trees = renderTestTree(
+		{ ...run, tests: run.tests.filter((test) => failed.has(test.module)) },
+		context,
+	)
+
+	return [
+		...renderBatchHeading(heading, rows.length, context),
+		...columns(rows).map((line) => `${INDENT}${INDENT}${line}`),
+		...(trees.length === 0 ? [] : ["", ...trees]),
+	]
+}
+
+// One character for each test, for a log that nobody scrolls through.
+export function renderTestDots(
+	run: TestRun,
+	context: ReportContext,
+): Array<string> {
+	let { palette, terminal, theme } = context
+	let tests = run.tests.filter((test) => isListed(test, context))
+	let width = Math.max(1, terminal.width - INDENT.length)
+	let lines: Array<string> = []
+
+	for (let start = 0; start < tests.length; start += width) {
+		let dots = tests
+			.slice(start, start + width)
+			.map((test) =>
+				test.state === "passed"
+					? palette.worked(theme.symbols.dot)
+					: symbolFor(test, context),
+			)
+
+		lines.push(`${INDENT}${dots.join("")}`)
+	}
+
+	return lines
 }
 
 // #endregion
@@ -690,9 +849,9 @@ export function renderTestReport(
 	context: ReportContext,
 	sourceOf: SourceLookup,
 	details: SummaryDetails = {},
-): { tree: string; failures: string; summary: string } {
+): { tree: Array<string>; failures: string; summary: string } {
 	return {
-		tree: renderTestTree(run, context).join("\n"),
+		tree: renderTestTree(run, context),
 		failures: renderTestFailures(run, context, sourceOf).join("\n"),
 		summary: renderTestSummary(run, context, details),
 	}

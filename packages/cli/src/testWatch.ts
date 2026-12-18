@@ -649,7 +649,9 @@ async function testAndReport(
 			snapshots: written,
 			cacheWarm,
 			baselines: recorded,
-			notCompiled: broken.length,
+			notCompiled: broken.map((outcome) => outcome.inputFileName),
+			// The header and the status line are on the screen too.
+			around: 10,
 			earlier: ranIn(run) - ranIn(current),
 			print: context.terminal.out,
 			// The badge of a session is in the status line under its log.

@@ -60,6 +60,7 @@ import {
 } from "./resultCache"
 import { redirectStdout } from "./running"
 import {
+	chooseReporter,
 	collectCoverage,
 	collectTestRun,
 	type CoverageSummary,
@@ -69,6 +70,8 @@ import {
 	renderCoverage,
 	renderFocusedTests,
 	renderNoTests,
+	renderTestDots,
+	renderTestFiles,
 	renderTestReport,
 	type TestRun,
 	toCoverageJson,
@@ -679,6 +682,9 @@ function reportBenchOnlyFilter(
 	)
 }
 
+// The closing line, the blank ones around it and over the list, and the prompt.
+const REPORT_ROWS = 5
+
 // Prints the report of a run. What passed goes to stdout, and what failed goes to
 // stderr as a whole, as the report of a failed compile does. A watch session names
 // its log in `print`, since no run ends it.
@@ -693,8 +699,10 @@ export function printReport(
 		focused = [],
 		cacheWarm,
 		entries,
-		notCompiled,
+		notCompiled = [],
 		earlier,
+		heading = null,
+		around = REPORT_ROWS,
 		verdict,
 		print = verdict === "failed"
 			? context.terminal.err
@@ -710,8 +718,12 @@ export function printReport(
 		// How many entries the run compiled, the total the replayed count is shown
 		// against. Zero leaves that note off, as a watch session does.
 		entries?: number
-		// How many files did not compile, and how many of the results are from before.
-		notCompiled?: number
+		// The line over a list of files.
+		heading?: string | null
+		// The rows on the screen beside the list of the tests.
+		around?: number
+		// The files that did not compile, and how many of the results are from before.
+		notCompiled?: Array<string>
 		earlier?: number
 		// The focused tests that fail the run.
 		focused?: Array<FocusedTest>
@@ -730,23 +742,36 @@ export function printReport(
 			cacheWarm,
 			baselines: baselines.recorded,
 			entries,
-			notCompiled,
+			notCompiled: notCompiled.length,
 			earlier,
 			verdict,
 		},
 	)
+	let { capabilities, terminal } = context
+	let table = quiet ? [] : renderCoverage(coverage, context.report)
+	let reporter = chooseReporter({
+		requested: context.options.reporter,
+		verbose: context.options.verbose,
+		ci: capabilities.ci,
+		rows: terminal.live.rowsOf([...tree, ...table]) + around,
+		height: terminal.stdout.isTTY === true ? capabilities.height : null,
+	})
+	let list = {
+		tree: () => tree,
+		files: () =>
+			renderTestFiles(run, context.report, { heading, notCompiled }),
+		dots: () => renderTestDots(run, context.report),
+	}[reporter]()
 
-	if (!quiet && tree !== "") {
+	if (!quiet && list.length > 0) {
 		print("")
-		print(tree)
+		print(list.join("\n"))
 	}
 
 	if (failures !== "") {
 		err("")
 		err(failures)
 	}
-
-	let table = quiet ? [] : renderCoverage(coverage, context.report)
 
 	if (table.length > 0) {
 		print("")
@@ -1263,7 +1288,8 @@ export async function runTest(
 			cacheWarm,
 			baselines: recorded,
 			entries: ordered.length,
-			notCompiled: broken.length,
+			notCompiled: broken.map((outcome) => outcome.inputFileName),
+			heading: `${context.programName} ${command.name}`,
 			focused: isLeftFocused ? focusedTests(suites) : [],
 			verdict: testVerdict(run.counts, hasFailed || isLeftFocused),
 		})

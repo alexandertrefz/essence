@@ -50,7 +50,16 @@ describe("examples/client-2048", () => {
 	// other specs never reach. Running them here puts them under `bun test`.
 	it("passes its own tests", async () => {
 		let run = await spawnAndWait(
-			[process.execPath, ESSENCE, "test", "src", "--color", "never"],
+			[
+				process.execPath,
+				ESSENCE,
+				"test",
+				"src",
+				"--reporter",
+				"tree",
+				"--color",
+				"never",
+			],
 			{
 				cwd: EXAMPLE,
 				env: {

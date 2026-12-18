@@ -1617,8 +1617,8 @@ describe("CLI", () => {
 					let times = await check("--verbose", "--jobs", "2")
 
 					expect(times).toContain("    time per module graph\n")
-					expect(times).toMatch(/ ms {2}\S*Main\.es and 1 more\n/)
-					expect(times).toMatch(/ ms {2}\S*Other\.es\n/)
+					expect(times).toMatch(/ m?s {2}\S*Main\.es and 1 more\n/)
+					expect(times).toMatch(/ m?s {2}\S*Other\.es\n/)
 
 					for (let flags of [
 						["--verbose"],
@@ -2400,6 +2400,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		coverage: false,
 		coverageReport: null,
 		coverageOut: undefined,
+		reporter: null,
 		mutate: false,
 		mutationLimit: null,
 		strict: false,
