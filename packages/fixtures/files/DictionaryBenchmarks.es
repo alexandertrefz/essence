@@ -48,7 +48,8 @@ implementation {
 	// NOTE names.
 	//
 	// The composite keys were measured later, on the same machine under Bun
-	// 1.4.2 — the best of three runs, each a thousand keys:
+	// 1.4.2 — the best of three runs, each a thousand keys. The payload-free
+	// reads are newer, from 2026-12-18, and the median of their runs:
 	//
 	//   Record keys, encoded by their members
 	//     set in, `set(_:to:)`                          181 µs    181 ns/key
@@ -57,7 +58,7 @@ implementation {
 	//     set in, `set(_:to:)`                          143 µs    143 ns/key
 	//     read out, `value(at:defaultingTo:)`           128 µs    128 ns/key
 	//   A payload-free Choice, ten thousand reads of three keys
-	//     read out, `value(at:defaultingTo:)`           344 µs   34.4 ns/read
+	//     read out, `value(at:defaultingTo:)`           223 µs   22.3 ns/read
 	//   Record keys holding a Dictionary, found by the scan path
 	//     set in, `set(_:to:)`                         23.8 ms   23.8 µs/key
 	//     read out, `value(at:defaultingTo:)`          24.2 ms   24.2 µs/key

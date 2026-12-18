@@ -24,7 +24,7 @@ benchmark "Choice keys/looks a thousand up"
 	147000 ns
 
 benchmark "Choice keys/looks three payload-free Cases up ten thousand times"
-	400000 ns
+	260000 ns
 
 benchmark "Dictionary/counts a thousand keys"
 	78000 ns
