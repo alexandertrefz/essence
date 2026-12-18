@@ -1,12 +1,9 @@
 import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
-import {
-	namespaceMember,
-	rewriteArgument,
-	rewriteExpression,
-	typeDescriptorExpression,
-} from "./rewrite"
+import { typeDescriptorExpression } from "./descriptorExpressions"
+import { namespaceMember, rewriteArgument, rewriteExpression } from "./rewrite"
+import type { Rewriting } from "./rewriting"
 
 // A dispatched Method Invocation, as `$type.dispatchMethod(receiver, [args…],
 // [[descriptor, Namespace.method, [conformances…], [[index, argument], …]],
@@ -14,6 +11,7 @@ import {
 // Arguments it tests; the Enricher orders them most specific first.
 export function rewriteUnionMethodInvocation(
 	node: common.typedSimple.UnionMethodInvocationNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
@@ -26,9 +24,13 @@ export function rewriteUnionMethodInvocation(
 			computed: false,
 		},
 		arguments: [
-			rewriteExpression(node.base),
-			arrayOf(node.arguments.map((arg) => rewriteArgument(arg))),
-			arrayOf(node.cases.map((each) => dispatchCaseElements(each))),
+			rewriteExpression(node.base, rewriting),
+			arrayOf(
+				node.arguments.map((arg) => rewriteArgument(arg, rewriting)),
+			),
+			arrayOf(
+				node.cases.map((each) => dispatchCaseElements(each, rewriting)),
+			),
 		],
 	}
 }
@@ -40,9 +42,13 @@ export function rewriteUnionMethodInvocation(
 // Each needs those before it, so only empty ones at the end are left off.
 function dispatchCaseElements(
 	dispatchCase: common.typedSimple.UnionMethodDispatchCase,
+	rewriting: Rewriting,
 ): estree.ArrayExpression {
 	let trailing = [
-		contextualArgumentOverrides(dispatchCase.contextualArguments),
+		contextualArgumentOverrides(
+			dispatchCase.contextualArguments,
+			rewriting,
+		),
 		arrayOf(
 			dispatchCase.omittedParameterIndices.map(
 				(index): estree.Expression => ({
@@ -58,6 +64,7 @@ function dispatchCaseElements(
 					typeDescriptorExpression(
 						memberType,
 						"a Union dispatch case",
+						rewriting,
 					),
 				]),
 			),
@@ -75,7 +82,7 @@ function dispatchCaseElements(
 				({ index, witness, lazy }) =>
 					arrayOf([
 						{ type: "Literal", value: index },
-						rewriteExpression(witness),
+						rewriteExpression(witness, rewriting),
 						...(lazy === true
 							? [{ type: "Literal", value: true } as const]
 							: []),
@@ -94,16 +101,22 @@ function dispatchCaseElements(
 			: typeDescriptorExpression(
 					dispatchCase.memberType,
 					"a Union dispatch case",
+					rewriting,
 				),
-		namespaceMember(dispatchCase.namespaceName, dispatchCase.methodName, {
-			derivedDescriptor: dispatchCase.derivedDescriptor,
-			omitsArguments: dispatchCase.omittedParameterIndices.length > 0,
-			providedBy: dispatchCase.providedBy,
-			derivedMembers: dispatchCase.derivedMembers,
-		}),
+		namespaceMember(
+			dispatchCase.namespaceName,
+			dispatchCase.methodName,
+			rewriting,
+			{
+				derivedDescriptor: dispatchCase.derivedDescriptor,
+				omitsArguments: dispatchCase.omittedParameterIndices.length > 0,
+				providedBy: dispatchCase.providedBy,
+				derivedMembers: dispatchCase.derivedMembers,
+			},
+		),
 		arrayOf(
 			dispatchCase.conformanceArguments.map((arg) =>
-				rewriteArgument(arg),
+				rewriteArgument(arg, rewriting),
 			),
 		),
 		...trailing,
@@ -118,12 +131,13 @@ function arrayOf(elements: Array<estree.Expression>): estree.ArrayExpression {
 // does not count the receiver.
 function contextualArgumentOverrides(
 	contextualArguments: common.typedSimple.UnionMethodDispatchCase["contextualArguments"],
+	rewriting: Rewriting,
 ): estree.ArrayExpression {
 	return arrayOf(
 		contextualArguments.map((contextualArgument) =>
 			arrayOf([
 				{ type: "Literal", value: contextualArgument.index },
-				rewriteArgument(contextualArgument.argument),
+				rewriteArgument(contextualArgument.argument, rewriting),
 			]),
 		),
 	)

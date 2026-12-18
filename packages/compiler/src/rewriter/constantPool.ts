@@ -5,54 +5,38 @@ import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
 import { referencedNames } from "./preludeReach"
-import {
-	atModuleScope,
-	rewriteExpression,
-	rewriteFunctionExpression,
-	unmapped,
-} from "./rewrite"
+import { rewriteExpression, rewriteFunctionExpression } from "./rewrite"
+import { atModuleScope, type Rewriting, unmapped } from "./rewriting"
 
 // One constant the emitted module builds once, under `name`. See "The
 // constant pool" in DEVELOPMENT.md.
 export type PooledConstant = { name: string; value: estree.Expression }
 
-// Module state, because a pooled reference is emitted deep inside expression
-// rewriting.
-let pooledConstants = new Map<string, PooledConstant>()
-
-// Unset while a graph's provided Method is emitted, which may run before its
-// Module does. See "Provided Methods in a graph" in DEVELOPMENT.md.
-let poolingConstants = true
-
+// A graph's provided Method is emitted without the pool, since it may run
+// before its Module does. See "Provided Methods in a graph" in
+// DEVELOPMENT.md.
 export function withoutConstantPool(
 	method: common.typedSimple.Method,
+	rewriting: Rewriting,
 ): estree.FunctionExpression {
-	let outer = poolingConstants
-
-	poolingConstants = false
-
-	try {
-		return rewriteFunctionExpression(method.method.value)
-	} finally {
-		poolingConstants = outer
-	}
+	return rewriteFunctionExpression(method.method.value, {
+		...rewriting,
+		pool: null,
+	})
 }
 
 // One pool per emitted module, since a name declared in one module is not in
 // scope in another.
-export function collectingConstantPool<Value>(emit: () => Value): {
+export function collectingConstantPool<Value>(
+	emit: (rewriting: Rewriting) => Value,
+	rewriting: Rewriting,
+): {
 	value: Value
 	pool: Map<string, PooledConstant>
 } {
-	let previous = pooledConstants
+	let pool = new Map<string, PooledConstant>()
 
-	pooledConstants = new Map()
-
-	try {
-		return { value: emit(), pool: pooledConstants }
-	} finally {
-		pooledConstants = previous
-	}
+	return { value: emit({ ...rewriting, pool }), pool }
 }
 
 // No Essence identifier contains `_`, so the prefix collides with no user's
@@ -61,26 +45,30 @@ const POOL_NAME_PREFIX = "$pool_"
 
 export function pooledReference(
 	node: common.typedSimple.PooledReferenceNode,
+	rewriting: Rewriting,
 ): estree.Expression {
-	if (!poolingConstants) {
-		return rewriteExpression(node.value)
+	let { pool } = rewriting
+
+	if (pool === null) {
+		return rewriteExpression(node.value, rewriting)
 	}
 
-	let known = pooledConstants.get(node.key)
+	let known = pool.get(node.key)
 
 	if (known === undefined) {
 		// Rewritten at module scope, before recording and unmapped. See
 		// "The constant pool" in DEVELOPMENT.md.
-		let value = unmapped(() =>
-			atModuleScope(() => rewriteExpression(node.value)),
+		let value = rewriteExpression(
+			node.value,
+			atModuleScope(unmapped(rewriting)),
 		)
 
 		known = {
-			name: `${POOL_NAME_PREFIX}${pooledConstants.size}`,
+			name: `${POOL_NAME_PREFIX}${pool.size}`,
 			value,
 		}
 
-		pooledConstants.set(node.key, known)
+		pool.set(node.key, known)
 	}
 
 	return { type: "Identifier", name: known.name }

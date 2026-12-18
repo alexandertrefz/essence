@@ -1,7 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
-import { memberRead, renderIdentity, rewriteExpression } from "./rewrite"
+import { memberRead, rewriteExpression } from "./rewrite"
+import { renderIdentity, type Rewriting } from "./rewriting"
 
 // A Record carrying a distinct Type's identities, read back by
 // `$type.isValueOfType`. Each goes through `renderIdentity`, as a Case tag
@@ -9,6 +10,7 @@ import { memberRead, renderIdentity, rewriteExpression } from "./rewrite"
 // in packages/runtime/DEVELOPMENT.md.
 export function rewriteDistinctRecord(
 	node: common.typedSimple.DistinctRecordNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
@@ -22,10 +24,10 @@ export function rewriteDistinctRecord(
 				type: "ArrayExpression",
 				elements: node.tags.map((tag) => ({
 					type: "Literal",
-					value: renderIdentity(tag),
+					value: renderIdentity(tag, rewriting),
 				})),
 			},
-			rewriteExpression(node.value),
+			rewriteExpression(node.value, rewriting),
 		],
 	}
 }

@@ -21,8 +21,6 @@ import {
 import { openArgumentHoles } from "../helpers/defaults"
 import { displayProtocolName } from "../helpers/describe"
 import { associatedWitnessKey, projectionWitness } from "../helpers/names"
-import { finiteDescriptor } from "../types/recursive"
-import { typeContainsRefinement, withoutRecordNames } from "../types/walks"
 import {
 	collectingConstantPool,
 	constantPoolBand,
@@ -36,6 +34,10 @@ import {
 	javascriptImportDeclarations,
 	LOCAL_BOUNDARY_ALIAS,
 } from "./definedCapabilities"
+import {
+	jsonExpression,
+	typeDescriptorExpression,
+} from "./descriptorExpressions"
 import { rewriteDistinctRecord } from "./distinctRecords"
 import {
 	BUNDLE_TARGET,
@@ -62,7 +64,6 @@ import {
 	type ModuleSources,
 } from "./moduleSources"
 import {
-	compilerOwnedNames,
 	entryNames,
 	escapeName,
 	isJavaScriptIdentifierName,
@@ -90,9 +91,17 @@ import {
 	graphProvidedMethods,
 	protocolPreludeNamespaces,
 	providedMethodDeclarations,
-	type ProvidedMemberIdentifiers,
 	providedMemberIdentifiers,
 } from "./providedMethods"
+import {
+	declareUserNamespace,
+	isShadowingUserNamespace,
+	locOf,
+	renderIdentity,
+	type Rewriting,
+	rewritingFor,
+	withNamespaceScope,
+} from "./rewriting"
 import {
 	coverageHead,
 	printedRead,
@@ -126,35 +135,39 @@ export function rewriteProgram(
 	const stdlib = stdlibPrelude.namespaces
 	const prelude = [...stdlib, ...protocolPreludeNamespaces([program], stdlib)]
 
-	return withEmission(
-		{
+	return rewriteLoneProgram(
+		program,
+		prelude,
+		rewritingFor({
 			spellings: new Map(),
 			target: BUNDLE_TARGET,
 			providedMembers: providedMemberIdentifiers(prelude),
 			prelude: stdlibPrelude,
-		},
-		() => rewriteLoneProgram(program, prelude),
+		}),
 	)
 }
 
 function rewriteLoneProgram(
 	program: common.typedSimple.Program,
 	prelude: Array<PreludeNamespace>,
+	rewriting: Rewriting,
 ): string {
 	// Reachability reads the typed Program. See "A lone Program and a graph"
 	// in DEVELOPMENT.md.
-	const freeFunctions = emission.prelude.freeFunctions
+	const freeFunctions = rewriting.emission.prelude.freeFunctions
 	// One pool for the whole file, shared by the prelude and the Program.
-	const { value: rewritten, pool } = collectingConstantPool(() => {
+	const { value: rewritten, pool } = collectingConstantPool((rewriting) => {
 		let implementation = [
-			...boundaryDoorDeclarations(program),
-			...javascriptImportDeclarations(program),
-			...definedCapabilityDeclarations(program),
-			...rewriteImplementationSection(program.implementation),
+			...boundaryDoorDeclarations(program, rewriting),
+			...javascriptImportDeclarations(program, rewriting),
+			...definedCapabilityDeclarations(program, rewriting),
+			...rewriteImplementationSection(program.implementation, rewriting),
 		]
 		// Tests share the pool and the reachability of the implementation.
 		let tests =
-			program.tests === null ? [] : rewriteTestsSection(program.tests)
+			program.tests === null
+				? []
+				: rewriteTestsSection(program.tests, rewriting)
 
 		return {
 			implementation,
@@ -162,10 +175,11 @@ function rewriteLoneProgram(
 			essenceMembers: reachableEssenceMethods(
 				prelude,
 				preludeRoots(prelude, freeFunctions, [program]),
+				rewriting,
 				freeFunctions,
 			),
 		}
-	})
+	}, rewriting)
 	const bands = essenceMemberBands(rewritten.essenceMembers)
 	const constantPool = constantPoolBand(pool, rewritten.implementation)
 	const essenceMembers = rewritten.essenceMembers
@@ -175,7 +189,7 @@ function rewriteLoneProgram(
 		sourceType: "module",
 		body: [
 			// See "Module layout" in DEVELOPMENT.md.
-			...runtimeImports(lonelyRuntimeNames(program)),
+			...runtimeImports(lonelyRuntimeNames(program), rewriting),
 			...(program.coverage === null
 				? []
 				: coverageHead(program.coverage, null)),
@@ -309,155 +323,152 @@ export function rewriteModules(
 		prelude,
 	)
 
-	return withEmission(
-		{ spellings, target, providedMembers, prelude: options.prelude },
-		() => {
-			let freeFunctions = options.prelude.freeFunctions
-			// A pool per Module, since a Module's names are not in scope in
-			// another. It is built first, because its constants' reads decide the
-			// Module's imports.
-			let bodies = modules.map((module) => {
-				let { value: body, pool } = collectingConstantPool(() =>
-					withSourcePath(module.filePath, () => [
-						...boundaryDoorDeclarations(module.program),
-						...javascriptImportDeclarations(module.program),
-						...definedCapabilityDeclarations(module.program),
-						...providedMethodDeclarations(
-							protocols.get(module.filePath)!,
-							providedMembers,
-							withoutConstantPool,
-						),
-						...rewriteImplementationSection(
-							module.program.implementation,
-						),
-						// Tests share the Module's pool.
-						...(module.program.tests === null
-							? []
-							: rewriteTestsSection(module.program.tests)),
-					]),
-				)
+	let rewriting = rewritingFor({
+		spellings,
+		target,
+		providedMembers,
+		prelude: options.prelude,
+	})
 
-				let band = constantPoolBand(pool, body)
-				let imports = graphImports(
-					referencedNames([body, band]),
-					module,
-					homes,
-				)
-
-				return { module, body, pool: band, imports }
-			})
-			let exported = graphExports(
-				homes,
-				modules,
-				bodies.map(({ imports }) => imports),
-			)
-
-			let { value: essenceMembers, pool: preludePool } =
-				collectingConstantPool(() =>
-					reachableEssenceMethods(
-						prelude,
-						preludeRoots(
-							prelude,
-							freeFunctions,
-							modules.map((module) => module.program),
-						),
-						freeFunctions,
-						// A host's prelude holds the whole standard library. See
-						// "Emit targets" in DEVELOPMENT.md.
-						target.mode === "host" ? "whole" : "reached",
-					),
-				)
-
-			let declared = new Set(essenceMembers.keys())
-			// A provided Method is declared by one Module and imported by the rest.
-			let reachable = new Set([...declared, ...homes.keys()])
-			let sources = new Map<string, string>()
-			let preludeProgram = preludeModule(essenceMembers, preludePool)
-
-			checkEssenceMethodsAreDeclared(preludeProgram, declared)
-			sources.set(PRELUDE_SPECIFIER, generateProgram(preludeProgram))
-
-			// The entry exports the test entry points whenever any Module has
-			// tests, because a bundle exports what its entry exports.
-			let testRegistry = modules.some(
-				(module) => module.program.tests !== null,
-			)
-
-			for (let { module, body, pool, imports } of bodies) {
-				let provides = exported.get(module.filePath) ?? []
-				let published = [
-					...moduleExports(module.program, spellings),
-					...(provides.length === 0 ? [] : [namedExport(provides)]),
-					...(testRegistry && module.filePath === entryPath
-						? [testEntryPointsExport()]
-						: []),
-				]
-				// Built before `referencedNames`, because the coverage head names
-				// `$testing`.
-				let head =
-					module.program.coverage === null
-						? []
-						: coverageHead(
-								module.program.coverage,
-								module.filePath,
-								protocols.get(module.filePath)!.length > 0,
-							)
-				let names = referencedNames([body, pool, published, head])
-				let preludeNames = [...essenceMembers.keys()].filter((name) =>
-					names.has(name),
-				)
-
-				let moduleProgram: estree.Program = {
-					type: "Program",
-					sourceType: "module",
-					body: [
-						...runtimeImports(names),
-						...(preludeNames.length === 0
-							? []
-							: [
-									namedImport(
-										preludeNames.map((name) => [
-											name,
-											name,
-										]),
-										PRELUDE_SPECIFIER,
-									),
-								]),
-						...moduleImports(module.program, spellings),
-						...[...imports].map(([home, imported]) =>
-							namedImport(
-								imported.map((name) => [name, name]),
-								moduleSpecifier(spellings.get(home)!),
-							),
-						),
-						// Above everything else, so a top-level Statement's counter
-						// finds its name bound.
-						...head,
-						...pool,
-						...body,
-						...published,
-					],
-				}
-
-				checkEssenceMethodsAreDeclared(moduleProgram, reachable)
-				sources.set(
-					moduleSpecifier(spellings.get(module.filePath)!),
-					generateProgram(
-						moduleProgram,
-						sourceTexts === null ? undefined : { sourceTexts },
-					),
-				)
-			}
-
-			return {
-				entry: moduleSpecifier(
-					spellings.get(entryPath) ??
-						moduleSpelling(spellingDirectory, entryPath),
+	let freeFunctions = options.prelude.freeFunctions
+	// A pool per Module, since a Module's names are not in scope in
+	// another. It is built first, because its constants' reads decide the
+	// Module's imports.
+	let bodies = modules.map((module) => {
+		let { value: body, pool } = collectingConstantPool(
+			(rewriting) => [
+				...boundaryDoorDeclarations(module.program, rewriting),
+				...javascriptImportDeclarations(module.program, rewriting),
+				...definedCapabilityDeclarations(module.program, rewriting),
+				...providedMethodDeclarations(
+					protocols.get(module.filePath)!,
+					providedMembers,
+					(method) => withoutConstantPool(method, rewriting),
 				),
-				sources,
-			}
-		},
+				...rewriteImplementationSection(
+					module.program.implementation,
+					rewriting,
+				),
+				// Tests share the Module's pool.
+				...(module.program.tests === null
+					? []
+					: rewriteTestsSection(module.program.tests, rewriting)),
+			],
+			{ ...rewriting, sourcePath: module.filePath },
+		)
+
+		let band = constantPoolBand(pool, body)
+		let imports = graphImports(referencedNames([body, band]), module, homes)
+
+		return { module, body, pool: band, imports }
+	})
+	let exported = graphExports(
+		homes,
+		modules,
+		bodies.map(({ imports }) => imports),
 	)
+
+	let { value: essenceMembers, pool: preludePool } = collectingConstantPool(
+		(rewriting) =>
+			reachableEssenceMethods(
+				prelude,
+				preludeRoots(
+					prelude,
+					freeFunctions,
+					modules.map((module) => module.program),
+				),
+				rewriting,
+				freeFunctions,
+				// A host's prelude holds the whole standard library. See
+				// "Emit targets" in DEVELOPMENT.md.
+				target.mode === "host" ? "whole" : "reached",
+			),
+		rewriting,
+	)
+
+	let declared = new Set(essenceMembers.keys())
+	// A provided Method is declared by one Module and imported by the rest.
+	let reachable = new Set([...declared, ...homes.keys()])
+	let sources = new Map<string, string>()
+	let preludeProgram = preludeModule(essenceMembers, preludePool, rewriting)
+
+	checkEssenceMethodsAreDeclared(preludeProgram, declared)
+	sources.set(PRELUDE_SPECIFIER, generateProgram(preludeProgram))
+
+	// The entry exports the test entry points whenever any Module has
+	// tests, because a bundle exports what its entry exports.
+	let testRegistry = modules.some((module) => module.program.tests !== null)
+
+	for (let { module, body, pool, imports } of bodies) {
+		let provides = exported.get(module.filePath) ?? []
+		let published = [
+			...moduleExports(module.program, spellings),
+			...(provides.length === 0 ? [] : [namedExport(provides)]),
+			...(testRegistry && module.filePath === entryPath
+				? [testEntryPointsExport()]
+				: []),
+		]
+		// Built before `referencedNames`, because the coverage head names
+		// `$testing`.
+		let head =
+			module.program.coverage === null
+				? []
+				: coverageHead(
+						module.program.coverage,
+						module.filePath,
+						protocols.get(module.filePath)!.length > 0,
+					)
+		let names = referencedNames([body, pool, published, head])
+		let preludeNames = [...essenceMembers.keys()].filter((name) =>
+			names.has(name),
+		)
+
+		let moduleProgram: estree.Program = {
+			type: "Program",
+			sourceType: "module",
+			body: [
+				...runtimeImports(names, rewriting),
+				...(preludeNames.length === 0
+					? []
+					: [
+							namedImport(
+								preludeNames.map((name) => [name, name]),
+								PRELUDE_SPECIFIER,
+							),
+						]),
+				...moduleImports(module.program, spellings),
+				...[...imports].map(([home, imported]) =>
+					namedImport(
+						imported.map((name) => [name, name]),
+						moduleSpecifier(spellings.get(home)!),
+					),
+				),
+				// Above everything else, so a top-level Statement's counter
+				// finds its name bound.
+				...head,
+				...pool,
+				...body,
+				...published,
+			],
+		}
+
+		checkEssenceMethodsAreDeclared(moduleProgram, reachable)
+		sources.set(
+			moduleSpecifier(spellings.get(module.filePath)!),
+			generateProgram(
+				moduleProgram,
+				sourceTexts === null ? undefined : { sourceTexts },
+			),
+		)
+	}
+
+	return {
+		entry: moduleSpecifier(
+			spellings.get(entryPath) ??
+				moduleSpelling(spellingDirectory, entryPath),
+		),
+		sources,
+	}
 }
 
 // The shared prelude as its own Module, exporting every const it holds.
@@ -465,6 +476,7 @@ export function rewriteModules(
 function preludeModule(
 	members: Map<string, EssenceMember>,
 	pool: Map<string, PooledConstant>,
+	rewriting: Rewriting,
 ): estree.Program {
 	let bands = essenceMemberBands(members)
 	let constantPool = constantPoolBand(pool)
@@ -476,6 +488,7 @@ function preludeModule(
 		body: [
 			...runtimeImports(
 				referencedNames([bands.functions, constantPool, bands.values]),
+				rewriting,
 			),
 			...bands.functions,
 			...constantPool,
@@ -542,19 +555,30 @@ function allRuntimeNames(): Set<string> {
 // modules `names` mentions.
 function runtimeImports(
 	names: ReadonlySet<string>,
+	rewriting: Rewriting,
 ): Array<estree.ImportDeclaration> {
 	let imports: Array<estree.ImportDeclaration> = []
 
 	for (let name of runtimeNamespaceNames) {
 		if (names.has(name)) {
-			imports.push(internalImport([importNamespaceSpecifier(name)], name))
+			imports.push(
+				internalImport(
+					[importNamespaceSpecifier(name)],
+					name,
+					rewriting,
+				),
+			)
 		}
 	}
 
 	for (let [name, fileName] of runtimeModuleAliases) {
 		if (names.has(name)) {
 			imports.push(
-				internalImport([importNamespaceSpecifier(name)], fileName),
+				internalImport(
+					[importNamespaceSpecifier(name)],
+					fileName,
+					rewriting,
+				),
 			)
 		}
 	}
@@ -696,127 +720,18 @@ function namedExport(
 	}
 }
 
-// What is being emitted, for emission sites too deep to be handed it: the
-// graph's Module spellings and their target. Empty and `bundle` outside
-// `rewriteModules`.
-type Emission = {
-	spellings: ReadonlyMap<string, string>
-	target: EmitTarget
-	providedMembers: ProvidedMemberIdentifiers
-	prelude: Prelude
-}
-
-let emission: Emission = {
-	spellings: new Map(),
-	target: BUNDLE_TARGET,
-	providedMembers: new Map(),
-	prelude: {
-		namespaces: [],
-		freeFunctions: [],
-		nativeFreeFunctions: new Set(),
-	},
-}
-
-// Restored in `finally`, so a throw out of one bundle can not leave the next
-// rendering its tags against another graph.
-function withEmission<Value>(next: Emission, emit: () => Value): Value {
-	let outer = emission
-
-	emission = next
-
-	try {
-		return emit()
-	} finally {
-		emission = outer
-	}
-}
-
-// The canonical path of the Module being emitted, which a node's `loc`
-// names. Null outside a Module's pass in `rewriteModules`, so nothing is mapped.
-let currentSourcePath: string | null = null
-
-function withSourcePath<Value>(
-	sourcePath: string | null,
-	emit: () => Value,
-): Value {
-	let previousSourcePath = currentSourcePath
-	currentSourcePath = sourcePath
-
-	try {
-		return emit()
-	} finally {
-		currentSourcePath = previousSourcePath
-	}
-}
-
-// Emits code the compiler writes of its own accord without a mapping.
-export function unmapped<Value>(emit: () => Value): Value {
-	return withSourcePath(null, emit)
-}
-
-// An Essence Position counts columns from 1, estree from 0. Undefined for a
-// node with no Position or outside a Module's pass, which leaves it unmapped.
-function locOf(
-	position: common.Position | undefined,
-): estree.SourceLocation | undefined {
-	if (position === undefined || currentSourcePath === null) {
-		return undefined
-	}
-
-	return {
-		source: currentSourcePath,
-		start: {
-			line: position.start.line,
-			column: position.start.column - 1,
-		},
-		end: {
-			line: position.end.line,
-			column: position.end.column - 1,
-		},
-	}
-}
-
-// One nominal identity as the emitted Modules spell it, with the declaring
-// Module's path replaced by its spelling. See "Case tags and identities" in
-// DEVELOPMENT.md.
-export function renderIdentity(text: string): string {
-	for (let [modulePath, spelling] of emission.spellings) {
-		if (text.startsWith(`${modulePath}#`)) {
-			return `${spelling}${text.slice(modulePath.length)}`
-		}
-	}
-
-	return text
-}
-
-// `renderIdentity` for a caller with one identity and no graph, such as a
-// host building a Case value. See "Case tags and identities" in
-// DEVELOPMENT.md.
-export function emittedIdentity(
-	entryPath: string,
-	identity: string,
-	target: EmitTarget = BUNDLE_TARGET,
-): string {
-	let separator = identity.lastIndexOf("#")
-	let modulePath = identity.slice(0, separator)
-
-	if (separator === -1 || !path.isAbsolute(modulePath)) {
-		return identity
-	}
-
-	return `${moduleSpelling(
-		spelledFrom(entryPath, target),
-		modulePath,
-	)}${identity.slice(separator)}`
-}
-
 function rewriteImplementationSection(
 	implementation: common.typedSimple.ImplementationSectionNode,
+	rewriting: Rewriting,
 ): Array<estree.ModuleDeclaration | estree.Statement> {
 	// The outermost block a user Namespace can be declared in is a Scope like
 	// every inner block.
-	return withNamespaceScope(() =>
-		implementation.nodes.flatMap((node) => rewriteStatements(node)),
+	return withNamespaceScope(
+		(rewriting) =>
+			implementation.nodes.flatMap((node) =>
+				rewriteStatements(node, rewriting),
+			),
+		rewriting,
 	)
 }
 
@@ -826,22 +741,24 @@ function rewriteImplementationSection(
 // Position. An intrinsic Statement and a looped Function's turn emit several.
 export function rewriteStatements(
 	node: common.typedSimple.ImplementationNode,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	let statements =
 		node.nodeType === "IntrinsicStatement"
-			? rewriteIntrinsicStatement(node)
+			? rewriteIntrinsicStatement(node, rewriting)
 			: node.nodeType === "TailCallStatement"
-				? rewriteTailCallStatement(node)
-				: [rewriteStatementByKind(node)]
+				? rewriteTailCallStatement(node, rewriting)
+				: [rewriteStatementByKind(node, rewriting)]
 
-	return withStatementLocation(statements, node.position)
+	return withStatementLocation(statements, node.position, rewriting)
 }
 
 export function withStatementLocation(
 	statements: Array<estree.Statement>,
 	position: common.Position | undefined,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
-	let loc = locOf(position)
+	let loc = locOf(position, rewriting)
 
 	if (loc !== undefined) {
 		for (let statement of statements) {
@@ -858,33 +775,35 @@ function rewriteStatementByKind(
 		| common.typedSimple.IntrinsicStatementNode
 		| common.typedSimple.TailCallStatementNode
 	>,
+	rewriting: Rewriting,
 ): estree.Statement {
 	switch (node.nodeType) {
 		case "VariableDeclarationStatement":
-			return rewriteVariableDeclarationStatement(node)
+			return rewriteVariableDeclarationStatement(node, rewriting)
 		case "NamespaceDefinitionStatement":
-			return rewriteNamespaceDefinitionStatement(node)
+			return rewriteNamespaceDefinitionStatement(node, rewriting)
 		case "TypeAliasStatement":
 			return rewriteTypeAliasStatement(node)
 		case "ProtocolDeclarationStatement":
 			return rewriteProtocolDeclarationStatement(node)
 		case "ConditionalStatement":
-			return rewriteConditionalStatement(node)
+			return rewriteConditionalStatement(node, rewriting)
 		case "ReturnStatement":
-			return rewriteReturnStatement(node)
+			return rewriteReturnStatement(node, rewriting)
 		case "FunctionStatement":
-			return rewriteFunctionStatement(node)
+			return rewriteFunctionStatement(node, rewriting)
 		case "TestAssertionStatement":
-			return rewriteTestAssertion(node)
+			return rewriteTestAssertion(node, rewriting)
 		case "RefutableConstantStatement":
-			return rewriteRefutableConstant(node)
+			return rewriteRefutableConstant(node, rewriting)
 		default:
-			return rewriteExpressionStatement(node)
+			return rewriteExpressionStatement(node, rewriting)
 	}
 }
 
 function rewriteVariableDeclarationStatement(
 	node: common.typedSimple.VariableDeclarationStatementNode,
+	rewriting: Rewriting,
 ): estree.VariableDeclaration {
 	return {
 		type: "VariableDeclaration",
@@ -892,7 +811,7 @@ function rewriteVariableDeclarationStatement(
 			{
 				type: "VariableDeclarator",
 				id: rewriteIdentifier(node.name),
-				init: rewriteExpression(node.value),
+				init: rewriteExpression(node.value, rewriting),
 			},
 		],
 		kind: node.isConstant ? "const" : "let",
@@ -901,16 +820,17 @@ function rewriteVariableDeclarationStatement(
 
 function rewriteNamespaceDefinitionStatement(
 	node: common.typedSimple.NamespaceDefinitionStatementNode,
+	rewriting: Rewriting,
 ): estree.ClassDeclaration {
 	// Declared before the body, because a Namespace is in scope inside its own
 	// Methods: `quadrupledValue` calling `@::doubledValue()` names this class.
-	declareUserNamespace(node.name.name)
+	declareUserNamespace(node.name.name, rewriting)
 
 	return {
 		type: "ClassDeclaration",
 		id: {
 			type: "Identifier",
-			name: namespaceIdentifierName(node.name.name),
+			name: namespaceIdentifierName(node.name.name, rewriting),
 		},
 		superClass: null,
 		body: {
@@ -922,7 +842,7 @@ function rewriteNamespaceDefinitionStatement(
 					return {
 						type: "PropertyDefinition",
 						key: memberKey(namespaceMemberName(name)),
-						value: rewriteExpression(value),
+						value: rewriteExpression(value, rewriting),
 						computed: false,
 						static: true,
 					}
@@ -934,6 +854,7 @@ function rewriteNamespaceDefinitionStatement(
 							key: memberKey(namespaceMemberName(name)),
 							value: rewriteFunctionExpression(
 								method.method.value,
+								rewriting,
 							),
 							kind: "method",
 							computed: false,
@@ -955,6 +876,7 @@ function rewriteNamespaceDefinitionStatement(
 export function rewriteEssenceMember(
 	name: string,
 	method: common.typedSimple.Method,
+	rewriting: Rewriting,
 ): estree.VariableDeclaration {
 	return {
 		type: "VariableDeclaration",
@@ -963,7 +885,7 @@ export function rewriteEssenceMember(
 			{
 				type: "VariableDeclarator",
 				id: { type: "Identifier", name },
-				init: rewriteFunctionExpression(method.method.value),
+				init: rewriteFunctionExpression(method.method.value, rewriting),
 			},
 		],
 	}
@@ -979,10 +901,14 @@ export function rewriteEssenceMember(
 export function rewriteNativeShim(
 	namespaceName: string,
 	shim: common.typedSimple.NativeShimNode,
+	rewriting: Rewriting,
 ): estree.VariableDeclaration {
 	let native = memberRead(
-		{ type: "Identifier", name: namespaceIdentifierName(namespaceName) },
-		isBuiltinNamespaceReference(namespaceName)
+		{
+			type: "Identifier",
+			name: namespaceIdentifierName(namespaceName, rewriting),
+		},
+		isBuiltinNamespaceReference(namespaceName, rewriting)
 			? shim.memberName
 			: namespaceMemberName(shim.memberName),
 	)
@@ -1014,7 +940,7 @@ export function rewriteNativeShim(
 					// A block only where a Record default is merged in first.
 					expression: shim.prologue.length === 0,
 					params: shim.parameters.map((parameter) =>
-						rewriteParameter(parameter),
+						rewriteParameter(parameter, rewriting),
 					),
 					body:
 						shim.prologue.length === 0
@@ -1023,7 +949,10 @@ export function rewriteNativeShim(
 									type: "BlockStatement",
 									body: [
 										...shim.prologue.flatMap((statement) =>
-											rewriteStatements(statement),
+											rewriteStatements(
+												statement,
+												rewriting,
+											),
 										),
 										{
 											type: "ReturnStatement",
@@ -1045,6 +974,7 @@ export function rewriteEssenceProperty(
 	namespaceName: string,
 	memberName: string,
 	value: common.typedSimple.ExpressionNode,
+	rewriting: Rewriting,
 ): estree.VariableDeclaration {
 	return {
 		type: "VariableDeclaration",
@@ -1056,7 +986,7 @@ export function rewriteEssenceProperty(
 					type: "Identifier",
 					name: essenceMethodIdentifier(namespaceName, memberName),
 				},
-				init: rewriteExpression(value),
+				init: rewriteExpression(value, rewriting),
 			},
 		],
 	}
@@ -1076,6 +1006,7 @@ function rewriteProtocolDeclarationStatement(
 
 function rewriteConditionalStatement(
 	node: common.typedSimple.ConditionalStatementNode,
+	rewriting: Rewriting,
 ): estree.IfStatement {
 	let alternate: estree.Statement | null = null
 
@@ -1087,18 +1018,19 @@ function rewriteConditionalStatement(
 			let nested = node.falseBody[0]
 
 			alternate = withStatementLocation(
-				[rewriteConditionalStatement(nested)],
+				[rewriteConditionalStatement(nested, rewriting)],
 				nested.position,
+				rewriting,
 			)[0]!
 		} else {
-			alternate = rewriteBlockStatement(node.falseBody)
+			alternate = rewriteBlockStatement(node.falseBody, rewriting)
 		}
 	}
 
 	return {
 		type: "IfStatement",
-		test: conditionTest(node),
-		consequent: rewriteBlockStatement(node.trueBody),
+		test: conditionTest(node, rewriting),
+		consequent: rewriteBlockStatement(node.trueBody, rewriting),
 		alternate,
 	}
 }
@@ -1107,30 +1039,35 @@ function rewriteConditionalStatement(
 // `unbox-conditions` left a raw JavaScript boolean.
 function conditionTest(
 	node: common.typedSimple.ConditionalStatementNode,
+	rewriting: Rewriting,
 ): estree.Expression {
-	let condition = rewriteExpression(node.condition)
+	let condition = rewriteExpression(node.condition, rewriting)
 
 	return node.conditionIsRaw ? condition : valueRead(condition)
 }
 
 function rewriteReturnStatement(
 	node: common.typedSimple.ReturnStatementNode,
+	rewriting: Rewriting,
 ): estree.ReturnStatement {
 	return {
 		type: "ReturnStatement",
-		argument: rewriteExpression(node.expression),
+		argument: rewriteExpression(node.expression, rewriting),
 	}
 }
 
 export function rewriteFunctionStatement(
 	node: common.typedSimple.FunctionStatementNode,
+	rewriting: Rewriting,
 ): estree.FunctionDeclaration {
 	return {
 		type: "FunctionDeclaration",
 		id: rewriteIdentifier(node.name),
-		params: node.value.parameters.map((param) => rewriteParameter(param)),
+		params: node.value.parameters.map((param) =>
+			rewriteParameter(param, rewriting),
+		),
 		// A completing free Function answers with a Future, like a Method.
-		body: completingBodyOf(node.value),
+		body: completingBodyOf(node.value, rewriting),
 	}
 }
 
@@ -1218,8 +1155,9 @@ function rewriteExpressionStatement(
 	node:
 		| common.typedSimple.ExpressionNode
 		| common.typedSimple.VariableAssignmentStatementNode,
+	rewriting: Rewriting,
 ): estree.Statement {
-	return discardedExpressionStatement(rewriteExpression(node))
+	return discardedExpressionStatement(rewriteExpression(node, rewriting))
 }
 
 // #endregion
@@ -1230,9 +1168,10 @@ export function rewriteExpression(
 	node:
 		| common.typedSimple.ExpressionNode
 		| common.typedSimple.VariableAssignmentStatementNode,
+	rewriting: Rewriting,
 ): estree.Expression {
-	let expression = rewriteExpressionByKind(node)
-	let loc = locOf(node.position)
+	let expression = rewriteExpressionByKind(node, rewriting)
+	let loc = locOf(node.position, rewriting)
 
 	if (loc !== undefined) {
 		expression.loc = loc
@@ -1245,24 +1184,25 @@ function rewriteExpressionByKind(
 	node:
 		| common.typedSimple.ExpressionNode
 		| common.typedSimple.VariableAssignmentStatementNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	switch (node.nodeType) {
 		case "VariableAssignmentStatement":
-			return rewriteVariableAssignmentStatement(node)
+			return rewriteVariableAssignmentStatement(node, rewriting)
 		case "FunctionInvocation":
-			return rewriteFunctionInvocation(node)
+			return rewriteFunctionInvocation(node, rewriting)
 		case "MethodInvocation":
-			return rewriteMethodInvocation(node)
+			return rewriteMethodInvocation(node, rewriting)
 		case "UnionMethodInvocation":
-			return rewriteUnionMethodInvocation(node)
+			return rewriteUnionMethodInvocation(node, rewriting)
 		case "Combination":
-			return rewriteCombination(node)
+			return rewriteCombination(node, rewriting)
 		case "RecordValue":
-			return rewriteRecordValue(node)
+			return rewriteRecordValue(node, rewriting)
 		case "StringValue":
 			return rewriteStringValue(node)
 		case "InterpolatedStringValue":
-			return rewriteInterpolatedStringValue(node)
+			return rewriteInterpolatedStringValue(node, rewriting)
 		case "IntegerValue":
 			return rewriteIntegerValue(node)
 		case "RationalValue":
@@ -1270,15 +1210,15 @@ function rewriteExpressionByKind(
 		case "BooleanValue":
 			return rewriteBooleanValue(node)
 		case "FunctionValue":
-			return rewriteFunctionValue(node)
+			return rewriteFunctionValue(node, rewriting)
 		case "LazyArgument":
-			return heldBack(rewriteExpression(node.expression))
+			return heldBack(rewriteExpression(node.expression, rewriting))
 		case "ListValue":
-			return rewriteListValue(node)
+			return rewriteListValue(node, rewriting)
 		case "DictionaryValue":
-			return rewriteDictionaryValue(node)
+			return rewriteDictionaryValue(node, rewriting)
 		case "Lookup":
-			return rewriteLookup(node)
+			return rewriteLookup(node, rewriting)
 		case "Identifier":
 			return (
 				projectionWitnessRead(node.name) ??
@@ -1289,11 +1229,11 @@ function rewriteExpressionByKind(
 						: rewriteIdentifier(node))
 			)
 		case "Match":
-			return rewriteMatch(node)
+			return rewriteMatch(node, rewriting)
 		case "Define":
-			return rewriteDefine(node)
+			return rewriteDefine(node, rewriting)
 		case "ConformanceValue":
-			return rewriteConformanceValue(node)
+			return rewriteConformanceValue(node, rewriting)
 		case "ComposedConformance":
 			return {
 				type: "CallExpression",
@@ -1308,26 +1248,28 @@ function rewriteExpressionByKind(
 					},
 					computed: false,
 				},
-				arguments: node.parts.map(rewriteExpression),
+				arguments: node.parts.map((node) =>
+					rewriteExpression(node, rewriting),
+				),
 			}
 		case "CaseValue":
-			return rewriteCaseValue(node)
+			return rewriteCaseValue(node, rewriting)
 		case "DistinctRecord":
-			return rewriteDistinctRecord(node)
+			return rewriteDistinctRecord(node, rewriting)
 		case "TestTrace":
-			return rewriteTestTrace(node)
+			return rewriteTestTrace(node, rewriting)
 		case "CoverageCounter":
-			return rewriteCoverageCounter(node)
+			return rewriteCoverageCounter(node, rewriting)
 		case "Start":
-			return rewriteStart(node)
+			return rewriteStart(node, rewriting)
 		case "Complete":
-			return rewriteComplete(node)
+			return rewriteComplete(node, rewriting)
 		case "Intrinsic":
-			return rewriteIntrinsic(node)
+			return rewriteIntrinsic(node, rewriting)
 		case "ExistentialValue":
 		case "OpenedConformance":
 		case "OpenedMethodInvocation":
-			return rewriteExistential(node)
+			return rewriteExistential(node, rewriting)
 	}
 }
 
@@ -1335,6 +1277,7 @@ function rewriteExpressionByKind(
 // constructor or check would run, written out at the site.
 function rewriteIntrinsic(
 	node: common.typedSimple.IntrinsicNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	switch (node.kind) {
 		// The tag goes through `renderIdentity`, like every written tag. An
@@ -1344,8 +1287,14 @@ function rewriteIntrinsic(
 			return {
 				type: "BinaryExpression",
 				operator: node.negated ? "!==" : "===",
-				left: typeKeyRead(rewriteExpression(node.value), node.optional),
-				right: { type: "Literal", value: renderIdentity(node.tag) },
+				left: typeKeyRead(
+					rewriteExpression(node.value, rewriting),
+					node.optional,
+				),
+				right: {
+					type: "Literal",
+					value: renderIdentity(node.tag, rewriting),
+				},
 			}
 		// The general check, with the descriptor in an Expression position so
 		// it can be pooled.
@@ -1358,21 +1307,22 @@ function rewriteIntrinsic(
 					"isValueOfType",
 				),
 				arguments: [
-					rewriteExpression(node.value),
-					rewriteExpression(node.descriptor),
+					rewriteExpression(node.value, rewriting),
+					rewriteExpression(node.descriptor, rewriting),
 				],
 			}
 		case "type-descriptor":
 			return typeDescriptorExpression(
 				node.descriptor,
 				"a pooled Type descriptor",
+				rewriting,
 			)
 		case "pooled-reference":
-			return pooledReference(node)
+			return pooledReference(node, rewriting)
 		case "essence-boolean":
 			return {
 				type: "ConditionalExpression",
-				test: rewriteExpression(node.value),
+				test: rewriteExpression(node.value, rewriting),
 				consequent: memberRead(
 					{ type: "Identifier", name: "Boolean" },
 					"trueInstance",
@@ -1384,7 +1334,7 @@ function rewriteIntrinsic(
 			}
 		// The `.value` of an Essence Boolean, where a raw operand belongs.
 		case "raw-boolean":
-			return memberRead(rewriteExpression(node.value), "value")
+			return memberRead(rewriteExpression(node.value, rewriting), "value")
 		case "raw-boolean-op":
 			// `&&` and `||` may skip their right-hand side, unlike the call
 			// they replace. `lower-scalar-operations` builds one only where
@@ -1394,13 +1344,13 @@ function rewriteIntrinsic(
 						type: "UnaryExpression",
 						operator: "!",
 						prefix: true,
-						argument: rewriteExpression(node.operand),
+						argument: rewriteExpression(node.operand, rewriting),
 					}
 				: {
 						type: "LogicalExpression",
 						operator: node.operator === "and" ? "&&" : "||",
-						left: rewriteExpression(node.operand),
-						right: rewriteExpression(node.other),
+						left: rewriteExpression(node.operand, rewriting),
+						right: rewriteExpression(node.other, rewriting),
 					}
 		// JavaScript's `<`, `>`, `<=` and `>=` order a number against a bigint
 		// exactly, so either representation of an Integer compares unguarded.
@@ -1408,25 +1358,30 @@ function rewriteIntrinsic(
 			return {
 				type: "BinaryExpression",
 				operator: node.operator,
-				left: unboxedInteger(rewriteExpression(node.left)),
-				right: unboxedInteger(rewriteExpression(node.right)),
+				left: unboxedInteger(rewriteExpression(node.left, rewriting)),
+				right: unboxedInteger(rewriteExpression(node.right, rewriting)),
 			}
 		case "raw-equals":
-			return rawEquals(node)
+			return rawEquals(node, rewriting)
 		case "raw-arithmetic":
-			return rawArithmetic(node)
+			return rawArithmetic(node, rewriting)
 		// Through `namespaceMember`, so a devirtualised Method is spelled as
 		// its witness spelled it.
 		case "direct-method":
-			return namespaceMember(node.namespaceName, node.memberName, {
-				derivedDescriptor: node.derivedDescriptor,
-			})
+			return namespaceMember(
+				node.namespaceName,
+				node.memberName,
+				rewriting,
+				{
+					derivedDescriptor: node.derivedDescriptor,
+				},
+			)
 		case "direct-record":
 			return {
 				type: "ObjectExpression",
 				properties: [
 					typeKeyProperty("Record"),
-					...memberProperties(node.members),
+					...memberProperties(node.members, rewriting),
 				],
 			}
 		case "direct-case":
@@ -1440,11 +1395,14 @@ function rewriteIntrinsic(
 						: [
 								{
 									type: "SpreadElement" as const,
-									argument: rewriteExpression(node.payload),
+									argument: rewriteExpression(
+										node.payload,
+										rewriting,
+									),
 								},
 							]),
-					typeKeyProperty(renderIdentity(node.tag)),
-					...memberProperties(node.members),
+					typeKeyProperty(renderIdentity(node.tag, rewriting)),
+					...memberProperties(node.members, rewriting),
 				],
 			}
 		case "spread-combination":
@@ -1455,12 +1413,20 @@ function rewriteIntrinsic(
 						properties: [
 							{
 								type: "SpreadElement",
-								argument: rewriteExpression(node.lhs),
+								argument: rewriteExpression(
+									node.lhs,
+									rewriting,
+								),
 							},
-							...memberProperties(node.members),
+							...memberProperties(node.members, rewriting),
 						],
 					}
-				: projectedCombination(node.lhs, node.rhs, node.rhsMembers)
+				: projectedCombination(
+						node.lhs,
+						node.rhs,
+						node.rhsMembers,
+						rewriting,
+					)
 		// `options.retries ?? 3`, one member of a rebuilt Record default. `??`
 		// rather than `||`, since `false` and `0` are values.
 		case "member-or-default":
@@ -1468,14 +1434,14 @@ function rewriteIntrinsic(
 				type: "LogicalExpression",
 				operator: "??",
 				left: memberPathRead(
-					rewriteExpression(node.base),
+					rewriteExpression(node.base, rewriting),
 					node.path,
 					node.optional,
 				),
-				right: rewriteExpression(node.fallback),
+				right: rewriteExpression(node.fallback, rewriting),
 			}
 		case "dispatch-chain":
-			return dispatchChain(node)
+			return dispatchChain(node, rewriting)
 		// The hole a call leaves for a defaulted Parameter followed by another
 		// Argument. The callee's parameter default consumes it.
 		case "omitted-argument":
@@ -1483,7 +1449,7 @@ function rewriteIntrinsic(
 		// A walk in an Expression position, wrapped in an arrow to hold its
 		// `while`. In a Statement position it is an intrinsic Statement instead.
 		case "inline-loop":
-			return inlineLoopExpression(node)
+			return inlineLoopExpression(node, rewriting)
 		// `build-lists-in-place` puts a build only where an inlined walk
 		// writes its answer, which never reaches this switch.
 		case "list-build":
@@ -1501,7 +1467,7 @@ function rewriteIntrinsic(
 						value: {
 							type: "ArrayExpression",
 							elements: node.values.map((value) =>
-								rewriteExpression(value),
+								rewriteExpression(value, rewriting),
 							),
 						},
 						kind: "init",
@@ -1524,19 +1490,20 @@ function rewriteIntrinsic(
 // falls through to `$type.noDispatchCaseMatched()`.
 function dispatchChain(
 	node: common.typedSimple.DispatchChainNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	let chain: estree.Expression | null = null
 
 	for (let index = node.cases.length - 1; index >= 0; index--) {
 		let dispatchCase = node.cases[index]!
-		let call = dispatchCaseCall(node, dispatchCase)
+		let call = dispatchCaseCall(node, dispatchCase, rewriting)
 
 		chain =
 			dispatchCase.test === null
 				? call
 				: {
 						type: "ConditionalExpression",
-						test: rewriteExpression(dispatchCase.test),
+						test: rewriteExpression(dispatchCase.test, rewriting),
 						consequent: call,
 						alternate: chain ?? noDispatchCaseMatched(),
 					}
@@ -1562,7 +1529,9 @@ function dispatchChain(
 			),
 			body: answer,
 		},
-		node.temporaries.map((temporary) => rewriteExpression(temporary.value)),
+		node.temporaries.map((temporary) =>
+			rewriteExpression(temporary.value, rewriting),
+		),
 	)
 }
 
@@ -1571,6 +1540,7 @@ function dispatchChain(
 function dispatchCaseCall(
 	node: common.typedSimple.DispatchChainNode,
 	dispatchCase: common.typedSimple.DispatchChainCase,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	let values = [...node.arguments]
 
@@ -1580,10 +1550,10 @@ function dispatchCaseCall(
 
 	// Branches may leave out different Parameters, so each opens its own
 	// holes, after the overrides.
-	let written = values.map((value) => rewriteExpression(value))
-	let receiver = rewriteExpression(node.receiver)
+	let written = values.map((value) => rewriteExpression(value, rewriting))
+	let receiver = rewriteExpression(node.receiver, rewriting)
 	let conformances = dispatchCase.conformanceArguments.map((value) =>
-		rewriteExpression(value),
+		rewriteExpression(value, rewriting),
 	)
 
 	return {
@@ -1592,6 +1562,7 @@ function dispatchCaseCall(
 		callee: namespaceMember(
 			dispatchCase.namespaceName,
 			dispatchCase.methodName,
+			rewriting,
 			{
 				derivedDescriptor: dispatchCase.derivedDescriptor,
 				omitsArguments: dispatchCase.omittedParameterIndices.length > 0,
@@ -1660,13 +1631,16 @@ export const SAFE_INTEGER = 9007199254740991
 // Integers compare with `===`, which the canonical invariant makes exact.
 // Strings go through the normalising runtime helper. See "Hybrid Integers" in
 // DEVELOPMENT.md.
-function rawEquals(node: common.typedSimple.RawEqualsNode): estree.Expression {
+function rawEquals(
+	node: common.typedSimple.RawEqualsNode,
+	rewriting: Rewriting,
+): estree.Expression {
 	if (node.scalar === "Integer") {
 		return {
 			type: "BinaryExpression",
 			operator: node.negated ? "!==" : "===",
-			left: unboxedInteger(rewriteExpression(node.left)),
-			right: unboxedInteger(rewriteExpression(node.right)),
+			left: unboxedInteger(rewriteExpression(node.left, rewriting)),
+			right: unboxedInteger(rewriteExpression(node.right, rewriting)),
 		}
 	}
 
@@ -1678,8 +1652,8 @@ function rawEquals(node: common.typedSimple.RawEqualsNode): estree.Expression {
 			"stringEquals",
 		),
 		arguments: [
-			rewriteExpression(node.left),
-			rewriteExpression(node.right),
+			rewriteExpression(node.left, rewriting),
+			rewriteExpression(node.right, rewriting),
 		],
 	}
 
@@ -1698,9 +1672,10 @@ function rawEquals(node: common.typedSimple.RawEqualsNode): estree.Expression {
 // DEVELOPMENT.md.
 function rawArithmetic(
 	node: common.typedSimple.RawArithmeticNode,
+	rewriting: Rewriting,
 ): estree.Expression {
-	let left = rewriteExpression(node.left)
-	let right = rewriteExpression(node.right)
+	let left = rewriteExpression(node.left, rewriting)
+	let right = rewriteExpression(node.right, rewriting)
 	let escaped: estree.Expression = {
 		type: "CallExpression",
 		optional: false,
@@ -1952,11 +1927,12 @@ export function typeKeyRead(
 // Member names go through `memberKey`, like every emitted Record member.
 function memberProperties(
 	members: Record<string, common.typedSimple.ExpressionNode>,
+	rewriting: Rewriting,
 ): Array<estree.Property> {
 	return Object.entries(members).map(([name, value]) => ({
 		type: "Property",
 		key: memberKey(name),
-		value: rewriteExpression(value),
+		value: rewriteExpression(value, rewriting),
 		kind: "init",
 		computed: false,
 		method: false,
@@ -1968,13 +1944,14 @@ function memberProperties(
 // `@.left` reads the payload directly.
 function rewriteCaseValue(
 	node: common.typedSimple.CaseValueNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	let args: Array<estree.Expression> = [
-		{ type: "Literal", value: renderIdentity(node.tag) },
+		{ type: "Literal", value: renderIdentity(node.tag, rewriting) },
 	]
 
 	if (node.value !== null) {
-		args.push(rewriteExpression(node.value))
+		args.push(rewriteExpression(node.value, rewriting))
 	}
 
 	return {
@@ -1998,13 +1975,14 @@ function rewriteCaseValue(
 // Namespaces. A shadowing user Namespace never counts.
 function isStructurallyEquatable(
 	node: common.typedSimple.ConformanceValueNode,
+	rewriting: Rewriting,
 ): boolean {
 	let named =
 		node.conditions.length > 0
 			? conditionallyStructuralNamespaces.has(node.namespaceName)
 			: structurallyEquatableNamespaces.has(node.namespaceName)
 
-	if (!named || isShadowingUserNamespace(node.namespaceName)) {
+	if (!named || isShadowingUserNamespace(node.namespaceName, rewriting)) {
 		return false
 	}
 
@@ -2025,12 +2003,13 @@ function witnessKey(methodName: string): estree.Identifier | estree.Literal {
 // as in `{ compare: Integer.compare, … }`.
 function rewriteConformanceValue(
 	node: common.typedSimple.ConformanceValueNode,
+	rewriting: Rewriting,
 ): estree.ObjectExpression | estree.CallExpression {
 	if (node.providedWitnesses !== undefined) {
-		return rewriteWitnessGroup(node, node.providedWitnesses)
+		return rewriteWitnessGroup(node, node.providedWitnesses, rewriting)
 	}
 
-	let witness = rewriteWitnessMethods(node)
+	let witness = rewriteWitnessMethods(node, rewriting)
 	let provided = Object.entries(node.providedMethods ?? {})
 
 	if (provided.length === 0) {
@@ -2062,6 +2041,7 @@ function rewriteConformanceValue(
 							name: providedMemberIdentifier(
 								protocolName,
 								memberName,
+								rewriting,
 							),
 						},
 						kind: "init",
@@ -2081,6 +2061,7 @@ function rewriteConformanceValue(
 function rewriteWitnessGroup(
 	node: common.typedSimple.ConformanceValueNode,
 	others: Array<common.typedSimple.ConformanceValueNode>,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	let group = [node, ...others]
 	let conditions = [...node.conditions, ...(node.groupConditions ?? [])]
@@ -2098,7 +2079,9 @@ function rewriteWitnessGroup(
 		arguments: [
 			{
 				type: "ArrayExpression",
-				elements: group.map(witnessMethodMap),
+				elements: group.map((node) =>
+					witnessMethodMap(node, rewriting),
+				),
 			},
 			{
 				type: "ArrayExpression",
@@ -2119,6 +2102,7 @@ function rewriteWitnessGroup(
 											name: providedMemberIdentifier(
 												protocolName,
 												memberName,
+												rewriting,
 											),
 										},
 										{
@@ -2146,7 +2130,7 @@ function rewriteWitnessGroup(
 						{
 							type: "ArrayExpression" as const,
 							elements: conditions.map((condition) =>
-								rewriteExpression(condition),
+								rewriteExpression(condition, rewriting),
 							),
 						},
 						{
@@ -2208,8 +2192,9 @@ function curriedIndexOf(
 // but its provided bodies.
 function rewriteWitnessMethods(
 	node: common.typedSimple.ConformanceValueNode,
+	rewriting: Rewriting,
 ): estree.ObjectExpression | estree.CallExpression {
-	let methodMap = witnessMethodMap(node)
+	let methodMap = witnessMethodMap(node, rewriting)
 
 	// A conditional witness is `$type.boundConformance(<map>, [<witnesses>])`,
 	// which curries each condition on.
@@ -2232,7 +2217,7 @@ function rewriteWitnessMethods(
 			{
 				type: "ArrayExpression",
 				elements: node.conditions.map((condition) =>
-					rewriteExpression(condition),
+					rewriteExpression(condition, rewriting),
 				),
 			},
 		],
@@ -2243,6 +2228,7 @@ function rewriteWitnessMethods(
 // any condition is curried on.
 function witnessMethodMap(
 	node: common.typedSimple.ConformanceValueNode,
+	rewriting: Rewriting,
 ): estree.ObjectExpression {
 	let methodMap: estree.ObjectExpression = {
 		type: "ObjectExpression",
@@ -2253,6 +2239,7 @@ function witnessMethodMap(
 				value: namespaceMember(
 					node.namespaceName,
 					namespaceMethodName,
+					rewriting,
 					{
 						derivedDescriptor: node.derivedDescriptor,
 						derivedCases: node.derivedCases,
@@ -2275,7 +2262,7 @@ function witnessMethodMap(
 		methodMap.properties.push({
 			type: "Property",
 			key: memberKey(associatedWitnessKey(member)),
-			value: rewriteExpression(witness),
+			value: rewriteExpression(witness, rewriting),
 			kind: "init",
 			method: false,
 			shorthand: false,
@@ -2286,7 +2273,7 @@ function witnessMethodMap(
 	// The `structural` brand lets a Dictionary encode keys into one Map lookup,
 	// as `encodeKey` does; without it every lookup scans with `is`. It rides on
 	// the map so `providedConformance` and `boundConformance` carry it.
-	if (isStructurallyEquatable(node)) {
+	if (isStructurallyEquatable(node, rewriting)) {
 		methodMap.properties.push({
 			type: "Property",
 			key: memberKey("structural"),
@@ -2303,12 +2290,13 @@ function witnessMethodMap(
 
 function rewriteVariableAssignmentStatement(
 	node: common.typedSimple.VariableAssignmentStatementNode,
+	rewriting: Rewriting,
 ): estree.AssignmentExpression {
 	return {
 		type: "AssignmentExpression",
 		operator: "=",
 		left: rewriteIdentifier(node.name),
-		right: rewriteExpression(node.value),
+		right: rewriteExpression(node.value, rewriting),
 	}
 }
 
@@ -2332,19 +2320,20 @@ function functionsModuleMember(name: string): estree.MemberExpression {
 
 function rewriteFunctionInvocation(
 	node: common.typedSimple.FunctionInvocationNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	// A native free Function's callee is a bare, already mangled Identifier.
 	let callee: estree.Expression =
 		node.name.nodeType === "Identifier" &&
-		emission.prelude.nativeFreeFunctions.has(node.name.name)
+		rewriting.emission.prelude.nativeFreeFunctions.has(node.name.name)
 			? functionsModuleMember(node.name.name)
-			: calleeExpression(node)
+			: calleeExpression(node, rewriting)
 
 	return {
 		type: "CallExpression",
 		optional: false,
 		callee,
-		arguments: node.arguments.map((arg) => rewriteArgument(arg)),
+		arguments: node.arguments.map((arg) => rewriteArgument(arg, rewriting)),
 	}
 }
 
@@ -2352,6 +2341,7 @@ function rewriteFunctionInvocation(
 // Argument out, which decides between the native and its shim.
 function calleeExpression(
 	node: common.typedSimple.FunctionInvocationNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	if (
 		node.omitsArguments === true &&
@@ -2362,11 +2352,12 @@ function calleeExpression(
 		let callee = namespaceMember(
 			node.name.base.name,
 			node.name.member.name,
+			rewriting,
 			{ omitsArguments: true },
 		)
 		// Built outside `rewriteExpression`, so its `loc` is attached here, or
 		// a debugger would step past the call.
-		let loc = locOf(node.name.position)
+		let loc = locOf(node.name.position, rewriting)
 
 		if (loc !== undefined) {
 			callee.loc = loc
@@ -2375,7 +2366,7 @@ function calleeExpression(
 		return callee
 	}
 
-	return rewriteExpression(node.name)
+	return rewriteExpression(node.name, rewriting)
 }
 
 // The runtime helper each routed Record Method answers to. `isNot` is
@@ -2387,7 +2378,11 @@ const recordRoutingHelperNames: Record<string, string> = {
 
 // A runtime helper curried with the plan it follows, as in
 // `$helpers.boundChoiceIs({ … })`.
-function curriedHelper(name: string, plan: unknown): estree.CallExpression {
+function curriedHelper(
+	name: string,
+	plan: unknown,
+	rewriting: Rewriting,
+): estree.CallExpression {
 	return {
 		type: "CallExpression",
 		optional: false,
@@ -2398,7 +2393,7 @@ function curriedHelper(name: string, plan: unknown): estree.CallExpression {
 			object: { type: "Identifier", name: "$helpers" },
 			property: { type: "Identifier", name },
 		},
-		arguments: [jsonExpression(plan)],
+		arguments: [jsonExpression(plan, rewriting)],
 	}
 }
 
@@ -2407,6 +2402,7 @@ function curriedHelper(name: string, plan: unknown): estree.CallExpression {
 export function namespaceMember(
 	namespaceName: string,
 	memberName: string,
+	rewriting: Rewriting,
 	{
 		derivedDescriptor,
 		omitsArguments = false,
@@ -2431,7 +2427,7 @@ export function namespaceMember(
 	if (providedBy !== undefined) {
 		return {
 			type: "Identifier",
-			name: providedMemberIdentifier(providedBy, memberName),
+			name: providedMemberIdentifier(providedBy, memberName, rewriting),
 		}
 	}
 
@@ -2441,17 +2437,22 @@ export function namespaceMember(
 	if (
 		derivedMembers !== undefined &&
 		namespaceName === "Record" &&
-		!isShadowingUserNamespace(namespaceName)
+		!isShadowingUserNamespace(namespaceName, rewriting)
 	) {
 		// A recursive Record's `is` follows a descriptor, curried on as a
 		// generic Choice's is.
 		if (derivedDescriptor !== undefined && memberName === "is") {
-			return curriedHelper("boundRecordDescribed", derivedDescriptor)
+			return curriedHelper(
+				"boundRecordDescribed",
+				derivedDescriptor,
+				rewriting,
+			)
 		}
 
 		return curriedHelper(
 			recordRoutingHelperNames[memberName] ?? memberName,
 			derivedMembers,
+			rewriting,
 		)
 	}
 
@@ -2463,6 +2464,7 @@ export function namespaceMember(
 			return curriedHelper(
 				memberName === "isNot" ? "boundChoiceIsNot" : "boundChoiceIs",
 				derivedDescriptor,
+				rewriting,
 			)
 		}
 
@@ -2480,7 +2482,7 @@ export function namespaceMember(
 
 	// Curried with the tags, since a static Method has no receiver.
 	if (namespaceName === derivedEnumerableNamespaceName) {
-		return curriedHelper("choiceCases", derivedCases ?? [])
+		return curriedHelper("choiceCases", derivedCases ?? [], rewriting)
 	}
 
 	// Every Case of such a Choice is payload-free, so the tag answers.
@@ -2496,10 +2498,18 @@ export function namespaceMember(
 
 	// A `$es_` const belongs to the standard library's Namespace, never to a
 	// user Namespace that shadows its name.
-	let essenceName = isShadowingUserNamespace(namespaceName)
+	let essenceName = isShadowingUserNamespace(namespaceName, rewriting)
 		? null
-		: (essenceMethodName(emission.prelude, namespaceName, memberName) ??
-			essencePropertyName(emission.prelude, namespaceName, memberName))
+		: (essenceMethodName(
+				rewriting.emission.prelude,
+				namespaceName,
+				memberName,
+			) ??
+			essencePropertyName(
+				rewriting.emission.prelude,
+				namespaceName,
+				memberName,
+			))
 
 	if (essenceName !== null) {
 		return { type: "Identifier", name: essenceName }
@@ -2507,10 +2517,18 @@ export function namespaceMember(
 
 	// A call that left an Argument out needs the shim, and so does every call
 	// of a native whose shim merges a Record default.
-	if (!isShadowingUserNamespace(namespaceName)) {
+	if (!isShadowingUserNamespace(namespaceName, rewriting)) {
 		let shimName = omitsArguments
-			? nativeShimName(emission.prelude, namespaceName, memberName)
-			: mergingNativeShimName(emission.prelude, namespaceName, memberName)
+			? nativeShimName(
+					rewriting.emission.prelude,
+					namespaceName,
+					memberName,
+				)
+			: mergingNativeShimName(
+					rewriting.emission.prelude,
+					namespaceName,
+					memberName,
+				)
 
 		if (shimName !== null) {
 			return { type: "Identifier", name: shimName }
@@ -2520,9 +2538,9 @@ export function namespaceMember(
 	return memberRead(
 		projectionWitnessRead(namespaceName) ?? {
 			type: "Identifier",
-			name: namespaceIdentifierName(namespaceName),
+			name: namespaceIdentifierName(namespaceName, rewriting),
 		},
-		isBuiltinNamespaceReference(namespaceName)
+		isBuiltinNamespaceReference(namespaceName, rewriting)
 			? memberName
 			: namespaceMemberName(memberName),
 	)
@@ -2530,8 +2548,9 @@ export function namespaceMember(
 
 function rewriteMethodInvocation(
 	node: common.typedSimple.MethodInvocationNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
-	let callee = namespaceMember(node.base.name, node.member.name, {
+	let callee = namespaceMember(node.base.name, node.member.name, rewriting, {
 		derivedDescriptor: node.derivedDescriptor,
 		omitsArguments: node.omitsArguments === true,
 		providedBy: node.providedBy,
@@ -2539,7 +2558,7 @@ function rewriteMethodInvocation(
 	})
 	// The callee stands first in the emitted call, so without a `loc` a
 	// debugger stepping in would find nothing mapped and step past the call.
-	let loc = locOf(node.position)
+	let loc = locOf(node.position, rewriting)
 
 	if (loc !== undefined) {
 		callee.loc = loc
@@ -2549,7 +2568,7 @@ function rewriteMethodInvocation(
 		type: "CallExpression",
 		optional: false,
 		callee,
-		arguments: node.arguments.map((arg) => rewriteArgument(arg)),
+		arguments: node.arguments.map((arg) => rewriteArgument(arg, rewriting)),
 	}
 }
 
@@ -2557,11 +2576,12 @@ function rewriteMethodInvocation(
 // "Record and Dictionary updates" in DEVELOPMENT.md.
 function rewriteCombination(
 	node: common.typedSimple.CombinationNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	// The base's Type, without its Refinement, decides which update this is,
 	// as in `enrichCombination`.
 	if (isDictionaryUpdate(node.lhs.type)) {
-		return rewriteDictionaryCombination(node)
+		return rewriteDictionaryCombination(node, rewriting)
 	}
 
 	if (!isRecordLiteral(node.rhs) && node.rhs.type.kind === "Record") {
@@ -2569,6 +2589,7 @@ function rewriteCombination(
 			node.lhs,
 			node.rhs,
 			Object.keys(node.rhs.type.members),
+			rewriting,
 		)
 	}
 
@@ -2593,8 +2614,8 @@ function rewriteCombination(
 				type: "ObjectExpression",
 				properties: [],
 			},
-			rewriteExpression(node.lhs),
-			rewriteExpression(node.rhs),
+			rewriteExpression(node.lhs, rewriting),
+			rewriteExpression(node.rhs, rewriting),
 		],
 	}
 }
@@ -2616,38 +2637,43 @@ export const dictionarySetName = "set"
 // `merge`. See "Record and Dictionary updates" in DEVELOPMENT.md.
 function rewriteDictionaryCombination(
 	node: common.typedSimple.CombinationNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	// The base's key witness, rewritten per call so no two positions share a
 	// node. `null` where the key Type is not yet decided.
 	let witness = (): estree.Expression =>
 		node.keyConformance === undefined
 			? { type: "Literal", value: null }
-			: rewriteExpression(node.keyConformance)
+			: rewriteExpression(node.keyConformance, rewriting)
 
 	if (node.rhs.nodeType !== "DictionaryValue") {
 		return {
 			type: "CallExpression",
 			optional: false,
-			callee: namespaceMember("Dictionary", dictionaryMergeName),
+			callee: namespaceMember(
+				"Dictionary",
+				dictionaryMergeName,
+				rewriting,
+			),
 			arguments: [
-				rewriteExpression(node.lhs),
-				rewriteExpression(node.rhs),
+				rewriteExpression(node.lhs, rewriting),
+				rewriteExpression(node.rhs, rewriting),
 				witness(),
 			],
 		}
 	}
 
-	let built = rewriteExpression(node.lhs)
+	let built = rewriteExpression(node.lhs, rewriting)
 
 	for (let entry of node.rhs.entries) {
 		built = {
 			type: "CallExpression",
 			optional: false,
-			callee: namespaceMember("Dictionary", dictionarySetName),
+			callee: namespaceMember("Dictionary", dictionarySetName, rewriting),
 			arguments: [
 				built,
-				rewriteExpression(entry.key),
-				rewriteExpression(entry.value),
+				rewriteExpression(entry.key, rewriting),
+				rewriteExpression(entry.value, rewriting),
 				witness(),
 			],
 		}
@@ -2672,6 +2698,7 @@ function projectedCombination(
 	lhs: common.typedSimple.ExpressionNode,
 	rhs: common.typedSimple.ExpressionNode,
 	rhsMembers: Array<string> | null,
+	rewriting: Rewriting,
 ): estree.Expression {
 	if (rhsMembers === null) {
 		throw new Error(
@@ -2681,7 +2708,7 @@ function projectedCombination(
 
 	if (rhs.nodeType === "Identifier") {
 		return combinedObject(
-			rewriteExpression(lhs),
+			rewriteExpression(lhs, rewriting),
 			rewriteIdentifier(rhs),
 			rhsMembers,
 		)
@@ -2697,7 +2724,7 @@ function projectedCombination(
 			params: [lhsName, rhsName],
 			body: combinedObject(lhsName, rhsName, rhsMembers),
 		},
-		[rewriteExpression(lhs), rewriteExpression(rhs)],
+		[rewriteExpression(lhs, rewriting), rewriteExpression(rhs, rewriting)],
 	)
 }
 
@@ -2729,6 +2756,7 @@ function combinedObject(
 
 function rewriteRecordValue(
 	node: common.typedSimple.RecordValueNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
@@ -2754,7 +2782,7 @@ function rewriteRecordValue(
 						return {
 							type: "Property",
 							key: memberKey(key),
-							value: rewriteExpression(value),
+							value: rewriteExpression(value, rewriting),
 							kind: "init",
 							computed: false,
 							method: false,
@@ -2799,12 +2827,13 @@ function rewriteStringValue(
 // `devirtualise-witnesses` resolved it.
 function holeRenderer(
 	witness: common.typedSimple.ExpressionNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	if (witness.nodeType === "Intrinsic" && witness.kind === "direct-method") {
-		return rewriteExpression(witness)
+		return rewriteExpression(witness, rewriting)
 	}
 
-	return memberRead(rewriteExpression(witness), "toString")
+	return memberRead(rewriteExpression(witness, rewriting), "toString")
 }
 
 // An interpolated String as `String.createString(<concat>)`, joining text
@@ -2812,6 +2841,7 @@ function holeRenderer(
 // starts with a text run, so the fold starts from a string.
 function rewriteInterpolatedStringValue(
 	node: common.typedSimple.InterpolatedStringValueNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	let parts: Array<estree.Expression> = node.segments.map((segment) => {
 		if (segment.kind === "text") {
@@ -2822,8 +2852,8 @@ function rewriteInterpolatedStringValue(
 			{
 				type: "CallExpression",
 				optional: false,
-				callee: holeRenderer(segment.witness),
-				arguments: [rewriteExpression(segment.expression)],
+				callee: holeRenderer(segment.witness, rewriting),
+				arguments: [rewriteExpression(segment.expression, rewriting)],
 			},
 			"value",
 		)
@@ -2970,12 +3000,14 @@ function rewriteBooleanValue(
 
 function rewriteFunctionValue(
 	node: common.typedSimple.FunctionValueNode,
+	rewriting: Rewriting,
 ): estree.FunctionExpression {
-	return rewriteFunctionExpression(node.value)
+	return rewriteFunctionExpression(node.value, rewriting)
 }
 
 function rewriteListValue(
 	node: common.typedSimple.ListValueNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
@@ -2996,7 +3028,9 @@ function rewriteListValue(
 		arguments: [
 			{
 				type: "ArrayExpression",
-				elements: node.values.map((expr) => rewriteExpression(expr)),
+				elements: node.values.map((expr) =>
+					rewriteExpression(expr, rewriting),
+				),
 			},
 		],
 	}
@@ -3006,6 +3040,7 @@ function rewriteListValue(
 // passes `null`, since `createDictionary` reads the witness only per pair.
 function rewriteDictionaryValue(
 	node: common.typedSimple.DictionaryValueNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
@@ -3020,14 +3055,14 @@ function rewriteDictionaryValue(
 				elements: node.entries.map((entry) => ({
 					type: "ArrayExpression",
 					elements: [
-						rewriteExpression(entry.key),
-						rewriteExpression(entry.value),
+						rewriteExpression(entry.key, rewriting),
+						rewriteExpression(entry.value, rewriting),
 					],
 				})),
 			},
 			node.keyConformance === null
 				? { type: "Literal", value: null }
-				: rewriteExpression(node.keyConformance),
+				: rewriteExpression(node.keyConformance, rewriting),
 		],
 	}
 }
@@ -3035,10 +3070,16 @@ function rewriteDictionaryValue(
 // A static Method, a static Property or a Record member. The base's Type,
 // not its spelling, says which, since a local Record may be named like a
 // Namespace.
-function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
+function rewriteLookup(
+	node: common.typedSimple.LookupNode,
+	rewriting: Rewriting,
+): estree.Expression {
 	// A List Pattern's binding reads an item or the rest, which no member holds.
 	if (node.listStep !== undefined) {
-		return listStepRead(rewriteExpression(node.base), node.listStep)
+		return listStepRead(
+			rewriteExpression(node.base, rewriting),
+			node.listStep,
+		)
 	}
 
 	// A bounded Type Parameter's member reads its witness: `T.cases()` is
@@ -3055,6 +3096,7 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 		return namespaceMember(
 			derivedEnumerableNamespaceName,
 			node.member.name,
+			rewriting,
 			{
 				derivedCases: node.derivedCases,
 			},
@@ -3064,7 +3106,7 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 	// A `cases` written in a Namespace of another name, reached through the
 	// Choice.
 	if (node.namespaceName !== undefined) {
-		return namespaceMember(node.namespaceName, node.member.name)
+		return namespaceMember(node.namespaceName, node.member.name, rewriting)
 	}
 
 	// INVARIANT: an Identifier of a Namespace's Type is that Namespace's own
@@ -3073,12 +3115,12 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 		node.base.nodeType === "Identifier" &&
 		node.base.type.kind === "Namespace"
 	) {
-		return namespaceMember(node.base.name, node.member.name, {
+		return namespaceMember(node.base.name, node.member.name, rewriting, {
 			providedBy: node.providedBy,
 		})
 	}
 
-	return memberRead(rewriteExpression(node.base), node.member.name)
+	return memberRead(rewriteExpression(node.base, rewriting), node.member.name)
 }
 
 // The builtin Namespaces, whose names are the module's `import * as <Name>`.
@@ -3108,47 +3150,23 @@ export function rewriteIdentifier(
 
 // Whether a Namespace name is the builtin import rather than a user's class.
 // See "Shadowed Namespaces" in DEVELOPMENT.md.
-function isBuiltinNamespaceReference(namespaceName: string): boolean {
+function isBuiltinNamespaceReference(
+	namespaceName: string,
+	rewriting: Rewriting,
+): boolean {
 	return (
 		runtimeNamespaceNameSet.has(namespaceName) &&
-		!isShadowingUserNamespace(namespaceName)
+		!isShadowingUserNamespace(namespaceName, rewriting)
 	)
 }
 
-function namespaceIdentifierName(namespaceName: string): string {
-	return isBuiltinNamespaceReference(namespaceName)
+function namespaceIdentifierName(
+	namespaceName: string,
+	rewriting: Rewriting,
+): string {
+	return isBuiltinNamespaceReference(namespaceName, rewriting)
 		? namespaceName
 		: escapeName(namespaceName)
-}
-
-// The compiler-owned names a user Namespace took, one set per emitted block,
-// innermost last. See "Shadowed Namespaces" in DEVELOPMENT.md.
-let shadowingNamespaceScopes: Array<Set<string>> = [new Set()]
-
-// Popped in `finally`, so a throw can not leave the stack deeper for the
-// next Program.
-export function withNamespaceScope<Value>(rewriteScope: () => Value): Value {
-	shadowingNamespaceScopes.push(new Set())
-
-	try {
-		return rewriteScope()
-	} finally {
-		shadowingNamespaceScopes.pop()
-	}
-}
-
-// A pooled value is declared at module scope, where no user Namespace has
-// taken a name yet.
-export function atModuleScope<Value>(emit: () => Value): Value {
-	let previous = shadowingNamespaceScopes
-
-	shadowingNamespaceScopes = [new Set()]
-
-	try {
-		return emit()
-	} finally {
-		shadowingNamespaceScopes = previous
-	}
 }
 
 // Outside an emission the table is empty, and the first claimant's name
@@ -3156,23 +3174,14 @@ export function atModuleScope<Value>(emit: () => Value): Value {
 function providedMemberIdentifier(
 	identity: string,
 	memberName: string,
+	rewriting: Rewriting,
 ): string {
 	let writer = unappliedIdentity(identity)
 
 	return (
-		emission.providedMembers.get(writer)?.get(memberName) ??
+		rewriting.emission.providedMembers.get(writer)?.get(memberName) ??
 		protocolMemberIdentifier(displayProtocolName(writer), memberName)
 	)
-}
-
-function declareUserNamespace(namespaceName: string): void {
-	if (compilerOwnedNames.has(namespaceName)) {
-		shadowingNamespaceScopes.at(-1)!.add(namespaceName)
-	}
-}
-
-function isShadowingUserNamespace(namespaceName: string): boolean {
-	return shadowingNamespaceScopes.some((scope) => scope.has(namespaceName))
 }
 
 // A name in key or property position. A reserved word stays as it is, and a
@@ -3270,6 +3279,7 @@ function memberPathRead(
 export function callIsValueOfType(
 	value: estree.Expression,
 	matcher: common.Type,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
@@ -3280,7 +3290,11 @@ export function callIsValueOfType(
 		),
 		arguments: [
 			value,
-			typeDescriptorExpression(matcher, "a Match Handler's Matcher"),
+			typeDescriptorExpression(
+				matcher,
+				"a Match Handler's Matcher",
+				rewriting,
+			),
 		],
 	}
 }
@@ -3302,6 +3316,7 @@ export function handlerTest(
 	handler: common.typedSimple.MatchHandler,
 	value: estree.Identifier,
 	tagName: string | null,
+	rewriting: Rewriting,
 ): estree.Expression {
 	let and = (
 		left: estree.Expression,
@@ -3319,17 +3334,17 @@ export function handlerTest(
 	if (handler.typeTest !== null) {
 		test =
 			tagName !== null && selfTagTest !== null
-				? boundTagTest(tagName, selfTagTest)
-				: rewriteExpression(handler.typeTest)
+				? boundTagTest(tagName, selfTagTest, rewriting)
+				: rewriteExpression(handler.typeTest, rewriting)
 	} else if (handler.literal !== null) {
-		test = callAnyIs(value, rewriteExpression(handler.literal))
+		test = callAnyIs(value, rewriteExpression(handler.literal, rewriting))
 	} else {
-		test = callIsValueOfType(value, handler.matcher)
+		test = callIsValueOfType(value, handler.matcher, rewriting)
 	}
 
 	// The payload Pattern's member requirements and the counts of items, before
 	// any comparison reads down a spine they establish.
-	for (let check of requirementChecks(handler, value)) {
+	for (let check of requirementChecks(handler, value, rewriting)) {
 		test = and(test, check)
 	}
 
@@ -3339,7 +3354,10 @@ export function handlerTest(
 		for (let [path, literal] of Object.entries(handler.memberLiterals)) {
 			let read = spineRead(value, path)
 
-			test = and(test, callAnyIs(read, rewriteExpression(literal)))
+			test = and(
+				test,
+				callAnyIs(read, rewriteExpression(literal, rewriting)),
+			)
 		}
 	}
 
@@ -3347,7 +3365,7 @@ export function handlerTest(
 		return test
 	}
 
-	return and(test, valueRead(rewriteExpression(handler.guard)))
+	return and(test, valueRead(rewriteExpression(handler.guard, rewriting)))
 }
 
 // The `else` no Handler owns. See "The end of the chain" in DEVELOPMENT.md.
@@ -3428,12 +3446,13 @@ function bindTag(
 function boundTagTest(
 	tagName: string,
 	test: common.typedSimple.TagTestNode,
+	rewriting: Rewriting,
 ): estree.BinaryExpression {
 	return {
 		type: "BinaryExpression",
 		operator: test.negated ? "!==" : "===",
 		left: { type: "Identifier", name: tagName },
-		right: { type: "Literal", value: renderIdentity(test.tag) },
+		right: { type: "Literal", value: renderIdentity(test.tag, rewriting) },
 	}
 }
 
@@ -3445,6 +3464,7 @@ function matchChain(
 	finalHandlerIsElse: boolean,
 	value: estree.Identifier,
 	bodyOf: (handler: common.typedSimple.MatchHandler) => estree.BlockStatement,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	let tested = handlers
 	let tail: estree.Statement = {
@@ -3466,7 +3486,7 @@ function matchChain(
 
 		ifChain = {
 			type: "IfStatement",
-			test: handlerTest(currentHandler, value, tagName),
+			test: handlerTest(currentHandler, value, tagName, rewriting),
 			consequent: bodyOf(currentHandler),
 			alternate: ifChain ?? tail,
 		}
@@ -3479,7 +3499,10 @@ function matchChain(
 
 // A Match in an Expression position: a Function of `_self`, called with the
 // matched value.
-function rewriteMatch(node: common.typedSimple.MatchNode): estree.Expression {
+function rewriteMatch(
+	node: common.typedSimple.MatchNode,
+	rewriting: Rewriting,
+): estree.Expression {
 	let value = selfIdentifier()
 
 	return calledWrapper(
@@ -3491,12 +3514,13 @@ function rewriteMatch(node: common.typedSimple.MatchNode): estree.Expression {
 					node.handlers,
 					node.finalHandlerIsElse,
 					value,
-					(handler) => rewriteBlockStatement(handler.body),
+					(handler) => rewriteBlockStatement(handler.body, rewriting),
+					rewriting,
 				),
 			},
 			params: [value],
 		},
-		[rewriteExpression(node.value)],
+		[rewriteExpression(node.value, rewriting)],
 	)
 }
 
@@ -3505,17 +3529,20 @@ function rewriteMatch(node: common.typedSimple.MatchNode): estree.Expression {
 //   score.value >= 90 ? "A" : score.value >= 80 ? "B" : "F"
 //
 // See "Define emission" in DEVELOPMENT.md.
-function rewriteDefine(node: common.typedSimple.DefineNode): estree.Expression {
-	let chain = rewriteExpression(node.otherwise)
+function rewriteDefine(
+	node: common.typedSimple.DefineNode,
+	rewriting: Rewriting,
+): estree.Expression {
+	let chain = rewriteExpression(node.otherwise, rewriting)
 
 	for (let index = node.arms.length - 1; index >= 0; index--) {
 		let arm = node.arms[index]!
-		let condition = rewriteExpression(arm.condition)
+		let condition = rewriteExpression(arm.condition, rewriting)
 
 		chain = {
 			type: "ConditionalExpression",
 			test: arm.conditionIsRaw ? condition : valueRead(condition),
-			consequent: rewriteExpression(arm.value),
+			consequent: rewriteExpression(arm.value, rewriting),
 			alternate: chain,
 		}
 	}
@@ -3532,11 +3559,12 @@ function rewriteDefine(node: common.typedSimple.DefineNode): estree.Expression {
 // DEVELOPMENT.md.
 function rewriteIntrinsicStatement(
 	node: common.typedSimple.IntrinsicStatementNode,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	let result = node.result
 
 	if (result.kind !== "declaration" && result.kind !== "assignment") {
-		return [intrinsicStatementBody(node, null, null)]
+		return [intrinsicStatementBody(node, null, null, rewriting)]
 	}
 
 	let declaration =
@@ -3557,7 +3585,10 @@ function rewriteIntrinsicStatement(
 			: []
 
 	if (!bindsAnswerName(node, result.name.name)) {
-		return [...declaration, intrinsicStatementBody(node, null, null)]
+		return [
+			...declaration,
+			intrinsicStatementBody(node, null, null, rewriting),
+		]
 	}
 
 	let held: PlacedTarget = { kind: "temporary", name: heldAnswerName }
@@ -3568,7 +3599,7 @@ function rewriteIntrinsicStatement(
 			type: "BlockStatement",
 			body: [
 				loopDeclaration("let", heldAnswerName, null),
-				intrinsicStatementBody(node, null, held),
+				intrinsicStatementBody(node, null, held, rewriting),
 				// Every way out of the chain passes this assignment.
 				resultStatement(result, loopIdentifier(heldAnswerName)),
 			],
@@ -3704,14 +3735,15 @@ function intrinsicStatementBody(
 	node: common.typedSimple.IntrinsicStatementNode,
 	redirect: ReturnRedirect | null,
 	held: PlacedTarget | null,
+	rewriting: Rewriting,
 ): estree.Statement {
 	switch (node.kind) {
 		case "statement-match":
-			return statementMatch(node, redirect, held)
+			return statementMatch(node, redirect, held, rewriting)
 		case "held-expression":
-			return heldExpression(node, redirect, held)
+			return heldExpression(node, redirect, held, rewriting)
 		case "inline-loop":
-			return inlineLoopStatement(node, redirect, held)
+			return inlineLoopStatement(node, redirect, held, rewriting)
 	}
 }
 
@@ -3735,6 +3767,7 @@ function heldExpression(
 	node: common.typedSimple.HeldExpressionNode,
 	redirect: ReturnRedirect | null,
 	held: PlacedTarget | null,
+	rewriting: Rewriting,
 ): estree.Statement {
 	let result = placedResult(node, redirect, held)
 
@@ -3749,7 +3782,7 @@ function heldExpression(
 						{
 							type: "VariableDeclarator",
 							id: { type: "Identifier", name: temporary.name },
-							init: rewriteExpression(temporary.value),
+							init: rewriteExpression(temporary.value, rewriting),
 						},
 					],
 				}),
@@ -3758,7 +3791,7 @@ function heldExpression(
 				result,
 				{
 					node: node.expression,
-					value: () => rewriteExpression(node.expression),
+					value: () => rewriteExpression(node.expression, rewriting),
 				},
 				redirect,
 			),
@@ -3772,6 +3805,7 @@ function statementMatch(
 	node: common.typedSimple.StatementMatchNode,
 	redirect: ReturnRedirect | null,
 	held: PlacedTarget | null,
+	rewriting: Rewriting,
 ): estree.Statement {
 	let result = placedResult(node, redirect, held)
 	let label = redirect === null ? node.label : redirect.label
@@ -3789,18 +3823,25 @@ function statementMatch(
 		handler: common.typedSimple.MatchHandler,
 	): estree.BlockStatement =>
 		result.kind === "return"
-			? rewriteBlockStatement(handler.body)
+			? rewriteBlockStatement(handler.body, rewriting)
 			: {
 					type: "BlockStatement",
-					body: withNamespaceScope(() =>
-						redirectedStatements(handler.body, {
-							result,
-							label,
-							// A Handler's last Statement ends the chain, unless
-							// this Match stands before the end of a redirected body.
-							isTail: redirect === null || redirect.isTail,
-							broke: markBroke,
-						}),
+					body: withNamespaceScope(
+						(rewriting) =>
+							redirectedStatements(
+								handler.body,
+								{
+									result,
+									label,
+									// A Handler's last Statement ends the chain, unless
+									// this Match stands before the end of a redirected body.
+									isTail:
+										redirect === null || redirect.isTail,
+									broke: markBroke,
+								},
+								rewriting,
+							),
+						rewriting,
 					),
 				}
 
@@ -3809,8 +3850,9 @@ function statementMatch(
 		node.finalHandlerIsElse,
 		value,
 		bodyOf,
+		rewriting,
 	)
-	let body = boundChain(node, chain, value)
+	let body = boundChain(node, chain, value, rewriting)
 
 	// The label is emitted only where something breaks out of it, and only by
 	// the outermost Match.
@@ -3831,6 +3873,7 @@ function boundChain(
 	node: common.typedSimple.StatementMatchNode,
 	chain: Array<estree.Statement>,
 	value: estree.Identifier,
+	rewriting: Rewriting,
 ): estree.Statement {
 	if (node.binding.kind === "self") {
 		return chain.length === 1
@@ -3850,7 +3893,10 @@ function boundChain(
 	if (node.binding.kind === "block") {
 		return {
 			type: "BlockStatement",
-			body: [bind(value, rewriteExpression(node.value)), ...chain],
+			body: [
+				bind(value, rewriteExpression(node.value, rewriting)),
+				...chain,
+			],
 		}
 	}
 
@@ -3862,7 +3908,7 @@ function boundChain(
 	return {
 		type: "BlockStatement",
 		body: [
-			bind(held, rewriteExpression(node.value)),
+			bind(held, rewriteExpression(node.value, rewriting)),
 			{
 				type: "BlockStatement",
 				body: [bind(value, held), ...chain],
@@ -3894,18 +3940,24 @@ export function breakOut(
 export function redirectedStatements(
 	nodes: Array<common.typedSimple.ImplementationNode>,
 	redirect: ReturnRedirect,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	return nodes.flatMap((node, index) =>
-		redirectedStatement(node, {
-			...redirect,
-			isTail: redirect.isTail && index === nodes.length - 1,
-		}),
+		redirectedStatement(
+			node,
+			{
+				...redirect,
+				isTail: redirect.isTail && index === nodes.length - 1,
+			},
+			rewriting,
+		),
 	)
 }
 
 function redirectedStatement(
 	node: common.typedSimple.ImplementationNode,
 	redirect: ReturnRedirect,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	switch (node.nodeType) {
 		case "ReturnStatement":
@@ -3914,24 +3966,28 @@ function redirectedStatement(
 					redirect.result,
 					{
 						node: node.expression,
-						value: () => rewriteExpression(node.expression),
+						value: () =>
+							rewriteExpression(node.expression, rewriting),
 					},
 					redirect,
 				),
 				node.position,
+				rewriting,
 			)
 		case "ConditionalStatement":
 			return withStatementLocation(
-				[redirectedConditional(node, redirect)],
+				[redirectedConditional(node, redirect, rewriting)],
 				node.position,
+				rewriting,
 			)
 		case "IntrinsicStatement":
 			// One answering with a Return answers this Match; one answering a
 			// name of its own stands as it is.
 			if (node.result.kind === "return") {
 				return withStatementLocation(
-					[intrinsicStatementBody(node, redirect, null)],
+					[intrinsicStatementBody(node, redirect, null, rewriting)],
 					node.position,
+					rewriting,
 				)
 			}
 
@@ -3940,7 +3996,7 @@ function redirectedStatement(
 			break
 	}
 
-	return rewriteStatements(node)
+	return rewriteStatements(node, rewriting)
 }
 
 // A branch of a Conditional is in tail position exactly where the
@@ -3948,13 +4004,17 @@ function redirectedStatement(
 function redirectedConditional(
 	node: common.typedSimple.ConditionalStatementNode,
 	redirect: ReturnRedirect,
+	rewriting: Rewriting,
 ): estree.IfStatement {
 	let nested = redirect
 	let block = (
 		nodes: Array<common.typedSimple.ImplementationNode>,
 	): estree.BlockStatement => ({
 		type: "BlockStatement",
-		body: withNamespaceScope(() => redirectedStatements(nodes, nested)),
+		body: withNamespaceScope(
+			(rewriting) => redirectedStatements(nodes, nested, rewriting),
+			rewriting,
+		),
 	})
 	let alternate: estree.Statement | null = null
 
@@ -3966,8 +4026,9 @@ function redirectedConditional(
 			let inner = node.falseBody[0]
 
 			alternate = withStatementLocation(
-				[redirectedConditional(inner, nested)],
+				[redirectedConditional(inner, nested, rewriting)],
 				inner.position,
+				rewriting,
 			)[0]!
 		} else {
 			alternate = block(node.falseBody)
@@ -3976,7 +4037,7 @@ function redirectedConditional(
 
 	return {
 		type: "IfStatement",
-		test: conditionTest(node),
+		test: conditionTest(node, rewriting),
 		consequent: block(node.trueBody),
 		alternate,
 	}
@@ -3988,14 +4049,17 @@ function redirectedConditional(
 
 export function rewriteBlockStatement(
 	nodes: Array<common.typedSimple.ImplementationNode>,
+	rewriting: Rewriting,
 ): estree.BlockStatement {
 	return {
 		type: "BlockStatement",
 		// One emitted block is one Namespace Scope.
-		body: withNamespaceScope(() =>
-			nodes
-				.flatMap((node) => rewriteStatements(node))
-				.filter((value) => !!value),
+		body: withNamespaceScope(
+			(rewriting) =>
+				nodes
+					.flatMap((node) => rewriteStatements(node, rewriting))
+					.filter((value) => !!value),
+			rewriting,
 		),
 	}
 }
@@ -4004,6 +4068,7 @@ export function rewriteBlockStatement(
 // reads the `_self` Parameter rather than recomputing the receiver.
 function rewriteParameter(
 	parameter: common.typedSimple.ParameterNode,
+	rewriting: Rewriting,
 ): estree.Pattern {
 	let name = rewriteIdentifier(parameter.internalName)
 
@@ -4014,7 +4079,7 @@ function rewriteParameter(
 	return {
 		type: "AssignmentPattern",
 		left: name,
-		right: rewriteExpression(parameter.defaultValue),
+		right: rewriteExpression(parameter.defaultValue, rewriting),
 	}
 }
 
@@ -4022,12 +4087,15 @@ function rewriteParameter(
 // Function answering a `Future`. See "Completing bodies" in DEVELOPMENT.md.
 export function rewriteFunctionExpression(
 	node: common.typedSimple.FunctionDefinitionNode,
+	rewriting: Rewriting,
 ): estree.FunctionExpression {
 	return {
 		type: "FunctionExpression",
 		id: null,
-		params: node.parameters.map((param) => rewriteParameter(param)),
-		body: completingBodyOf(node),
+		params: node.parameters.map((param) =>
+			rewriteParameter(param, rewriting),
+		),
+		body: completingBodyOf(node, rewriting),
 	}
 }
 
@@ -4035,20 +4103,18 @@ export function rewriteFunctionExpression(
 // declaration.
 function completingBodyOf(
 	node: common.typedSimple.FunctionDefinitionNode,
+	rewriting: Rewriting,
 ): estree.BlockStatement {
 	if (node.completing !== true) {
-		return tailLoopBody(node, rewriteBlockStatement(node.body))
+		return tailLoopBody(node, rewriteBlockStatement(node.body, rewriting))
 	}
 
-	completingDepth += 1
-
-	let body: estree.BlockStatement
-
-	try {
-		body = rewriteBlockStatement(node.body)
-	} finally {
-		completingDepth -= 1
-	}
+	// A completing Function's `$ctx` is its own, but a test body around it
+	// still counts its use.
+	let body = rewriteBlockStatement(node.body, {
+		...rewriting,
+		completing: rewriting.completing ?? { contextTaken: false },
+	})
 
 	return {
 		type: "BlockStatement",
@@ -4104,6 +4170,7 @@ function tailLoopBody(
 // `continue`. See "Self tail calls" in DEVELOPMENT.md.
 function rewriteTailCallStatement(
 	node: common.typedSimple.TailCallStatementNode,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	return [
 		...node.bindings.map(
@@ -4114,7 +4181,7 @@ function rewriteTailCallStatement(
 					{
 						type: "VariableDeclarator",
 						id: { type: "Identifier", name: binding.name },
-						init: rewriteExpression(binding.value),
+						init: rewriteExpression(binding.value, rewriting),
 					},
 				],
 			}),
@@ -4126,7 +4193,7 @@ function rewriteTailCallStatement(
 					type: "AssignmentExpression",
 					operator: "=",
 					left: { type: "Identifier", name: assignment.name },
-					right: rewriteExpression(assignment.value),
+					right: rewriteExpression(assignment.value, rewriting),
 				},
 			}),
 		),
@@ -4149,18 +4216,23 @@ export function contextIdentifier(): estree.Identifier {
 // `start x`, which puts the future in flight and never waits.
 function rewriteStart(
 	node: common.typedSimple.StartNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	return {
 		type: "CallExpression",
 		optional: false,
 		callee: memberRead(futureModule(), "start"),
-		arguments: [rewriteExpression(node.expression), contextArgument()],
+		arguments: [
+			rewriteExpression(node.expression, rewriting),
+			contextArgument(rewriting),
+		],
 	}
 }
 
 // `complete x`, an `await` of the started run.
 function rewriteComplete(
 	node: common.typedSimple.CompleteNode,
+	rewriting: Rewriting,
 ): estree.AwaitExpression {
 	return {
 		type: "AwaitExpression",
@@ -4168,47 +4240,34 @@ function rewriteComplete(
 			type: "CallExpression",
 			optional: false,
 			callee: memberRead(futureModule(), "complete"),
-			arguments: [rewriteExpression(node.expression), contextArgument()],
+			arguments: [
+				rewriteExpression(node.expression, rewriting),
+				contextArgument(rewriting),
+			],
 		},
 	}
 }
 
-// How many completing bodies lexically enclose the code being emitted, which
-// decides whether `$ctx` is in scope.
-let completingDepth = 0
-
-// Whether the body being rewritten has used `$ctx`, which `testBody` reads.
-let contextTaken = false
-
-// A body rewritten as a completing one, and whether it used `$ctx`. The
-// enclosing body's `contextTaken` is restored only when this one does not
-// throw. See "Test bodies" in DEVELOPMENT.md.
+// A body rewritten as a completing one, and whether it used `$ctx`, which
+// the body around it counts as using it too. See "Test bodies" in
+// DEVELOPMENT.md.
 export function rewriteCompletingBlock(
 	body: Array<common.typedSimple.ImplementationNode>,
+	rewriting: Rewriting,
 ): { block: estree.BlockStatement; taken: boolean } {
-	let enclosing = contextTaken
+	let completing = { contextTaken: false }
+	let block = rewriteBlockStatement(body, { ...rewriting, completing })
 
-	contextTaken = false
-	completingDepth += 1
-
-	let block: estree.BlockStatement
-
-	try {
-		block = rewriteBlockStatement(body)
-	} finally {
-		completingDepth -= 1
+	if (completing.contextTaken && rewriting.completing !== null) {
+		rewriting.completing.contextTaken = true
 	}
 
-	let taken = contextTaken
-
-	contextTaken = enclosing || taken
-
-	return { block, taken }
+	return { block, taken: completing.contextTaken }
 }
 
-function contextArgument(): estree.Expression {
-	if (completingDepth > 0) {
-		contextTaken = true
+function contextArgument(rewriting: Rewriting): estree.Expression {
+	if (rewriting.completing !== null) {
+		rewriting.completing.contextTaken = true
 
 		return contextIdentifier()
 	}
@@ -4223,8 +4282,9 @@ function contextArgument(): estree.Expression {
 
 export function rewriteArgument(
 	node: common.typedSimple.ArgumentNode,
+	rewriting: Rewriting,
 ): estree.Expression {
-	return rewriteExpression(node.value)
+	return rewriteExpression(node.value, rewriting)
 }
 
 export function internalImport(
@@ -4234,11 +4294,12 @@ export function internalImport(
 		| estree.ImportNamespaceSpecifier
 	>,
 	fileName: string,
+	rewriting: Rewriting,
 ): estree.ImportDeclaration {
 	// An absolute path for a bundle, which the bundler inlines, and the package
 	// specifier for a host. See "Emit targets" in DEVELOPMENT.md.
 	const specifier =
-		emission.target.mode === "host"
+		rewriting.emission.target.mode === "host"
 			? `${RUNTIME_PACKAGE}/${fileName}`
 			: path.join(RUNTIME_DIRECTORY, `${fileName}.ts`)
 
@@ -4265,98 +4326,3 @@ export function importNamespaceSpecifier(
 		},
 	}
 }
-
-// Arrays first, since they are objects too and must stay Arrays.
-function convertValueToExpression(value: unknown): estree.Expression {
-	if (Array.isArray(value)) {
-		return {
-			type: "ArrayExpression",
-			elements: value.map(convertValueToExpression),
-		}
-	}
-
-	if (value !== null && typeof value === "object") {
-		return convertObjectToObjectExpression(value)
-	}
-
-	return {
-		type: "Literal",
-		value: typeof value === "string" ? renderIdentity(value) : value,
-	} as estree.Literal
-}
-
-// A derived-equality descriptor as a JSON-shaped literal. Its keys are Case
-// tags and member names, so every key is a string Literal.
-function jsonExpression(value: unknown): estree.Expression {
-	if (Array.isArray(value)) {
-		return {
-			type: "ArrayExpression",
-			elements: value.map(jsonExpression),
-		}
-	}
-
-	if (value !== null && typeof value === "object") {
-		return {
-			type: "ObjectExpression",
-			properties: Object.entries(value).map<estree.Property>(
-				([key, entry]) => ({
-					type: "Property",
-					key: { type: "Literal", value: renderIdentity(key) },
-					value: jsonExpression(entry),
-					kind: "init",
-					computed: false,
-					method: false,
-					shorthand: false,
-				}),
-			),
-		}
-	}
-
-	return {
-		type: "Literal",
-		value: typeof value === "string" ? renderIdentity(value) : value,
-	} as estree.Literal
-}
-
-// A Type descriptor as the object literal the runtime's Type check reads.
-// Keys go through `memberKey`, since a Record's members may be named `ok?`.
-function convertObjectToObjectExpression(
-	object: object,
-): estree.ObjectExpression {
-	return {
-		type: "ObjectExpression",
-		properties: Object.entries(object).map<estree.Property>(
-			([key, value]) => {
-				return {
-					type: "Property",
-					key: memberKey(key),
-					value: convertValueToExpression(value),
-					kind: "init",
-					computed: false,
-					method: false,
-					shorthand: false,
-				}
-			},
-		),
-	}
-}
-
-// A Type serialized for the runtime, without a Record's display name. A
-// refinement here means the optimiser's erasure missed one, so it throws.
-// See "Type descriptors" in DEVELOPMENT.md.
-export function typeDescriptorExpression(
-	type: common.Type,
-	where: string,
-): estree.ObjectExpression {
-	let descriptor = finiteDescriptor(type, withoutRecordNames)
-
-	if (typeContainsRefinement(descriptor)) {
-		throw new Error(
-			`Internal Compiler Error: a checked refinement reached ${where} — refinements are erased in the Optimiser stage and can not be emitted.`,
-		)
-	}
-
-	return convertObjectToObjectExpression(descriptor)
-}
-
-// #endregion

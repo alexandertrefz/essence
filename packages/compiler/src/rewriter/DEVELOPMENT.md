@@ -5,7 +5,23 @@ pipeline and lists its module state. This page holds the reasoning behind `rewri
 `providedMethods.ts`, `emitTarget.ts` and `names.ts`. `rewrite.ts` emits each Node. Five modules hold what it
 hands off: `preludeReach.ts` the prelude's reach and order, `constantPool.ts` the pool, `loops.ts` the walks
 and Lists the optimiser marked, `handlerChecks.ts` a Match Handler's checks below its top, and `tests.ts` the
-tests section.
+tests section. `rewriting.ts` holds the state a rewriting hands down, and `descriptorExpressions.ts` the
+descriptor literals.
+
+## One rewriting's state
+
+Every function that needs to know where it stands takes a `Rewriting`. It carries the `Emission`, which is what
+is being emitted: the graph's Module spellings, the target, the provided Members and the prelude. It also carries
+the modes a stretch of the walk sets:
+
+- `sourcePath`, the Module whose nodes get a `loc`. See "Source maps".
+- `namespaceScopes`, the names a user Namespace took. See "Shadowed Namespaces".
+- `completing`, the completing body around the code. See "Completing bodies".
+- `pool`, the constant pool of the module, or null while pooling is off. See "The constant pool".
+
+`rewriteProgram` and `rewriteModules` start one with `rewritingFor`, and a spec with `standaloneRewriting`. A
+stretch that sets a mode hands down a copy that sets it, so nothing is restored afterwards. What a body records
+goes on an object the copies share: the pool's map, a scope's set and the completing body's `contextTaken`.
 
 ## Emit targets
 
@@ -202,8 +218,8 @@ name of the cycle.
 ## Source maps
 
 `rewriteModules` emits a map per Module when asked. `locOf` turns an Essence Position into an estree `loc`:
-estree columns count from zero, Essence columns from one. The `loc` names `currentSourcePath`, which
-`withSourcePath` sets for each Module's pass. A node with no Position gets no `loc`, and neither does one
+estree columns count from zero, Essence columns from one. The `loc` names the Rewriting's `sourcePath`, which
+`rewriteModules` sets for each Module's pass. A node with no Position gets no `loc`, and neither does one
 emitted outside a Module's pass. Such code stays unmapped, which is what a debugger should see of it.
 `unmapped` asks for the same on purpose, for code the compiler emits of its own accord.
 
@@ -219,7 +235,7 @@ steps over it.
 
 A Choice's identity is `<Module path>#<Choice>`, and a Case tag is `<Choice identity>#<Case>`. The path is
 the declaring Module's canonical path, which is absolute and names the machine that compiled, so it must not
-be emitted. `renderIdentity` replaces it with the Module's spelling from `emission.spellings` and changes
+be emitted. `renderIdentity` replaces it with the Module's spelling from the Emission's `spellings` and changes
 nothing else. Every string of an emitted Type descriptor passes through it. So the tag a value is stamped
 with and the tag a descriptor checks for come from one answer. Only a Module path is absolute, so
 no other string in a descriptor is changed.
@@ -519,7 +535,7 @@ reference.
 
 A user Namespace may take a builtin's name in a nested block, where the Enricher has nothing declared under
 it yet. Within that block it replaces the builtin, for Method resolution and conformance alike. Elsewhere the
-name still means the import. `shadowingNamespaceScopes` mirrors the Enricher's Scopes: one set per emitted
+name still means the import. The Rewriting's `namespaceScopes` mirrors the Enricher's Scopes: one set per emitted
 block, holding the compiler-owned names a user Namespace took there. `isShadowingUserNamespace` answers from
 it, so even a bare Namespace name with no Type, such as a dispatch case's or a witness's, resolves correctly.
 The user's Namespace is mangled, and the import keeps its name.
@@ -788,8 +804,9 @@ completing body nested inside binds its own `$ctx`, shadowing the outer one for 
 `start x` emits `$future.start(x, context)`, which never waits. `complete x` emits
 `await $future.complete(x, context)`; a Started waited for again answers the same value. The context is
 `$ctx` where a completing body encloses the expression lexically, and `$future.root()` elsewhere. That is a
-fact about the emitted JavaScript, so `Start` and `Complete` reach the Rewriter whole. `completingDepth`
-counts the enclosing completing bodies; a count suffices, since every one binds the same name.
+fact about the emitted JavaScript, so `Start` and `Complete` reach the Rewriter whole. The Rewriting's
+`completing` is the innermost completing body, or null outside one. Which one does not matter for the name,
+since every one binds the same.
 
 ### Test bodies
 
@@ -799,11 +816,11 @@ A test body may wait like a completing body, and the runner drives one test at a
 and its output would be reported under the wrong test. `essence test` would also stay open while it ran.
 Stopping it is the language's rule that stopping a run stops everything it started.
 
-A test body that never reaches for the context binds none. `contextArgument` sets `contextTaken` when it
-hands out `$ctx`, and `testBody` reads it to decide. Both live in `rewrite.ts`, so `tests.ts` asks
-`rewriteCompletingBlock` for the body and whether it took the context. That restores `completingDepth` in a
-`finally`, but restores `contextTaken` only after a body that did not throw. Every reader resets `contextTaken` before
-reading it, so a value left by a throw is never read.
+A test body that never reaches for the context binds none. `contextArgument` sets `contextTaken` on the
+completing body when it hands out `$ctx`, and `testBody` reads it to decide. `tests.ts` asks
+`rewriteCompletingBlock` for the body and whether it took the context. It hands the body a completing body of its
+own, and a use there counts for the body around it too. A completing Function inside shares the test body's, so
+a use within it counts as well.
 
 A test's or a suite's `with` wraps the Function it registers in `$host.withHost({ … }, run)`, through `hosted`.
 The wrapper takes the Function's Parameters, so the row of a table test still reaches the body. The values are read

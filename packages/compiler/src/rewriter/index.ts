@@ -4,7 +4,6 @@ export {
 	BUNDLE_TARGET,
 	type EmitTarget,
 	emitTargetKey,
-	emittedIdentity,
 	type ModuleInput,
 	namespaceMemberName,
 	rewriteModules,
@@ -12,6 +11,7 @@ export {
 	RUNTIME_PACKAGE,
 	type SourceMapOptions,
 } from "./rewrite"
+export { emittedIdentity, standaloneRewriting } from "./rewriting"
 export {
 	checkEssenceMethodsAreDeclared,
 	type EssenceMember,

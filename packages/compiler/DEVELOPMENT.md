@@ -234,13 +234,9 @@ Simplifier: `thunkOfRead`, a memo keyed by object identity. Where it stands in t
 
 Optimiser: the passes keep none. `CONTEXTS` in `mutation/index.ts` memoises one context per Program.
 
-Rewriter:
+Rewriter: caches only. What is being emitted and where the walk stands travel as a `Rewriting` parameter
+(`rewriter/rewriting.ts`).
 
-- In `rewriter/rewrite.ts`: `emission`, set by `withEmission`; `currentSourcePath`, set by
-  `withSourcePath`; `shadowingNamespaceScopes`, set by `withNamespaceScope` and `atModuleScope`;
-  `completingDepth` and `contextTaken`, set while a completing body is rewritten.
-- In `rewriter/constantPool.ts`: `pooledConstants`, set by `collectingConstantPool`; `poolingConstants`, unset
-  by `withoutConstantPool`.
 - In `stdlib/prelude.ts`: the prelude cache, keyed by the `Stdlib` object and by `optimiserOptionsKey`, so
   `useStdlib` needs no second reset. In `rewriter/prelude.ts`: the member sets of each prelude, in a `WeakMap`
   keyed by the prelude object.

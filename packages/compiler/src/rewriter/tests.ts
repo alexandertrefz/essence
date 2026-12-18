@@ -16,16 +16,15 @@ import {
 	memberKey,
 	memberRead,
 	numberLiteral,
-	renderIdentity,
 	rewriteBlockStatement,
 	rewriteCompletingBlock,
 	rewriteExpression,
 	rewriteStatements,
 	selfIdentifier,
 	valueRead,
-	withNamespaceScope,
 	withStatementLocation,
 } from "./rewrite"
+import { renderIdentity, type Rewriting, withNamespaceScope } from "./rewriting"
 
 // The test runtime's import name and the name of a test's context, both in
 // `compilerOwnedNames`.
@@ -65,6 +64,7 @@ export function printedRead(): estree.CallExpression {
 // evaluates the setup a selected test sees afresh, then that test.
 export function rewriteTestsSection(
 	section: common.typedSimple.TestsSectionNode,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	return [
 		{
@@ -76,7 +76,7 @@ export function rewriteTestsSection(
 						property("module", literalOrNull(section.module)),
 						property("spans", testSpans(section.spans)),
 						property("tests", testManifest(section.tests)),
-						property("run", sectionRun(section)),
+						property("run", sectionRun(section, rewriting)),
 					],
 				},
 			]),
@@ -88,6 +88,7 @@ export function rewriteTestsSection(
 // something inside it waits.
 function sectionRun(
 	section: common.typedSimple.TestsSectionNode,
+	rewriting: Rewriting,
 ): estree.ArrowFunctionExpression {
 	let run: estree.ArrowFunctionExpression = {
 		type: "ArrowFunctionExpression",
@@ -95,7 +96,10 @@ function sectionRun(
 		params: [testContext()],
 		body: {
 			type: "BlockStatement",
-			body: withNamespaceScope(() => rewriteTestsNodes(section.nodes)),
+			body: withNamespaceScope(
+				(rewriting) => rewriteTestsNodes(section.nodes, rewriting),
+				rewriting,
+			),
 		},
 	}
 
@@ -110,12 +114,13 @@ function sectionRun(
 // stay inside it and may shadow the section's.
 function rewriteTestsNodes(
 	nodes: Array<common.typedSimple.TestsNode>,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	return nodes.flatMap((node) => {
 		if (node.nodeType === "TestEntry") {
 			// In Argument order, so pooled constants are numbered in that order.
-			let name = testName(node.name)
-			let body = testBody(node.body)
+			let name = testName(node.name, rewriting)
+			let body = testBody(node.body, rewriting)
 
 			return withStatementLocation(
 				[
@@ -130,7 +135,7 @@ function rewriteTestsNodes(
 									testContext(),
 									numberLiteral(node.index),
 									name,
-									hosted(node.host, body),
+									hosted(node.host, body, rewriting),
 								],
 							),
 							body,
@@ -138,6 +143,7 @@ function rewriteTestsNodes(
 					},
 				],
 				node.position,
+				rewriting,
 			)
 		}
 
@@ -147,22 +153,27 @@ function rewriteTestsNodes(
 					? { type: "Literal", value: null }
 					: rowClosure(node.binding, [
 							...node.bindings.flatMap((binding) =>
-								rewriteStatements(binding),
+								rewriteStatements(binding, rewriting),
 							),
 							{
 								type: "ReturnStatement",
-								argument: rewriteExpression(node.name),
+								argument: rewriteExpression(
+									node.name,
+									rewriting,
+								),
 							},
 						])
 			let rowBody = rowClosure(node.binding, [
 				...node.bindings.flatMap((binding) =>
-					rewriteStatements(binding),
+					rewriteStatements(binding, rewriting),
 				),
-				...rewriteBlockStatement(node.body).body,
+				...rewriteBlockStatement(node.body, rewriting).body,
 			])
 			let rows: estree.Expression = {
 				type: "ArrayExpression",
-				elements: node.rows.map((row) => rewriteExpression(row)),
+				elements: node.rows.map((row) =>
+					rewriteExpression(row, rewriting),
+				),
 			}
 
 			return withStatementLocation(
@@ -178,7 +189,7 @@ function rewriteTestsNodes(
 									numberLiteral(node.first),
 									rows,
 									rowName,
-									hosted(node.host, rowBody),
+									hosted(node.host, rowBody, rewriting),
 								],
 							),
 							rowBody,
@@ -186,6 +197,7 @@ function rewriteTestsNodes(
 					},
 				],
 				node.position,
+				rewriting,
 			)
 		}
 
@@ -199,7 +211,7 @@ function rewriteTestsNodes(
 							numberLiteral(node.index),
 							node.name === null
 								? { type: "Literal", value: null }
-								: rewriteExpression(node.name),
+								: rewriteExpression(node.name, rewriting),
 							{
 								type: "ArrayExpression",
 								elements: node.parameters.map((parameter) => ({
@@ -211,26 +223,39 @@ function rewriteTestsNodes(
 										}),
 										property(
 											"generator",
-											testGenerator(parameter.generator),
+											testGenerator(
+												parameter.generator,
+												rewriting,
+											),
 										),
 									],
 								})),
 							},
-							hosted(node.host, {
-								type: "ArrowFunctionExpression",
-								expression: false,
-								params: node.parameters.map((parameter) => ({
-									type: "Identifier",
-									name: escapeName(
-										writtenName(parameter.name),
+							hosted(
+								node.host,
+								{
+									type: "ArrowFunctionExpression",
+									expression: false,
+									params: node.parameters.map(
+										(parameter) => ({
+											type: "Identifier",
+											name: escapeName(
+												writtenName(parameter.name),
+											),
+										}),
 									),
-								})),
-								body: rewriteBlockStatement(node.body),
-							}),
+									body: rewriteBlockStatement(
+										node.body,
+										rewriting,
+									),
+								},
+								rewriting,
+							),
 						]),
 					},
 				],
 				node.position,
+				rewriting,
 			)
 		}
 
@@ -243,8 +268,9 @@ function rewriteTestsNodes(
 				params: [],
 				body: {
 					type: "BlockStatement",
-					body: withNamespaceScope(() =>
-						rewriteTestsNodes(node.nodes),
+					body: withNamespaceScope(
+						(rewriting) => rewriteTestsNodes(node.nodes, rewriting),
+						rewriting,
 					),
 				},
 			}
@@ -257,7 +283,7 @@ function rewriteTestsNodes(
 							testContext(),
 							numberLiteral(node.first),
 							numberLiteral(node.last),
-							hosted(node.host, held),
+							hosted(node.host, held, rewriting),
 						]),
 						held,
 					),
@@ -265,7 +291,7 @@ function rewriteTestsNodes(
 			]
 		}
 
-		return rewriteStatements(node)
+		return rewriteStatements(node, rewriting)
 	})
 }
 
@@ -273,6 +299,7 @@ function rewriteTestsNodes(
 // which become closures of the one name they bind.
 function testGenerator(
 	generator: common.typedSimple.TestGenerator,
+	rewriting: Rewriting,
 ): estree.Expression {
 	let properties: Array<estree.Property> = [
 		property("kind", { type: "Literal", value: generator.kind }),
@@ -280,13 +307,15 @@ function testGenerator(
 
 	switch (generator.kind) {
 		case "list":
-			properties.push(property("item", testGenerator(generator.item)))
+			properties.push(
+				property("item", testGenerator(generator.item, rewriting)),
+			)
 
 			break
 		case "dictionary":
 			properties.push(
-				property("key", testGenerator(generator.key)),
-				property("value", testGenerator(generator.value)),
+				property("key", testGenerator(generator.key, rewriting)),
+				property("value", testGenerator(generator.value, rewriting)),
 			)
 
 			// The key witness every drawn Dictionary is built through, where
@@ -295,7 +324,7 @@ function testGenerator(
 				properties.push(
 					property(
 						"keyConformance",
-						rewriteExpression(generator.keyConformance),
+						rewriteExpression(generator.keyConformance, rewriting),
 					),
 				)
 			}
@@ -303,7 +332,10 @@ function testGenerator(
 			break
 		case "record":
 			properties.push(
-				property("members", testGeneratorMembers(generator.members)),
+				property(
+					"members",
+					testGeneratorMembers(generator.members, rewriting),
+				),
 			)
 
 			break
@@ -312,9 +344,12 @@ function testGenerator(
 				// Through `renderIdentity`, as `createCase` stamps it.
 				property("tag", {
 					type: "Literal",
-					value: renderIdentity(generator.tag),
+					value: renderIdentity(generator.tag, rewriting),
 				}),
-				property("members", testGeneratorMembers(generator.members)),
+				property(
+					"members",
+					testGeneratorMembers(generator.members, rewriting),
+				),
 			)
 
 			break
@@ -323,7 +358,7 @@ function testGenerator(
 				property("members", {
 					type: "ArrayExpression",
 					elements: generator.members.map((member) =>
-						testGenerator(member),
+						testGenerator(member, rewriting),
 					),
 				}),
 			)
@@ -332,7 +367,7 @@ function testGenerator(
 		case "recursive":
 			properties.push(
 				property("name", { type: "Literal", value: generator.name }),
-				property("body", testGenerator(generator.body)),
+				property("body", testGenerator(generator.body, rewriting)),
 			)
 
 			break
@@ -345,11 +380,11 @@ function testGenerator(
 		case "refined":
 			properties.push(
 				property("name", { type: "Literal", value: generator.name }),
-				property("base", testGenerator(generator.base)),
+				property("base", testGenerator(generator.base, rewriting)),
 				property("checks", {
 					type: "ArrayExpression",
 					elements: generator.checks.map((check) =>
-						generatorClosure(generator.binding, check),
+						generatorClosure(generator.binding, check, rewriting),
 					),
 				}),
 				property("narrowing", testNarrowing(generator.narrowing)),
@@ -361,13 +396,21 @@ function testGenerator(
 				property("name", { type: "Literal", value: generator.name }),
 				property(
 					"generate",
-					generatorClosure(generator.binding, generator.call),
+					generatorClosure(
+						generator.binding,
+						generator.call,
+						rewriting,
+					),
 				),
 				// Always emitted: without a written `shrink`, the Protocol's
 				// provided one answers an empty List.
 				property(
 					"shrink",
-					generatorClosure(generator.shrinkBinding, generator.shrink),
+					generatorClosure(
+						generator.shrinkBinding,
+						generator.shrink,
+						rewriting,
+					),
 				),
 			)
 
@@ -381,6 +424,7 @@ function testGenerator(
 
 function testGeneratorMembers(
 	members: Array<common.typedSimple.TestGeneratorMember>,
+	rewriting: Rewriting,
 ): estree.ArrayExpression {
 	return {
 		type: "ArrayExpression",
@@ -388,7 +432,10 @@ function testGeneratorMembers(
 			type: "ObjectExpression",
 			properties: [
 				property("name", { type: "Literal", value: member.name }),
-				property("generator", testGenerator(member.generator)),
+				property(
+					"generator",
+					testGenerator(member.generator, rewriting),
+				),
 			],
 		})),
 	}
@@ -422,6 +469,7 @@ function testNarrowing(
 function generatorClosure(
 	binding: string,
 	value: common.typedSimple.ExpressionNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	return {
 		type: "ArrowFunctionExpression",
@@ -429,7 +477,7 @@ function generatorClosure(
 		params: [
 			{ type: "Identifier", name: escapeName(writtenName(binding)) },
 		],
-		body: rewriteExpression(value),
+		body: rewriteExpression(value, rewriting),
 	}
 }
 
@@ -452,10 +500,11 @@ function rowClosure(
 // An item's interpolated name, or `null` for a plain one in the manifest.
 function testName(
 	name: common.typedSimple.ExpressionNode | null,
+	rewriting: Rewriting,
 ): estree.Expression {
 	return name === null
 		? { type: "Literal", value: null }
-		: rewriteExpression(name)
+		: rewriteExpression(name, rewriting)
 }
 
 // A test's or a suite's Function run under the capabilities its `with` gave,
@@ -465,6 +514,7 @@ function testName(
 function hosted(
 	host: Array<common.typedSimple.TestHostBinding>,
 	run: estree.ArrowFunctionExpression,
+	rewriting: Rewriting,
 ): estree.ArrowFunctionExpression {
 	if (host.length === 0) {
 		return run
@@ -491,7 +541,7 @@ function hosted(
 					properties: host.map((binding) =>
 						property(
 							binding.name,
-							rewriteExpression(binding.value),
+							rewriteExpression(binding.value, rewriting),
 						),
 					),
 				},
@@ -505,8 +555,9 @@ function hosted(
 // where the body uses one. See "Test bodies" in DEVELOPMENT.md.
 function testBody(
 	body: Array<common.typedSimple.ImplementationNode>,
+	rewriting: Rewriting,
 ): estree.ArrowFunctionExpression {
-	let { block, taken } = rewriteCompletingBlock(body)
+	let { block, taken } = rewriteCompletingBlock(body, rewriting)
 
 	if (!taken) {
 		return {
@@ -798,6 +849,7 @@ function coverageChoices(
 // counting before the value is built.
 export function rewriteCoverageCounter(
 	node: common.typedSimple.CoverageCounterNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	let count = (
 		args: Array<estree.Expression>,
@@ -813,7 +865,7 @@ export function rewriteCoverageCounter(
 		return count([point])
 	}
 
-	let value = rewriteExpression(node.value)
+	let value = rewriteExpression(node.value, rewriting)
 
 	return node.leads
 		? { type: "SequenceExpression", expressions: [count([point]), value] }
@@ -824,11 +876,12 @@ export function rewriteCoverageCounter(
 // into the test's buffer rather than the next assertion's.
 export function rewriteTestTrace(
 	node: common.typedSimple.TestTraceNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	return testingCall(node.kind === "probe" ? "probe" : "trace", [
 		testContext(),
 		numberLiteral(node.point),
-		rewriteExpression(node.value),
+		rewriteExpression(node.value, rewriting),
 	])
 }
 
@@ -836,6 +889,7 @@ export function rewriteTestTrace(
 // runtime, since a `return` inside a Match's wrapper would only end the wrapper.
 export function rewriteTestAssertion(
 	node: common.typedSimple.TestAssertionStatementNode,
+	rewriting: Rewriting,
 ): estree.Statement {
 	// A snapshot hands the runtime the rendered text, its slot and what the
 	// slot holds now; only the run knows the stored snapshot.
@@ -857,7 +911,7 @@ export function rewriteTestAssertion(
 						property("slot", numberLiteral(node.snapshot.slot)),
 					],
 				},
-				rewriteExpression(node.value),
+				rewriteExpression(node.value, rewriting),
 			]),
 		}
 	}
@@ -871,7 +925,7 @@ export function rewriteTestAssertion(
 			[
 				testContext(),
 				numberLiteral(node.point),
-				assertionTest(node),
+				assertionTest(node, rewriting),
 				assertionComparison(node.comparison),
 			],
 		),
@@ -884,8 +938,9 @@ export function rewriteTestAssertion(
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export function rewriteRefutableConstant(
 	node: common.typedSimple.RefutableConstantStatementNode,
+	rewriting: Rewriting,
 ): estree.Statement {
-	let value = rewriteExpression(node.value)
+	let value = rewriteExpression(node.value, rewriting)
 	let handlers = node.alternatives ?? [node.matcher]
 	let ifDeclined = (read: estree.Identifier): estree.IfStatement => ({
 		type: "IfStatement",
@@ -893,9 +948,9 @@ export function rewriteRefutableConstant(
 			type: "UnaryExpression",
 			operator: "!",
 			prefix: true,
-			argument: anyHandlerTest(handlers, read),
+			argument: anyHandlerTest(handlers, read, rewriting),
 		},
-		consequent: rewriteBlockStatement(node.otherwise),
+		consequent: rewriteBlockStatement(node.otherwise, rewriting),
 		alternate: null,
 	})
 
@@ -929,8 +984,9 @@ function assertionTest(
 		common.typedSimple.TestAssertionStatementNode,
 		"value" | "matcher" | "alternatives"
 	>,
+	rewriting: Rewriting,
 ): estree.Expression {
-	let value = rewriteExpression(node.value)
+	let value = rewriteExpression(node.value, rewriting)
 
 	if (node.matcher === null) {
 		return valueRead(value)
@@ -938,7 +994,7 @@ function assertionTest(
 
 	let handlers = node.alternatives ?? [node.matcher]
 	let anyTest = (read: estree.Identifier): estree.Expression =>
-		anyHandlerTest(handlers, read)
+		anyHandlerTest(handlers, read, rewriting)
 
 	// The test reads the value more than once, so it must be a name. A
 	// compiled Matcher reads `_self`, so it, or a value that is no name, is
@@ -962,9 +1018,10 @@ function assertionTest(
 function anyHandlerTest(
 	handlers: Array<common.typedSimple.MatchHandler>,
 	read: estree.Identifier,
+	rewriting: Rewriting,
 ): estree.Expression {
 	return handlers
-		.map((handler) => handlerTest(handler, read, null))
+		.map((handler) => handlerTest(handler, read, null, rewriting))
 		.reduce((left, right) => ({
 			type: "LogicalExpression",
 			operator: "||",

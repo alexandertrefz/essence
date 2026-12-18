@@ -155,7 +155,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 3567,
+						"max": 3554,
 						"skipComments": true,
 						"skipBlankLines": true
 					}

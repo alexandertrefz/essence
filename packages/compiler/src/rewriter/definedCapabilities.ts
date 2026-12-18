@@ -9,9 +9,8 @@ import {
 	internalImport,
 	memberKey,
 	memberRead,
-	renderIdentity,
-	unmapped,
 } from "./rewrite"
+import { renderIdentity, type Rewriting } from "./rewriting"
 
 // What a Module's head holds where the program meets JavaScript inside the
 // bundle: a capability it defines, and the functions it imports. Both read
@@ -25,13 +24,19 @@ export const LOCAL_BOUNDARY_ALIAS = "$local"
 // each imported function's.
 function boundaryDescriptors(
 	program: common.typedSimple.Program,
+	rewriting: Rewriting,
 ): Array<Descriptor> {
 	return [
 		...Object.values(program.definedCapabilities ?? {}),
 		...(program.javascriptImports ?? []).flatMap((group) =>
 			group.entries.map((entry) => entry.type),
 		),
-	].map((type) => describe(type, { entryPath: "", identity: renderIdentity }))
+	].map((type) =>
+		describe(type, {
+			entryPath: "",
+			identity: (text) => renderIdentity(text, rewriting),
+		}),
+	)
 }
 
 // `import * as $door_list from "…/boundary/doors/list"`, one per kind the
@@ -40,10 +45,11 @@ function boundaryDescriptors(
 // packages/runtime/src/boundary/DEVELOPMENT.md.
 export function boundaryDoorDeclarations(
 	program: common.typedSimple.Program,
+	rewriting: Rewriting,
 ): Array<estree.ModuleDeclaration | estree.Statement> {
 	let kinds = new Set<KindName>()
 
-	for (let descriptor of boundaryDescriptors(program)) {
+	for (let descriptor of boundaryDescriptors(program, rewriting)) {
 		collectKinds(descriptor, kinds)
 	}
 
@@ -53,11 +59,12 @@ export function boundaryDoorDeclarations(
 
 	let names = [...kinds].sort()
 
-	return unmapped(() => [
+	return [
 		...names.map((kind) =>
 			internalImport(
 				[importNamespaceSpecifier(doorName(kind))],
 				`boundary/doors/${kind}`,
+				rewriting,
 			),
 		),
 		{
@@ -77,7 +84,7 @@ export function boundaryDoorDeclarations(
 				),
 			},
 		} satisfies estree.ExpressionStatement,
-	])
+	]
 }
 
 function doorName(kind: KindName): string {
@@ -158,31 +165,31 @@ function collectKinds(descriptor: Descriptor, kinds: Set<KindName>): void {
 // builds the host's object against.
 export function definedCapabilityDeclarations(
 	program: common.typedSimple.Program,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	return Object.entries(program.definedCapabilities ?? {}).map(
-		([name, type]) =>
-			unmapped(() => ({
-				type: "ExpressionStatement",
-				expression: {
-					type: "CallExpression",
-					optional: false,
-					callee: memberRead(
-						{ type: "Identifier", name: LOCAL_BOUNDARY_ALIAS },
-						"defineCapability",
+		([name, type]) => ({
+			type: "ExpressionStatement",
+			expression: {
+				type: "CallExpression",
+				optional: false,
+				callee: memberRead(
+					{ type: "Identifier", name: LOCAL_BOUNDARY_ALIAS },
+					"defineCapability",
+				),
+				arguments: [
+					{ type: "Literal", value: name },
+					// Spelled as the emitted Modules spell identities, so a
+					// distinct Record the host builds is the program's own.
+					jsonExpression(
+						describe(type, {
+							entryPath: "",
+							identity: (text) => renderIdentity(text, rewriting),
+						}),
 					),
-					arguments: [
-						{ type: "Literal", value: name },
-						// Spelled as the emitted Modules spell identities, so a
-						// distinct Record the host builds is the program's own.
-						jsonExpression(
-							describe(type, {
-								entryPath: "",
-								identity: renderIdentity,
-							}),
-						),
-					],
-				},
-			})),
+				],
+			},
+		}),
 	)
 }
 
@@ -191,62 +198,62 @@ export function definedCapabilityDeclarations(
 // value crossing as a callback's are.
 export function javascriptImportDeclarations(
 	program: common.typedSimple.Program,
+	rewriting: Rewriting,
 ): Array<estree.ModuleDeclaration | estree.Statement> {
-	return (program.javascriptImports ?? []).flatMap((group) =>
-		unmapped(() => [
-			{
-				type: "ImportDeclaration",
-				attributes: [],
-				specifiers: group.entries.map(
-					(entry): estree.ImportSpecifier => ({
-						type: "ImportSpecifier",
-						imported: { type: "Identifier", name: entry.name },
-						local: {
-							type: "Identifier",
-							name: exportName(entry.binding),
-						},
-					}),
-				),
-				source: { type: "Literal", value: group.source },
-			} satisfies estree.ImportDeclaration,
-			...group.entries.map(
-				(entry): estree.VariableDeclaration => ({
-					type: "VariableDeclaration",
-					kind: "const",
-					declarations: [
-						{
-							type: "VariableDeclarator",
-							id: { type: "Identifier", name: entry.binding },
-							init: {
-								type: "CallExpression",
-								optional: false,
-								callee: memberRead(
-									{
-										type: "Identifier",
-										name: LOCAL_BOUNDARY_ALIAS,
-									},
-									"importJavaScript",
-								),
-								arguments: [
-									{
-										type: "Identifier",
-										name: exportName(entry.binding),
-									},
-									jsonExpression(
-										describe(entry.type, {
-											entryPath: "",
-											identity: renderIdentity,
-										}),
-									),
-									{ type: "Literal", value: entry.name },
-								],
-							},
-						},
-					],
+	return (program.javascriptImports ?? []).flatMap((group) => [
+		{
+			type: "ImportDeclaration",
+			attributes: [],
+			specifiers: group.entries.map(
+				(entry): estree.ImportSpecifier => ({
+					type: "ImportSpecifier",
+					imported: { type: "Identifier", name: entry.name },
+					local: {
+						type: "Identifier",
+						name: exportName(entry.binding),
+					},
 				}),
 			),
-		]),
-	)
+			source: { type: "Literal", value: group.source },
+		} satisfies estree.ImportDeclaration,
+		...group.entries.map(
+			(entry): estree.VariableDeclaration => ({
+				type: "VariableDeclaration",
+				kind: "const",
+				declarations: [
+					{
+						type: "VariableDeclarator",
+						id: { type: "Identifier", name: entry.binding },
+						init: {
+							type: "CallExpression",
+							optional: false,
+							callee: memberRead(
+								{
+									type: "Identifier",
+									name: LOCAL_BOUNDARY_ALIAS,
+								},
+								"importJavaScript",
+							),
+							arguments: [
+								{
+									type: "Identifier",
+									name: exportName(entry.binding),
+								},
+								jsonExpression(
+									describe(entry.type, {
+										entryPath: "",
+										identity: (text) =>
+											renderIdentity(text, rewriting),
+									}),
+								),
+								{ type: "Literal", value: entry.name },
+							],
+						},
+					},
+				],
+			}),
+		),
+	])
 }
 
 function exportName(binding: string): string {

@@ -28,6 +28,7 @@ import {
 	rewriteFunctionStatement,
 	rewriteNativeShim,
 } from "./rewrite"
+import type { Rewriting } from "./rewriting"
 
 // The `$es_` consts a body names, which reachability follows, and the subset
 // it needs as soon as it runs. See "Prelude emission order" in DEVELOPMENT.md.
@@ -276,6 +277,7 @@ export function preludeRoots(
 export function reachableEssenceMethods(
 	prelude: Array<PreludeNamespace>,
 	roots: ReadonlySet<string>,
+	rewriting: Rewriting,
 	freeFunctions: Array<PreludeFreeFunction> = [],
 	// `whole` keeps every candidate, for a host's build. See "Emit targets"
 	// in DEVELOPMENT.md.
@@ -308,6 +310,7 @@ export function reachableEssenceMethods(
 									memberName,
 								),
 								method,
+								rewriting,
 							),
 						...essenceMethodReferences(method.method.value, tables),
 					},
@@ -328,6 +331,7 @@ export function reachableEssenceMethods(
 								namespace.name,
 								memberName,
 								value,
+								rewriting,
 							),
 						...essenceMethodReferences(value, tables),
 					},
@@ -342,7 +346,8 @@ export function reachableEssenceMethods(
 			freeFunction.name,
 			{
 				kind: "function",
-				declare: () => rewriteFunctionStatement(freeFunction.node),
+				declare: () =>
+					rewriteFunctionStatement(freeFunction.node, rewriting),
 				...essenceMethodReferences(freeFunction.node.value, tables),
 			},
 		],
@@ -355,7 +360,8 @@ export function reachableEssenceMethods(
 				essenceMethodIdentifier(namespace.name, shim.memberName),
 				{
 					kind: "function",
-					declare: () => rewriteNativeShim(namespace.name, shim),
+					declare: () =>
+						rewriteNativeShim(namespace.name, shim, rewriting),
 					...essenceMethodReferences(
 						// A Record default stands in the prologue instead.
 						[...shim.parameters, ...shim.prologue],
@@ -381,6 +387,7 @@ export function reachableEssenceMethods(
 									.get(protocolEntryIdentity(protocol))!
 									.get(memberName)!,
 								method,
+								rewriting,
 							),
 						...essenceMethodReferences(method.method.value, tables),
 					},

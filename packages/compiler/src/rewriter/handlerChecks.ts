@@ -11,6 +11,7 @@ import {
 	numberLiteral,
 	rewriteExpression,
 } from "./rewrite"
+import type { Rewriting } from "./rewriting"
 
 // A read down a dotted spine from the matched value. A List Pattern's step
 // reads an item or the rest, and the empty spine is the value itself.
@@ -85,6 +86,7 @@ function spineRank(spine: string, check: "type" | "count"): number {
 export function requirementChecks(
 	handler: common.typedSimple.MatchHandler,
 	value: estree.Identifier,
+	rewriting: Rewriting,
 ): Array<estree.Expression> {
 	let checks: Array<{ rank: number; check: () => estree.Expression }> = []
 
@@ -94,7 +96,7 @@ export function requirementChecks(
 		for (let path of Object.keys(tests)) {
 			checks.push({
 				rank: spineRank(path, "type"),
-				check: () => rewriteExpression(tests[path]!),
+				check: () => rewriteExpression(tests[path]!, rewriting),
 			})
 		}
 	} else if (handler.memberTypes !== null) {
@@ -104,7 +106,11 @@ export function requirementChecks(
 			checks.push({
 				rank: spineRank(path, "type"),
 				check: () =>
-					callIsValueOfType(spineRead(value, path), types[path]!),
+					callIsValueOfType(
+						spineRead(value, path),
+						types[path]!,
+						rewriting,
+					),
 			})
 		}
 	}

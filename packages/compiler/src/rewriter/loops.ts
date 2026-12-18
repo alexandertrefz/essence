@@ -19,7 +19,6 @@ import {
 	type PlacedTarget,
 	redirectedStatements,
 	type RedirectTarget,
-	renderIdentity,
 	type ReturnRedirect,
 	rewriteExpression,
 	rewriteIdentifier,
@@ -27,8 +26,8 @@ import {
 	typeKeyRead,
 	unboxedInteger,
 	valueRead,
-	withNamespaceScope,
 } from "./rewrite"
+import { renderIdentity, type Rewriting, withNamespaceScope } from "./rewriting"
 
 // A walk written out: the Statements that run it, and the Expression that
 // reads what it settled on.
@@ -40,8 +39,9 @@ type InlinedWalk = {
 // A walk in an Expression position, as one arrow called at once.
 export function inlineLoopExpression(
 	node: common.typedSimple.InlineLoopNode,
+	rewriting: Rewriting,
 ): estree.Expression {
-	let walk = inlinedLoop(node)
+	let walk = inlinedLoop(node, rewriting)
 
 	return calledWrapper(
 		{
@@ -63,9 +63,10 @@ export function inlineLoopStatement(
 	node: common.typedSimple.InlineLoopStatementNode,
 	redirect: ReturnRedirect | null,
 	held: PlacedTarget | null,
+	rewriting: Rewriting,
 ): estree.Statement {
 	let result = placedResult(node, redirect, held)
-	let walk = inlinedLoop(node)
+	let walk = inlinedLoop(node, rewriting)
 
 	return loopBlock([
 		...walk.statements,
@@ -79,21 +80,24 @@ export function inlineLoopStatement(
 	])
 }
 
-function inlinedLoop(loop: common.typedSimple.InlineLoop): InlinedWalk {
+function inlinedLoop(
+	loop: common.typedSimple.InlineLoop,
+	rewriting: Rewriting,
+): InlinedWalk {
 	switch (loop.driver.kind) {
 		case "condition":
-			return conditionWalk(loop, loop.driver)
+			return conditionWalk(loop, loop.driver, rewriting)
 		case "counted":
-			return countedWalk(loop, loop.driver)
+			return countedWalk(loop, loop.driver, rewriting)
 		case "general":
-			return generalWalk(loop, loop.driver)
+			return generalWalk(loop, loop.driver, rewriting)
 		case "fold":
-			return foldWalk(loop, loop.driver)
+			return foldWalk(loop, loop.driver, rewriting)
 		// These two build an Array already.
 		case "map":
-			return mapWalk(loop.name, loop.driver)
+			return mapWalk(loop.name, loop.driver, rewriting)
 		case "keep":
-			return keepWalk(loop.name, loop.driver)
+			return keepWalk(loop.name, loop.driver, rewriting)
 	}
 }
 
@@ -102,6 +106,7 @@ function inlinedLoop(loop: common.typedSimple.InlineLoop): InlinedWalk {
 function conditionWalk(
 	loop: common.typedSimple.InlineLoop,
 	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "condition" }>,
+	rewriting: Rewriting,
 ): InlinedWalk {
 	let prefix = loop.name
 	let state = `${prefix}_state`
@@ -117,8 +122,16 @@ function conditionWalk(
 	// order.
 	let seed =
 		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed))
+			? loopDeclaration(
+					"let",
+					state,
+					rewriteExpression(driver.seed, rewriting),
+				)
+			: loopDeclaration(
+					"const",
+					built,
+					ownedItems(driver.seed, rewriting),
+				)
 	let check = inlinedCallback(
 		driver.predicate,
 		[loopIdentifier(state)],
@@ -130,14 +143,15 @@ function conditionWalk(
 					type: "IfStatement",
 					// `while` leaves on false, `until` on true.
 					test: driver.until
-						? rawAnswer(answer)
-						: negatedAnswer(rawAnswer(answer)),
+						? rawAnswer(answer, rewriting)
+						: negatedAnswer(rawAnswer(answer, rewriting)),
 					consequent: loopBreak(prefix),
 					alternate: null,
 				},
 				...breakOut(redirect),
 			],
 		},
+		rewriting,
 		{
 			carried,
 			dropped: accumulator,
@@ -149,7 +163,8 @@ function conditionWalk(
 		`${prefix}_body`,
 		built === null
 			? { kind: "temporary", name: state }
-			: builtTarget(built),
+			: builtTarget(built, rewriting),
+		rewriting,
 		{
 			carried,
 			dropped: accumulator,
@@ -178,6 +193,7 @@ function conditionWalk(
 function countedWalk(
 	loop: common.typedSimple.InlineLoop,
 	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "counted" }>,
+	rewriting: Rewriting,
 ): InlinedWalk {
 	let prefix = loop.name
 	let from = `${prefix}_from`
@@ -201,16 +217,24 @@ function countedWalk(
 		loopDeclaration(
 			"const",
 			from,
-			valueRead(rewriteExpression(driver.from)),
+			valueRead(rewriteExpression(driver.from, rewriting)),
 		),
 		loopDeclaration(
 			"const",
 			to,
-			valueRead(rewriteExpression(driver.through)),
+			valueRead(rewriteExpression(driver.through, rewriting)),
 		),
 		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed)),
+			? loopDeclaration(
+					"let",
+					state,
+					rewriteExpression(driver.seed, rewriting),
+				)
+			: loopDeclaration(
+					"const",
+					built,
+					ownedItems(driver.seed, rewriting),
+				),
 	]
 	let body = inlinedCallback(
 		driver.step,
@@ -220,7 +244,8 @@ function countedWalk(
 		`${prefix}_body`,
 		built === null
 			? { kind: "temporary", name: state }
-			: builtTarget(built),
+			: builtTarget(built, rewriting),
+		rewriting,
 		{
 			unboxable: mayEscape
 				? {
@@ -336,6 +361,7 @@ function countedWalk(
 function generalWalk(
 	loop: common.typedSimple.InlineLoop,
 	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "general" }>,
+	rewriting: Rewriting,
 ): InlinedWalk {
 	let prefix = loop.name
 	let state = `${prefix}_state`
@@ -346,8 +372,16 @@ function generalWalk(
 		built === null ? carriedInteger(state, answer, 0, [driver.step]) : null
 	let seed =
 		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed))
+			? loopDeclaration(
+					"let",
+					state,
+					rewriteExpression(driver.seed, rewriting),
+				)
+			: loopDeclaration(
+					"const",
+					built,
+					ownedItems(driver.seed, rewriting),
+				)
 	let stop = () => {
 		stops = true
 	}
@@ -356,8 +390,9 @@ function generalWalk(
 		[loopIdentifier(state)],
 		`${prefix}_body`,
 		built === null
-			? steppedTarget(prefix, state, answer, stop)
-			: steppedBuiltTarget(prefix, built, answer, stop),
+			? steppedTarget(prefix, state, answer, stop, rewriting)
+			: steppedBuiltTarget(prefix, built, answer, stop, rewriting),
+		rewriting,
 		{
 			carried,
 			dropped: loop.build?.parameter ?? null,
@@ -391,6 +426,7 @@ function generalWalk(
 function foldWalk(
 	loop: common.typedSimple.InlineLoop,
 	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "fold" }>,
+	rewriting: Rewriting,
 ): InlinedWalk {
 	let prefix = loop.name
 	let items = `${prefix}_items`
@@ -414,25 +450,34 @@ function foldWalk(
 	let target: RedirectTarget =
 		built === null
 			? driver.stepped
-				? steppedTarget(prefix, state, answer, stop)
+				? steppedTarget(prefix, state, answer, stop, rewriting)
 				: { kind: "temporary", name: state }
 			: driver.stepped
-				? steppedBuiltTarget(prefix, built, answer, stop)
-				: builtTarget(built)
+				? steppedBuiltTarget(prefix, built, answer, stop, rewriting)
+				: builtTarget(built, rewriting)
 	// The receiver, then the seed, in call order. The count is read with the
 	// receiver, so a seed that appends to the receiver does not lengthen the
 	// walk.
 	let held = [
-		...heldItems(items, count, rewriteExpression(driver.items)),
+		...heldItems(items, count, rewriteExpression(driver.items, rewriting)),
 		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed)),
+			? loopDeclaration(
+					"let",
+					state,
+					rewriteExpression(driver.seed, rewriting),
+				)
+			: loopDeclaration(
+					"const",
+					built,
+					ownedItems(driver.seed, rewriting),
+				),
 	]
 	let body = inlinedCallback(
 		driver.step,
 		[loopIdentifier(state), itemAt(items, position)],
 		`${prefix}_body`,
 		target,
+		rewriting,
 		{
 			carried,
 			dropped: loop.build?.parameter ?? null,
@@ -478,12 +523,17 @@ function foldWalk(
 function mapWalk(
 	prefix: string,
 	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "map" }>,
+	rewriting: Rewriting,
 ): InlinedWalk {
 	let items = `${prefix}_items`
 	let count = `${prefix}_count`
 	let position = `${prefix}_position`
 	let mapped = `${prefix}_mapped`
-	let held = heldItems(items, count, rewriteExpression(driver.items))
+	let held = heldItems(
+		items,
+		count,
+		rewriteExpression(driver.items, rewriting),
+	)
 	let body = inlinedCallback(
 		driver.transform,
 		[itemAt(items, position)],
@@ -495,6 +545,7 @@ function mapWalk(
 				...breakOut(redirect),
 			],
 		},
+		rewriting,
 	)
 
 	return {
@@ -515,13 +566,18 @@ function mapWalk(
 function keepWalk(
 	prefix: string,
 	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "keep" }>,
+	rewriting: Rewriting,
 ): InlinedWalk {
 	let items = `${prefix}_items`
 	let count = `${prefix}_count`
 	let position = `${prefix}_position`
 	let item = `${prefix}_item`
 	let kept = `${prefix}_kept`
-	let held = heldItems(items, count, rewriteExpression(driver.items))
+	let held = heldItems(
+		items,
+		count,
+		rewriteExpression(driver.items, rewriting),
+	)
 	let body = inlinedCallback(
 		driver.check,
 		[loopIdentifier(item)],
@@ -531,13 +587,14 @@ function keepWalk(
 			write: (answer, redirect) => [
 				{
 					type: "IfStatement",
-					test: rawAnswer(answer),
+					test: rawAnswer(answer, rewriting),
 					consequent: pushed(kept, loopIdentifier(item)),
 					alternate: null,
 				},
 				...breakOut(redirect),
 			],
 		},
+		rewriting,
 	)
 
 	return {
@@ -566,13 +623,16 @@ function builtArray(loop: common.typedSimple.InlineLoop): string | null {
 // other seed. See "Lists built in place" in DEVELOPMENT.md.
 function ownedItems(
 	seed: common.typedSimple.ExpressionNode,
+	rewriting: Rewriting,
 ): estree.Expression {
 	let literal = listLiteral(seed)
 
 	if (literal !== null) {
 		return {
 			type: "ArrayExpression",
-			elements: literal.map((value) => rewriteExpression(value)),
+			elements: literal.map((value) =>
+				rewriteExpression(value, rewriting),
+			),
 		}
 	}
 
@@ -580,7 +640,7 @@ function ownedItems(
 		type: "CallExpression",
 		optional: false,
 		callee: memberRead(loopIdentifier("List"), "ownItemsOf"),
-		arguments: [rewriteExpression(seed)],
+		arguments: [rewriteExpression(seed, rewriting)],
 	}
 }
 
@@ -612,11 +672,11 @@ function pushedItemsOf(
 
 // A building walk's answer, written as its pushes. The Array is the State,
 // so there is nothing to assign.
-function builtTarget(built: string): RedirectTarget {
+function builtTarget(built: string, rewriting: Rewriting): RedirectTarget {
 	return {
 		kind: "answer",
 		write: (written, redirect) => [
-			...builtAdditions(built, written.node),
+			...builtAdditions(built, written.node, rewriting),
 			...breakOut(redirect),
 		],
 	}
@@ -629,6 +689,7 @@ function steppedBuiltTarget(
 	built: string,
 	answer: string,
 	stop: () => void,
+	rewriting: Rewriting,
 ): RedirectTarget {
 	return {
 		kind: "answer",
@@ -645,7 +706,7 @@ function steppedBuiltTarget(
 
 			if (!step.done) {
 				return [
-					...builtAdditions(built, step.value),
+					...builtAdditions(built, step.value, rewriting),
 					...breakOut(redirect),
 				]
 			}
@@ -654,13 +715,16 @@ function steppedBuiltTarget(
 
 			if (!isListBuild(step.value)) {
 				return [
-					loopAssignment(answer, rewriteExpression(step.value)),
+					loopAssignment(
+						answer,
+						rewriteExpression(step.value, rewriting),
+					),
 					loopBreak(prefix),
 				]
 			}
 
 			return [
-				...builtAdditions(built, step.value),
+				...builtAdditions(built, step.value, rewriting),
 				loopAssignment(answer, createdList(loopIdentifier(built))),
 				loopBreak(prefix),
 			]
@@ -673,6 +737,7 @@ function steppedBuiltTarget(
 function builtAdditions(
 	built: string,
 	node: common.typedSimple.ExpressionNode | null,
+	rewriting: Rewriting,
 ): Array<estree.Statement> {
 	if (node === null || !isListBuild(node)) {
 		throw new Error(
@@ -682,7 +747,7 @@ function builtAdditions(
 
 	return node.additions.flatMap((addition): Array<estree.Statement> => {
 		if (!addition.contentsOf) {
-			return [pushed(built, rewriteExpression(addition.value))]
+			return [pushed(built, rewriteExpression(addition.value, rewriting))]
 		}
 
 		let literal = listLiteral(addition.value)
@@ -692,7 +757,7 @@ function builtAdditions(
 				{
 					type: "ExpressionStatement",
 					expression: pushedItemsOf(
-						rewriteExpression(addition.value),
+						rewriteExpression(addition.value, rewriting),
 						loopIdentifier(built),
 					),
 				},
@@ -704,7 +769,9 @@ function builtAdditions(
 			: [
 					pushed(
 						built,
-						...literal.map((value) => rewriteExpression(value)),
+						...literal.map((value) =>
+							rewriteExpression(value, rewriting),
+						),
 					),
 				]
 	})
@@ -779,6 +846,7 @@ function steppedTarget(
 	state: string,
 	answer: string,
 	stop: () => void,
+	rewriting: Rewriting,
 ): RedirectTarget {
 	return {
 		kind: "answer",
@@ -788,7 +856,10 @@ function steppedTarget(
 			if (step !== null) {
 				if (!step.done) {
 					return [
-						loopAssignment(state, rewriteExpression(step.value)),
+						loopAssignment(
+							state,
+							rewriteExpression(step.value, rewriting),
+						),
 						...breakOut(redirect),
 					]
 				}
@@ -796,7 +867,10 @@ function steppedTarget(
 				stop()
 
 				return [
-					loopAssignment(answer, rewriteExpression(step.value)),
+					loopAssignment(
+						answer,
+						rewriteExpression(step.value, rewriting),
+					),
 					loopBreak(prefix),
 				]
 			}
@@ -818,7 +892,7 @@ function steppedTarget(
 							left: typeKeyRead(loopIdentifier(held)),
 							right: {
 								type: "Literal",
-								value: renderIdentity(doneTag),
+								value: renderIdentity(doneTag, rewriting),
 							},
 						},
 						consequent: loopBlock([
@@ -912,6 +986,7 @@ function inlinedCallback(
 	args: Array<estree.Expression>,
 	label: string,
 	result: RedirectTarget,
+	rewriting: Rewriting,
 	{
 		unboxable = null,
 		carried = null,
@@ -923,35 +998,42 @@ function inlinedCallback(
 	} = {},
 ): estree.Statement {
 	let broke = false
-	let body = withNamespaceScope(() => [
-		...callback.parameters.flatMap(
-			(parameter, index): Array<estree.Statement> =>
-				index === dropped
-					? []
-					: [
-							{
-								type: "VariableDeclaration",
-								kind: "const",
-								declarations: [
-									{
-										type: "VariableDeclarator",
-										id: rewriteIdentifier(parameter),
-										init: args[index]!,
-									},
-								],
-							},
-						],
-		),
-		...redirectedStatements(callback.body, {
-			result,
-			label,
-			// The body is the block, so its last answer needs no `break`.
-			isTail: true,
-			broke: () => {
-				broke = true
-			},
-		}),
-	])
+	let body = withNamespaceScope(
+		(rewriting) => [
+			...callback.parameters.flatMap(
+				(parameter, index): Array<estree.Statement> =>
+					index === dropped
+						? []
+						: [
+								{
+									type: "VariableDeclaration",
+									kind: "const",
+									declarations: [
+										{
+											type: "VariableDeclarator",
+											id: rewriteIdentifier(parameter),
+											init: args[index]!,
+										},
+									],
+								},
+							],
+			),
+			...redirectedStatements(
+				callback.body,
+				{
+					result,
+					label,
+					// The body is the block, so its last answer needs no `break`.
+					isTail: true,
+					broke: () => {
+						broke = true
+					},
+				},
+				rewriting,
+			),
+		],
+		rewriting,
+	)
 	let first = callback.parameters[0]
 	// One `const` fewer where the accumulator's was elided.
 	let bound = callback.parameters.length - (dropped === null ? 0 : 1)
@@ -1291,13 +1373,16 @@ function itemAt(items: string, position: string): estree.MemberExpression {
 
 // The raw boolean a predicate's answer decides by. A Boolean built from a
 // JavaScript test answers that test.
-function rawAnswer(answer: LoopAnswer): estree.Expression {
+function rawAnswer(
+	answer: LoopAnswer,
+	rewriting: Rewriting,
+): estree.Expression {
 	let node = answer.node
 
 	return node !== null &&
 		node.nodeType === "Intrinsic" &&
 		node.kind === "essence-boolean"
-		? rewriteExpression(node.value)
+		? rewriteExpression(node.value, rewriting)
 		: valueRead(answer.value())
 }
 

@@ -23,7 +23,11 @@ import { diskModuleHost } from "../modules/host"
 import { linkModuleGraph } from "../modules/link"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { reachableEssenceMethods, rewriteModules } from "../rewriter/index"
+import {
+	reachableEssenceMethods,
+	rewriteModules,
+	standaloneRewriting,
+} from "../rewriter/index"
 import { essenceMethodName, type PreludeNamespace } from "../rewriter/prelude"
 import { simplify } from "../simplifier/index"
 import {
@@ -8281,6 +8285,7 @@ describe("two Protocols of one name", () => {
 		let reachable = reachableEssenceMethods(
 			[entryFor("/b.es#Tagged"), entryFor("/a.es#Tagged")],
 			new Set(["$es_Tagged__describe", "$es_Tagged_2__describe"]),
+			standaloneRewriting(),
 		)
 
 		expect([...reachable.keys()]).toEqual([

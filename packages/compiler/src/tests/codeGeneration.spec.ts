@@ -26,6 +26,7 @@ import {
 	type PreludeTables,
 	orderEssenceMembers,
 	reachableEssenceMethods,
+	standaloneRewriting,
 } from "../rewriter/index"
 import {
 	essenceMethodIdentifier,
@@ -3422,6 +3423,7 @@ describe("Code Generation", () => {
 				let reachable = reachableEssenceMethods(
 					preludeOf(pair),
 					new Set([essenceMethodIdentifier("Outer", "quadruple")]),
+					standaloneRewriting(),
 				)
 
 				expect([...reachable.keys()].sort()).toEqual([
@@ -3436,6 +3438,7 @@ describe("Code Generation", () => {
 					new Set([
 						essenceMethodIdentifier("Elsewhere", "somewhere"),
 					]),
+					standaloneRewriting(),
 				)
 
 				expect([...reachable.keys()]).toEqual([])
@@ -3445,6 +3448,7 @@ describe("Code Generation", () => {
 				let reachable = reachableEssenceMethods(
 					preludeOf(pair),
 					new Set([essenceMethodIdentifier("Inner", "double")]),
+					standaloneRewriting(),
 				)
 
 				expect([...reachable.keys()]).toEqual(["$es_Inner_double"])
@@ -3514,6 +3518,7 @@ describe("Code Generation", () => {
 						new Set([
 							essenceMethodIdentifier("Inner", "fourTimes"),
 						]),
+						standaloneRewriting(),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3529,6 +3534,7 @@ describe("Code Generation", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
 						new Set(["double"]),
+						standaloneRewriting(),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3542,6 +3548,7 @@ describe("Code Generation", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
 						new Set([essenceMethodIdentifier("Inner", "twice")]),
+						standaloneRewriting(),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3554,6 +3561,7 @@ describe("Code Generation", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
 						new Set(["double"]),
+						standaloneRewriting(),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3574,6 +3582,7 @@ describe("Code Generation", () => {
 						new Set([
 							essenceMethodIdentifier("Inner", "fourTimes"),
 						]),
+						standaloneRewriting(),
 					)
 
 					expect([...reachable.keys()]).toEqual([
@@ -4266,6 +4275,7 @@ export {
 					let reachable = reachableEssenceMethods(
 						stdlibPrelude().namespaces,
 						new Set([essenceMethodIdentifier("Reached", "merged")]),
+						standaloneRewriting(),
 					)
 
 					expect([...reachable.keys()]).toContain(
@@ -4277,6 +4287,7 @@ export {
 					let reachable = reachableEssenceMethods(
 						stdlibPrelude().namespaces,
 						new Set([essenceMethodIdentifier("Reached", "shades")]),
+						standaloneRewriting(),
 					)
 
 					expect([...reachable.keys()]).toContain("$es_Shades_cases")
@@ -4302,6 +4313,7 @@ export {
 					let whole = reachableEssenceMethods(
 						stdlibPrelude().namespaces,
 						new Set(),
+						standaloneRewriting(),
 						stdlibPrelude().freeFunctions,
 						"whole",
 					)
@@ -4385,6 +4397,7 @@ export {
 				let reachable = reachableEssenceMethods(
 					preludeOf(constants),
 					new Set(["$es_Constants_DOUBLE"]),
+					standaloneRewriting(),
 				)
 
 				expect([...reachable.keys()].sort()).toEqual([
@@ -4416,6 +4429,7 @@ export {
 				let reachable = reachableEssenceMethods(
 					preludeOf(constants),
 					new Set(["$es_Other_doubled"]),
+					standaloneRewriting(),
 				)
 
 				expect([...reachable.keys()]).toEqual(["$es_Other_doubled"])
@@ -4428,6 +4442,7 @@ export {
 					reachableEssenceMethods(
 						preludeOf(constants),
 						new Set(["$es_Constants_DOUBLE"]),
+						standaloneRewriting(),
 					),
 				)
 
@@ -4466,6 +4481,7 @@ export {
 				let reachable = reachableEssenceMethods(
 					preludeOf(throughAMethod),
 					new Set(["$es_Constants_DOUBLE"]),
+					standaloneRewriting(),
 				)
 
 				expect(
@@ -4495,6 +4511,7 @@ export {
 				let reachable = reachableEssenceMethods(
 					preludeOf(ownNamespace),
 					new Set(["$es_Constants_ECHO"]),
+					standaloneRewriting(),
 				)
 
 				expect(

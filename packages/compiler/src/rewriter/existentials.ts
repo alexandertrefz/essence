@@ -2,6 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
 import { memberRead, rewriteArgument, rewriteExpression } from "./rewrite"
+import type { Rewriting } from "./rewriting"
 
 // A box, a box's witness at a bound, or a call on a box, each a call of a
 // `$type` helper. See "Existentials" in
@@ -11,17 +12,18 @@ export function rewriteExistential(
 		| common.typedSimple.ExistentialValueNode
 		| common.typedSimple.OpenedConformanceNode
 		| common.typedSimple.OpenedMethodInvocationNode,
+	rewriting: Rewriting,
 ): estree.CallExpression {
 	switch (node.nodeType) {
 		case "ExistentialValue":
 			return node.each === undefined
 				? typeHelperCall("existential", [
-						rewriteExpression(node.value),
-						rewriteExpression(node.witness),
+						rewriteExpression(node.value, rewriting),
+						rewriteExpression(node.witness, rewriting),
 					])
 				: boxedEach(
-						rewriteExpression(node.value),
-						rewriteExpression(node.witness),
+						rewriteExpression(node.value, rewriting),
+						rewriteExpression(node.witness, rewriting),
 						node.each,
 					)
 		case "OpenedConformance":
@@ -31,10 +33,10 @@ export function rewriteExistential(
 			])
 		case "OpenedMethodInvocation":
 			return typeHelperCall("openedCall", [
-				rewriteExpression(node.receiver),
+				rewriteExpression(node.receiver, rewriting),
 				{ type: "Literal", value: node.member },
 				{ type: "Literal", value: node.rewraps },
-				...node.arguments.map((arg) => rewriteArgument(arg)),
+				...node.arguments.map((arg) => rewriteArgument(arg, rewriting)),
 			])
 	}
 }
