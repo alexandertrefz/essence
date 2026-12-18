@@ -1649,6 +1649,9 @@ export type TestEvent =
 			choices: Array<CoverageChoice>
 			// The points that ran at load. Absent reads as none.
 			loaded?: Array<number>
+			// That no test reaches the Module, so it never loaded and every count is
+			// zero. The command line writes such events, never the runtime.
+			untested?: true
 	  }
 	// The points one test touched in one Module, where the run attributes.
 	| {

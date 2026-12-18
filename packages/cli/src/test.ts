@@ -45,7 +45,6 @@ import {
 } from "./benchmarkReport"
 import type { CommandSpec } from "./commands"
 import {
-	type CompilationResult,
 	hasFailures,
 	planCompilation,
 	printDiagnostics,
@@ -55,6 +54,7 @@ import type { CLIContext } from "./context"
 import {
 	coverageOfRun,
 	coverageTotalEvent,
+	narrowsTheProject,
 	type RunCoverage,
 	shortfallWords,
 } from "./coverageMinimum"
@@ -66,13 +66,13 @@ import {
 	crashForJSON,
 	printCrashes,
 } from "./crash"
-import { discoverTestFiles } from "./discovery"
+import { searchForTestFiles } from "./discovery"
 import { reportTestsToGitHub } from "./githubTests"
 import { summariseTests } from "./jobSummary"
 import { notCompiledEvent } from "./json"
 import { removeJUnit, writeJUnit } from "./junit"
 import { shownPath } from "./paths"
-import type { CompileOutcome } from "./pipeline"
+import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
 import {
 	renderNotCompiled,
 	testVerdict,
@@ -114,6 +114,13 @@ import {
 	toLcov,
 } from "./testReport"
 import type { Verdict } from "./theme"
+import {
+	countUntested,
+	UNCOUNTED,
+	untestedAmong,
+	untestedEvents,
+	withUntested,
+} from "./untestedFiles"
 
 // `essence test` compiles every file it is pointed at with the tests enriched,
 // loads the bundles and drives each one's own runner in this process. A bundle
@@ -764,10 +771,12 @@ export function printReport(
 		cacheWarm,
 		entries,
 		notCompiled = [],
+		uncounted = 0,
 		earlier,
 		problems = () => {},
 		reporter = context.options.reporter,
 		files = null,
+		searched = null,
 		heading = null,
 		printed = 0,
 		around = REPORT_ROWS,
@@ -784,6 +793,8 @@ export function printReport(
 		reporter?: TestReporter | null
 		// The files the run was about. See `renderTestFiles`.
 		files?: Array<string> | null
+		// Where a run without any test looked for one. Its coverage is still reported.
+		searched?: Array<string> | null
 		// How many lines of the list are on the screen already.
 		printed?: number
 		// What a `--coverage` run reached. `isOnlyFault` is whether nothing but the
@@ -802,6 +813,9 @@ export function printReport(
 		around?: number
 		// The files that did not compile, and how many of the results are from before.
 		notCompiled?: Array<string>
+		// How many files that no test reaches did not compile. They have no row, since
+		// the rows are of tests.
+		uncounted?: number
 		earlier?: number
 		// The focused tests that fail the run.
 		focused?: Array<FocusedTest>
@@ -821,7 +835,7 @@ export function printReport(
 			cacheWarm,
 			baselines: baselines.recorded,
 			entries,
-			notCompiled: notCompiled.length,
+			notCompiled: notCompiled.length + uncounted,
 			earlier,
 			verdict,
 			rerun: rerunOptionsOf(context),
@@ -830,7 +844,8 @@ export function printReport(
 				hasCrashed: crashes.length > 0,
 				isUncovered: coverage?.isOnlyFault === true,
 				recorded: baselines.recorded,
-				hasOtherFailure: notCompiled.length > 0 || focused.length > 0,
+				hasOtherFailure:
+					notCompiled.length + uncounted > 0 || focused.length > 0,
 			}),
 		},
 	)
@@ -856,6 +871,11 @@ export function printReport(
 			}),
 		dots: () => ({ rows: renderTestDots(run, context.report), trees: [] }),
 	}[chosen]()
+
+	if (!quiet && searched !== null) {
+		print("")
+		print(renderNoTests(searched, context.report, { hasBadge: false }))
+	}
 
 	if (!quiet && rows.length > 0) {
 		// A pipe never saw the lines that are on the screen, so it gets all of them.
@@ -1184,11 +1204,16 @@ export async function runTest(
 // between its list and the failures.
 function printNotCompiled(
 	context: CLIContext,
-	compilation: CompilationResult,
-	isSetApart: boolean,
+	outcomes: Array<CompileOutcome>,
+	{
+		isSetApart,
+		untested = [],
+	}: {
+		isSetApart: boolean
+		// Those of them that no test reaches.
+		untested?: Array<CompileOutcome>
+	},
 ): void {
-	let { outcomes } = compilation
-
 	if (
 		isSetApart &&
 		!context.options.json &&
@@ -1197,14 +1222,16 @@ function printNotCompiled(
 		context.terminal.err("")
 	}
 
-	printDiagnostics(context, compilation)
+	printDiagnostics(context, { outcomes })
 
 	for (let outcome of outcomes) {
 		if (!outcome.ok || outcome.outputFileName === null) {
 			context.terminal.err(
 				renderNotCompiled(
 					outcome,
-					"its tests did not run",
+					untested.includes(outcome)
+						? UNCOUNTED
+						: "its tests did not run",
 					context.report,
 				),
 			)
@@ -1212,17 +1239,49 @@ function printNotCompiled(
 	}
 }
 
+function warn({ palette, terminal, theme }: CLIContext, message: string): void {
+	terminal.err(
+		`  ${palette.lookHere(theme.symbols.warning)} ${palette.context(message)}`,
+	)
+}
+
 // An unreadable companion is neither replayed nor rewritten, so every run warns
 // about it.
 function warnAboutCorpus(
-	{ palette, terminal, theme }: CLIContext,
+	context: CLIContext,
 	{ unreadable }: Pick<Awaited<ReturnType<typeof readCorpus>>, "unreadable">,
 ): void {
 	for (let { problem } of unreadable) {
-		terminal.err(
-			`  ${palette.lookHere(theme.symbols.warning)} ${palette.context(problem)}`,
-		)
+		warn(context, problem)
 	}
+}
+
+function streamCrash(
+	context: CLIContext,
+	crashes: Array<Crash>,
+	writeEvent: (text: string) => void,
+): void {
+	let crash = crashForJSON(context, crashes)
+
+	if (crash !== null) {
+		writeEvent(`${crashEvent(crash)}\n`)
+	}
+}
+
+// What `--json` says of the files that no test reaches and that did not compile. Those
+// with tests were reported before any test ran.
+function streamUncounted(
+	context: CLIContext,
+	reported: Array<CompileOutcome>,
+	uncounted: Array<CompileOutcome>,
+	writeEvent: (text: string) => void,
+): void {
+	let untested = attributeDiagnostics([...reported, ...uncounted]).slice(
+		reported.length,
+	)
+
+	printNotCompiled(context, untested, { isSetApart: false, untested })
+	streamCrash(context, crashesOf(uncounted), writeEvent)
 }
 
 async function reportNoTests(
@@ -1302,6 +1361,31 @@ async function readHits(
 	return { keys, hits }
 }
 
+// What the remembered results say, in the order of the run.
+function replayed(
+	ordered: Array<string>,
+	hits: Map<string, ResultRecord>,
+): Array<CachedEntry> {
+	return ordered.flatMap((inputFileName) => {
+		let held = hits.get(inputFileName)
+
+		return held === undefined
+			? []
+			: [{ inputFileName, tests: held.tests, events: held.events }]
+	})
+}
+
+function sourceTexts(outcomes: Array<CompileOutcome>): Map<string, string> {
+	return new Map(
+		outcomes.flatMap(({ modules }) =>
+			modules.map(({ fileName, sourceText }): [string, string] => [
+				fileName,
+				sourceText,
+			]),
+		),
+	)
+}
+
 async function testFiles(
 	invoked: CLIContext,
 	command: CommandSpec,
@@ -1355,14 +1439,23 @@ async function testFiles(
 	await removeJUnit(context)
 
 	let started = new Date()
-	let inputFileNames = await discoverTestFiles(files, command, {
-		programName: context.programName,
-		root: configuration.root,
-		exclude: configuration.exclude,
-		contracts,
-	})
+	let { tests: inputFileNames, files: sourceFiles } =
+		await searchForTestFiles(files, command, {
+			programName: context.programName,
+			root: configuration.root,
+			exclude: configuration.exclude,
+			contracts,
+		})
+	// Whether the run speaks for the whole project, a `focused` test aside.
+	let countsProject =
+		context.options.coverage &&
+		!narrowsTheProject(files, context.options, configuration)
 
-	if (inputFileNames.length === 0) {
+	// Sources without any test still have a coverage to report.
+	if (
+		inputFileNames.length === 0 &&
+		!(countsProject && sourceFiles.length > 0)
+	) {
 		emit({ schema: 1, kind: "run-start", tests: 0, focused: false })
 		emit(runEndEvent(emptyRun, 0))
 
@@ -1374,6 +1467,7 @@ async function testFiles(
 		cacheOutput: true,
 		tests: true,
 		contracts,
+		discovered: inputFileNames.length === 0,
 	})
 	let heading = `${context.programName} ${command.name}`
 	let hasRows = isLive && (await drawsRows(context, inputFileNames, filters))
@@ -1408,33 +1502,28 @@ async function testFiles(
 	// Warm only when no entry had to be compiled. There is at least one.
 	let cacheWarm = compilation.outcomes.every((outcome) => outcome.cached)
 
-	let printProblems = (): void =>
-		// Nothing sets apart the lines that a tool reads, unless there is a list.
-		printNotCompiled(
-			context,
-			compilation,
-			context.options.diagnostics === "full" || run.tests.length > 0,
-		)
+	// Those that no test reaches and that did not compile.
+	let uncounted: Array<CompileOutcome> = []
+	let printProblems = (): void => {
+		let outcomes = withUntested(compilation.outcomes, uncounted)
+
+		printNotCompiled(context, outcomes, {
+			// Nothing sets apart the lines that a tool reads, unless there is a list.
+			isSetApart:
+				context.options.diagnostics === "full" || run.tests.length > 0,
+			untested: outcomes.slice(compilation.outcomes.length),
+		})
+	}
 
 	let crashes = crashesOf(compilation.outcomes)
 
 	if (json) {
-		printNotCompiled(context, compilation, false)
-
-		let crash = crashForJSON(context, crashes)
-
-		if (crash !== null) {
-			writeEvent(`${crashEvent(crash)}\n`)
-		}
+		// Not `printProblems`, which reads the run that is yet to come.
+		printNotCompiled(context, compilation.outcomes, { isSetApart: false })
+		streamCrash(context, crashes, writeEvent)
 	}
 
-	let sources = new Map<string, string>()
-
-	for (let outcome of compilation.outcomes) {
-		for (let module of outcome.modules) {
-			sources.set(module.fileName, module.sourceText)
-		}
-	}
+	let sources = sourceTexts(compilation.outcomes)
 
 	// The stores are read here because a bundle reads no files. Baselines are
 	// read only when measuring.
@@ -1560,20 +1649,6 @@ async function testFiles(
 			suites = claimRegistries(claimBundles())
 		}
 
-		let cached = ordered.flatMap((name): Array<CachedEntry> => {
-			let held = hits.get(name)
-
-			return held === undefined
-				? []
-				: [
-						{
-							inputFileName: name,
-							tests: held.tests,
-							events: held.events,
-						},
-					]
-		})
-
 		let started = performance.now()
 		let { focused, matched, entries } = await runSuites(
 			suites,
@@ -1589,7 +1664,7 @@ async function testFiles(
 					counterexamples: corpus.stores,
 				},
 				benchmarks: baselines,
-				replay: { entries: cached, order: ordered },
+				replay: { entries: replayed(ordered, hits), order: ordered },
 				notCompiled: broken,
 				onPlan: (tests) => progress?.plan(tests),
 			},
@@ -1606,10 +1681,27 @@ async function testFiles(
 		selections = entries
 		run = { ...collectTestRun(events), duration }
 
+		if (countsProject && !focused) {
+			let { outcomes } = compilation
+			let untested = untestedAmong(sourceFiles, events, outcomes)
+			let counted = await countUntested(context, command, untested, {
+				contracts,
+				observer: progress.counting(untested.length),
+			})
+
+			untestedEvents(counted).forEach((event) => emit(event))
+			uncounted = counted.filter(({ ok }) => !ok)
+			uncounted.forEach((outcome) => emit(notCompiledEvent(outcome)))
+
+			if (json) {
+				streamUncounted(context, outcomes, uncounted, writeEvent)
+			}
+		}
+
 		coverage = coverageOfRun(events, context, {
 			files,
 			leavesOut: focused,
-			hasBroken: hasFailures(compilation),
+			hasBroken: hasFailures(compilation) || uncounted.length > 0,
 		})
 
 		for (let comparison of compareBenchmarks(run)) {
@@ -1620,7 +1712,7 @@ async function testFiles(
 			emit(coverageTotalEvent(coverage.check))
 		}
 
-		emit(runEndEvent({ ...run, focused }, broken.length))
+		emit(runEndEvent({ ...run, focused }, broken.length + uncounted.length))
 	} finally {
 		restore()
 	}
@@ -1664,11 +1756,7 @@ async function testFiles(
 		...recorded.problems,
 		...kept.problems,
 	]) {
-		context.terminal.err(
-			`  ${context.palette.lookHere(
-				context.theme.symbols.warning,
-			)} ${context.palette.context(problem)}`,
-		)
+		warn(context, problem)
 	}
 
 	if (resultStore !== null && !run.focused) {
@@ -1690,8 +1778,10 @@ async function testFiles(
 		},
 	)
 
+	crashes = [...crashes, ...crashesOf(uncounted)]
+
 	let { exitCode, isLeftFocused, isUncovered, verdict } = endingOf(run, {
-		hasBroken: hasFailures(compilation),
+		hasBroken: hasFailures(compilation) || uncounted.length > 0,
 		isPlain: isPlainRun(filters, context.options.skipTag.length),
 		coverage,
 	})
@@ -1707,7 +1797,7 @@ async function testFiles(
 	}
 
 	if (!json) {
-		progress.replace((printed) =>
+		progress.replace((printed) => {
 			printReport(context, run, sources, {
 				coverage: coverage && { ...coverage, isOnlyFault: isUncovered },
 				snapshots: written,
@@ -1715,28 +1805,35 @@ async function testFiles(
 				baselines: recorded,
 				entries: ordered.length,
 				notCompiled: broken.map((outcome) => outcome.inputFileName),
+				uncounted: uncounted.length,
 				problems: printProblems,
 				// What was drawn decides, so that the rows can stay where they are.
 				reporter: hasRows ? "files" : context.options.reporter,
 				files: isNarrowed(filters) ? null : inputFileNames,
+				searched: inputFileNames.length === 0 ? files : null,
 				heading,
 				printed,
 				focused: faults.focused,
 				verdict,
 				crashes,
-			}),
-		)
+			})
+		})
 	}
 
 	await writeCoverageReport(context, coverage?.summary ?? null)
-	await writeJUnit(context, run, { started, notCompiled: broken, ...faults })
+	await writeJUnit(context, run, {
+		started,
+		notCompiled: [...broken, ...uncounted],
+		...faults,
+	})
 	await summariseTests(context, run, {
 		verdict,
 		words: badgeWords(run, {
 			hasCrashed: crashes.length > 0,
 			isUncovered,
 			recorded: recorded.recorded,
-			hasOtherFailure: broken.length > 0 || isLeftFocused,
+			hasOtherFailure:
+				broken.length + uncounted.length > 0 || isLeftFocused,
 		}),
 		notCompiled: events.filter((event) => event.kind === "not-compiled"),
 		entries: ordered.length,

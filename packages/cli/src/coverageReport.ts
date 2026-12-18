@@ -8,6 +8,7 @@ import {
 	isReported,
 	type MissedPoint,
 	percentageOf,
+	totalCoverage,
 	unrunLines,
 	type UnrunLines,
 } from "@essence-lang/compiler/testing"
@@ -39,6 +40,9 @@ type Gaps = { unrun: Array<string>; untaken: Array<string>; isCut: boolean }
 // A row that is of no file has none.
 const noGaps: Gaps = { unrun: [], untaken: [], isCut: false }
 
+// What has a line of the table: a file, or many of them folded into one.
+type Row = { name: string; numbers: CoverageTotals }
+
 // A row per file and one for all of them, then a line per `choice` Case that no
 // test built. The gaps of a file are columns beside its numbers where the window is
 // wide enough for every row, and lines under them otherwise. A window that is too
@@ -54,25 +58,36 @@ export function renderCoverage(
 
 	let { palette, terminal } = context
 	let files = summary.files.filter(isReported)
-	let gaps = files.map((file) => gapsOf(file, context))
+	let tested = files.filter(({ untested }) => !untested)
+	let untested = untestedRows(
+		files.filter((file) => file.untested),
+		context,
+	)
+	let listed = [...tested.map(rowOfFile), ...untested.rows]
+	let gaps = tested.map((file) => gapsOf(file, context))
 	let header = ["File", "Lines", "Branches", "Cases"]
 	let fits = (table: Array<string>): boolean =>
 		widest(table) + INDENT.length <= terminal.width
-	let drawn = rowsOf(files, context, check, true)
+	let drawn = rowsOf(listed, context, check, true)
 	let rows = fits(columns([header, ...drawn]))
 		? drawn
-		: rowsOf(files, context, check, false)
-	let table = besideTheirFile(header, rows, gaps)
+		: rowsOf(listed, context, check, false)
+	let table = besideTheirFile(header, rows, [...gaps, ...untested.beside])
 
 	if (!fits(table)) {
-		table = underTheirFile(header, rows, gaps, context)
+		table = underTheirFile(
+			header,
+			rows,
+			[...gaps, ...untested.under],
+			context,
+		)
 	}
 
 	let lines = table.map((line, index) =>
 		index === 0 ? palette.context(`${INDENT}${line}`) : `${INDENT}${line}`,
 	)
 
-	if (gaps.some((each) => each.isCut)) {
+	if (untested.isCut || gaps.some((each) => each.isCut)) {
 		lines.push(
 			`${INDENT}${palette.typeable("--verbose")} ${palette.context(
 				"lists all that did not run",
@@ -86,7 +101,16 @@ export function renderCoverage(
 		)
 	}
 
+	let untestedModules = new Set(
+		summary.files.flatMap((file) => (file.untested ? file.module : [])),
+	)
+
 	for (let choice of summary.choices) {
+		// Its row says already that no test comes near it.
+		if (untestedModules.has(choice.module)) {
+			continue
+		}
+
 		for (let entry of choice.cases) {
 			if (entry.constructed) {
 				continue
@@ -105,9 +129,70 @@ export function renderCoverage(
 	return lines
 }
 
+function rowOfFile(file: FileCoverage): Row {
+	return { name: moduleLabel(file.module), numbers: file }
+}
+
+// The files that no test reaches. They stand after the others, the longest first,
+// since that one lowers the total the most. Many are cut as a list of gaps is. Why
+// they are at 0% stands beside each of them, or once under them all.
+function untestedRows(
+	files: Array<FileCoverage>,
+	context: ReportContext,
+): {
+	rows: Array<Row>
+	beside: Array<Gaps>
+	under: Array<Gaps>
+	isCut: boolean
+} {
+	let sorted = files.toSorted(
+		(left, right) =>
+			right.lines.total - left.lines.total ||
+			right.branches.total - left.branches.total,
+	)
+	let hasMore = isCut(sorted, context)
+	let shown = hasMore ? sorted.slice(0, MOST_GAPS - 1) : sorted
+	let folded = sorted.slice(shown.length)
+	let rows = shown.map(rowOfFile)
+	let gapOf = (words: string): Gaps => ({
+		...noGaps,
+		unrun: [context.palette.context(words)],
+	})
+
+	if (hasMore) {
+		rows.push({
+			name: context.palette.context(
+				`${ellipsis(context)} ${folded.length} more files`,
+			),
+			numbers: totalCoverage({ files: folded, choices: [] }),
+		})
+	}
+
+	return {
+		rows,
+		beside: rows.map((_, index) =>
+			gapOf(
+				index < shown.length
+					? "no test reaches it"
+					: "no test reaches them",
+			),
+		),
+		under: rows.map((_, index) =>
+			index < rows.length - 1
+				? noGaps
+				: gapOf(
+						files.length === 1
+							? "no test reaches it"
+							: `no test reaches these ${files.length} files`,
+					),
+		),
+		isCut: hasMore,
+	}
+}
+
 // The numbers of each file, of all together, and the minimum they are held to.
 function rowsOf(
-	files: Array<FileCoverage>,
+	files: Array<Row>,
 	context: ReportContext,
 	check: CoverageCheck,
 	hasBars: boolean,
@@ -153,10 +238,10 @@ function rowsOf(
 				)
 
 	return [
-		...files.map((file) =>
+		...files.map(({ name, numbers }) =>
 			rowOf(
-				moduleLabel(file.module),
-				file,
+				name,
+				numbers,
 				// A file on its own is the total.
 				files.length > 1 ? "lookHere" : "failed",
 			),
@@ -273,11 +358,12 @@ function listOf<Gap>(
 	}
 
 	let shown = MOST_GAPS - 1
-	let ellipsis = context.theme.unicode ? "…" : "..."
 
 	return [
 		...gaps.slice(0, shown).map(labelOf),
-		context.palette.context(`${ellipsis} ${countOf(gaps.slice(shown))}`),
+		context.palette.context(
+			`${ellipsis(context)} ${countOf(gaps.slice(shown))}`,
+		),
 	]
 }
 
@@ -363,6 +449,10 @@ function countLabel(
 	context: ReportContext,
 ): string {
 	return total === 0 ? dash(context) : `${covered}/${total}`
+}
+
+function ellipsis({ theme }: ReportContext): string {
+	return theme.unicode ? "…" : "..."
 }
 
 function dash({ theme }: ReportContext): string {

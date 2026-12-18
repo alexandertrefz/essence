@@ -2897,6 +2897,326 @@ describe("essence test --coverage", () => {
 		})
 	})
 
+	describe("of files that no test reaches", () => {
+		// Three lines and two branches.
+		let untested = [
+			"implementation {",
+			"\tfunction half(_ value: Integer) -> Integer {",
+			"\t\tif value::is(0) {",
+			"\t\t\t<- 1",
+			"\t\t}",
+			"",
+			"\t\t<- value",
+			"\t}",
+			"}",
+			"",
+			"export {",
+			"\thalf",
+			"}",
+			"",
+		].join("\n")
+		let eventsIn = (out: string): Array<TestEvent> =>
+			out
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line) as TestEvent)
+		let untestedIn = (events: Array<TestEvent>): Array<string> =>
+			events.flatMap((event) =>
+				event.kind === "coverage" && event.untested === true
+					? [path.basename(event.module ?? "")]
+					: [],
+			)
+		let linesIn = (events: Array<TestEvent>) =>
+			events.flatMap((event) =>
+				event.kind === "coverage-total" ? [event.lines] : [],
+			)
+
+		it("has them in the table, the total, the events and the file", async () => {
+			await withFiles(
+				{ "Fixture.es": covered, "lib/Half.es": untested },
+				async (directory) => {
+					let { code, out } = await runTestsIn(directory, [
+						"--coverage-report",
+						"lcov",
+					])
+
+					expect(code).toBe(EXIT_SUCCESS)
+					expect(out).toMatch(/lib\/Half\.es +░+ +0% +░+ +0%/)
+					expect(out).toContain("no test reaches it")
+					expect(
+						readFileSync(
+							path.join(directory, "coverage/lcov.info"),
+							"utf8",
+						),
+					).toMatch(/SF:.*Half\.es\nDA:3,0\n(DA:\d+,0\n)+LF:3\nLH:0/)
+
+					let { out: stream } = await runTestsIn(directory, [
+						"--coverage",
+						"--json",
+					])
+					let events = eventsIn(stream)
+
+					expect(untestedIn(events)).toEqual(["Half.es"])
+					expect(events.at(-1)?.kind).toBe("run-end")
+				},
+			)
+		})
+
+		// The first test of a file may only change what ran.
+		it("counts their lines as it does with a test", async () => {
+			let test =
+				'\ntests {\n\ttest "halves" {\n\t\texpect half(0)::is(1)\n\t}\n}\n'
+			let totals: Array<number> = []
+
+			for (let source of [untested, `${untested}${test}`]) {
+				await withFiles(
+					{ "Fixture.es": covered, "Half.es": source },
+					async (directory) => {
+						let { out } = await runTestsIn(directory, [
+							"--coverage",
+							"--json",
+						])
+						let [lines] = linesIn(eventsIn(out))
+
+						totals.push(lines!.total)
+					},
+				)
+			}
+
+			expect(totals[0]).toBe(totals[1]!)
+		})
+
+		it("holds the total with them to the minimum", async () => {
+			let project = {
+				"essence.json": JSON.stringify({
+					exclude: ["vendor"],
+					test: { coverage: { minimum: { lines: 60 } } },
+				}),
+				"Fixture.es": covered,
+			}
+
+			await withFiles(
+				{ ...project, "vendor/Half.es": untested },
+				async (directory) => {
+					let { code, out } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(code).toBe(EXIT_SUCCESS)
+					expect(out).not.toContain("Half.es")
+				},
+			)
+			await withFiles(
+				{ ...project, "Half.es": untested },
+				async (directory) => {
+					let { code, err } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(code).toBe(EXIT_COVERAGE)
+					expect(err).toContain("Half.es")
+				},
+			)
+		})
+
+		it("runs nothing of theirs", async () => {
+			let prints = [
+				"import {",
+				"\tfrom host {",
+				"\t\tterminal",
+				"\t}",
+				"}",
+				"",
+				"implementation {",
+				'\tterminal::print("it ran")',
+				"}",
+				"",
+			].join("\n")
+
+			await withFiles(
+				{ "Fixture.es": covered, "Main.es": prints },
+				async (directory) => {
+					let { err, out } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(out).toContain("Main.es")
+					expect(`${out}${err}`).not.toContain("it ran")
+				},
+			)
+		})
+
+		it("leaves out what has no line to run", async () => {
+			await withFiles(
+				{
+					"Fixture.es": covered,
+					"Types.es":
+						"implementation {\n\ttype Team = { name: String }\n}\n",
+					"Choices.es":
+						"implementation {\n\tchoice Colour { Red, Blue }\n}\n",
+				},
+				async (directory) => {
+					let { out } = await runTestsIn(directory, ["--coverage"])
+
+					expect(out).not.toContain("Types.es")
+					expect(out).not.toContain("Choices.es")
+					expect(out).not.toContain("Colour")
+				},
+			)
+		})
+
+		it("says nothing of them where a part of the project ran", async () => {
+			await withFiles(
+				{ "Fixture.es": covered, "Half.es": untested },
+				async (directory) => {
+					for (let narrowed of [
+						["-f", "counts"],
+						["Fixture.es"],
+						["--skip-tag", "slow"],
+					]) {
+						let { out } = await runTestsIn(directory, [
+							"--coverage",
+							...narrowed,
+						])
+
+						expect(out).toContain("Fixture.es")
+						expect(out).not.toContain("Half.es")
+					}
+				},
+			)
+			await withFiles(
+				{
+					"Fixture.es": covered.replace(
+						'games" {',
+						'games" focused {',
+					),
+					"Half.es": untested,
+				},
+				async (directory) => {
+					let { out } = await runTestsIn(directory, [
+						"--coverage",
+						"--json",
+					])
+
+					expect(untestedIn(eventsIn(out))).toEqual([])
+				},
+			)
+		})
+
+		// Each of them reads a file that does not compile, and one compiles.
+		it("fails for one that does not compile, and counts the others", async () => {
+			let broken = untested.replace("<- 1", "<- missing")
+			let files = {
+				"essence.json": JSON.stringify({
+					test: { coverage: { minimum: { lines: 1 } } },
+				}),
+				"Fixture.es": covered,
+				"Broken.es": broken,
+				"Half.es": untested,
+			}
+
+			await withFiles(files, async (directory) => {
+				let { code, err } = await runTestsIn(directory, ["--coverage"])
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(err).toContain("'missing' is not declared")
+				expect(err).toContain(
+					"Broken.es did not compile — its lines are not counted",
+				)
+				expect(err).toMatch(/Half\.es +░+ +0%/)
+				expect(err).toContain(
+					"minimum not checked: not every file compiled",
+				)
+				expect(err).toMatch(/TESTS FAILED .*1 file did not compile/)
+
+				let stream = await runTestsIn(directory, [
+					"--coverage",
+					"--json",
+				])
+
+				expect(stream.code).toBe(EXIT_FAILURE)
+				expect(stream.err).toContain("its lines are not counted")
+				expect(untestedIn(eventsIn(stream.out))).toEqual(["Half.es"])
+				// A tool that reads the events alone learns of it too.
+				expect(
+					eventsIn(stream.out).flatMap<unknown>((event) =>
+						event.kind === "not-compiled"
+							? [path.basename(event.entry)]
+							: event.kind === "run-end"
+								? [event.notCompiled]
+								: [],
+					),
+				).toEqual(["Broken.es", 1])
+
+				// Without the coverage nothing asks for the file.
+				expect((await runTestsIn(directory)).code).toBe(EXIT_SUCCESS)
+			})
+		})
+
+		it("reports an error once that a test and an untested file both reach", async () => {
+			let reads = (name: string): string =>
+				`import {\n\tfrom "./Broken.es" { half }\n}\n\nimplementation {\n\tconstant ${name} = half(1)\n}\n`
+
+			await withFiles(
+				{
+					"Broken.es": untested.replace("<- 1", "<- missing"),
+					"Fixture.es": `${reads("first")}\ntests {\n\ttest "is one" {\n\t\texpect first::is(1)\n\t}\n}\n`,
+					"Other.es": reads("second"),
+				},
+				async (directory) => {
+					let { err } = await runTestsIn(directory, ["--coverage"])
+
+					expect(err.split("'missing' is not declared")).toHaveLength(
+						2,
+					)
+					expect(err).toMatch(/Other\.es did not compile, because of/)
+				},
+			)
+		})
+
+		it("counts a project without any test", async () => {
+			await withFiles(
+				{
+					"essence.json": JSON.stringify({
+						test: { coverage: { minimum: { lines: 60 } } },
+					}),
+					"Half.es": untested,
+				},
+				async (directory) => {
+					let { code, err } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(code).toBe(EXIT_COVERAGE)
+					expect(err).toContain("no tests under")
+					expect(err).toMatch(/Half\.es +░+ +0%/)
+					expect((await runTestsIn(directory)).code).toBe(
+						EXIT_SUCCESS,
+					)
+				},
+			)
+		})
+
+		// Its bundle has no test to load it for, so no event is about what it imports.
+		it("counts what only an empty tests section imports", async () => {
+			await withFiles(
+				{
+					"Half.es": untested,
+					"Half.tests.es":
+						'import {\n\tfrom "./Half.es" { half }\n}\n\ntests {\n}\n',
+				},
+				async (directory) => {
+					let { out } = await runTestsIn(directory, [
+						"--coverage",
+						"--json",
+					])
+
+					expect(untestedIn(eventsIn(out))).toEqual(["Half.es"])
+				},
+			)
+		})
+	})
+
 	// `--coverage-out` without a format is refused, unless the project names a
 	// format.
 	it("refuses a place to write with nothing to write there", () => {

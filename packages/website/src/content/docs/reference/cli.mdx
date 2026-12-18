@@ -155,7 +155,7 @@ Prints the compiler's version, such as `0.5.0`, and exits with 0.
 
 ### <span id="global--verbose">`--verbose`</span>
 
-Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, every table test lists its rows, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. With `--coverage`, every line and branch that did not run is listed. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When [the compiler itself crashes](/docs/reference/cli#when-the-compiler-crashes), `--verbose` prints the whole trace under the report. Under `build`, `run` and `check`, a single file that compiles shows how long each stage took, above the line that says it worked.
+Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, every table test lists its rows, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. With `--coverage`, every line and branch that did not run is listed, and every file that no test reaches. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When [the compiler itself crashes](/docs/reference/cli#when-the-compiler-crashes), `--verbose` prints the whole trace under the report. Under `build`, `run` and `check`, a single file that compiles shows how long each stage took, above the line that says it worked.
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
@@ -887,6 +887,17 @@ Compiles the tests with counters in them, and prints a table of what ran after t
 
 `Lines` and `Branches` are percentages, rounded down. With more than one file, the `Total` row counts all of them together. `Cases` gives the `match` arms that ran out of the total. `Not run` names the lines that never ran, with the function they are in, and neighbouring lines as a range such as `117–123 Standing::rank`. `Not taken` names each branch or arm that no test reached, with its line. `(guarded)` marks a branch whose condition narrows a type: in the `else` of `if value::isLessThan(0)`, `value` is a `NonNegativeInteger`. Under the table, a line such as `Choice Sign: #Negative never constructed by a test` names each case of a choice that no test built.
 
+A run of the whole project also counts the source files that no test reaches. They stand after the others at 0%, the longest first, and the total counts every line of theirs:
+
+```
+  File         Lines          Branches       Cases  Not run             Not taken
+  Sign.es      █████▎░░  66%  ████░░░░  50%  –      6 sign              6 sign › else (guarded)
+  Rounding.es  ░░░░░░░░   0%  ░░░░░░░░   0%  –      no test reaches it
+  Total        ██▋░░░░░  33%  ██░░░░░░  25%  –
+```
+
+The source files of a project are all `.es` files that [a run without arguments](/docs/reference/cli#test) searches for tests: those under the directory of `essence.json`, or under the working directory without one, except what [`exclude`](/docs/reference/project-file#exclude) names. A file without a line that can run, such as one that only declares types, is not listed, and neither is one that holds only tests. Essence compiles such a file to count its lines, and never runs it. So one that does not compile fails the run with exit code 1, and the others are still counted. With more than eight of these files, the table shows the seven longest and one row such as `… 33 more files` for the rest. `--verbose` lists them all. A run that leaves something out, with a file name or `--filter` for example, says nothing about files without a test.
+
 Where a row does not fit in the window, the two lists stand under their file instead, as `not run` and `not taken`. A list with more than eight entries is cut. Its last line says how much is left out, such as `… 38 more lines`, and [`--verbose`](/docs/reference/cli#global--verbose) lists everything. In a terminal that draws links, a click on a line opens it in the editor. A window too narrow for the numbers has them without the bars.
 
 [`test.coverage.minimum`](/docs/reference/project-file#test-coverage-minimum-lines) in `essence.json` sets the lowest total the project accepts. A run of the whole project whose total is lower ends with `COVERAGE TOO LOW` and exit code 3. The last line says what is missing, such as `lines 89.9%, 1 line short of 90%`, and is printed under `--quiet` too. A failed test, a file that does not compile and a leftover `focused` test come first, with their own codes. In colour, a bar is green where its minimum is reached, yellow for a file below it and red for a total below it. Without a minimum, bars have no colour.
@@ -1505,7 +1516,7 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 | `test-deselected` | A test was left out | `id`, `name`, `suitePath`, `module`, `reason` (`filter`, `tag` or `not-focused`), `row` |
 | `not-compiled` | A file did not compile, so its tests did not run. It follows `run-start` | `entry`, `diagnostics`, as in [the JSON report](/docs/reference/cli#the-json-report) |
 | `results-cached` | An entry's results are replayed from the result cache | `entry`, `tests` |
-| `coverage` | Under `--coverage`, once per module | `module`, `points`, `choices`, `loaded` |
+| `coverage` | Under `--coverage`, once per module | `module`, `points`, `choices`, `loaded`; `untested`, which is `true` for a source file that no test reaches and otherwise left out |
 | `coverage-total` | Under `--coverage`, once before `run-end` | `lines`, `branches` and `cases`, each with `covered` and `total`; `minimum`; `result` (`met`, `short`, `not-checked`, or null without a minimum); `short`, what is below its minimum and how many are `missing` |
 | `crash` | The compiler crashed. Where the whole run did, no `run-end` follows. Where it crashed on a file, that file has a `not-compiled` too | `report`, `issue`, `places`, as in [the JSON report](/docs/reference/cli#the-json-report) |
 | `run-end` | The run ends | `passed`, `failed`, `skipped`, `deselected`, `duration`, `focused`, `notCompiled` |

@@ -526,6 +526,23 @@ turns nothing on by itself.
   that did not compile and a leftover focus each have more to say. The shortfall stays in the last line beside a
   failed test.
 
+### Files that no test reaches
+
+`src/untestedFiles.ts` finds and counts them, for a run of the whole project only.
+
+- A source file of the project is one that the walk of `essence test` finds. `findSources` already applies `exclude`, and
+  the search answers with every file beside those that hold tests.
+- What a test reached is read off the `coverage` events, not off the import graphs. An entry can compile and still
+  load nothing, such as one with an empty `tests` section, and its files would be lost.
+- Counting comes after the tests. Only then is it known what they reached, and whether a `focused` test narrowed the run.
+- `CompileRequest.countsCoverage` stops a compile after the simplifier. Nothing is emitted, so nothing of such a file can
+  run. The compile has a Session and workers of its own, by the rules of `check`, since it emits nothing.
+- A file that does not compile fails the run as any other does. It leaves no row in the list of the tests, since the
+  live rows have settled by then. An error that a test's entry reported already is not repeated.
+- A watch session keeps the outcome of each file in `createUntestedCounts`, and drops it when something in the file's
+  graph changes, also where that happens while the file is counted. A save that no entry reaches starts a search, and a
+  search that finds nothing new for the tests recounts.
+
 ## Live output
 
 A command that takes a while draws lines at the bottom of the screen and redraws them in place. They settle: when the

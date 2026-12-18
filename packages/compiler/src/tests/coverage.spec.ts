@@ -33,7 +33,10 @@ import {
 	toLcov,
 	unrunLines,
 } from "../testing/index"
-import { instrumentCoverage } from "../testing/instrumentCoverage"
+import {
+	instrumentCoverage,
+	uncountedCoverage,
+} from "../testing/instrumentCoverage"
 import { validate } from "../validator/index"
 
 // What `instrument-coverage` writes into a Program, what the emitted
@@ -596,6 +599,21 @@ describe("A run that asked for coverage", () => {
 		expect(coverage.points.length).toBeGreaterThan(0)
 	})
 
+	// So that the first test of a file changes what ran and never the total.
+	it("counts the same lines and branches for a file that never runs", async () => {
+		for (let source of [fixtures, defineArms]) {
+			let { coverage } = await runWithCoverage(source)
+			let { program } = enrich(parseWithDiagnostics(source).program, {
+				tests: true,
+			})
+
+			expect(uncountedCoverage(simplify(program, { source }))).toEqual({
+				points: coverage.points.map((each) => ({ ...each, count: 0 })),
+				choices: coverage.choices,
+			})
+		}
+	})
+
 	it("counts the arm a test took and not the ones it did not", async () => {
 		let { coverage } = await runWithCoverage(fixtures)
 		let arms = coverage.points.filter((point) => point.kind === "case")
@@ -1058,6 +1076,43 @@ const writtenSummary: CoverageSummary = {
 		},
 	],
 }
+
+describe("A file that no test reaches", () => {
+	let untested: TestEvent = {
+		schema: 1,
+		kind: "coverage",
+		module: "/project/Untested.es",
+		points: [point({ kind: "statement", line: 2, count: 0 })],
+		choices: [],
+		untested: true,
+	}
+
+	it("counts in full, and says what it is", () => {
+		let summary = collectCoverage([untested])
+
+		expect(summary.files).toMatchObject([
+			{ untested: true, lines: { covered: 0, total: 1 } },
+		])
+		expect(toLcov(summary)).toContain("DA:2,0\nLF:1\nLH:0")
+		expect(JSON.parse(toCoverageJson(summary)).files).toMatchObject([
+			{ module: "/project/Untested.es", untested: true },
+		])
+	})
+
+	it("is one no longer once a test has run it", () => {
+		let { untested: _, ...reached } = untested
+
+		expect(
+			collectCoverage([
+				untested,
+				{
+					...reached,
+					points: [point({ kind: "statement", line: 2, count: 3 })],
+				},
+			]).files,
+		).toMatchObject([{ untested: false, lines: { covered: 1, total: 1 } }])
+	})
+})
 
 describe("Writing a coverage run out", () => {
 	it("writes lcov", () => {

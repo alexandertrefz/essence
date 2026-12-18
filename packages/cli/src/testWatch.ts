@@ -16,9 +16,14 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
-import { coverageOfRun, coverageTotalEvent } from "./coverageMinimum"
+import {
+	coverageOfRun,
+	coverageTotalEvent,
+	narrowsTheProject,
+} from "./coverageMinimum"
 import { crashesOf, crashEvent, crashForJSON } from "./crash"
 import { searchForTestFiles, type TestSearch } from "./discovery"
+import { notCompiledEvent } from "./json"
 import { type Key, type KeyInput, readKeys } from "./keyInput"
 import { LinePrompt } from "./linePrompt"
 import { shownPath } from "./paths"
@@ -72,6 +77,14 @@ import {
 	renderTestKeys,
 	type RunReason,
 } from "./testStatus"
+import {
+	countUntested,
+	createUntestedCounts,
+	UNCOUNTED,
+	type UntestedCounts,
+	untestedAmong,
+	untestedEvents,
+} from "./untestedFiles"
 import {
 	createWatchDisplay,
 	timestamp,
@@ -162,6 +175,9 @@ type Work = Reach & {
 	also?: "all" | Set<string>
 	// Whether a snapshot that differs is recorded.
 	update?: boolean
+	// Whether there is work without any entry: a file that no test reaches was saved,
+	// and the coverage counts it.
+	recounts?: boolean
 }
 
 // One `essence test --watch` session. Its cycles, the watcher's callbacks and
@@ -176,6 +192,10 @@ type WatchSession = {
 	plan: CompilationPlan
 	// Looks for the test files, as when a file appears.
 	search: () => Promise<TestSearch & { since: number }>
+	// Every source file of the last search.
+	sourceFiles: Array<string>
+	// The files that no test reaches, for a coverage run.
+	untested: UntestedCounts
 	// One staging root per session, with a fresh directory per cycle. See
 	// `loadBundles`.
 	staging: string
@@ -297,6 +317,14 @@ export async function runTestWatch(
 		fileFilter: null,
 		plan,
 		search,
+		sourceFiles: found.files,
+		untested: createUntestedCounts((fileNames, observer) =>
+			countUntested(context, command, fileNames, {
+				contracts,
+				observer,
+				signal: session.ended.signal,
+			}),
+		),
 		staging,
 		writeEvent,
 		inputFileNames,
@@ -304,6 +332,8 @@ export async function runTestWatch(
 		watcher: createSourceWatcher({
 			onChange: (changed) => {
 				let reach = session.dependents.reachOf(changed)
+
+				session.untested.saved(changed)
 
 				if (reach.entries.length > 0) {
 					void cycle(workFor(reach, session), session)
@@ -557,16 +587,16 @@ function recordGraphs(result: CompilationResult, session: WatchSession): void {
 
 // The test files there are now. Every directory of the search is watched, since a new
 // test file may appear in any of them.
-async function searchAndWatch({
-	search,
-	watcher,
-}: WatchSession): Promise<Array<string>> {
+async function searchAndWatch(session: WatchSession): Promise<Array<string>> {
+	let { search, watcher } = session
 	let found = await search()
 
 	// A file may have been written into a new directory before it was watched.
 	while (await watcher.watch([], found)) {
 		found = await search()
 	}
+
+	session.sourceFiles = found.files
 
 	return found.tests
 }
@@ -611,6 +641,8 @@ async function rediscover(session: WatchSession): Promise<void> {
 			session.searchAgain = false
 
 			await rediscover(session)
+		} else if (!session.running) {
+			await recount(session)
 		}
 
 		return
@@ -651,6 +683,101 @@ async function rediscover(session: WatchSession): Promise<void> {
 		},
 		session,
 	)
+}
+
+// Whether the report is about every file of the project, as its coverage then is.
+function showsProject({
+	context: { configuration, options },
+	fileFilter,
+	files,
+	filters,
+	focused,
+}: WatchSession): boolean {
+	return (
+		!focused &&
+		filters.filter === null &&
+		fileFilter === null &&
+		!narrowsTheProject(files, options, configuration)
+	)
+}
+
+function countsProject(session: WatchSession): boolean {
+	return session.context.options.coverage && showsProject(session)
+}
+
+function untestedFiles({
+	compiles,
+	inputFileNames,
+	sourceFiles,
+	...session
+}: WatchSession): Array<string> {
+	return untestedAmong(
+		sourceFiles,
+		inputFileNames.flatMap((name) => session.eventsByEntry.get(name) ?? []),
+		compiles.broken(inputFileNames),
+	)
+}
+
+// Reports again where a file that no test reaches was saved, has appeared or is gone.
+async function recount(session: WatchSession): Promise<void> {
+	if (!countsProject(session)) {
+		return
+	}
+
+	let counted = session.untested.files()
+	let changed = untestedFiles(session).filter(
+		(fileName) => !counted.includes(fileName),
+	)
+	let removed = counted.filter(
+		(fileName) => !session.sourceFiles.includes(fileName),
+	)
+
+	if (changed.length + removed.length > 0) {
+		await cycle(
+			{
+				entries: [],
+				changed,
+				reason:
+					changed.length === 0
+						? { kind: "removed", removed }
+						: { kind: "changed", changed },
+				recounts: true,
+			},
+			session,
+		)
+	}
+}
+
+// Counts what has changed among the files that no test reaches, and forgets those that
+// one reaches now or that are gone. A report of fewer files keeps the counts for later.
+async function countUntestedFiles(
+	progress: TestProgress,
+	session: WatchSession,
+): Promise<{ all: Array<CompileOutcome>; fresh: Array<CompileOutcome> }> {
+	if (!countsProject(session)) {
+		return { all: [], fresh: [] }
+	}
+
+	let { compiles, inputFileNames, sourceFiles, untested, watcher } = session
+	let { all, fresh, gone } = await untested.count(
+		untestedFiles(session),
+		(total) => progress.counting(total),
+	)
+
+	// One that has tests now has the outcome of its entry.
+	gone.filter((fileName) => !inputFileNames.includes(fileName)).forEach(
+		(fileName) => compiles.forget(fileName),
+	)
+	compiles.record(fresh)
+
+	// The files of the project are watched already.
+	await watcher.watch(
+		untested
+			.reached()
+			.filter((fileName) => !sourceFiles.includes(fileName)),
+	)
+
+	return { all, fresh }
 }
 
 // The work for a save. A file that the `u` key has just written is saved too, and the
@@ -727,6 +854,7 @@ async function cycle(work: Work, session: WatchSession): Promise<void> {
 	// A save of what the file filter leaves out.
 	if (
 		work.reason.kind === "changed" &&
+		work.recounts !== true &&
 		!work.entries.some((fileName) => shown.includes(fileName))
 	) {
 		await goOn(session)
@@ -1018,6 +1146,24 @@ async function testAndReport(
 		reportUnmatchedFilter(context, filters.filter, matched)
 	}
 
+	let untested = await countUntestedFiles(progress, session)
+
+	// The session may have ended during the compile.
+	if (session.ended.signal.aborted) {
+		return
+	}
+
+	let uncounted = untested.all.filter(({ ok }) => !ok)
+
+	if (context.options.json) {
+		for (let event of [
+			...untestedEvents(untested.fresh),
+			...untested.fresh.filter(({ ok }) => !ok).map(notCompiledEvent),
+		]) {
+			session.writeEvent(`${JSON.stringify(event)}\n`)
+		}
+	}
+
 	// Module output is done, so stdout returns to the report. What tests
 	// wrote was captured by the runtime.
 	restoreLog(session)
@@ -1040,14 +1186,15 @@ async function testAndReport(
 		),
 		duration: run.duration,
 	}
-	let coverage = coverageOfRun(events, context, {
-		files: session.files,
-		leavesOut:
-			session.focused ||
-			filters.filter !== null ||
-			session.fileFilter !== null,
-		hasBroken: broken.length > 0,
-	})
+	let coverage = coverageOfRun(
+		[...events, ...untestedEvents(untested.all)],
+		context,
+		{
+			files: session.files,
+			leavesOut: !showsProject(session),
+			hasBroken: broken.length + uncounted.length > 0,
+		},
+	)
 	// Only this cycle's events are written to the stores.
 	let cycled = [...said.values()].flat()
 	let { written, recorded } = await writeStores(
@@ -1092,25 +1239,35 @@ async function testAndReport(
 	let result = {
 		words: testWords(current, {
 			recorded: recorded.recorded,
-			hasOtherFailure: broken.length > 0,
+			hasOtherFailure: broken.length + uncounted.length > 0,
 		}),
 		// Coverage that is too low brings words of its own.
 		...testResult(
 			current.counts,
-			session.compiles.state(shown),
+			session.compiles.state([
+				...shown,
+				...untested.all.map(({ inputFileName }) => inputFileName),
+			]),
 			coverage?.check.result === "short",
 		),
 	}
 
 	let problems = (): void =>
-		printCompileProblems(compilation, broken, session)
+		printCompileProblems(
+			[
+				...(compilation?.outcomes ?? []),
+				...untested.fresh.filter(({ ok }) => !ok),
+			],
+			[...broken, ...uncounted],
+			session,
+		)
 
 	if (context.options.json) {
 		problems()
 
 		let crash = crashForJSON(
 			context,
-			crashesOf(compilation?.outcomes ?? []),
+			crashesOf([...(compilation?.outcomes ?? []), ...untested.fresh]),
 		)
 
 		if (crash !== null) {
@@ -1136,9 +1293,11 @@ async function testAndReport(
 			}
 
 			session.writeEvent(
-				`${JSON.stringify(runEndEvent(current, broken.length))}\n`,
+				`${JSON.stringify(
+					runEndEvent(current, broken.length + uncounted.length),
+				)}\n`,
 			)
-		} else if (shown.length === 0) {
+		} else if (shown.length === 0 && untested.all.length === 0) {
 			printNoTests(session)
 		} else {
 			printReport(context, run, session.sources, {
@@ -1150,6 +1309,7 @@ async function testAndReport(
 				cacheWarm,
 				baselines: recorded,
 				notCompiled: broken.map((outcome) => outcome.inputFileName),
+				uncounted: uncounted.length,
 				around: rowsAround(session),
 				earlier: ranIn(run) - ranIn(current),
 				problems,
@@ -1159,11 +1319,14 @@ async function testAndReport(
 						? "files"
 						: context.options.reporter,
 				files: isNarrowed(filters) ? null : shown,
+				searched: shown.length === 0 ? session.files : null,
 				printed,
 				isLog: true,
 				// The badge of a session is in the status line under its log.
 				verdict: session.display.isLive ? null : result.verdict,
-				crashes: crashesOf(attributeDiagnostics(broken)),
+				crashes: crashesOf(
+					attributeDiagnostics([...broken, ...uncounted]),
+				),
 			})
 		}
 
@@ -1358,11 +1521,10 @@ async function writeStores(
 // They go to stderr even under `--json`, where a person may read along. A stream
 // keeps what it was given, so nothing is repeated there.
 function printCompileProblems(
-	compilation: CompilationResult | null,
+	compiled: Array<CompileOutcome>,
 	broken: Array<CompileOutcome>,
-	{ context, eventsByEntry }: WatchSession,
+	{ context, eventsByEntry, inputFileNames }: WatchSession,
 ): void {
-	let compiled = compilation?.outcomes ?? []
 	let shown = context.options.json
 		? compiled
 		: attributeDiagnostics([
@@ -1388,9 +1550,11 @@ function printCompileProblems(
 			context.terminal.err(
 				renderNotCompiled(
 					outcome,
-					hasResults
-						? "showing the last run"
-						: "its tests did not run",
+					!inputFileNames.includes(outcome.inputFileName)
+						? UNCOUNTED
+						: hasResults
+							? "showing the last run"
+							: "its tests did not run",
 					context.report,
 				),
 			)

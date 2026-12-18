@@ -40,6 +40,7 @@ import {
 } from "@essence-lang/compiler/optimiser"
 import type { EmitTarget } from "@essence-lang/compiler/rewriter/emitTarget"
 import type { ModuleSources } from "@essence-lang/compiler/rewriter/moduleSources"
+import type { uncountedCoverage } from "@essence-lang/compiler/testing/instrumentCoverage"
 import type { common } from "@essence-lang/interfaces"
 
 import {
@@ -120,6 +121,9 @@ export type CompileRequest = CompileMode & {
 	// Asks every Module which mutations it admits, for the baseline of
 	// `essence test --mutate`. See `CompileOutcome.mutations`.
 	enumerateMutations?: boolean
+	// Stops where the coverage counters go in, and answers the entry's own table in
+	// `CompileOutcome.coverage`. Nothing is emitted, so nothing can run.
+	countsCoverage?: boolean
 	// The one mutation this compile applies, by Module and site id. Sites are
 	// enumerated and applied after simplifying and before optimising, so an id
 	// names the same Node. A mutated compile bypasses the bundle cache.
@@ -173,6 +177,9 @@ export type CompileOutcome = {
 	// shared Module yields the same sites under each entry, so callers key them
 	// by Module.
 	mutations?: Array<MutationSite>
+	// What the entry would count under `--coverage`, when asked. Null where the file
+	// has nothing to count.
+	coverage?: ReturnType<typeof uncountedCoverage>
 	// The imported files whose errors stopped this entry. Only a fold sets it. See
 	// `foldFollowOnErrors`.
 	brokenBy?: Array<string>
@@ -693,6 +700,26 @@ async function enrichDeclarations(
 	}
 }
 
+// The entry's own table. A file it imports is counted as an entry of its own.
+async function coverageOfEntry(
+	{ entryPath, modules, programs }: Front,
+	session: CompileSession,
+): Promise<ReturnType<typeof uncountedCoverage>> {
+	let index = modules.findIndex(({ fileName }) => fileName === entryPath)
+	let program = programs?.[index]
+
+	if (program === undefined) {
+		return null
+	}
+
+	let { uncountedCoverage } =
+		await import("@essence-lang/compiler/testing/instrumentCoverage")
+
+	return uncountedCoverage(
+		session.simplify(program, { source: modules[index]!.sourceText }),
+	)
+}
+
 export async function compileFile(
 	request: CompileRequest,
 	report?: ProgressReporter,
@@ -764,6 +791,14 @@ export async function compileFile(
 		// the emitter. `failedStage` stays null because no stage refused.
 		if (containsErrors(modules.flatMap((module) => module.diagnostics))) {
 			return failed(null)
+		}
+
+		if (request.countsCoverage === true) {
+			return succeeded({
+				coverage: await timeline.run("simplify", () =>
+					coverageOfEntry(front, session),
+				),
+			})
 		}
 
 		// `check` stops here: the rest only produces a file.

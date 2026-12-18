@@ -78,6 +78,29 @@ function summaryOf(
 	}
 }
 
+// Files that no test reaches, each with as many lines as its place in the list.
+function untested(files: number): CoverageSummary {
+	return {
+		files: Array.from({ length: files }, (_, index) =>
+			fileCoverageOf(
+				`Untested${index + 1}.es`,
+				Array.from({ length: index + 1 }, (_, line) =>
+					point(line + 1, 0, { scope: "f" }),
+				),
+				true,
+			),
+		),
+		choices: [],
+	}
+}
+
+function together(...summaries: Array<CoverageSummary>): CoverageSummary {
+	return {
+		files: summaries.flatMap(({ files }) => files),
+		choices: summaries.flatMap(({ choices }) => choices),
+	}
+}
+
 // Without a minimum, unless a spec holds the run to one.
 function drawn(
 	summary: CoverageSummary,
@@ -192,6 +215,65 @@ describe("the coverage table", () => {
 
 		expect(verbose).toHaveLength(1 + 12)
 		expect(verbose.at(-1)).toContain("112–113 f")
+	})
+
+	it("has the files that no test reaches after the others, the longest first", () => {
+		expect(
+			drawn(together(untested(2), standings), contextFor()).slice(-4),
+		).toEqual([
+			"                                                     117–123 rateOf         130 seedOf › else",
+			"  Untested2.es  ░░░░░░░░   0%  –              –      no test reaches it",
+			"  Untested1.es  ░░░░░░░░   0%  –              –      no test reaches it",
+			"  Total         ██▉░░░░░  36%  ░░░░░░░░   0%  –",
+		])
+	})
+
+	it("says it once where the lists stand under their file", () => {
+		let narrow = contextFor({ width: 60 })
+
+		expect(drawn(untested(1), narrow).slice(1)).toEqual([
+			"  Untested1.es  ░░░░░░░░   0%  –         –",
+			"    not run    no test reaches it",
+		])
+		expect(
+			drawn(together(standings, untested(2)), narrow).slice(-4),
+		).toEqual([
+			"  Untested2.es  ░░░░░░░░   0%  –              –",
+			"  Untested1.es  ░░░░░░░░   0%  –              –",
+			"    not run    no test reaches these 2 files",
+			"  Total         ██▉░░░░░  36%  ░░░░░░░░   0%  –",
+		])
+	})
+
+	it("folds many files that no test reaches, and counts them all", () => {
+		let many = together(standings, untested(40))
+		let lines = drawn(many, contextFor())
+
+		// Those of the tested files, seven rows, the folded one, the total and the hint.
+		expect(lines).toHaveLength(4 + 7 + 1 + 1 + 1)
+		expect(lines[4]).toContain("Untested40.es")
+		expect(lines.slice(-3)).toEqual([
+			"  … 33 more files  ░░░░░░░░   0%  –              –      no test reaches them",
+			"  Total            ░░░░░░░░   0%  ░░░░░░░░   0%  –",
+			"  --verbose lists all that did not run",
+		])
+		expect(drawn(many, contextFor({ verbose: true }))).toHaveLength(
+			4 + 40 + 1,
+		)
+		expect(drawn(untested(8), contextFor())).toHaveLength(1 + 8 + 1)
+	})
+
+	it("names no Case of a Choice in a file that no test reaches", () => {
+		let summary = untested(1)
+
+		summary.choices.push({
+			name: "Colour",
+			module: "Untested1.es",
+			position: point(1, 0).position,
+			cases: [{ tag: "Colour#Red", constructed: false }],
+		})
+
+		expect(drawn(summary, contextFor()).join("\n")).not.toContain("Colour")
 	})
 
 	it("reads the same in ASCII", () => {
@@ -368,5 +450,11 @@ describe("the coverage minimum", () => {
 		]) {
 			expect(narrows(...part)).toBe(true)
 		}
+
+		// Without a project file, a plain run is about the working directory.
+		configuration.root = null
+
+		expect(narrows(".")).toBe(false)
+		expect(narrows("/project")).toBe(true)
 	})
 })

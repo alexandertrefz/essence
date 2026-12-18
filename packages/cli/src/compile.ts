@@ -45,6 +45,9 @@ export type CompilationPlan = CompileMode & {
 	// Whether every entry reports its mutation sites, as only a mutation run's
 	// baseline asks. See `CompileRequest.enumerateMutations`.
 	enumerateMutations?: boolean
+	// Whether every entry is only asked what it would count. See
+	// `CompileRequest.countsCoverage`.
+	countsCoverage?: boolean
 }
 
 export type CompilationResult = {
@@ -67,6 +70,7 @@ export async function planCompilation(
 		emit: boolean
 		cacheOutput?: boolean
 		enumerateMutations?: boolean
+		countsCoverage?: boolean
 		// Whether a search found the files. None is then no mistake on the command
 		// line, as for a watch session that waits for the first one.
 		discovered?: boolean
@@ -107,6 +111,7 @@ export async function planCompilation(
 			? createWorkerPool(workerCount)
 			: createInlineDispatcher(),
 		enumerateMutations: options.enumerateMutations,
+		countsCoverage: options.countsCoverage,
 	}
 }
 
@@ -185,6 +190,7 @@ export async function runCompilation(
 					optimisation: optimiserOptionsFor(context.options),
 					embed: context.options.embed,
 					enumerateMutations: plan.enumerateMutations,
+					countsCoverage: plan.countsCoverage,
 					previewFixes:
 						!context.options.json &&
 						context.options.diagnostics !== "short",

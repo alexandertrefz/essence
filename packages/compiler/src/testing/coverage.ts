@@ -34,6 +34,8 @@ export type FileCoverage = {
 	missed: Array<MissedPoint>
 	// Every point, for an editor's gutter and an `lcov` writer.
 	points: Array<CoveredPointRecord>
+	// Whether no test reaches the file, so that it never even loaded.
+	untested: boolean
 }
 
 // A declared Choice and which of its Cases anything built, across the whole run.
@@ -89,6 +91,7 @@ export function totalCoverage({ files }: CoverageSummary): CoverageTotals {
 export function collectCoverage(events: Array<TestEvent>): CoverageSummary {
 	let files = new Map<string, Array<CoveredPointRecord>>()
 	let choices: Array<CoverageChoice & { module: string | null }> = []
+	let untested = new Set<string>()
 
 	for (let event of events) {
 		if (event.kind !== "coverage") {
@@ -96,6 +99,13 @@ export function collectCoverage(events: Array<TestEvent>): CoverageSummary {
 		}
 
 		let key = keyOf(event.module)
+
+		if (event.untested === true) {
+			untested.add(key)
+		} else {
+			untested.delete(key)
+		}
+
 		let existing = files.get(key)
 
 		files.set(
@@ -115,7 +125,7 @@ export function collectCoverage(events: Array<TestEvent>): CoverageSummary {
 
 	return resolved(
 		[...files.entries()].map(([key, points]) =>
-			fileCoverageOf(key === "" ? null : key, points),
+			fileCoverageOf(key === "" ? null : key, points, untested.has(key)),
 		),
 		dedupedChoices(choices),
 	)
@@ -203,6 +213,7 @@ function choiceKeyOf(choice: { module: string | null; name: string }): string {
 export function fileCoverageOf(
 	module: string | null,
 	points: Array<CoveredPointRecord>,
+	untested = false,
 ): FileCoverage {
 	let lines = new Map<number, boolean>()
 	let branches: CoverageRatio = { covered: 0, total: 0 }
@@ -254,6 +265,7 @@ export function fileCoverageOf(
 		cases,
 		missed: missed.sort(byPosition),
 		points,
+		untested,
 	}
 }
 

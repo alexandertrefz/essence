@@ -24,6 +24,7 @@ exports[`Writing a coverage run out writes json 1`] = `
 	"files": [
 		{
 			"module": "/project/Standings.es",
+			"untested": false,
 			"lines": {
 				"covered": 2,
 				"total": 4

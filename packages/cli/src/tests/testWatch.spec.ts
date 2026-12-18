@@ -1173,6 +1173,80 @@ describe("essence test --watch", () => {
 		)
 	}, 60_000)
 
+	// Library.es has a test, Free.es none.
+	it("follows the files that no test reaches", async () => {
+		let free = library.replaceAll("double", "free")
+
+		await withProject(
+			{
+				"Library.es": library,
+				"Reader.tests.es": reader,
+				"Free.es": free,
+			},
+			async (directory) => {
+				let session = startSession(directory, ["--coverage"])
+				let write = (name: string, source: string): void => {
+					writeFileSync(path.join(directory, name), source)
+				}
+
+				try {
+					await session.waitForRuns(1)
+					// One more line in it.
+					write(
+						"Free.es",
+						free.replace(
+							"\t\t<-",
+							"\t\tconstant two = 2\n\n\t\t<-",
+						),
+					)
+					await session.waitForRuns(2)
+					write("Late.es", library)
+					await session.waitForRuns(3)
+					// The first test of a file that had none.
+					write(
+						"Free.tests.es",
+						reader
+							.replaceAll("Library", "Free")
+							.replaceAll("double", "free"),
+					)
+					await session.waitForRuns(4)
+					rmSync(path.join(directory, "Late.es"))
+
+					let runs = await session.waitForRuns(5)
+
+					expect(
+						runs.map((events) =>
+							events.flatMap((event) =>
+								event.kind === "coverage" &&
+								event.module !== null &&
+								event.untested === true
+									? [path.basename(event.module)]
+									: [],
+							),
+						),
+					).toEqual([["Free.es"], ["Free.es"], ["Late.es"], [], []])
+					expect(
+						runs.map((events) =>
+							events.flatMap((event) =>
+								event.kind === "coverage-total"
+									? [[event.lines.covered, event.lines.total]]
+									: [],
+							),
+						),
+					).toEqual([
+						[[1, 2]],
+						[[1, 3]],
+						[[1, 4]],
+						[[3, 4]],
+						[[3, 3]],
+					])
+				} finally {
+					await session.stop()
+				}
+			},
+		)
+	}, 60_000)
+
 	it("picks up a tests file written while it watches", async () => {
 		await withProject({ "Other.tests.es": other }, async (directory) => {
 			let session = startSession(directory)

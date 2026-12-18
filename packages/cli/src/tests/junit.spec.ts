@@ -349,6 +349,30 @@ describe("essence test --reporter junit", () => {
 		)
 	})
 
+	it("has an error for a file that no test reaches and that did not compile", async () => {
+		await withFiles(
+			{
+				"Broken.es": "implementation {\n\tconstant rows = missing\n}\n",
+				"Fine.tests.es": fine,
+			},
+			async (directory) => {
+				let { code } = await report(directory, "--coverage")
+				let { cases } = readReport(path.join(directory, "junit.xml"))
+
+				expect(code).toBe(1)
+				expect(
+					cases.map(({ attributes, children }) => [
+						attributes.classname,
+						children.map(({ name }) => name),
+					]),
+				).toEqual([
+					["Broken", ["error"]],
+					["Fine_tests", []],
+				])
+			},
+		)
+	})
+
 	it("is the same for results from the cache", async () => {
 		await withFiles({ "Fine.tests.es": fine }, async (directory) => {
 			let file = path.join(directory, "junit.xml")

@@ -184,10 +184,11 @@ export function narrowsTheProject(
 	>,
 	{ root, test }: Pick<ProjectConfiguration, "root" | "test">,
 ): boolean {
+	// Where a plain run starts its walk.
+	let start = canonicalPath(root ?? process.cwd())
 	let isWhole =
 		files.length === 0 ||
-		(root !== null &&
-			files.some((file) => canonicalPath(file) === canonicalPath(root)))
+		files.some((file) => canonicalPath(file) === start)
 	let usual = test.cases ?? DEFAULT_CASES
 
 	return (

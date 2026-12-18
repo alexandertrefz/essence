@@ -2,6 +2,7 @@ import { canonicalPath } from "@essence-lang/compiler/modules"
 import { collectTestRun } from "@essence-lang/compiler/testing"
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 
+import type { CompileObserver } from "./compile"
 import type { CLIContext } from "./context"
 import { padEnd, padStart, truncate, visibleLength } from "./layout"
 import { LiveRows } from "./liveRows"
@@ -121,6 +122,8 @@ export class TestProgress {
 	private progress: Progress
 	private isCompiling = true
 	private isRunning = false
+	// The files that no test reaches, while they are counted.
+	private counted: { done: number; total: number } | null = null
 
 	constructor(
 		context: CLIContext,
@@ -316,6 +319,24 @@ export class TestProgress {
 		this.progress.update()
 	}
 
+	// The compile that counts files without a test, after the tests of a coverage run.
+	// Only the bar's numbers change, since none of the files has a row.
+	counting(total: number): CompileObserver {
+		let counted = { done: 0, total }
+
+		this.counted = counted
+
+		return {
+			start: () => this.progress.update(),
+			stage: () => this.progress.update(),
+			finish: () => {
+				counted.done += 1
+				this.progress.update()
+			},
+			stop: () => this.stop(),
+		}
+	}
+
 	stop(): void {
 		this.progress.stop()
 	}
@@ -362,7 +383,9 @@ export class TestProgress {
 
 		return {
 			lines: [
-				only !== undefined && others.length === 0
+				only !== undefined &&
+				others.length === 0 &&
+				this.counted === null
 					? truncate(
 							// One step to the left of a row, as it stands alone.
 							this.pendingRow(
@@ -524,6 +547,19 @@ export class TestProgress {
 
 	private progressBar(): string {
 		let { palette, report } = this.context
+
+		if (this.counted !== null) {
+			return renderProgressBar(
+				{
+					...this.counted,
+					unit: "files without a test",
+					share: 1,
+					activity: "",
+				},
+				report,
+			)
+		}
+
 		let active = this.files.find(({ compile }) => compile === "compiling")
 
 		return renderProgressBar(

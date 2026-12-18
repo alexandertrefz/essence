@@ -1,4 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
+import type {
+	CoverageChoice,
+	CoveredPoint,
+} from "@essence-lang/runtime/Testing"
 
 import { declaredCases, describeType } from "../helpers/describe"
 import { listStepOf } from "../helpers/listSteps"
@@ -28,6 +32,37 @@ export function instrumentCoverage(
 	}
 
 	return result
+}
+
+// What the Program's bundle would report if nothing in it ran, for a file that no
+// test reaches. It reads the table a bundle is given, so the totals of a file stay
+// the same when its first test is written. Null where there is nothing to count.
+export function uncountedCoverage(
+	program: common.typedSimple.Program,
+): { points: Array<CoveredPoint>; choices: Array<CoverageChoice> } | null {
+	let table = instrumentCoverage(program).coverage
+
+	return table === null
+		? null
+		: {
+				points: table.points.map((point) => ({
+					...point,
+					position: spanOf(point.position),
+					count: 0,
+				})),
+				choices: table.choices.map((choice) => ({
+					...choice,
+					position: spanOf(choice.position),
+				})),
+			}
+}
+
+// The Position as a bundle spells it.
+function spanOf({ start, end }: common.Position): common.Position {
+	return {
+		start: { line: start.line, column: start.column },
+		end: { line: end.line, column: end.column },
+	}
 }
 
 // Where a Method or a free Function stands, found by Position, so a point can

@@ -982,7 +982,10 @@ export const commands: Array<CommandSpec> = [
 					"Match arm and every Choice Case a source constructs. " +
 					"Because the language is exhaustive, an arm nothing took " +
 					"and a Case nothing built are complete statements rather " +
-					"than guesses — both are named in the report.",
+					"than guesses — both are named in the report. A run of the " +
+					"whole project also lists the source files that no test " +
+					"reaches, at 0%: every file the walk finds, apart from " +
+					"what `exclude` names. They are compiled and never run.",
 			},
 			{
 				name: "coverage-report",

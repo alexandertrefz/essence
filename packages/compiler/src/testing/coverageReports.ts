@@ -75,6 +75,7 @@ export function toCoverageJson(summary: CoverageSummary): string {
 			schema: 1,
 			files: summary.files.filter(isReported).map((file) => ({
 				module: file.module,
+				untested: file.untested,
 				lines: file.lines,
 				branches: file.branches,
 				cases: file.cases,

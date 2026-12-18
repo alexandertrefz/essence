@@ -106,6 +106,11 @@ build, has no line coverage. `isReported` leaves it out of the table, and its co
 without a point, such as a blank one, ends no range, and a line that ran does. `missed` stays apart from it: the
 `else` of an `if` without one stands on the line of the `if`, which ran.
 
+A file that no test reaches has no bundle that could report it. `uncountedCoverage` in `instrumentCoverage.ts` answers
+the table its bundle would have, with every count at zero, and the CLI puts it in the stream as an event with `untested`.
+It instruments the same simplified Program that the emit pipeline does, so the first test of a file never changes its
+total. A report of a run wins over such an event in `collectCoverage`.
+
 `percentageOf` answers null where there is nothing to measure, which a report draws as a dash. It rounds down, so
 100% means every point: 199 of 200 is 99, and a gate reading it does not pass a missed branch.
 
