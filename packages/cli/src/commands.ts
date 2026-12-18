@@ -1013,6 +1013,7 @@ export const commands: Array<CommandSpec> = [
 		usage: [
 			`${PROGRAM} format <files...> [options]`,
 			`${PROGRAM} format --check <files...>`,
+			`${PROGRAM} format --diff <files...>`,
 		],
 		options: [
 			{
@@ -1023,6 +1024,17 @@ export const commands: Array<CommandSpec> = [
 					"Each file that would change or does not parse is named, and " +
 					"the exit code is non-zero if there is one. This is the form " +
 					"intended for CI checks and pre-commit hooks.",
+			},
+			{
+				name: "diff",
+				type: "boolean",
+				summary: "Show what would change; write nothing",
+				details:
+					"In a terminal the spaces and tabs that change are drawn, and " +
+					"many lines that are re-indented the same way are folded into " +
+					"one. A pipe gets a plain patch, which git apply and patch " +
+					"read. Alone it exits with 0. With --check the exit code says " +
+					"whether every file is formatted.",
 			},
 			{
 				name: "stdin",
@@ -1054,6 +1066,11 @@ export const commands: Array<CommandSpec> = [
 			{
 				command: `${PROGRAM} format --check src/`,
 				description: "Fail if anything under src/ is unformatted",
+			},
+			{
+				command: `${PROGRAM} format --diff src/ | git apply`,
+				description:
+					"Format through a patch, which can be looked at first",
 			},
 		],
 		acceptsFilesAfterSeparator: true,

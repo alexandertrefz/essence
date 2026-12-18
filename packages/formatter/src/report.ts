@@ -6,6 +6,7 @@ import {
 } from "@essence-lang/compiler/diagnostics/render"
 import { countOf } from "@essence-lang/compiler/helpers"
 
+import { drawnDiff, unifiedDiff } from "./diff"
 import type { Refusal } from "./index"
 
 // What a run over files found, and how it is written down. Nothing here prints or
@@ -25,13 +26,18 @@ export type FormattedFile = {
 	changed: boolean
 	// What formatting did to it, such as `3 lines re-indented`.
 	changes: Array<string>
+	// The text that formatting makes of it, or the source where nothing changes.
+	result: string
 	refusal: FileRefusal | null
 }
 
+// Whether a run writes, or only looks. A check fails for a file that would change. A
+// preview only shows what would.
+export type FormatMode = "write" | "check" | "preview"
+
 export type FormatRun = {
 	files: Array<FormattedFile>
-	// Whether the run only looked, and wrote nothing.
-	check: boolean
+	mode: FormatMode
 	// In milliseconds.
 	duration: number
 }
@@ -50,15 +56,21 @@ export type ReportStyle = {
 		chrome: Paint
 		strong: Paint
 		measure: Paint
+		removed: Paint
+		added: Paint
 		path: Paint
 		// The result of the run. It stands once, on the line that closes the report.
-		badge: { worked: Paint; failed: Paint }
+		badge: { worked: Paint; failed: Paint; lookHere: Paint }
 	}
 	symbols: {
 		success: string
 		error: string
 		changed: string
 		bullet: string
+		ellipsis: string
+		space: string
+		tab: string
+		carriageReturn: string
 	}
 	shownPath: (fileName: string) => string
 	// The reports of the files that were refused.
@@ -87,10 +99,25 @@ export function plainStyle(programName: string): ReportStyle {
 			chrome: asWritten,
 			strong: asWritten,
 			measure: asWritten,
+			removed: asWritten,
+			added: asWritten,
 			path: asWritten,
-			badge: { worked: asWritten, failed: asWritten },
+			badge: {
+				worked: asWritten,
+				failed: asWritten,
+				lookHere: asWritten,
+			},
 		},
-		symbols: { success: "✔", error: "✖", changed: "✎", bullet: "·" },
+		symbols: {
+			success: "✔",
+			error: "✖",
+			changed: "✎",
+			bullet: "·",
+			ellipsis: "…",
+			space: "·",
+			tab: "→",
+			carriageReturn: "␍",
+		},
 		shownPath: displayPath,
 		renderDiagnostics: (files) =>
 			files
@@ -138,18 +165,19 @@ const refusedStates: Record<FileRefusal["kind"], State> = {
 
 function stateOf(
 	{ changed, refusal }: FormattedFile,
-	{ check }: FormatRun,
+	{ mode }: FormatRun,
 ): State {
 	if (refusal !== null) {
 		return refusedStates[refusal.kind]
 	}
 
-	return changed ? (check ? "wouldChange" : "written") : "formatted"
+	return !changed ? "formatted" : mode === "write" ? "written" : "wouldChange"
 }
 
-// A check has nothing to set a formatted file apart from but one that is not.
-function wordsFor(state: State, count: number, { check }: FormatRun): string {
-	return state === "formatted" && check
+// A run that only looks has nothing to set a formatted file apart from but one that
+// is not.
+function wordsFor(state: State, count: number, { mode }: FormatRun): string {
+	return state === "formatted" && mode !== "write"
 		? "formatted"
 		: states[state][count === 1 ? "one" : "many"]
 }
@@ -205,7 +233,8 @@ function changesIn(
 // The rows of a run over several files. Those that were formatted already are one row
 // of a check and none of a run that writes, whose closing line counts them.
 function fileRows(run: FormatRun, style: ReportStyle): Array<string> {
-	let { check, files } = run
+	let { files, mode } = run
+	let check = mode !== "write"
 	let { palette, programName, shownPath, symbols, verbose } = style
 	let isFormatted = (file: FormattedFile) =>
 		stateOf(file, run) === "formatted"
@@ -295,14 +324,44 @@ function countedStates(run: FormatRun, style: ReportStyle): Array<string> {
 	})
 }
 
+// The words of the badge. Only a preview works and still has something to look at.
+const badges: Record<
+	FormatMode,
+	{ worked: string; failed: string; lookHere: string }
+> = {
+	write: {
+		worked: "FORMAT SUCCESSFUL",
+		failed: "FORMAT FAILED",
+		lookHere: "",
+	},
+	check: {
+		worked: "FORMAT CHECK PASSED",
+		failed: "FORMAT CHECK FAILED",
+		lookHere: "",
+	},
+	preview: {
+		worked: "ALREADY FORMATTED",
+		failed: "FORMAT FAILED",
+		lookHere: "NOT FORMATTED",
+	},
+}
+
 // The line that answers whether it worked, and all that `--quiet` leaves.
-function closingLine(run: FormatRun, style: ReportStyle): string {
-	let { check, duration, files } = run
+function closingLine(
+	run: FormatRun,
+	style: ReportStyle,
+	// Says what changed itself, so that this line need not.
+	showsDiff: boolean,
+): string {
+	let { duration, files, mode } = run
+	let looksOnly = mode !== "write"
 	let { formatDuration, palette, shownPath } = style
-	let name = check ? "FORMAT CHECK" : "FORMAT"
-	let badge = succeeded(run)
-		? palette.badge.worked(`${name} ${check ? "PASSED" : "SUCCESSFUL"}`)
-		: palette.badge.failed(`${name} FAILED`)
+	let words = badges[mode]
+	let badge = !succeeded(run)
+		? palette.badge.failed(words.failed)
+		: files.some((file) => stateOf(file, run) === "wouldChange")
+			? palette.badge.lookHere(words.lookHere)
+			: palette.badge.worked(words.worked)
 	let [only] = files
 	let parts = countedStates(run, style)
 
@@ -313,14 +372,16 @@ function closingLine(run: FormatRun, style: ReportStyle): string {
 
 		parts = [
 			// The badge says it of a file that was formatted just now.
-			state === "written" || (state === "formatted" && check)
+			state === "written" || (state === "formatted" && looksOnly)
 				? path
 				: state === "formatted"
 					? `${path} ${words}`
 					: `${path} ${painterOf(state, style)(words)}`,
-			...changesIn(only, style),
+			...(showsDiff ? [] : changesIn(only, style)),
 		]
-	} else if (check && succeeded(run)) {
+	} else if (
+		files.every((file) => looksOnly && !file.changed && !file.refusal)
+	) {
 		parts = [countOf(files.length, "file")]
 	}
 
@@ -332,9 +393,10 @@ function closingLine(run: FormatRun, style: ReportStyle): string {
 }
 
 // Whether every file is in the state that was asked for.
-export function succeeded({ check, files }: FormatRun): boolean {
+export function succeeded({ files, mode }: FormatRun): boolean {
 	return files.every(
-		({ changed, refusal }) => refusal === null && !(check && changed),
+		({ changed, refusal }) =>
+			refusal === null && !(mode === "check" && changed),
 	)
 }
 
@@ -349,13 +411,54 @@ function refusalReports(
 	return refused.length === 0 ? [] : [renderDiagnostics(refused)]
 }
 
-// A run that failed is an error as a whole, so nothing of it goes to stdout.
-export function renderReport(run: FormatRun, style: ReportStyle): Report {
+// The diff of every file that changes, as one patch that `git apply` reads.
+export function renderPatch({ files }: FormatRun): string {
+	return files.map(patchOf).join("")
+}
+
+export function patchOf({ fileName, result, source }: FormattedFile): string {
+	return unifiedDiff(displayPath(fileName), source, result, fileName)
+}
+
+// The same diffs for a person, each under the name of its file.
+export function renderDiffs({ files }: FormatRun, style: ReportStyle): string {
+	let { palette, shownPath, symbols } = style
+	let changed = files.filter((file) => file.changed)
+
+	return [
+		`${INDENT}${palette.context(
+			`A space is drawn as ${symbols.space} and a tab as ${symbols.tab}`,
+		)}`,
+		...changed.flatMap((file) => [
+			"",
+			joinParts(
+				`${INDENT}${palette.lookHere(symbols.changed)} `,
+				[
+					palette.path(shownPath(file.fileName)),
+					...changesIn(file, style),
+				],
+				style,
+			),
+			"",
+			...drawnDiff(file.source, file.result, style, file.fileName),
+		]),
+		"",
+	].join("\n")
+}
+
+// A run that failed is an error as a whole, so nothing of it goes to stdout. Where a
+// diff was shown, it stands for the rows.
+export function renderReport(
+	run: FormatRun,
+	style: ReportStyle,
+	{ showsDiff = false }: { showsDiff?: boolean } = {},
+): Report {
 	let { files } = run
+	let hasRows = files.length > 1 && !style.quiet && !showsDiff
 	let lines = [
-		...(files.length === 1 || style.quiet ? [] : fileRows(run, style)),
+		...(hasRows ? fileRows(run, style) : []),
 		...refusalReports(files, style),
-		closingLine(run, style),
+		closingLine(run, style, showsDiff),
 	]
 
 	return succeeded(run) ? { out: lines, err: [] } : { out: [], err: lines }

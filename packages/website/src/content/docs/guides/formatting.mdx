@@ -84,7 +84,7 @@ $ essence format inventory.es
   FORMAT SUCCESSFUL  inventory.es · 13 lines re-indented · 4 lines broken up · 2 lines re-spaced · 67 ms
 ```
 
-Writing over the file is what Prettier's `--write` does. There is no `--write` flag, and `essence format --write` exits with `2`. To see the formatted text without writing it, pipe the file through `--stdin`, below.
+Writing over the file is what Prettier's `--write` does. There is no `--write` flag, and `essence format --write` exits with `2`. To see what would change without writing it, add [`--diff`](/docs/reference/cli#format--diff). It draws the spaces and tabs in a terminal, and gives a pipe a patch that `git apply` reads.
 
 The line also says what changed, here and under `--check`. Those are the only things the formatter changes: the indentation, the spacing, where a line breaks, trailing commas, blank lines, and the order of the `import` and `export` blocks.
 

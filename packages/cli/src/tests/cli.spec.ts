@@ -2337,6 +2337,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		cases: null,
 		stage: "javascript",
 		check: false,
+		diff: false,
 		stdin: false,
 		stdinFilepath: undefined,
 		...overrides,

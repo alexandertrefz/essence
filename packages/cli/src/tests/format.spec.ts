@@ -7,7 +7,7 @@ import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 
 import { EXIT_FAILURE, EXIT_SUCCESS, EXIT_USAGE } from "../actions"
 import { run } from "../index"
-import { stripAnsi } from "../theme"
+import { createPalette, createTheme, stripAnsi } from "../theme"
 import { capture, onTerminal, within, withFiles } from "./harness"
 
 const MESSY = 'implementation {\n  Terminal.inspect("hi")\n}\n'
@@ -529,6 +529,141 @@ describe("essence format --json", () => {
 			})
 			expect(readFileSync(path.join(directory, "App.es"), "utf8")).toBe(
 				MESSY,
+			)
+		})
+	})
+})
+
+describe("essence format --diff", () => {
+	let files = {
+		"src/App.es": MESSY,
+		"src/Done.es": FORMATTED,
+	}
+	let patch = [
+		"--- a/src/App.es",
+		"+++ b/src/App.es",
+		"@@ -1,3 +1,3 @@",
+		" implementation {",
+		'-  Terminal.inspect("hi")',
+		'+\tTerminal.inspect("hi")',
+		" }",
+		"",
+	].join("\n")
+
+	it("writes a patch and nothing else to a pipe, whatever the colour", async () => {
+		await withFiles(files, async (cwd) => {
+			for (let argv of [[], ["--color", "always"]]) {
+				let { code, stdout, stderr } = await spawnFormat(
+					["--diff", "src", ...argv],
+					{ cwd },
+				)
+
+				expect(code).toBe(EXIT_SUCCESS)
+				expect(stdout).toBe(patch)
+				expect(stripAnsi(stderr)).toContain(
+					"1 of 2 files would change · 1 formatted",
+				)
+			}
+
+			expect(readFileSync(path.join(cwd, "src/App.es"), "utf8")).toBe(
+				MESSY,
+			)
+		})
+	})
+
+	it("fails with --check, which shows the same patch", async () => {
+		await withFiles(files, async (cwd) => {
+			let { code, stdout, stderr } = await spawnFormat(
+				["--check", "--diff", "src"],
+				{ cwd },
+			)
+
+			expect(code).toBe(EXIT_FAILURE)
+			expect(stdout).toBe(patch)
+			expect(stderr).toContain("FORMAT CHECK FAILED")
+		})
+	})
+
+	it("holds the patch in the document of --json", async () => {
+		await withFiles(files, async (directory) => {
+			let { code, out, err } = await formatIn(directory, [
+				"--diff",
+				"--json",
+				"src",
+			])
+
+			expect(code).toBe(EXIT_SUCCESS)
+			expect(err).toBe("")
+			expect(JSON.parse(out).files).toMatchObject([
+				{ input: "src/App.es", ok: true, written: false, diff: patch },
+				{ input: "src/Done.es", ok: true, written: false, diff: null },
+			])
+		})
+	})
+
+	it("shows what it would make of standard input", async () => {
+		let { code, stdout, stderr } = await spawnFormat(
+			["--stdin", "--stdin-filepath", "src/App.es", "--diff"],
+			{ input: MESSY },
+		)
+
+		expect(code).toBe(EXIT_SUCCESS)
+		expect(stdout).toBe(patch)
+		expect(stderr).toContain("NOT FORMATTED  src/App.es would change")
+	})
+
+	it("writes nothing to stdout where nothing would change", async () => {
+		await withFiles(files, async (cwd) => {
+			let { code, stdout, stderr } = await spawnFormat(
+				["--diff", "src/Done.es"],
+				{ cwd },
+			)
+
+			expect(code).toBe(EXIT_SUCCESS)
+			expect(stdout).toBe("")
+			expect(stderr).toContain("ALREADY FORMATTED  src/Done.es")
+		})
+	})
+
+	it("draws the whitespace in a terminal, red and green", async () => {
+		await withFiles(files, async (cwd) => {
+			await onTerminal(
+				[process.execPath, binary, "format", "--diff", "src"],
+				{ cwd, env: { ESSENCE_PAGER: "" } },
+				async (screen) => {
+					await screen.until("would change")
+
+					let { failed, worked } = createPalette(
+						createTheme(true, true),
+					)
+
+					expect(screen.text()).toContain(
+						failed('- ··Terminal.inspect("hi")'),
+					)
+					expect(screen.text()).toContain(
+						worked('+ →   Terminal.inspect("hi")'),
+					)
+					expect(stripAnsi(screen.text())).toContain(
+						"A space is drawn as · and a tab as →",
+					)
+				},
+			)
+		})
+	})
+
+	it("reads without Unicode", async () => {
+		await withFiles(files, async (cwd) => {
+			await onTerminal(
+				[process.execPath, binary, "format", "--diff", "src"],
+				{ cwd, env: { ESSENCE_PAGER: "", ESSENCE_UNICODE: "0" } },
+				async (screen) => {
+					await screen.until("would change")
+
+					let shown = stripAnsi(screen.text())
+
+					expect(shown).toContain('- ~~Terminal.inspect("hi")')
+					expect(shown).toContain('+ >   Terminal.inspect("hi")')
+				},
 			)
 		})
 	})

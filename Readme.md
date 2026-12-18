@@ -234,6 +234,7 @@ Formatting is a separate command, and never something a build does to your sourc
 ```sh
 packages/cli/bin/essence format List.es           # format in place
 packages/cli/bin/essence format --check '*.es'    # report what is unformatted, write nothing
+packages/cli/bin/essence format --diff List.es    # show what would change, write nothing
 packages/cli/bin/essence format --stdin           # format standard input onto standard output
 ```
 

@@ -190,7 +190,7 @@ The warnings about `essence.json` follow the option too. The report of a failed 
 
 ### <span id="global--no-pager">`--no-pager`</span>
 
-Prints long text straight to the terminal. Without it, help or an [`explain`](/docs/reference/cli#explain) entry that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
+Prints long text straight to the terminal. Without it, help, an [`explain`](/docs/reference/cli#explain) entry or a [`format --diff`](/docs/reference/cli#format--diff) that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
 
 The pager is the one `ESSENCE_PAGER` names, then the one `PAGER` names, then `less`. The value may hold arguments, with quotes around a path that has spaces. `essence` starts the pager without a shell, so variables and pipes in the value are not expanded. An empty value turns paging off for every run. A pager that does not start costs nothing but the paging: the text is printed instead.
 
@@ -745,7 +745,7 @@ Each failed test opens with a red `FAIL`, its file, its suites and its name. Whe
 
 The command names a property test's seed, and repeats a flag such as `--tag` where the test would not run without it. It uses [`--exact`](/docs/reference/cli#test--exact) where the name alone would pick another test too. A name with a line break or another invisible character is written as `$'…'`, which `bash` and `zsh` read.
 
-A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. In colour, the failure is red and the values are magenta. Two lists, two records or two snapshots that differ are shown as a diff instead. `-` marks what the value held, and `+` what it was compared with. For a snapshot, `-` marks the recorded text and `+` this run's. In colour, the `-` lines are red and the `+` lines green, with the changed parts in inverse video. Everywhere else, red and green say whether something failed or worked. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted}  13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, and under `--verbose`.
+A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. In colour, the failure is red and the values are magenta. Two lists, two records or two snapshots that differ are shown as a diff instead. `-` marks what the value held, and `+` what it was compared with. For a snapshot, `-` marks the recorded text and `+` this run's. In colour, the `-` lines are red and the `+` lines green, with the changed parts in inverse video. [`format --diff`](/docs/reference/cli#format--diff) uses the two colours the same way. Everywhere else, red and green say whether something failed or worked. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted}  13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, and under `--verbose`.
 
 A test shows its time when it is slow, which is from 100 ms on, and under `--verbose`. Times, cases, rows and reasons for a skip line up on the right of the names.
 
@@ -970,6 +970,7 @@ Format Essence sources in place. Alias `fmt`.
 ```sh
 essence format <files...> [options]
 essence format --check <files...>
+essence format --diff <files...>
 ```
 
 `format` rewrites each source into Essence's one layout: tabs for indentation, and lines laid out to fit 80 columns. There is nothing to configure. An argument may be a path, a glob or a directory, and a directory means every `.es` file under it. A directory or a glob skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and every directory the project's [`exclude`](/docs/reference/project-file#exclude) lists. A file you name is formatted wherever it sits. A source that does not parse is left untouched, and the run exits with 1. It is reported as [`essence check`](/docs/reference/cli#check) reports it, and [`--diagnostics`](/docs/reference/cli#global--diagnostics) means the same here.
@@ -1018,9 +1019,41 @@ error[syntax-error]: Expected an Identifier but found '='.
 
 The counts of the last line add up to the number of files. The formatted files share one row, and `--verbose` gives each its own. A single file has only the last line. A failed check goes to stderr as a whole, so a script reads the files from [`--json`](/docs/reference/cli#global--json). When every file is formatted, the check prints `FORMAT CHECK PASSED  4 files · 17 ms` to stdout and exits with 0. This is the form for CI and pre-commit hooks.
 
+### <span id="format--diff">`--diff`</span>
+
+Writes no file, and shows what formatting would change. In a terminal, the whitespace that changes is drawn:
+
+```
+  A space is drawn as · and a tab as →
+
+  ✎ src/App.es · 7 lines re-indented · 1 line re-spaced · 1 blank line added
+
+    1   implementation {
+    2 - ··// The sizes a shirt comes in.
+      + →   // The sizes a shirt comes in.
+      … 5 more lines re-indented the same way
+      +
+    8 - ··constant·first=#Small
+      + →   constant·first·=·#Small
+    9   }
+
+  NOT FORMATTED  1 of 4 files would change · 3 formatted · 6.5 ms
+```
+
+The spaces inside a line are drawn only where they change. The removed lines are red and the added ones green. The numbers are the lines of the file as it is now. Lines that are re-indented the same way are folded into one, which says how many it leaves out. A diff taller than the window opens in the pager. A terminal without Unicode shows a space as `~` and a tab as `>`.
+
+A pipe or a file gets a plain patch instead, as `diff -u` writes it, with every line. `git apply` and `patch -p1` read it:
+
+```sh
+essence format --diff src > layout.patch
+git apply layout.patch
+```
+
+The last line goes to stderr, so stdout holds only the diff. `--diff` exits with 0 whether or not a file would change, and with 1 when a file does not parse. Add [`--check`](/docs/reference/cli#format--check) to fail for a file that would change. With [`--json`](/docs/reference/cli#global--json), `diff` holds the patch of each file, and `null` for a file that stays as it is.
+
 ### <span id="format--stdin">`--stdin`</span>
 
-Formats one program read from standard input, and writes it to standard output. Standard output holds that text and nothing else. It takes no file arguments. With `--check`, it writes nothing there, and exits with 1 when the input is not formatted and with 0 when it is. `--json` needs `--check` here, since the document and the source would share one output.
+Formats one program read from standard input, and writes it to standard output. Standard output holds that text and nothing else. It takes no file arguments. With `--check`, it writes nothing there, and exits with 1 when the input is not formatted and with 0 when it is. With `--diff`, it writes the diff there instead. `--json` needs one of the two here, since the document and the source would share one output.
 
 ### <span id="format--stdin-filepath">`--stdin-filepath <path>`</span>
 

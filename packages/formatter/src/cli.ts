@@ -17,14 +17,22 @@ import { format, type Refusal, WIDTH } from "./index"
 import { replaceFile, stoppingBetweenFiles } from "./replaceFile"
 import {
 	type FileRefusal,
+	type FormatMode,
 	type FormatRun,
 	type FormattedFile,
 	plainStyle,
+	renderPatch,
 	renderReport,
 	succeeded,
 } from "./report"
 
-export { renderReport, succeeded } from "./report"
+export {
+	patchOf,
+	renderDiffs,
+	renderPatch,
+	renderReport,
+	succeeded,
+} from "./report"
 
 export const EXIT_SUCCESS = 0
 export const EXIT_FAILURE = 1
@@ -49,10 +57,14 @@ function usage(programName: string): string {
 			],
 		},
 		{
+			arguments: "--diff <files…>",
+			description: ["print what would change as a diff; write nothing"],
+		},
+		{
 			arguments: "--stdin",
 			description: [
 				"format standard input onto standard output",
-				"(composes with --check; write nothing, report only)",
+				"(with --check or --diff, write that instead)",
 			],
 		},
 		{
@@ -113,6 +125,7 @@ lines are laid out to fit ${WIDTH} columns.`
 
 type Options = {
 	check: boolean
+	diff: boolean
 	stdin: boolean
 	stdinFilepath: string | null
 	version: boolean
@@ -123,6 +136,7 @@ type Options = {
 function parseArguments(argv: Array<string>): Options | string {
 	let options: Options = {
 		check: false,
+		diff: false,
 		stdin: false,
 		stdinFilepath: null,
 		version: false,
@@ -135,6 +149,8 @@ function parseArguments(argv: Array<string>): Options | string {
 
 		if (argument === "--check") {
 			options.check = true
+		} else if (argument === "--diff") {
+			options.diff = true
 		} else if (argument === "--stdin") {
 			options.stdin = true
 		} else if (argument === "--stdin-filepath") {
@@ -244,25 +260,25 @@ export async function resolveFiles(
 // is refused or can not be read keeps no other from being formatted.
 export async function formatFiles(
 	fileNames: Array<string>,
-	{ check }: { check: boolean },
+	{ mode }: { mode: FormatMode },
 ): Promise<FormatRun> {
 	let started = performance.now()
 	let files = await stoppingBetweenFiles(async () => {
 		let files: Array<FormattedFile> = []
 
 		for (let fileName of fileNames) {
-			files.push(await formatFile(fileName, check))
+			files.push(await formatFile(fileName, mode))
 		}
 
 		return files
 	})
 
-	return { files, check, duration: performance.now() - started }
+	return { files, mode, duration: performance.now() - started }
 }
 
 async function formatFile(
 	fileName: string,
-	check: boolean,
+	mode: FormatMode,
 ): Promise<FormattedFile> {
 	let source: string
 
@@ -272,6 +288,7 @@ async function formatFile(
 		return {
 			fileName,
 			source: "",
+			result: "",
 			changed: false,
 			changes: [],
 			refusal: refusedWith(
@@ -281,14 +298,14 @@ async function formatFile(
 		}
 	}
 
-	let { file, text } = formatSource(fileName, source, fileName)
+	let file = formatSource(fileName, source, fileName)
 
-	if (!file.changed || check) {
+	if (!file.changed || mode !== "write") {
 		return file
 	}
 
 	try {
-		replaceFile(fileName, text)
+		replaceFile(fileName, file.result)
 	} catch (error) {
 		return {
 			...file,
@@ -305,18 +322,16 @@ function formatSource(
 	fileName: string,
 	source: string,
 	filePath?: string,
-): { file: FormattedFile; text: string } {
+): FormattedFile {
 	let { changed, refusal, text } = format(source, { filePath })
 
 	return {
-		file: {
-			fileName,
-			source,
-			changed,
-			changes: changed ? describeChanges(source, text, filePath) : [],
-			refusal: reportable(refusal),
-		},
-		text,
+		fileName,
+		source,
+		result: text,
+		changed,
+		changes: changed ? describeChanges(source, text, filePath) : [],
+		refusal: reportable(refusal),
 	}
 }
 
@@ -379,11 +394,10 @@ function reportable(refusal: Refusal | null): Refusal | null {
 }
 
 // Formats standard input, read as the file at `filePath` where one is given.
-// `text` is the source itself after a refusal.
 export async function formatInput(
 	filePath: string | null,
-	{ check }: { check: boolean },
-): Promise<{ run: FormatRun; text: string }> {
+	{ mode }: { mode: FormatMode },
+): Promise<FormatRun> {
 	// Read through the Node stream rather than `Bun.stdin`, so the
 	// published formatter reads its input under either runtime.
 	let chunks: Array<Buffer> = []
@@ -393,18 +407,14 @@ export async function formatInput(
 	}
 
 	let started = performance.now()
-	let source = Buffer.concat(chunks).toString("utf8")
 	let resolved = filePath === null ? undefined : path.resolve(filePath)
-	let { file, text } = formatSource(
+	let file = formatSource(
 		resolved ?? STANDARD_INPUT,
-		source,
+		Buffer.concat(chunks).toString("utf8"),
 		resolved,
 	)
 
-	return {
-		run: { files: [file], check, duration: performance.now() - started },
-		text,
-	}
+	return { files: [file], mode, duration: performance.now() - started }
 }
 
 // What the `esfmt` executable runs. `essence format` reads its arguments and
@@ -446,8 +456,13 @@ export async function run(
 		return EXIT_USAGE
 	}
 
-	let { check } = parsed
 	let style = plainStyle(programName)
+	let mode: FormatMode = parsed.check
+		? "check"
+		: parsed.diff
+			? "preview"
+			: "write"
+	let run: FormatRun
 
 	if (parsed.stdin) {
 		if (parsed.patterns.length > 0) {
@@ -458,42 +473,44 @@ export async function run(
 			return EXIT_USAGE
 		}
 
-		let { run, text } = await formatInput(parsed.stdinFilepath, { check })
-		let isFormatted = succeeded(run)
-
-		// Standard output holds the formatted source and nothing else.
-		if (isFormatted && !check) {
-			process.stdout.write(text)
-		} else {
-			let { out, err } = renderReport(run, style)
-
-			writeLines(process.stderr, [...out, ...err])
-		}
-
-		return isFormatted ? EXIT_SUCCESS : EXIT_FAILURE
-	}
-
-	if (parsed.patterns.length === 0) {
+		run = await formatInput(parsed.stdinFilepath, { mode })
+	} else if (parsed.patterns.length === 0) {
 		process.stderr.write(usage(programName) + "\n")
 
 		return EXIT_USAGE
+	} else {
+		let files = await resolveFiles(parsed.patterns)
+
+		if (files.length === 0) {
+			process.stderr.write("No files matched.\n")
+
+			return EXIT_USAGE
+		}
+
+		run = await formatFiles(files, { mode })
 	}
 
-	let files = await resolveFiles(parsed.patterns)
+	let isDone = succeeded(run)
 
-	if (files.length === 0) {
-		process.stderr.write("No files matched.\n")
+	// An editor reads this, so it is the source to the byte.
+	if (parsed.stdin && mode === "write" && isDone) {
+		process.stdout.write(run.files[0]!.result)
 
-		return EXIT_USAGE
+		return EXIT_SUCCESS
 	}
 
-	let result = await formatFiles(files, { check })
-	let report = renderReport(result, style)
+	if (parsed.diff) {
+		process.stdout.write(renderPatch(run))
+	}
 
-	writeLines(process.stdout, report.out)
-	writeLines(process.stderr, report.err)
+	let { out, err } = renderReport(run, style, { showsDiff: parsed.diff })
+	// Standard output belongs to the source or the diff, where there is one.
+	let isApart = parsed.stdin || parsed.diff
 
-	return succeeded(result) ? EXIT_SUCCESS : EXIT_FAILURE
+	writeLines(isApart ? process.stderr : process.stdout, out)
+	writeLines(process.stderr, err)
+
+	return isDone ? EXIT_SUCCESS : EXIT_FAILURE
 }
 
 function writeLines(stream: NodeJS.WriteStream, lines: Array<string>): void {

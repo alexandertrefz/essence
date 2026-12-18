@@ -114,6 +114,11 @@ A count never claims more than it saw. A line counts as re-indented only for its
 is counted on its own. The spec formats every fixture and every standard library source with its layout taken apart, and
 fails for a change that no word is found for.
 
+`src/diff.ts` draws the same blocks for `--diff`. `unifiedDiff` is the patch that a pipe and `--json` get. Its spec hands
+it to `git apply` and expects the formatted text back, so any change to it is checked by the tool that reads it.
+`drawnDiff` is the form for a person. It folds lines whose indentation changed in one way, such as two spaces for each
+tab at every depth, and counts what it leaves out.
+
 ## Writing over a source
 
 `replaceFile` in `src/replaceFile.ts` writes the result beside the source and renames it into place, so the source is

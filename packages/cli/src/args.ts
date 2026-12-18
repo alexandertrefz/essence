@@ -210,6 +210,8 @@ export type OptionValues = {
 	stage: DumpStage
 	// Whether `essence format` only looks, and where it reads from.
 	check: boolean
+	// Whether `essence format` prints what would change, and writes nothing.
+	diff: boolean
 	stdin: boolean
 	stdinFilepath: string | undefined
 }
@@ -271,6 +273,7 @@ export const emptyOptions: OptionValues = {
 	cases: null,
 	stage: "javascript",
 	check: false,
+	diff: false,
 	stdin: false,
 	stdinFilepath: undefined,
 }
@@ -1039,6 +1042,7 @@ export function parseArguments(
 			cases: readCases(values.cases as string | undefined, command),
 			stage: readStage(values.stage as string | undefined, command),
 			check: values.check === true,
+			diff: values.diff === true,
 			stdin: values.stdin === true,
 			stdinFilepath: values["stdin-filepath"] as string | undefined,
 		},

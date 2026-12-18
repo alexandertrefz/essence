@@ -136,6 +136,8 @@ export type JSONFormatReport = Omit<JSONReport, "files"> & {
 		changed: boolean
 		changes: Array<string>
 		written: boolean
+		// As a patch, or null for a run without `--diff`.
+		diff: string | null
 		diagnostics: Array<JSONDiagnostic>
 	}>
 }
@@ -147,6 +149,7 @@ export function toJSONFormatReport(
 		changed: boolean
 		changes: Array<string>
 		written: boolean
+		diff: string | null
 		diagnostics: Array<common.Diagnostic>
 	}>,
 	details: { command: string; version: string; duration: number },

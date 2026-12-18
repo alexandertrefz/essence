@@ -6,6 +6,7 @@ import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { type DiagnosticFile, renderDiagnosticFiles } from "./diagnosticFormats"
 import { toJSONFormatReport } from "./json"
+import { printLong } from "./pager"
 import { shownPath } from "./paths"
 import { formatDuration } from "./report"
 
@@ -15,6 +16,7 @@ import { formatDuration } from "./report"
 // Imported where it is used, so `essence check` never loads it.
 type Formatter = typeof import("@essence-lang/formatter/cli")
 type FormatRun = Awaited<ReturnType<Formatter["formatFiles"]>>
+type ReportStyle = Parameters<Formatter["renderReport"]>[1]
 
 export async function runFormat(
 	context: CLIContext,
@@ -24,56 +26,70 @@ export async function runFormat(
 	refuseContradictions(context, command, patterns)
 
 	let formatter = await import("@essence-lang/formatter/cli")
-	let { check, json, stdin, stdinFilepath } = context.options
-	let { stdout } = context.terminal
+	let { check, diff, json, stdin, stdinFilepath } = context.options
+	let mode = check
+		? ("check" as const)
+		: diff
+			? ("preview" as const)
+			: ("write" as const)
+	let run: FormatRun
 
 	if (stdin) {
-		let { run, text } = await formatter.formatInput(stdinFilepath ?? null, {
-			check,
-		})
+		run = await formatter.formatInput(stdinFilepath ?? null, { mode })
+	} else {
+		let files = await formatter.resolveFiles(patterns)
 
-		if (!check && formatter.succeeded(run)) {
-			// An editor reads this, so it is the source to the byte.
-			stdout.write(text)
-
-			return EXIT_SUCCESS
+		if (files.length === 0) {
+			throw new UsageError(
+				`No files match ${patterns.map((each) => `"${each}"`).join(" or ")}.`,
+				command,
+				"Name Essence files, or a directory that holds some.",
+				{ places: patterns.map((text) => ({ kind: "file", text })) },
+			)
 		}
 
-		if (json) {
-			return printJSON(context, formatter, run)
-		}
-
-		let { out, err } = await reportOf(context, formatter, run)
-
-		// Standard output is where the source goes, so no report does.
-		print(context.terminal.err, [...out, ...err])
-
-		return formatter.succeeded(run) ? EXIT_SUCCESS : EXIT_FAILURE
+		run = await formatter.formatFiles(files, { mode })
 	}
 
-	let files = await formatter.resolveFiles(patterns)
-
-	if (files.length === 0) {
-		throw new UsageError(
-			`No files match ${patterns.map((each) => `"${each}"`).join(" or ")}.`,
-			command,
-			"Name Essence files, or a directory that holds some.",
-			{ places: patterns.map((text) => ({ kind: "file", text })) },
-		)
-	}
-
-	let run = await formatter.formatFiles(files, { check })
+	let code = formatter.succeeded(run) ? EXIT_SUCCESS : EXIT_FAILURE
 
 	if (json) {
-		return printJSON(context, formatter, run)
+		printJSON(context, formatter, run)
+
+		return code
 	}
 
-	let report = await reportOf(context, formatter, run)
+	let { err, out, stdout } = context.terminal
 
-	print(context.terminal.out, report.out)
-	print(context.terminal.err, report.err)
+	// An editor reads this, so it is the source to the byte.
+	if (stdin && mode === "write" && code === EXIT_SUCCESS) {
+		stdout.write(run.files[0]!.result)
 
-	return formatter.succeeded(run) ? EXIT_SUCCESS : EXIT_FAILURE
+		return code
+	}
+
+	let style = await styleOf(context, run)
+
+	if (diff && run.files.some((file) => file.changed)) {
+		// Anything but a screen gets the patch, which must not hold a drawn space.
+		if (stdout.isTTY === true) {
+			await printLong(
+				context,
+				`${context.programName} format --diff`,
+				formatter.renderDiffs(run, style),
+			)
+		} else {
+			stdout.write(formatter.renderPatch(run))
+		}
+	}
+
+	let report = formatter.renderReport(run, style, { showsDiff: diff })
+
+	// Standard output belongs to the source or the diff, where there is one.
+	print(stdin || diff ? err : out, report.out)
+	print(err, report.err)
+
+	return code
 }
 
 function refuseContradictions(
@@ -90,11 +106,11 @@ function refuseContradictions(
 		)
 	}
 
-	if (options.stdin && options.json && !options.check) {
+	if (options.stdin && options.json && !options.check && !options.diff) {
 		throw new UsageError(
 			"--stdin and --json both write to standard output — say one.",
 			command,
-			"With --check as well, nothing but the report is written.",
+			"With --check or --diff as well, only the report is written.",
 			{
 				places: [
 					{ kind: "option", name: "stdin" },
@@ -122,11 +138,10 @@ function refuseContradictions(
 	}
 }
 
-async function reportOf(
+async function styleOf(
 	{ options, palette, programName, report, terminal, theme }: CLIContext,
-	{ renderReport }: Formatter,
 	run: FormatRun,
-): Promise<ReturnType<Formatter["renderReport"]>> {
+): Promise<ReportStyle> {
 	let refused = run.files.filter((file) => file.refusal !== null)
 	let reports = renderDiagnosticFiles(
 		options.diagnostics,
@@ -148,7 +163,7 @@ async function reportOf(
 		{ tally: false },
 	)
 
-	return renderReport(run, {
+	return {
 		programName: `${programName} format`,
 		palette,
 		symbols: theme.symbols,
@@ -161,7 +176,7 @@ async function reportOf(
 				: undefined,
 		quiet: options.quiet,
 		verbose: options.verbose,
-	})
+	}
 }
 
 // The lines the Helps ask for, as `essence check` shows them. The Quick Fixes are
@@ -205,24 +220,26 @@ function print(write: (text: string) => void, lines: Array<string>): void {
 }
 
 function printJSON(
-	{ terminal, version }: CLIContext,
-	{ succeeded }: Formatter,
-	run: FormatRun,
-): number {
-	let { check, duration, files } = run
+	{ options, terminal, version }: CLIContext,
+	{ patchOf }: Formatter,
+	{ duration, files, mode }: FormatRun,
+): void {
 	let report = toJSONFormatReport(
-		files.map(({ changed, changes, fileName, refusal }) => ({
-			fileName,
-			ok: refusal === null && !(check && changed),
-			changed,
-			changes,
-			written: changed && !check && refusal === null,
-			diagnostics: refusal?.diagnostics ?? [],
-		})),
+		files.map((file) => {
+			let { changed, changes, fileName, refusal } = file
+
+			return {
+				fileName,
+				ok: refusal === null && !(mode === "check" && changed),
+				changed,
+				changes,
+				written: changed && mode === "write" && refusal === null,
+				diff: options.diff && changed ? patchOf(file) : null,
+				diagnostics: refusal?.diagnostics ?? [],
+			}
+		}),
 		{ command: "format", version, duration },
 	)
 
 	terminal.out(JSON.stringify(report, null, 2))
-
-	return succeeded(run) ? EXIT_SUCCESS : EXIT_FAILURE
 }

@@ -56,6 +56,12 @@ export type Theme = {
 		barPartials: string
 		barEmpty: string
 		line: string
+		// For what a list leaves out.
+		ellipsis: string
+		// The whitespace of a line in a diff, which nothing would show else.
+		space: string
+		tab: string
+		carriageReturn: string
 	}
 }
 
@@ -80,6 +86,10 @@ const unicodeSymbols: Theme["symbols"] = {
 	barPartials: "▏▎▍▌▋▊▉",
 	barEmpty: "░",
 	line: "─",
+	ellipsis: "…",
+	space: "·",
+	tab: "→",
+	carriageReturn: "␍",
 }
 
 const asciiSymbols: Theme["symbols"] = {
@@ -103,6 +113,11 @@ const asciiSymbols: Theme["symbols"] = {
 	barPartials: "",
 	barEmpty: ".",
 	line: "-",
+	ellipsis: "...",
+	// Not a dot, which may well start a line.
+	space: "~",
+	tab: ">",
+	carriageReturn: "\\r",
 }
 
 export function createTheme(
@@ -148,8 +163,9 @@ export function style(
 export type Verdict = "worked" | "failed" | "lookHere"
 
 // Renderers ask for what a piece of text means, never for a colour, so a colour
-// keeps one meaning across every report. The one exception is the diff of a failed
-// test, which the Compiler's `render.ts` draws: its sides are red and green.
+// keeps one meaning across every report. The one exception is a diff, whose sides are
+// red and green. `format --diff` has one, and so does a failed test, which the
+// Compiler's `render.ts` draws.
 export type Token =
 	| Verdict
 	// Something the reader can type: a command, a flag.
@@ -167,6 +183,9 @@ export type Token =
 	| "context"
 	// Decoration: separators, rules, bullets.
 	| "chrome"
+	// The two sides of a diff.
+	| "removed"
+	| "added"
 	// Emphasis, not colour.
 	| "strong"
 	| "placeholder"
@@ -186,6 +205,8 @@ export const namedColorTable: TokenTable = {
 	folder: ["dim"],
 	context: ["dim"],
 	chrome: ["gray"],
+	removed: ["red"],
+	added: ["green"],
 	strong: ["bold"],
 	placeholder: ["dim", "italic"],
 }
@@ -232,6 +253,8 @@ export function createPalette(
 		folder: apply("folder"),
 		context: apply("context"),
 		chrome: apply("chrome"),
+		removed: apply("removed"),
+		added: apply("added"),
 		strong: apply("strong"),
 		placeholder: apply("placeholder"),
 		badge: {

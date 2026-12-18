@@ -8,6 +8,7 @@
 ```sh
 esfmt File.es                # format in place
 esfmt --check 'src/*.es'     # say what would change, and exit non-zero if anything would
+esfmt --diff 'src/*.es'      # print what would change as a patch
 cat File.es | esfmt --stdin  # read stdin, write the result to stdout
 ```
 
