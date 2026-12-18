@@ -10,6 +10,12 @@ import { emptyOptions } from "../args"
 import { type CompilationResult, printCompilationResult } from "../compile"
 import { CompileProgress } from "../compileProgress"
 import { type CLIContext, createContext } from "../context"
+import { MutationProgress } from "../mutationProgress"
+import {
+	type MutantRecord,
+	renderMutatedFile,
+	renderMutation,
+} from "../mutationReport"
 import {
 	attributeDiagnostics,
 	type CompileOutcome,
@@ -1085,6 +1091,320 @@ describe("essence test on a terminal", () => {
 	})
 })
 
+// A run over `A.es` and `B.es` with one mutant on each line of its `sites`.
+function startMutants(
+	window: Window,
+	{
+		strict = false,
+		tabProgress = false,
+	}: { strict?: boolean; tabProgress?: boolean } = {},
+) {
+	let { terminal } = window
+	let context = contextOn(terminal)
+	let source = "implementation {}\n"
+	let judged: Array<MutantRecord> = []
+	let progress = new MutationProgress(
+		{
+			...context,
+			capabilities: { ...context.capabilities, tabProgress },
+		},
+		["A.es", "B.es"],
+		{ isInWorkers: true, strict, pace: EVERY_CHANGE },
+	)
+	let mutant = (
+		module: string,
+		status: MutantRecord["status"],
+	): MutantRecord => ({
+		module,
+		position: {
+			start: { line: 1, column: 1 },
+			end: { line: 1, column: 15 },
+		},
+		operator: "integer",
+		description: "swap 1 for 2",
+		status,
+		killedBy: null,
+		tests: 1,
+	})
+	let reportOn = (target: CLIContext) =>
+		renderMutation(judged, target.report, () => source, { strict })
+
+	progress.start()
+
+	return {
+		progress,
+		prepare: () => {
+			for (let name of ["A.es", "B.es"]) {
+				progress.stage(name)
+				progress.finish(compiled(name, null, []))
+			}
+
+			progress.endCompile()
+		},
+		judge: (module: string, status: MutantRecord["status"]) => {
+			let record = mutant(module, status)
+
+			judged.push(record)
+
+			if (status !== "uncovered") {
+				progress.judging({
+					id: 0,
+					module,
+					position: record.position,
+					operator: "integer",
+					description: record.description,
+				})
+				progress.record(record)
+			}
+		},
+		finishFile: (module: string) =>
+			progress.finishFile(
+				renderMutatedFile(
+					module,
+					judged.filter((each) => each.module === module),
+					source,
+					context.report,
+				),
+			),
+		end: () =>
+			progress.replace((printed) =>
+				terminal.out(reportOn(context).slice(printed).join("\n")),
+			),
+		// The report alone, as a terminal that showed no progress draws it.
+		expected: () => {
+			let plain = openWindow()
+
+			plain.terminal.out(reportOn(contextOn(plain.terminal)).join("\n"))
+
+			return plain.screen.lines()
+		},
+	}
+}
+
+describe("the progress of a mutation run", () => {
+	it("settles in place, with the score where the bar was", () => {
+		let window = openWindow()
+		let run = startMutants(window)
+		// The bar is on the second row of the window in every picture.
+		let rows = () => window.screen.lines().slice(1)
+
+		run.progress.stage("A.es")
+		expect(rows()).toEqual([
+			`  ${"░".repeat(24)}  0 of 2 files`,
+			"  ⠋ compiling A.es",
+		])
+
+		run.prepare()
+		expect(rows()).toEqual([
+			`  ██▍${"░".repeat(21)}  2 of 2 files`,
+			"  ⠋ running the tests once without a change",
+		])
+
+		run.progress.plan({ total: 4, uncovered: 1, unjudged: 0 })
+		expect(rows()[0]).toStartWith(`  ██▍${"░".repeat(21)}  0 of 4 mutants`)
+		expect(rows()[1]).toBe("  1 not reached by a test")
+
+		// A hung mutant is done too, and one that no test reaches was never due.
+		run.judge("A.es", "killed")
+		run.judge("A.es", "hung")
+		run.judge("A.es", "uncovered")
+		expect(rows()[0]).toContain("  2 of 4 mutants  ⠋ A.es:1")
+		expect(rows()[1]).toBe("  1 killed · 1 hung · 1 not reached by a test")
+
+		run.judge("A.es", "killed")
+		run.finishFile("A.es")
+		run.judge("B.es", "killed")
+		run.finishFile("B.es")
+		run.end()
+		expect(rows()).toEqual([
+			`   100% CAUGHT   ${"█".repeat(24)}  4 of 4 mutants`,
+			"  3 killed · 1 hung · 1 not reached by a test",
+		])
+		expect(window.screen.lines()).toEqual(run.expected())
+	})
+
+	it("prints the report of a file above the bar once it is done", () => {
+		let window = openWindow()
+		let run = startMutants(window)
+
+		run.prepare()
+		run.progress.plan({ total: 3, uncovered: 0, unjudged: 0 })
+		run.judge("A.es", "survived")
+		expect(window.screen.lines().join("\n")).not.toContain("swap")
+
+		run.finishFile("A.es")
+
+		let above = window.screen.lines().slice(0, -2)
+
+		expect(above.join("\n")).toContain("swap 1 for 2 (reached by 1 test)")
+		expect(window.screen.lines().at(-1)).toBe("  1 survived")
+
+		run.judge("B.es", "survived")
+		run.finishFile("B.es")
+		run.judge("B.es", "killed")
+		run.end()
+		expect(window.screen.lines().slice(0, above.length)).toEqual(above)
+	})
+
+	it("ends as the report alone would look", () => {
+		let window = openWindow()
+		let run = startMutants(window)
+
+		run.prepare()
+		run.progress.plan({ total: 3, uncovered: 0, unjudged: 0 })
+
+		for (let [module, status] of [
+			["A.es", "survived"],
+			["A.es", "killed"],
+			["B.es", "survived"],
+		] as const) {
+			run.judge(module, status)
+
+			if (status !== "survived" || module === "B.es") {
+				run.finishFile(module)
+			}
+		}
+
+		run.end()
+		expect(window.screen.lines()).toEqual(run.expected())
+	})
+
+	it("gives a pipe the whole report, and no sequence", () => {
+		let window = openWindow({ pipesOut: true })
+		let run = startMutants(window)
+
+		run.prepare()
+		run.progress.plan({ total: 1, uncovered: 0, unjudged: 0 })
+		run.judge("A.es", "survived")
+		run.finishFile("A.es")
+		run.end()
+
+		let out = window.written.out.join("")
+
+		expect(out).toContain("No test notices this change")
+		expect(out).toContain("0% CAUGHT")
+		expect(out).not.toContain("\x1b")
+		expect(window.screen.lines()).toEqual([])
+	})
+
+	// The first run of the tests is on the main thread, where no handler could clear
+	// the tab.
+	it("shows all but the first run of the tests in the terminal's tab", () => {
+		let window = openWindow()
+		let run = startMutants(window, { strict: true, tabProgress: true })
+
+		run.progress.stage("A.es")
+		expect(process.listenerCount("SIGINT")).toBe(1)
+		run.prepare()
+		expect(process.listenerCount("SIGINT")).toBe(0)
+
+		run.progress.plan({ total: 2, uncovered: 0, unjudged: 0 })
+		run.judge("A.es", "killed")
+		// It fails the run, under `--strict`.
+		run.judge("A.es", "survived")
+		run.end()
+		expect(
+			window.written.err
+				.join("")
+				// oxlint-disable-next-line no-control-regex
+				.match(/(?<=\x1b\]9;4;)[^\x1b]*/g),
+		).toEqual(["1;0", "1;5", "1;10", "0;0", "1;10", "1;55", "2;100", "0;0"])
+		expect(process.listenerCount("SIGINT")).toBe(0)
+	})
+})
+
+describe("essence test --mutate on a terminal", () => {
+	const SIZE = { rows: 24, columns: 80 }
+	const mutating = [
+		process.execPath,
+		fileURLToPath(import.meta.resolve("../../bin/essence")),
+		"test",
+		"--mutate",
+	]
+	const own = { ESSENCE_CLI_CACHE: "off", ESSENCE_UNICODE: "1" }
+	const printing = [
+		"import {",
+		"\tfrom host { terminal }",
+		"}",
+		"",
+		"implementation {",
+		'\tterminal::print("loaded")',
+		"",
+		"\tfunction twice(_ n: Integer) -> Integer {",
+		"\t\t<- n::multiply(with 2)",
+		"\t}",
+		"}",
+		"",
+		"tests {",
+		'\ttest "doubles" {',
+		"\t\texpect twice(3)::is(6)",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+	// One mutant of `isLessThan` never ends, and is stopped after five seconds.
+	const spinning = [
+		"implementation {",
+		"\tfunction settle(_ n: Integer) -> Integer {",
+		"\t\t<- loop(",
+		"\t\t\tstartingWith n,",
+		"\t\t\twhile (each) { <- each::isLessThan(0) },",
+		"\t\t\t(each) { <- each },",
+		"\t\t)",
+		"\t}",
+		"}",
+		"",
+		"tests {",
+		'\ttest "settles" {',
+		"\t\texpect settle(1)::is(1)",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+
+	// Every mutant loads the Module again, and only the first run shows its output.
+	it("keeps what a mutant prints off the screen", () =>
+		withFiles({ "Loud.es": printing }, (directory) =>
+			onTerminal(
+				mutating,
+				{ cwd: directory, ...SIZE, env: own },
+				async (screen) => {
+					expect(await screen.exitCode).toBe(0)
+
+					let shown = emulateTerminal(SIZE)
+
+					shown.write(screen.text())
+					expect(shown.lines()).toEqual([
+						"loaded",
+						"",
+						`   100% CAUGHT   ${"█".repeat(24)}  4 of 4 mutants`,
+						"  4 killed",
+					])
+				},
+			),
+		))
+
+	it("ends at once on Ctrl+C while a mutant hangs, and clears the tab", () =>
+		withFiles({ "Spinning.es": spinning }, (directory) =>
+			onTerminal(
+				mutating,
+				{
+					cwd: directory,
+					...SIZE,
+					env: { ...own, ESSENCE_TAB_PROGRESS: "1" },
+				},
+				async (screen) => {
+					// The time shows up once a mutant has run for a second.
+					await screen.until("Spinning.es:5 \x1b[2m1.")
+					screen.type("\u0003")
+
+					expect(await screen.exitCode).toBe(130)
+					expect(screen.text()).toEndWith("\x1b]9;4;0;0\x1b\\")
+				},
+			),
+		))
+})
+
 describe("the live region", () => {
 	it("keeps pinned lines under everything that is printed", () => {
 		let { screen, seen, terminal } = openWindow()
@@ -1349,6 +1669,26 @@ describe("the progress in the terminal's tab", () => {
 
 				expect(await screen.exitCode).toBe(130)
 				expect(screen.text()).toEndWith(tab("0;0"))
+			})
+		}))
+
+	it("goes when an error nobody catches ends the process", () =>
+		withFiles({}, async (directory) => {
+			let script = path.join(directory, "tab.ts")
+			let source = fileURLToPath(import.meta.resolve("../terminal"))
+
+			writeFileSync(
+				script,
+				`import { TabProgress } from ${JSON.stringify(source)}\n` +
+					"let tab = new TabProgress(process.stderr)\n" +
+					"tab.show({ share: 0.5, hasFailed: false })\n" +
+					'setTimeout(() => { throw new Error("crash") })\n',
+			)
+
+			await onTerminal([process.execPath, script], {}, async (screen) => {
+				expect(await screen.exitCode).toBe(1)
+				expect(screen.text()).toContain(tab("1;50"))
+				expect(screen.text()).toContain(tab("0;0"))
 			})
 		}))
 

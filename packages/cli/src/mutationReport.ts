@@ -71,28 +71,13 @@ export function renderMutation(
 	sourceOf: (module: string | null) => string | null,
 	{ unjudged = 0, strict = false }: MutationDetails = {},
 ): Array<string> {
-	let byModule = new Map<string | null, Array<MutantRecord>>()
-
-	for (let mutant of mutants) {
-		if (!isShown(mutant, context)) {
-			continue
-		}
-
-		let held = byModule.get(mutant.module)
-
-		if (held === undefined) {
-			byModule.set(mutant.module, [mutant])
-		} else {
-			held.push(mutant)
-		}
-	}
+	let byModule = Map.groupBy(mutants, ({ module }) => module)
 
 	return [
 		"",
-		...[...byModule].flatMap(([module, shown]) => [
-			...renderFile(module, shown, sourceOf(module), context),
-			"",
-		]),
+		...[...byModule].flatMap(([module, judged]) =>
+			renderMutatedFile(module, judged, sourceOf(module), context),
+		),
 		...renderScore(
 			tallyMutants(mutants, mutants.length + unjudged),
 			context,
@@ -146,6 +131,21 @@ function sitesOf(mutants: Array<MutantRecord>): Array<Site> {
 
 function asideOf({ status, tests }: Site): string {
 	return `(${ASIDES[status] ?? `reached by ${pluralise(tests, "test")}`})`
+}
+
+// The part of the report about one file, with the blank line after it. Empty where
+// the file has nothing to show.
+export function renderMutatedFile(
+	module: string | null,
+	judged: Array<MutantRecord>,
+	sourceText: string | null,
+	context: ReportContext,
+): Array<string> {
+	let mutants = judged.filter((mutant) => isShown(mutant, context))
+
+	return mutants.length === 0
+		? []
+		: [...renderFile(module, mutants, sourceText, context), ""]
 }
 
 function renderFile(
@@ -289,7 +289,8 @@ function scoreBar(
 	)}`
 }
 
-function renderCounts(
+// What became of the mutants, for the report and for the progress before it.
+export function renderCounts(
 	counts: MutantCounts,
 	{ palette, terminal, theme }: ReportContext,
 	{ unjudged, strict }: Required<MutationDetails>,

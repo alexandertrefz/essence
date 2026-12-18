@@ -34,15 +34,18 @@ import type {
 	MutantWorkerRequest,
 	MutantWorkerResponse,
 } from "./mutantWorker"
+import { MutationProgress } from "./mutationProgress"
 import {
 	type MutantRecord,
+	renderMutatedFile,
 	renderMutation,
 	tallyMutants,
 } from "./mutationReport"
 import type { CompileOutcome } from "./pipeline"
 import { workerFileName } from "./pool"
-import { redirectStdout, rendered } from "./running"
+import { redirectOutput, redirectStdout, rendered } from "./running"
 import { createStagingDirectory } from "./staging"
+import { createOwnTerminal } from "./terminal"
 import {
 	claimRegistries,
 	focusedTests,
@@ -375,12 +378,21 @@ export type MutationInternals = {
 }
 
 export async function runMutation(
-	context: CLIContext,
+	invoked: CLIContext,
 	command: CommandSpec,
 	files: Array<string>,
 	internals: MutationInternals = {},
 ): Promise<number> {
 	let timeoutFor = internals.timeoutFor ?? mutantTimeout
+	let { json, quiet } = invoked.options
+	let isLive = invoked.capabilities.liveRegion && !json && !quiet
+	// The baseline runs in this process, so its streams are the project's for a while.
+	let terminal = isLive ? createOwnTerminal() : invoked.terminal
+	let context: CLIContext = {
+		...invoked,
+		terminal,
+		report: { ...invoked.report, terminal },
+	}
 	let { configuration } = context
 	let refusal = contradiction(context.options)
 
@@ -451,6 +463,11 @@ export async function runMutation(
 	let held = path.join(staging, "baseline")
 	// Assigned once the baseline has run, and disposed of by the `finally`.
 	let runner: MutantRunner | null = null
+	let restoreOutput = (): void => {}
+	let progress = new MutationProgress(context, plan.inputFileNames, {
+		isInWorkers: plan.dispatcher.groups !== null,
+		strict: context.options.strict,
+	})
 
 	try {
 		await mkdir(held)
@@ -460,15 +477,20 @@ export async function runMutation(
 			sourcemapMode: "inline",
 			// As for `essence test`.
 			foldsFollowOn: !context.options.json,
+			observer: progress,
 		})
+		// The baseline must compile and pass, since every verdict rests on it.
+		let isBroken =
+			hasFailures(compilation) ||
+			compilation.outcomes.some((outcome) => !outcome.heldFileName)
+
+		if (isBroken) {
+			progress.stop()
+		}
 
 		printDiagnostics(context, compilation)
 
-		// The baseline must compile and pass, since every verdict rests on it.
-		if (
-			hasFailures(compilation) ||
-			compilation.outcomes.some((outcome) => !outcome.heldFileName)
-		) {
+		if (isBroken) {
 			context.terminal.err(
 				`  ${context.palette.failed(
 					context.theme.symbols.fail,
@@ -497,7 +519,17 @@ export async function runMutation(
 		// One seed for the baseline and every mutant.
 		let seed = context.options.seed ?? randomSeed()
 		let events: Array<TestEvent> = []
-		let restore = redirectStdout()
+
+		progress.endCompile()
+
+		// A live run prints it above the progress, until the end: a timer of the
+		// baseline may still write while the mutants run.
+		let restore = isLive
+			? redirectOutput((text) => context.terminal.err(text))
+			: redirectStdout()
+
+		restoreOutput = restore
+
 		let suites: Array<LoadedSuite>
 		let focused: boolean
 
@@ -529,7 +561,9 @@ export async function runMutation(
 				)
 			).focused
 		} finally {
-			restore()
+			if (!isLive) {
+				restore()
+			}
 		}
 
 		let baseline = collectTestRun(events)
@@ -537,6 +571,7 @@ export async function runMutation(
 			module === null ? null : (sources.get(module) ?? null)
 
 		if (baseline.counts.failed > 0) {
+			progress.stop()
 			context.terminal.err(
 				`  ${context.palette.failed(
 					context.theme.symbols.fail,
@@ -553,6 +588,8 @@ export async function runMutation(
 		// A focused baseline is refused under any filter. The silenced tests
 		// would leave their sites looking unreached, and the score would be wrong.
 		if (focused) {
+			progress.stop()
+
 			if (!context.options.json) {
 				context.terminal.err("")
 
@@ -597,33 +634,30 @@ export async function runMutation(
 			emit({ schema: 1, kind: "mutant", ...mutant })
 		}
 
+		// Every site is joined first, so that the progress knows how many to expect.
+		let joined = sites.map((site) => ({
+			site,
+			covering: coveringTests(site, attribution, order),
+		}))
+		let covered = joined.filter(
+			({ covering }) => covering.length > 0,
+		).length
 		// The limit counts compiled mutants only, so every uncovered site is
 		// recorded whatever the limit. Sites past it are counted as unjudged. See
 		// "Mutation runs" in DEVELOPMENT.md.
-		let unjudged = 0
+		let total = Math.min(covered, context.options.mutationLimit ?? covered)
+		let unjudged = covered - total
 
-		for (let site of sites) {
-			let covering = coveringTests(site, attribution, order)
+		progress.plan({ total, uncovered: sites.length - covered, unjudged })
 
+		for (let [index, { site, covering }] of joined.entries()) {
 			if (covering.length === 0) {
 				record(recordOf(site, "uncovered", null, 0))
+			} else if (compiled < total) {
+				compiled += 1
+				progress.judging(site)
 
-				continue
-			}
-
-			if (
-				context.options.mutationLimit !== null &&
-				compiled >= context.options.mutationLimit
-			) {
-				unjudged += 1
-
-				continue
-			}
-
-			compiled += 1
-
-			record(
-				await judge({
+				let verdict = await judge({
 					site,
 					covering,
 					entryOf,
@@ -636,8 +670,23 @@ export async function runMutation(
 					durations,
 					timeoutFor,
 					contracts,
-				}),
-			)
+				})
+
+				record(verdict)
+				progress.record(verdict)
+			}
+
+			// The sites of a file follow each other, so its report is complete here.
+			if (joined[index + 1]?.site.module !== site.module) {
+				progress.finishFile(
+					renderMutatedFile(
+						site.module,
+						mutants.filter(({ module }) => module === site.module),
+						sourceOf(site.module),
+						context.report,
+					),
+				)
+			}
 		}
 
 		let counts = tallyMutants(mutants, sites.length)
@@ -652,18 +701,25 @@ export async function runMutation(
 			let report = renderMutation(mutants, context.report, sourceOf, {
 				unjudged,
 				strict: context.options.strict,
-			}).join("\n")
+			})
 
-			// A run that fails goes to stderr as a whole, as any `essence test`.
-			if (hasFailed) {
-				context.terminal.err(report)
-			} else {
-				context.terminal.out(report)
-			}
+			progress.replace((printed) => {
+				let rest = report.slice(printed).join("\n")
+
+				// A run that fails goes to stderr as a whole, as any `essence test`.
+				if (hasFailed) {
+					context.terminal.err(rest)
+				} else {
+					context.terminal.out(rest)
+				}
+			})
 		}
 
 		return hasFailed ? EXIT_FAILURE : EXIT_SUCCESS
 	} finally {
+		// Whatever ended the run, nothing is left on the screen that still moves.
+		progress.stop()
+		restoreOutput()
 		await runner?.dispose()
 		await plan.dispatcher.dispose()
 		await rm(staging, { recursive: true, force: true })

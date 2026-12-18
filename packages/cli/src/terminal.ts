@@ -254,8 +254,8 @@ const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
 // The progress a terminal draws in its tab or the taskbar, which is OSC 9;4. Only
 // a terminal that is known to draw it gets any. See `Capabilities.tabProgress`.
 //
-// The tab keeps its bar until it is told to drop it, so a signal does that too.
-// The main thread has to be free for the handler to run.
+// The tab keeps its bar until it is told to drop it, so a signal and a crash do that
+// too. The main thread has to be free for the handler of a signal to run.
 export class TabProgress {
 	private stream: NodeJS.WriteStream
 	private shown = ""
@@ -271,6 +271,8 @@ export class TabProgress {
 			for (let signal of STOP_SIGNALS) {
 				process.on(signal, this.stop)
 			}
+
+			process.on("exit", this.leave)
 		}
 
 		this.write(`${hasFailed ? 2 : 1};${percentage}`)
@@ -285,6 +287,7 @@ export class TabProgress {
 			process.off(signal, this.stop)
 		}
 
+		process.off("exit", this.leave)
 		this.write("0;0")
 		this.shown = ""
 	}
@@ -295,6 +298,8 @@ export class TabProgress {
 			this.stream.write(`\x1b]9;4;${state}\x1b\\`)
 		}
 	}
+
+	private leave = (): void => this.clear()
 
 	// The signal is raised again for its usual ending, unless the command handles it
 	// too.

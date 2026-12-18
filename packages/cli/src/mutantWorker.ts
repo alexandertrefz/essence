@@ -4,7 +4,7 @@ import { parentPort } from "node:worker_threads"
 import type { CorpusStore, SnapshotStore } from "@essence-lang/compiler/testing"
 import type { entryPoints, TestEvent } from "@essence-lang/runtime/Testing"
 
-import { redirectStdout, rendered } from "./running"
+import { redirectOutput, rendered } from "./running"
 
 // The Worker entry a mutant runs in. `import()` never unloads a bundle, so
 // mutants load into a Worker that is replaced after `BUNDLE_LIMIT` of them. It
@@ -64,6 +64,10 @@ export type MutantWorkerResponse =
 			exhausted: boolean
 	  }
 
+// A Module's own output is dropped for as long as the Worker lives. The baseline
+// showed it once, and every mutant would print it again over the live progress.
+redirectOutput(() => {})
+
 let loaded = 0
 // Set by `init`. Until then a snapshot compares against nothing, which records
 // rather than falsely matches.
@@ -84,7 +88,6 @@ async function runMutant(
 		phase,
 		exhausted: loaded >= BUNDLE_LIMIT,
 	})
-	let restore = redirectStdout()
 	// Tracked as the work moves, since load and run failures throw the same
 	// kinds of Error.
 	let phase: MutantPhase = "load"
@@ -138,8 +141,6 @@ async function runMutant(
 		return answer(events, null)
 	} catch (error) {
 		return answer([], rendered(error), phase)
-	} finally {
-		restore()
 	}
 }
 

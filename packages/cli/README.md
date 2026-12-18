@@ -151,6 +151,9 @@ information, so the run exits 0 whatever it found. `--strict` makes a survivor
 exit 1, which turns the badge red, and `--mutation-limit` caps how many mutants
 are compiled.
 
+In a terminal, a bar shows how far the run is, with the killed and survived
+mutants so far. The report of a file appears once its last mutant is judged.
+
 The exit code is 0 when everything that ran passed, 1 when a test failed, and 2
 when a run nobody narrowed still holds a `focused` test.
 

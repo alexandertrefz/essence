@@ -150,6 +150,11 @@ Diagnostic of the source. The mutants of one place that ended alike share a labe
 puts together. The score is the caught share of the judged mutants. It is rounded down, and its bar is never full
 while a mutant survived. The badge follows the exit code: yellow with survivors, and red where `--strict` fails them.
 
+On a terminal, `src/mutationProgress.ts` shows a bar over the counts so far, and the score takes the bar's row at the
+end. The sites of a file follow each other, so its report is printed above the bar once its last site is judged. The
+bar counts every mutant that ran, hung and invalid ones included. Sites that no test reaches are known before the
+first mutant, so their count stands from the start.
+
 Under `--json`, each verdict is streamed as it is reached. The baseline's events are written only on an early exit,
 before a `mutation-end` of zeros. They are not streamed live, because a passing test's event carries its duration, so
 two runs at one seed would write different streams.
@@ -161,6 +166,8 @@ command line's own process. The Worker reports itself exhausted after `BUNDLE_LI
 it. The Language Server recycles its test Worker the same way. The Worker never compiles: the compile pool does,
 through the Session that already holds the graph. Only paths cross in and only events cross out, because a value's
 hidden Type key is a Symbol of the runtime instance that built it.
+
+What a Module writes in the Worker is dropped. The baseline showed it once, and every mutant would repeat it.
 
 Each mutant is emitted into a fresh directory, for the reason test bundles are staged. The snapshot and corpus stores
 belong to the run, so they cross once per Worker in an `init` message.
@@ -273,6 +280,7 @@ run ends, the report takes their place with the same rows and columns, and no li
 - `src/liveRows.ts` holds `LiveRows`, a list of rows that may be taller than the screen.
 - `src/compileProgress.ts` draws a compile. Its rows come from `src/report.ts`, where the report takes them too.
 - `src/testProgress.ts` draws `essence test`, from the compile to the last test. Its rows come from `src/testReport.ts`.
+- `src/mutationProgress.ts` draws `essence test --mutate`. Its counts come from `src/mutationReport.ts`.
 
 `LiveRegion` keeps these rules:
 
@@ -293,7 +301,8 @@ run ends, the report takes their place with the same rows and columns, and no li
 
 `TabProgress` shows the same progress in the terminal's tab or the taskbar, through OSC 9;4. A tab keeps its bar until
 it is told to drop it, so a signal has to clear it first. That works only while the main thread is free, so only a
-compile in workers sends any. Those are the long ones. `TestProgress` clears it as soon as the compile is over. The
+compile in workers sends any. Those are the long ones. A mutation run sends it while its mutants run too, since they
+run in a Worker and compiling one takes a moment. `TestProgress` clears it as soon as the compile is over. The
 project's own code runs on the main thread after that, and with a handler in place Ctrl+C would wait for a test that
 never ends.
 
