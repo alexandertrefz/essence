@@ -1933,38 +1933,6 @@ describe("the test reporter", () => {
 		).toEqual(["  /Rows.es", "    ✓ sum  2 rows", "    ✓ sum   1 row"])
 	})
 
-	it("opens a table whose rows were measured", () => {
-		let events = rowsOf("sorts {size}", ["pass", "pass"]).flatMap(
-			(event): Array<TestEvent> =>
-				event.kind === "test-pass"
-					? [
-							{
-								schema: 1,
-								kind: "benchmark",
-								id: event.id,
-								name: event.name,
-								module: "/Rows.es",
-								key: event.id,
-								nanoseconds: 1_230_000,
-								iterations: 64,
-								samples: 7,
-								baseline: null,
-								ratio: null,
-								status: "written",
-							},
-							event,
-						]
-					: [event],
-		)
-
-		expect(treeOf(events)).toEqual([
-			"  /Rows.es",
-			"    sorts {size}",
-			"      ✓ sorts {size} filled 0  1.23 ms per run",
-			"      ✓ sorts {size} filled 1  1.23 ms per run",
-		])
-	})
-
 	// A table row whose name interpolates nothing says which row it is, in the tree
 	// and in the Diagnostic.
 	it("names the row a name did not name", () => {
@@ -2210,22 +2178,6 @@ describe("the test reporter", () => {
 					},
 		]
 	}
-
-	it("says what a benchmark measured, in the unit it reads in", () => {
-		let run = collectTestRun(measured("written", 1_230_000, null))
-
-		expect(renderTestTree(run, reportContext).join("\n")).toContain(
-			"1.23 ms",
-		)
-	})
-
-	it("says how much faster a benchmark got, and how to record it", () => {
-		let run = collectTestRun(measured("improved", 1_000_000, 1_400_000))
-
-		expect(renderTestTree(run, reportContext).join("\n")).toContain(
-			"1.4× faster — record it with --bench --update",
-		)
-	})
 
 	it("says how far a benchmark ran away from its baseline", () => {
 		let run = collectTestRun(measured("regressed", 2_100_000, 1_500_000))
@@ -3382,10 +3334,40 @@ describe("essence test — benchmarks", () => {
 
 			expect(code).toBe(EXIT_FAILURE)
 			expect(err).toContain("slower than its baseline")
+			expect(err).toMatch(/✗ doubling .*× slower/)
+			expect(err).toContain("BENCHMARKS FAILED  1 passed · 1 failed")
 			expect(err).toContain("essence test --bench --update")
 			expect(readFileSync(baselineFile(directory), "utf8")).toContain(
 				"\t1 ns",
 			)
+		})
+	})
+
+	// The badge follows what ran, and a quiet run prints no table.
+	it("says what a run of benchmarks alone came to", async () => {
+		await withFiles({ "Doubling.es": benchmarks }, async (directory) => {
+			let only = ["--bench", "--filter", "doubling"]
+			let first = await runTests(directory, only)
+
+			expect(first.code).toBe(EXIT_SUCCESS)
+			expect(first.out).toContain("BASELINES RECORDED  1 passed")
+
+			recordBaseline(directory, 10_000_000_000)
+
+			for (let reporter of ["tree", "files", "dots"]) {
+				let { out } = await runTests(directory, [
+					...only,
+					"--reporter",
+					reporter,
+				])
+
+				expect(out).toMatch(/✓ doubling .*× faster/)
+				expect(out).toContain("BENCHMARKS PASSED  1 passed")
+			}
+
+			let quiet = await runTests(directory, [...only, "--quiet"])
+
+			expect(quiet).toEqual({ code: EXIT_SUCCESS, out: "", err: "" })
 		})
 	})
 
@@ -3459,7 +3441,9 @@ describe("essence test — benchmarks", () => {
 			let { code, out } = await runTests(directory, ["--bench"])
 
 			expect(code).toBe(EXIT_SUCCESS)
-			expect(out).toContain("faster — record it with --bench --update")
+			expect(out).toMatch(/✓ doubling .*× faster/)
+			expect(out).toContain("essence test --bench --update")
+			expect(out).toContain("TESTS PASSED")
 			expect(out).not.toContain("baseline written")
 			expect(readFileSync(baselineFile(directory), "utf8")).toContain(
 				"\t10000000000 ns",

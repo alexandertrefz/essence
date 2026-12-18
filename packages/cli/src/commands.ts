@@ -623,7 +623,8 @@ export const commands: Array<CommandSpec> = [
 				"deselected. The first measurement is recorded as a baseline " +
 				"in __benchmarks__ beside the source; later runs compare " +
 				"against it, and one a quarter slower FAILS. Accept a new " +
-				"time with --bench --update.",
+				"time with --bench --update. A table under the report shows " +
+				"each time beside its baseline, with a bar on a log scale.",
 			"--contracts tests what the declarations themselves promise: one " +
 				"generated goal per Namespace Method, calling it with values " +
 				"drawn from the declared Types and expecting the answer to " +

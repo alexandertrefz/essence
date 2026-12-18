@@ -87,7 +87,7 @@ export type WatchResult = {
 	count: string | null
 	// The text of a notification.
 	summary: string
-	// The words of the badge, where the session's own do not say what failed.
+	// The words of the badge, where they are not the session's own.
 	words?: VerdictWords
 }
 

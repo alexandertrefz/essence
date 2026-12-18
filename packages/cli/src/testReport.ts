@@ -5,9 +5,9 @@ import { canonicalPath } from "@essence-lang/compiler/modules"
 import {
 	benchmarkHelps,
 	benchmarkNotes,
+	type BenchmarkRecord,
 	type FocusedTest,
 	focusedTestsDiagnostic,
-	formatNanoseconds,
 	type PropertyRecord,
 	propertyNotes,
 	rowLabel,
@@ -27,8 +27,8 @@ import {
 	formatDuration,
 	pluralise,
 	renderBatchHeading,
-	verdicts,
 	type VerdictWords,
+	verdicts,
 } from "./report"
 import { createRerun, type RerunOptions } from "./rerun"
 import type { Verdict } from "./theme"
@@ -75,7 +75,7 @@ export function moduleLabel(module: string | null): string {
 	return module === null ? "(no module)" : shownPath(module)
 }
 
-function symbolFor(test: TestRecord, context: ReportContext): string {
+export function symbolFor(test: TestRecord, context: ReportContext): string {
 	let { palette, theme } = context
 
 	switch (test.state) {
@@ -161,7 +161,6 @@ function testLine(test: TestRecord, context: ReportContext): TreeLine {
 				test.property === null
 					? ""
 					: palette.context(casesOf(test.property)),
-				...measurement(test, context),
 				isSlow(test)
 					? palette.lookHere(formatDuration(test.duration))
 					: context.verbose
@@ -170,34 +169,18 @@ function testLine(test: TestRecord, context: ReportContext): TreeLine {
 			],
 			context,
 		),
-		isProse: test.benchmark?.status === "improved",
 	}
 }
 
-// What a benchmark cost, shown whether or not it held to its baseline. A run
-// never moves a baseline itself, so an improvement names the command that does.
-function measurement(
-	{ benchmark }: TestRecord,
-	{ palette }: ReportContext,
-): Array<string> {
-	if (benchmark === null) {
-		return []
-	}
-
-	let time = palette.measure(
-		`${formatNanoseconds(benchmark.nanoseconds)} per run`,
+// Whether the benchmark table shows the test. The tree then leaves it out. A
+// benchmark whose body failed has no time to show, so it stays in the tree.
+export function isMeasured(
+	test: TestRecord,
+): test is TestRecord & { benchmark: BenchmarkRecord } {
+	return (
+		test.benchmark !== null &&
+		(test.state === "passed" || test.benchmark.status === "regressed")
 	)
-
-	return benchmark.status !== "improved" || benchmark.ratio === null
-		? [time]
-		: [
-				time,
-				palette.context(
-					`${(1 / benchmark.ratio).toFixed(
-						1,
-					)}× faster — record it with --bench --update`,
-				),
-			]
 }
 
 // The cases a property drew, and apart from them the stored counterexamples it
@@ -264,8 +247,8 @@ function groupRows(tests: Array<TestRecord>): Array<Array<TestRecord>> {
 }
 
 // Whether a table is one line. That line can only stand for rows that all ended
-// alike. A failed or a measured row has something of its own to say, and so do
-// the few rows that a filter picked.
+// alike. A failed row has something of its own to say, and so do the few rows that
+// a filter picked.
 function isFolded(rows: Array<TestRecord>, context: ReportContext): boolean {
 	let [first] = rows
 
@@ -275,10 +258,7 @@ function isFolded(rows: Array<TestRecord>, context: ReportContext): boolean {
 		first.row !== null &&
 		(first.state === "passed" || first.state === "skipped") &&
 		rows.every(
-			(row) =>
-				row.state === first.state &&
-				row.reason === first.reason &&
-				row.benchmark === null,
+			(row) => row.state === first.state && row.reason === first.reason,
 		)
 	)
 }
@@ -319,7 +299,9 @@ export function renderTestTree(
 	let { palette } = context
 	let lines: Array<TreeLine> = []
 
-	for (let [module, tests] of byModule(run.tests)) {
+	for (let [module, tests] of byModule(
+		run.tests.filter((test) => !isMeasured(test)),
+	)) {
 		if (!tests.some((test) => isListed(test, context))) {
 			continue
 		}
@@ -328,16 +310,12 @@ export function renderTestTree(
 
 		let path: Array<string> = []
 		let add = (suitePath: Array<string>, line: TreeLine): void => {
-			let shared = commonPrefix(path, suitePath)
-
-			for (let depth = shared; depth < suitePath.length; depth += 1) {
-				lines.push({
-					label: `${indentAt(depth)}${palette.strong(
-						printableText(suitePath[depth] as string),
-					)}`,
+			lines.push(
+				...suiteHeadings(path, suitePath, context).map((label) => ({
+					label,
 					metadata: "",
-				})
-			}
+				})),
+			)
 
 			path = suitePath
 			lines.push({
@@ -366,9 +344,27 @@ export function renderTestTree(
 	return alignMetadata(lines, context.terminal.width)
 }
 
+// The headings of the suites that a test is in and the test before it was not.
+export function suiteHeadings(
+	previous: Array<string>,
+	suitePath: Array<string>,
+	{ palette }: ReportContext,
+): Array<string> {
+	let shared = commonPrefix(previous, suitePath)
+
+	return suitePath
+		.slice(shared)
+		.map(
+			(suite, index) =>
+				`${indentAt(shared + index)}${palette.strong(printableText(suite))}`,
+		)
+}
+
 // The tests of each file, in the order the files were met.
-function byModule(tests: Array<TestRecord>): Map<string, Array<TestRecord>> {
-	let modules = new Map<string, Array<TestRecord>>()
+export function byModule<Test extends TestRecord>(
+	tests: Array<Test>,
+): Map<string, Array<Test>> {
+	let modules = new Map<string, Array<Test>>()
 
 	for (let test of tests) {
 		let key = moduleLabel(test.module)
@@ -384,7 +380,7 @@ function byModule(tests: Array<TestRecord>): Map<string, Array<TestRecord>> {
 	return modules
 }
 
-function indentAt(depth: number): string {
+export function indentAt(depth: number): string {
 	return INDENT.repeat(depth + 2)
 }
 
@@ -570,7 +566,9 @@ export function renderTestFiles(
 		.filter(([, tests]) => tests.some((test) => isListed(test, context)))
 		.map(([module]) => module ?? "")
 	let names = [...new Set([...asked, ...listed, ...broken])]
-	let failed = run.tests.filter((test) => test.state === "failed")
+	let failed = run.tests.filter(
+		(test) => test.state === "failed" && !isMeasured(test),
+	)
 	let opened = new Set(failed.map((test) => test.module))
 	// Only of the files asked for, since no other is known while they compile.
 	let layout = testFilesLayout(files === null ? names : asked, context)
@@ -657,7 +655,8 @@ type SummaryDetails = {
 	verdict?: Verdict | null
 	// What does not reach `test.coverage.minimum`, and by how much it misses it.
 	shortfalls?: Array<string>
-	// The words of the badge, where a run failed for another reason than its tests.
+	// The words of the badge, where the run was not about tests alone or failed for
+	// another reason than its tests.
 	words?: VerdictWords
 }
 

@@ -6,6 +6,7 @@ import { removeStagingDirectory } from "@essence-lang/compiler/testing"
 import { randomSeed, type TestEvent } from "@essence-lang/runtime/Testing"
 
 import { EXIT_SUCCESS } from "./actions"
+import { testWords } from "./benchmarkReport"
 import type { CommandSpec } from "./commands"
 import {
 	type CompilationPlan,
@@ -674,11 +675,18 @@ async function testAndReport(
 		session,
 	)
 
-	let result = testResult(
-		current.counts,
-		session.compiles.state(),
-		coverage?.check.result === "short",
-	)
+	let result = {
+		words: testWords(current, {
+			recorded: recorded.recorded,
+			hasOtherFailure: broken.length > 0,
+		}),
+		// Coverage that is too low brings words of its own.
+		...testResult(
+			current.counts,
+			session.compiles.state(),
+			coverage?.check.result === "short",
+		),
+	}
 
 	let problems = (): void =>
 		printCompileProblems(compilation, broken, session)

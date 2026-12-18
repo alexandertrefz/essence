@@ -39,6 +39,7 @@ import {
 	EXIT_USAGE,
 } from "./actions"
 import type { TestReporter } from "./args"
+import { renderBenchmarks, testWords } from "./benchmarkReport"
 import type { CommandSpec } from "./commands"
 import {
 	type CompilationResult,
@@ -781,9 +782,14 @@ export function printReport(
 			words:
 				coverage?.isOnlyFault === true
 					? verdicts.coverage
-					: verdicts.test,
+					: testWords(run, {
+							recorded: baselines.recorded,
+							hasOtherFailure:
+								notCompiled.length > 0 || focused.length > 0,
+						}),
 		},
 	)
+	let benchmarks = quiet ? [] : renderBenchmarks(run, context.report)
 	let table =
 		quiet || coverage === null
 			? []
@@ -792,7 +798,7 @@ export function printReport(
 		requested: reporter,
 		verbose: context.options.verbose,
 		ci: capabilities.ci,
-		rows: terminal.live.rowsOf([...tree, ...table]) + around,
+		rows: terminal.live.rowsOf([...tree, ...benchmarks, ...table]) + around,
 		height: stdout.isTTY === true ? capabilities.height : null,
 	})
 	let { rows, trees } = {
@@ -821,6 +827,11 @@ export function printReport(
 	if (!quiet && trees.length > 0) {
 		print("")
 		print(trees.join("\n"))
+	}
+
+	if (benchmarks.length > 0) {
+		print("")
+		print(benchmarks.join("\n"))
 	}
 
 	if (failures !== "") {

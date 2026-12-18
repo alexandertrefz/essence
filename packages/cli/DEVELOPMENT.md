@@ -254,6 +254,21 @@ The renderer knows the Markdown the entries use: paragraphs, flat lists, tables 
 emphasis inside them. `src/tests/explain.spec.ts` renders every entry and fails on markup that comes out as text. A
 page is read only when `explain` runs, so no other command pays for it.
 
+## The benchmark report
+
+`src/benchmarkReport.ts` shows what `essence test --bench` measured. The runner judges each time against its baseline, and
+the report only shows that status. Never compare a time here: the limits in the legend are the runner's own constants.
+
+- The tree leaves out every benchmark in the table, which stands under each reporter. A benchmark whose body failed has no
+  time, so it stays in the tree.
+- A change within the limits is a percentage, and one past them a multiple in words. They differ without colour too.
+- The bar has one step for each power of ten, and the axis over it names where a step starts. That is how a reader can tell
+  that the scale is not linear.
+- The numbers are never dropped and no name is cut. As the window narrows, the steps shrink, then a few long names take a
+  line of their own, then the bars go, and last every name stands over its numbers.
+- `testWords` picks the words of the badge, and the verdict alone picks its colour. `BASELINES RECORDED` is for a run where
+  no benchmark had a baseline, since nothing was compared.
+
 ## Settings and flags
 
 `resolveProjectOptions` is where the build, coverage and case-count settings in `essence.json` meet the flags that

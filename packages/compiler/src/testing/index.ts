@@ -540,6 +540,13 @@ export function formatNanoseconds(nanoseconds: number): string {
 	return `${(nanoseconds / 1_000_000_000).toFixed(2)} s`
 }
 
+// How many times one measurement is the other, such as `1.4×` or `74×`.
+export function formatTimes(ratio: number): string {
+	let tenths = Math.round(ratio * 10) / 10
+
+	return `${tenths < 10 ? tenths.toFixed(1) : Math.round(ratio)}×`
+}
+
 // How far a measurement moved, as a multiple of its baseline, or null.
 function benchmarkChange(benchmark: BenchmarkRecord): string | null {
 	let ratio = benchmark.ratio
@@ -549,10 +556,10 @@ function benchmarkChange(benchmark: BenchmarkRecord): string | null {
 	}
 
 	return ratio >= 1
-		? `${ratio.toFixed(1)}× slower than its baseline (${formatNanoseconds(
+		? `${formatTimes(ratio)} slower than its baseline (${formatNanoseconds(
 				benchmark.nanoseconds,
 			)}, was ${formatNanoseconds(benchmark.baseline)})`
-		: `${(1 / ratio).toFixed(1)}× faster than its baseline (${formatNanoseconds(
+		: `${formatTimes(1 / ratio)} faster than its baseline (${formatNanoseconds(
 				benchmark.nanoseconds,
 			)}, was ${formatNanoseconds(benchmark.baseline)})`
 }
@@ -677,6 +684,11 @@ export {
 	coveringPoints,
 	type ModuleAttribution,
 } from "./attribution"
+// The band a measurement may move in, which the report names.
+export {
+	IMPROVEMENT_RATIO,
+	REGRESSION_RATIO,
+} from "@essence-lang/runtime/Testing"
 // Benchmark baselines, read and written as snapshots are.
 export {
 	BENCHMARK_DIRECTORY,

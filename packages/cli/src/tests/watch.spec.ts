@@ -1592,6 +1592,30 @@ describe("the status line", () => {
 			})
 		})
 
+		// A baseline of a nanosecond is never held, and one of ten seconds always is.
+		it("says what the benchmarks came to", async () => {
+			let baseline = (nanoseconds: number) =>
+				`benchmark "reads"\n\t${nanoseconds} ns\n`
+			let stored = "__benchmarks__/Reads.tests.es.bench"
+
+			await session(
+				{
+					"Reads.tests.es":
+						'tests {\n\tbenchmark "reads" {\n\t\texpect 2::is(2)\n\t}\n}\n',
+					[stored]: baseline(1),
+				},
+				["test", "--watch", "--bench"],
+				async (shown) => {
+					await shown.shows("BENCHMARKS FAILED")
+					save(shown.directory, baseline(10_000_000_000), stored)
+					shown.type("r")
+					await shown.shows("BENCHMARKS PASSED")
+					shown.type("q")
+					expect(await shown.exitCode).toBe(0)
+				},
+			)
+		})
+
 		it("waits for the first test in a pipe too", async () => {
 			await inPipes(
 				{ "src/Table.es": table("1") },

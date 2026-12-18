@@ -978,8 +978,8 @@ const BENCHMARK_MAX_ITERATIONS = 65536
 const BENCHMARK_STEADY_BATCH_MILLISECONDS = 200
 const BENCHMARK_SLOW_BATCH_MILLISECONDS = 1000
 // The band a measurement may move in before it is reported.
-const REGRESSION_RATIO = 1.25
-const IMPROVEMENT_RATIO = 0.8
+export const REGRESSION_RATIO = 1.25
+export const IMPROVEMENT_RATIO = 0.8
 
 function runBenchmark(context: TestContext, run: () => void): void {
 	// A coverage run takes the body once, unmeasured.

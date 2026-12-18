@@ -581,14 +581,20 @@ A `benchmark` is a test that is timed. A plain run leaves it out, which is the
 `1 deselected` in the report at the top. `essence test --bench` measures it:
 
 ```
-      ✓ sorts a thousand versions  396.72 µs per run
+  Benchmark                         This run   Baseline  Change
+  Semver.tests.es
+    sorting
+      ✓ sorts a thousand versions  367.33 µs  381.39 µs     -4%
 
-  TESTS PASSED  48 passed · 1 skipped · 1 baseline written
+  A change from -20% to +25% counts as noise.
+
+  TESTS PASSED  48 passed · 1 skipped · 83 ms
 ```
 
 The first measurement is recorded in `__benchmarks__/`, and later runs are held
 to it. One a quarter slower fails the test, as a regression should. One a fifth
-faster passes and offers `--bench --update`.
+faster passes and offers `--bench --update`. With more than one benchmark, the
+table also draws a bar for each time, on a log scale.
 
 A baseline is a statement about one machine, so this example does not commit
 its own: the directory is ignored, and your first `--bench` run records yours.
