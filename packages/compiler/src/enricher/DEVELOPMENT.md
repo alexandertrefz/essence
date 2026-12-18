@@ -2025,13 +2025,14 @@ hoisted (`isHoistable`). Its Type reaches Scope before the in-order enrichment, 
 each other in any order. Functions may call each other recursively. Any other Declaration is in scope inside its
 block, from its own position on.
 
-`hoistDeclarations` (`hoist.ts`) reads each hoistable declaration once, in source order, in a collector of its own. A
-declaration it names hoists first, on demand (see "Declarations on demand"). So by the time a declaration is read,
-what it names has hoisted wherever that can. A resolution without an Error enters Scope, unless the name is taken
-already. One with an Error, or one that throws `NotHoistedYet`, is kept back. Once every declaration has been read, a
-recursive group whose member never settled releases the others (see "Recursive declarations"). The predicates no
-reader asked for are filled then too (see "Pending predicates during the hoist"). A declaration that never hoists is
-left to the in-order enrichment, which reports it, apart from those of "Declarations that never resolve".
+`hoistDeclarations` (`hoist.ts`) reads each hoistable declaration in source order, in a collector of its own. A
+declaration it names hoists first, on demand (see "Declarations on demand"). So by the time a declaration is read, what
+it names has hoisted wherever that can. A resolution without an Error enters Scope, unless the name is taken already.
+One with an Error, or one that throws `NotHoistedYet`, is kept back. Once every declaration has been read, a recursive
+group whose member never settled releases the others (see "Recursive declarations"). The predicates no reader asked for
+are filled then too (see "Pending predicates during the hoist"). What was kept back is then read once more in the
+settling pass (see "Static Properties while hoisting"). A declaration that never hoists is left to the in-order
+enrichment, which reports it, apart from those of "Declarations that never resolve".
 
 Only an Error keeps a declaration back. A Warning, such as one about its documentation, says nothing about
 whether the Type resolved. The Warnings of a kept resolution are reported then, since a hoisted Type is reused
@@ -2136,13 +2137,14 @@ Constant never resolves there, since a Constant does not hoist. Left alone, such
 until the in-order enrichment reaches it. A body written above it can not call its Methods then, and another Module
 of a cycle never binds it.
 
-So the hoist settles such a Property at once (`typeBodiedProperties`). A Property whose value does not resolve while
-hoisting takes its annotation, and its Namespace hoists. One without an annotation is left untyped, and its Namespace
-hoists all the same. A value reading a declaration still to hoist demands it (see "Declarations on demand"), so it keeps
-its own Type wherever that declaration can hoist. Once the in-order enrichment reaches the value, `settleProperty` gives
-the Property the value's Type. Code below the Namespace reads the Type it would read from a Namespace resolved in order.
-A Property of another Namespace whose value read a settled one while hoisting holds the annotation's Type too, so it is
-settled with it and given its value's Type the same way.
+So a value that does not resolve keeps its Namespace back only until the settling pass, the second read of what the
+first pass kept back (`hoistInOrder`). A value naming a declaration still to hoist demands it (see "Declarations on
+demand"). A Method call names no Namespace, so it demands nothing, but the Namespace answering it has hoisted by the
+settling pass. A value that still does not resolve then takes its annotation (`typeBodiedProperties`), and its Namespace
+hoists. One without an annotation is left untyped, and its Namespace hoists all the same. Once the in-order enrichment
+reaches the value, `settleProperty` gives the Property the value's Type. Code below the Namespace reads the Type it
+would read from a Namespace resolved in order. A Property of another Namespace whose value read a settled one while
+hoisting holds the annotation's Type too, so it is settled with it and given its value's Type the same way.
 
 An untyped Property is typed at the first read where its value types. `namespaceMemberType`, which `lookupTypeOf`
 asks for every member of a Namespace, enriches the value in the Scope it was written in, as that Scope stands at
@@ -2159,8 +2161,8 @@ refuses the Namespace's name there.
 While hoisting, a Property value that reads such a Property must not take that Error as its Type, or code above its
 Namespace reads an Error nothing reports. So under the `typingHoistedValue` mode the read throws instead
 (`UntypedPropertyPending`), and
-`typeBodiedProperties` counts the value as unresolved, as it does one whose Type holds an Error. It takes its
-annotation or is left untyped too.
+`typeBodiedProperties` counts the value as unresolved, as it does one whose Type holds an Error. Its Namespace waits
+for the settling pass, where the Property takes its annotation or is left untyped too.
 
 The validator reports these reads in `validator/untypedReads.ts`, once its order check has run. It walks every
 Program, its tests section too, which costs well under one percent of a compile. Two reads are left

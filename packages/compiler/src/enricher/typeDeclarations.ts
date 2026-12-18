@@ -485,6 +485,9 @@ export type HoistView = {
 	// The Modules hoisted together, which a static Property left untyped
 	// records. See "Static Properties while hoisting" in DEVELOPMENT.md.
 	group: ReadonlySet<string | null>
+	// Set for the pass over what the first kept back, where a static
+	// Property whose value does not resolve takes its annotation.
+	settling: boolean
 	// The Namespaces whose clauses named a Protocol that had not arrived.
 	// `settleConformanceClauses` reads them again after the hoist.
 	unsettled: Set<common.NamespaceType>

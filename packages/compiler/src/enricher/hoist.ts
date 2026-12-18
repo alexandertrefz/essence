@@ -930,8 +930,9 @@ type Hoist = {
 	// a demand last seeded the imports.
 	demanded: Set<PendingDeclaration>
 	seededFor: Map<string, number>
-	// The Modules hoisted together.
+	// The Modules hoisted together, and whether this is the settling pass.
 	group: ReadonlySet<string | null>
+	settling: boolean
 	unsettled: Set<common.NamespaceType>
 }
 
@@ -1011,6 +1012,7 @@ function hoistAll(
 		group: new Set(
 			units.map((unit) => modulePathOf(unit.enrichment.scope)),
 		),
+		settling: false,
 		unsettled: new Set(),
 	}
 	let { hoistedTypes, pendingPredicates, aliases } = hoist
@@ -1139,6 +1141,27 @@ function hoistInOrder(
 	hoist: Hoist,
 	pendingNodes: Array<PendingDeclaration>,
 ): Array<PendingDeclaration> {
+	let kept = readInOrder(hoist, pendingNodes)
+
+	if (kept.length === 0) {
+		return kept
+	}
+
+	// What was kept back is read once more, settling the static Properties
+	// whose values did not resolve. See "Static Properties while hoisting" in
+	// DEVELOPMENT.md.
+	hoist.settling = true
+	hoist.demanded.clear()
+
+	return readInOrder(hoist, kept)
+}
+
+// One pass over the declarations still pending, answering those it kept
+// back.
+function readInOrder(
+	hoist: Hoist,
+	pendingNodes: Array<PendingDeclaration>,
+): Array<PendingDeclaration> {
 	for (let pending of pendingNodes) {
 		// A declaration may have hoisted on demand already.
 		if (hoist.unhoisted.has(pending)) {
@@ -1196,6 +1219,7 @@ function hoistDeclaration(hoist: Hoist, pending: PendingDeclaration): boolean {
 				pendingProtocols:
 					hoist.pendingProtocols.get(scope) ?? new Set(),
 				group: hoist.group,
+				settling: hoist.settling,
 				unsettled: hoist.unsettled,
 			},
 			hoist.cyclicProtocols,

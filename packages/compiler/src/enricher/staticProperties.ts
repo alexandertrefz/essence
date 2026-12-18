@@ -23,9 +23,10 @@ const settled = new WeakMap<Record<string, common.Type>, Set<string>>()
 class UntypedPropertyPending extends NotHoistedYet {}
 
 // Types each bodied static Property of a Namespace by its value. While
-// hoisting, a Property whose value does not resolve takes its annotation,
-// since the value may read a Constant, which never hoists. One without an
-// annotation is left untyped until it is read.
+// hoisting, a value that does not resolve keeps its Namespace back. In the
+// settling pass the Property takes its annotation instead, since the value may
+// read a Constant, which never hoists. One without an annotation is left
+// untyped until it is read.
 export function typeBodiedProperties(
 	node: parser.NamespaceDefinitionStatementNode,
 	properties: Record<string, common.Type>,
@@ -58,6 +59,12 @@ export function typeBodiedProperties(
 			trial.diagnostics.containsErrors() ||
 			typeContainsError(result.type)
 		) {
+			if (!hoist.settling) {
+				throw new UntypedPropertyPending(
+					`Property '${node.name.content}.${memberKey}' does not resolve yet`,
+				)
+			}
+
 			if (memberValue.type === null) {
 				properties[memberKey] = { kind: "Error" }
 				recordUntypedProperty(properties, {

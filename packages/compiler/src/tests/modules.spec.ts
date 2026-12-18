@@ -8941,6 +8941,41 @@ export {
 		)
 	})
 
+	// Dispatch names no Namespace, so `3::doubled()` demands nothing and fails
+	// until `Doubling` hoists. The settling pass reads it again by then, so the
+	// Property keeps its value's Type and only the order is reported.
+	it("keeps a static Property's value Type where it calls a Method of a Namespace below", () => {
+		withProject(
+			{
+				"Main.es": `implementation {
+	function early() -> Integer {
+		<- Holder.size
+	}
+
+	namespace Holder {
+		static size: Integer | String = 3::doubled()
+	}
+
+	namespace Doubling for Integer {
+		doubled() -> Integer {
+			<- @::multiply(with 2)
+		}
+	}
+}
+
+export {
+	early
+}
+`,
+			},
+			(directory) => {
+				expect(
+					codesOf(analysedAt(directory, "Main.es", "Main.es")),
+				).toEqual(["use-before-declaration"])
+			},
+		)
+	})
+
 	// The same without the annotation. `Game.es` calls a Method, which needs no
 	// Type of the Property.
 	describe("a Namespace whose unannotated static Property reads a Constant", () => {
