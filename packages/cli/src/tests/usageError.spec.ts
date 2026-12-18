@@ -704,3 +704,38 @@ describe("the usage errors on the website", () => {
 		})
 	}
 })
+
+describe("a usage error of `format`", () => {
+	const refusal = async (
+		...argv: Array<string>
+	): Promise<{
+		wrong: Array<{ text: string | null }>
+		corrected: string
+	}> => {
+		let { code, out } = await capture(() =>
+			run(["format", ...argv, "--json"], "essence"),
+		)
+
+		expect(code).toBe(EXIT_USAGE)
+
+		return JSON.parse(out)
+	}
+	const wrongWords = async (
+		...argv: Array<string>
+	): Promise<Array<string | null>> =>
+		(await refusal(...argv)).wrong.map(({ text }) => text)
+
+	it("marks the words that do not go together", async () => {
+		expect(await wrongWords("--stdin", "App.es")).toEqual(["--stdin"])
+		expect(await wrongWords("--stdin")).toEqual(["--stdin", "--json"])
+		expect(
+			await wrongWords("--stdin-filepath", "App.es", "--check"),
+		).toEqual(["--stdin-filepath"])
+	})
+
+	it("corrects a command that reads standard input, without a file", async () => {
+		expect((await refusal("--stdin", "--chek")).corrected).toBe(
+			"essence format --stdin --check --json",
+		)
+	})
+})

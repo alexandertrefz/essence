@@ -46,6 +46,8 @@ export type CommandSpec = {
 	options: Array<OptionSpec>
 	examples: Array<Example>
 	acceptsProgramArguments?: boolean
+	// Whether what follows `--` names files, so that one may start with `-`.
+	acceptsFilesAfterSeparator?: true
 	// A passthrough Command hands every argument after its name to another tool. Its
 	// Options are documented for `help` but never parsed here, and the global
 	// Options do not apply.
@@ -1028,8 +1030,9 @@ export const commands: Array<CommandSpec> = [
 				summary: "Format standard input onto standard output",
 				details:
 					"One Program is read from standard input, so no file " +
-					"arguments are taken. Combined with --check nothing is " +
-					"written and only the verdict is reported.",
+					"arguments are taken. Standard output holds the formatted " +
+					"source and nothing else. Combined with --check nothing is " +
+					"written there, and only the verdict is reported.",
 			},
 			{
 				name: "stdin-filepath",
@@ -1042,11 +1045,6 @@ export const commands: Array<CommandSpec> = [
 					"formatting an unsaved buffer says where that buffer lives. " +
 					"Only meaningful together with --stdin.",
 			},
-			{
-				name: "version",
-				type: "boolean",
-				summary: "Print the Formatter's version and exit",
-			},
 		],
 		examples: [
 			{
@@ -1058,7 +1056,7 @@ export const commands: Array<CommandSpec> = [
 				description: "Fail if anything under src/ is unformatted",
 			},
 		],
-		passthrough: true,
+		acceptsFilesAfterSeparator: true,
 	},
 	{
 		name: "lsp",

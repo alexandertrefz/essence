@@ -42,8 +42,16 @@ export type JSONReport = {
 	crash?: JSONCrash
 }
 
+// A Diagnostic of the Formatter may have no code.
+export type Reportable = Pick<
+	common.Diagnostic,
+	"severity" | "message" | "position"
+> & {
+	code?: string
+}
+
 function toJSONDiagnostic(
-	diagnostic: common.Diagnostic,
+	diagnostic: Reportable,
 	file: string,
 ): JSONDiagnostic {
 	return {
@@ -124,6 +132,54 @@ export function toJSONReport(
 		durationMs: round(details.duration),
 		files,
 		...(details.crash ? { crash: details.crash } : {}),
+	}
+}
+
+// What `essence format` found. The envelope is the one every command has, and a file
+// says whether formatting changes it and whether that was written.
+export type JSONFormatReport = Omit<JSONReport, "files"> & {
+	files: Array<{
+		input: string
+		ok: boolean
+		changed: boolean
+		written: boolean
+		diagnostics: Array<JSONDiagnostic>
+	}>
+}
+
+export function toJSONFormatReport(
+	files: Array<{
+		fileName: string
+		ok: boolean
+		changed: boolean
+		written: boolean
+		diagnostics: Array<Reportable>
+	}>,
+	details: { command: string; version: string; duration: number },
+): JSONFormatReport {
+	let diagnostics = files.flatMap((file) => file.diagnostics)
+	let errors = diagnostics.filter(({ severity }) => severity === "error")
+
+	return {
+		version: details.version,
+		command: details.command,
+		ok: files.every((file) => file.ok),
+		errors: errors.length,
+		warnings: diagnostics.length - errors.length,
+		durationMs: round(details.duration),
+		files: files.map(({ fileName, ok, changed, written, diagnostics }) => {
+			let input = displayPath(fileName)
+
+			return {
+				input,
+				ok,
+				changed,
+				written,
+				diagnostics: diagnostics.map((diagnostic) =>
+					toJSONDiagnostic(diagnostic, input),
+				),
+			}
+		}),
 	}
 }
 

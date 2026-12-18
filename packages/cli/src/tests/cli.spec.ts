@@ -153,7 +153,7 @@ type Command = NonNullable<ReturnType<typeof findCommand>>
 
 const buildCommand = findCommand("build") as Command
 const runCommand = findCommand("run") as Command
-const formatCommand = findCommand("format") as Command
+const lspCommand = findCommand("lsp") as Command
 
 // Everything the CLI writes, a delegate's output included, goes through
 // `process.stdout` and `process.stderr`, so a spec holds both for the call.
@@ -442,52 +442,43 @@ describe("CLI", () => {
 			).toThrow("essence build does not pass arguments")
 		})
 
-		// The Formatter parses its own flags, so nothing after `format` is read here,
-		// not even a bare `--`.
+		// A delegate parses its own flags, so nothing after its name is read here, not
+		// even a bare `--`.
 		it("captures a passthrough Command's arguments verbatim", () => {
-			let invocation = parseArguments([
-				"format",
-				"--check",
-				"--stdin-filepath",
-				"src/App.es",
-				"--",
-				"weird.es",
-			])
+			let invocation = parseArguments(["lsp", "--stdio", "--", "odd.es"])
 
-			expect(invocation.command.name).toBe("format")
+			expect(invocation.command.name).toBe("lsp")
 			expect(invocation.commandWasExplicit).toBe(true)
-			expect(invocation.rawArguments).toEqual([
-				"--check",
-				"--stdin-filepath",
-				"src/App.es",
-				"--",
-				"weird.es",
-			])
+			expect(invocation.rawArguments).toEqual(["--stdio", "--", "odd.es"])
 			expect(invocation.files).toEqual([])
 			expect(invocation.programArguments).toEqual([])
 		})
 
 		it("does not read a passthrough Command's flags as its own", () => {
-			expect(() => parseArguments(["format", "--check"])).not.toThrow()
-			expect(() => parseArguments(["fmt", "--nonsense"])).not.toThrow()
 			expect(() => parseArguments(["lsp", "--stdio"])).not.toThrow()
 			expect(() => parseArguments(["dap", "--anything"])).not.toThrow()
-			expect(parseArguments(["fmt", "--check"]).command.name).toBe(
-				"format",
-			)
-			expect(parseArguments(["lsp", "--stdio"]).rawArguments).toEqual([
-				"--stdio",
-			])
 		})
 
-		// `--help` is answered from the Command table, so `essence format --help` matches
-		// `essence help format`, and `essence lsp --help` starts no Server.
+		// `--help` is answered from the Command table, so `essence lsp --help` starts no
+		// Server.
 		it("answers --help itself for a passthrough Command", () => {
-			expect(parseArguments(["format", "--help"]).options.help).toBe(true)
 			expect(parseArguments(["lsp", "-h"]).options.help).toBe(true)
-			expect(parseArguments(["format", "--check"]).options.help).toBe(
-				false,
-			)
+			expect(parseArguments(["lsp", "--stdio"]).options.help).toBe(false)
+		})
+
+		it("reads what follows -- as files for format", () => {
+			let invocation = parseArguments([
+				"fmt",
+				"--check",
+				"a.es",
+				"--",
+				"--check.es",
+			])
+
+			expect(invocation.command.name).toBe("format")
+			expect(invocation.options.check).toBe(true)
+			expect(invocation.files).toEqual(["a.es", "--check.es"])
+			expect(invocation.programArguments).toEqual([])
 		})
 
 		it("leaves rawArguments empty for every other Command", () => {
@@ -661,13 +652,8 @@ describe("CLI", () => {
 		// A passthrough Command's delegate ignores `--json` and `--quiet`, so its help
 		// does not list them.
 		it("leaves the global Options out of a passthrough Command's help", () => {
-			let rendered = renderCommandHelp(formatCommand, {
-				...context,
-				programName: "essence",
-			})
+			let rendered = renderCommandHelp(lspCommand, context)
 
-			expect(rendered).toContain("essence format <files...> [options]")
-			expect(rendered).toContain("--stdin-filepath")
 			expect(rendered).not.toContain("GLOBAL OPTIONS")
 			expect(rendered).not.toContain("--json")
 			expect(renderCommandHelp(buildCommand, context)).toContain(
@@ -2171,79 +2157,6 @@ describe("the colour of a usage error", () => {
 	})
 })
 
-describe("essence format", () => {
-	// Both forms are one screen from esc's own Command table, and
-	// `essence lsp --help` must not start a Server.
-	it("answers help the same way through help format and format --help", async () => {
-		let viaHelp = await capture(() => run(["help", "format"], "essence"))
-		let viaFlag = await capture(() => run(["format", "--help"], "essence"))
-
-		expect(viaHelp.code).toBe(0)
-		expect(viaFlag.code).toBe(0)
-		expect(viaFlag.out).toBe(viaHelp.out)
-		expect(viaHelp.out).toContain("essence format <files...> [options]")
-		expect(viaHelp.out).toContain("--stdin-filepath <path>")
-		expect(viaHelp.out).not.toContain("GLOBAL OPTIONS")
-	})
-
-	it("accepts a formatted source", async () => {
-		let { code } = await capture(() =>
-			run(["format", "--check", fixturePath("HelloWorld.es")], "essence"),
-		)
-
-		expect(code).toBe(0)
-	})
-
-	// `--check` is the Formatter's flag, which only a passthrough delivers intact.
-	it("reports an unformatted source without reading --check itself", async () => {
-		let filePath = path.resolve(
-			tmpdir(),
-			`essence-format-${process.pid}.es`,
-		)
-
-		writeFileSync(
-			filePath,
-			'implementation {\n  Terminal.inspect("hi")\n}\n',
-		)
-
-		try {
-			let { code, out } = await capture(() =>
-				run(["format", "--check", filePath], "essence"),
-			)
-
-			expect(code).toBe(1)
-			expect(out).toContain(`essence-format-${process.pid}.es`)
-			expect(readFileSync(filePath, "utf8")).toContain(
-				'  Terminal.inspect("hi")',
-			)
-		} finally {
-			rmSync(filePath, { force: true })
-		}
-	})
-
-	it("formats a source in place through the fmt alias", async () => {
-		let filePath = path.resolve(tmpdir(), `essence-fmt-${process.pid}.es`)
-
-		writeFileSync(
-			filePath,
-			'implementation {\n  Terminal.inspect("hi")\n}\n',
-		)
-
-		try {
-			let { code } = await capture(() =>
-				run(["fmt", filePath], "essence"),
-			)
-
-			expect(code).toBe(0)
-			expect(readFileSync(filePath, "utf8")).toBe(
-				'implementation {\n\tTerminal.inspect("hi")\n}\n',
-			)
-		} finally {
-			rmSync(filePath, { force: true })
-		}
-	})
-})
-
 // No spec starts the Server, which holds stdio open until the other end closes.
 // This only checks that asking about it does not start it.
 describe("essence lsp", () => {
@@ -2323,11 +2236,13 @@ describe("delegation stays lazy", () => {
 			"utf8",
 		)
 
-		expect(source).toContain('await import("@essence-lang/formatter/cli")')
 		expect(source).toContain(
 			'await import("@essence-lang/language-server")',
 		)
 		expect(source).toContain('await import("@essence-lang/debug-adapter")')
+		expect(
+			readFileSync(path.resolve(sourceDirectory, "format.ts"), "utf8"),
+		).toContain('await import("@essence-lang/formatter/cli")')
 	})
 })
 
@@ -2421,6 +2336,9 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		seed: undefined,
 		cases: null,
 		stage: "javascript",
+		check: false,
+		stdin: false,
+		stdinFilepath: undefined,
 		...overrides,
 	}
 }

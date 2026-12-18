@@ -9,12 +9,23 @@ import {
 } from "@essence-lang/compiler/configuration"
 
 import { format, WIDTH } from "./index"
+import {
+	type FormatRun,
+	type FormattedFile,
+	plainStyle,
+	renderReport,
+} from "./report"
+
+export { renderReport } from "./report"
 
 export const EXIT_SUCCESS = 0
 export const EXIT_FAILURE = 1
 export const EXIT_USAGE = 2
 
 const DEFAULT_PROGRAM_NAME = "esfmt"
+
+// What standard input is called where no path names it.
+const STANDARD_INPUT = "<stdin>"
 
 // The argument lists' width, gap included. Descriptions start three spaces past
 // the longest list that shares their line.
@@ -135,8 +146,7 @@ function parseArguments(argv: Array<string>): Options | string {
 			return options
 		} else if (argument === "--") {
 			// Everything after `--` is a file name, so a path starting with `-`
-			// can be named. Only `essence format` passes a `--` through, since Bun
-			// drops one right after the script path.
+			// can be named. Bun drops one right after the script path.
 			options.patterns.push(...argv.slice(index + 1))
 
 			return options
@@ -177,7 +187,9 @@ function walkLeavesOut(
 	)
 }
 
-async function resolveFiles(patterns: Array<string>): Promise<Array<string>> {
+export async function resolveFiles(
+	patterns: Array<string>,
+): Promise<Array<string>> {
 	let found = new Set<string>()
 	// Found from the working directory, as every command finds it.
 	let { exclude } = readProjectConfiguration()
@@ -220,55 +232,52 @@ async function resolveFiles(patterns: Array<string>): Promise<Array<string>> {
 	return [...found].sort()
 }
 
-function displayPath(file: string): string {
-	let relative = path.relative(process.cwd(), file)
+// Formats each file where it stands, or only looks at it under `check`. One that
+// is refused or can not be read keeps no other from being formatted.
+export async function formatFiles(
+	fileNames: Array<string>,
+	{ check }: { check: boolean },
+): Promise<FormatRun> {
+	let started = performance.now()
+	let files: Array<FormattedFile> = []
 
-	return relative.startsWith("..") ? file : relative
-}
+	for (let fileName of fileNames) {
+		let source: string
 
-// A syntax error is reported where the parser found it. A form the formatter
-// does not lay out yet is named. Any other refusal is a formatter bug, and
-// says so.
-function reportRefusal(
-	file: string,
-	refusal: NonNullable<ReturnType<typeof format>["refusal"]>,
-	programName: string,
-) {
-	if (refusal.kind === "syntax") {
-		for (let diagnostic of refusal.diagnostics) {
-			if (diagnostic.severity !== "error") {
-				continue
-			}
+		try {
+			source = await readFile(fileName, "utf8")
+		} catch {
+			files.push({
+				fileName,
+				changed: false,
+				refusal: {
+					kind: "unreadable",
+					message: "could not be read.",
+					diagnostics: [],
+				},
+			})
 
-			let where =
-				diagnostic.position === null
-					? displayPath(file)
-					: `${displayPath(file)}:${diagnostic.position.start.line}:${diagnostic.position.start.column}`
-
-			process.stderr.write(`${where}: ${diagnostic.message}\n`)
+			continue
 		}
 
-		return
+		let { changed, refusal, text } = format(source, { filePath: fileName })
+
+		if (changed && !check) {
+			await writeFile(fileName, text, "utf8")
+		}
+
+		files.push({ fileName, changed, refusal })
 	}
 
-	if (refusal.kind === "unsupported") {
-		process.stderr.write(
-			`${displayPath(file)}: ${refusal.message} The file was left unchanged.\n`,
-		)
-
-		return
-	}
-
-	process.stderr.write(
-		`${displayPath(file)}: ${refusal.message} The file was left unchanged; this is a bug in ${programName}.\n`,
-	)
+	return { files, check, duration: performance.now() - started }
 }
 
-async function runStdin(
-	check: boolean,
-	stdinFilepath: string | null,
-	programName: string,
-): Promise<number> {
+// Formats standard input, read as the file at `filePath` where one is given.
+// `text` is the source itself after a refusal.
+export async function formatInput(
+	filePath: string | null,
+	{ check }: { check: boolean },
+): Promise<{ run: FormatRun; text: string }> {
 	// Read through the Node stream rather than `Bun.stdin`, so the
 	// published formatter reads its input under either runtime.
 	let chunks: Array<Buffer> = []
@@ -277,30 +286,30 @@ async function runStdin(
 		chunks.push(chunk as Buffer)
 	}
 
+	let started = performance.now()
 	let source = Buffer.concat(chunks).toString("utf8")
-	let filePath =
-		stdinFilepath === null ? undefined : path.resolve(stdinFilepath)
-	let result = format(source, { filePath })
+	let resolved = filePath === null ? undefined : path.resolve(filePath)
+	let { changed, refusal, text } = format(source, { filePath: resolved })
 
-	if (result.refusal !== null) {
-		reportRefusal(
-			filePath === undefined ? "<stdin>" : filePath,
-			result.refusal,
-			programName,
-		)
-
-		return EXIT_FAILURE
+	return {
+		run: {
+			files: [{ fileName: resolved ?? STANDARD_INPUT, changed, refusal }],
+			check,
+			duration: performance.now() - started,
+		},
+		text,
 	}
-
-	if (check) {
-		return result.changed ? EXIT_FAILURE : EXIT_SUCCESS
-	}
-
-	process.stdout.write(result.text)
-
-	return EXIT_SUCCESS
 }
 
+// Whether every file is in the state that was asked for.
+export function succeeded({ check, files }: FormatRun): boolean {
+	return files.every(
+		({ changed, refusal }) => refusal === null && !(check && changed),
+	)
+}
+
+// What the `esfmt` executable runs. `essence format` reads its arguments and
+// prints the report itself, with the CLI's own terminal and colours.
 export async function run(
 	argv: Array<string>,
 	options: { programName?: string } = {},
@@ -338,6 +347,9 @@ export async function run(
 		return EXIT_USAGE
 	}
 
+	let { check } = parsed
+	let style = plainStyle(programName)
+
 	if (parsed.stdin) {
 		if (parsed.patterns.length > 0) {
 			process.stderr.write(
@@ -347,7 +359,17 @@ export async function run(
 			return EXIT_USAGE
 		}
 
-		return runStdin(parsed.check, parsed.stdinFilepath, programName)
+		let { run, text } = await formatInput(parsed.stdinFilepath, { check })
+		let isFormatted = succeeded(run)
+
+		// Standard output holds the formatted source and nothing else.
+		if (isFormatted && !check) {
+			process.stdout.write(text)
+		} else if (!isFormatted) {
+			writeLines(process.stderr, renderReport(run, style).err)
+		}
+
+		return isFormatted ? EXIT_SUCCESS : EXIT_FAILURE
 	}
 
 	if (parsed.patterns.length === 0) {
@@ -361,71 +383,20 @@ export async function run(
 	if (files.length === 0) {
 		process.stderr.write("No files matched.\n")
 
-		return EXIT_FAILURE
+		return EXIT_USAGE
 	}
 
-	let failed = false
-	let unformatted: Array<string> = []
-	let written = 0
+	let result = await formatFiles(files, { check })
+	let report = renderReport(result, style)
 
-	for (let file of files) {
-		let source: string
+	writeLines(process.stdout, report.out)
+	writeLines(process.stderr, report.err)
 
-		try {
-			source = await readFile(file, "utf8")
-		} catch {
-			process.stderr.write(`${displayPath(file)}: could not be read.\n`)
-			failed = true
+	return succeeded(result) ? EXIT_SUCCESS : EXIT_FAILURE
+}
 
-			continue
-		}
-
-		let result = format(source, { filePath: file })
-
-		if (result.refusal !== null) {
-			reportRefusal(file, result.refusal, programName)
-			failed = true
-
-			continue
-		}
-
-		if (!result.changed) {
-			continue
-		}
-
-		if (parsed.check) {
-			unformatted.push(file)
-
-			continue
-		}
-
-		await writeFile(file, result.text, "utf8")
-		written++
+function writeLines(stream: NodeJS.WriteStream, lines: Array<string>): void {
+	if (lines.length > 0) {
+		stream.write(`${lines.join("\n")}\n`)
 	}
-
-	if (parsed.check) {
-		for (let file of unformatted) {
-			process.stdout.write(`${displayPath(file)}\n`)
-		}
-
-		if (unformatted.length > 0) {
-			process.stderr.write(
-				`\n${unformatted.length} of ${files.length} files are not formatted.\n`,
-			)
-		}
-
-		return failed || unformatted.length > 0 ? EXIT_FAILURE : EXIT_SUCCESS
-	}
-
-	// Silent after a refusal, since a count of formatted files under it would
-	// read as success.
-	if (failed) {
-		return EXIT_FAILURE
-	}
-
-	process.stdout.write(
-		`Formatted ${written} of ${files.length} ${files.length === 1 ? "file" : "files"}.\n`,
-	)
-
-	return EXIT_SUCCESS
 }

@@ -64,7 +64,7 @@ inventory.es
 
 The file names go to stdout, one per line, so a script can read them. The count goes to stderr. `--check` is also Prettier's name for this flag.
 
-Three exit codes are all there are. `0` means everything was already formatted, or, without `--check`, was formatted successfully. `1` means a file was unformatted, could not be read, or would not parse, or that nothing matched the paths you named. `2` means the arguments did not make sense: an unknown flag, no files at all, `--stdin-filepath` with no path after it, `--stdin-filepath` without `--stdin`, or `--stdin` handed file arguments.
+Three exit codes are all there are. `0` means everything was already formatted, or, without `--check`, was formatted successfully. `1` means a file was unformatted, could not be read, or would not parse. `2` means the arguments did not make sense: an unknown flag, no files at all, paths that match no `.es` file, `--stdin-filepath` with no path after it, `--stdin-filepath` without `--stdin`, or `--stdin` handed file arguments.
 
 That makes `--check` the form for CI and for a pre-commit hook. An argument can be a file, a directory or a glob:
 

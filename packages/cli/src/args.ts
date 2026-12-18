@@ -208,6 +208,10 @@ export type OptionValues = {
 	cases: number | null
 	// The stage `essence dump` prints.
 	stage: DumpStage
+	// Whether `essence format` only looks, and where it reads from.
+	check: boolean
+	stdin: boolean
+	stdinFilepath: string | undefined
 }
 
 export type Invocation = {
@@ -266,6 +270,9 @@ export const emptyOptions: OptionValues = {
 	seed: undefined,
 	cases: null,
 	stage: "javascript",
+	check: false,
+	stdin: false,
+	stdinFilepath: undefined,
 }
 
 // The optimisation flags as the Compiler reads them; none named runs every pass.
@@ -295,8 +302,8 @@ export function toParseArgsOptions(
 	return result
 }
 
-// Everything after a bare `--` belongs to the compiled program. Splitting it off
-// first keeps `parseArgs` from folding it into the file list.
+// Everything after a bare `--` belongs to the compiled program, or names files for
+// `format`. Splitting it off first keeps `parseArgs` from mixing the two.
 export function splitProgramArguments(argv: Array<string>): {
 	own: Array<string>
 	program: Array<string>
@@ -587,7 +594,13 @@ function readColor(raw: string | undefined, command: CommandSpec): ColorChoice {
 
 // The commands that print no Diagnostics under `--json`, or hold them in its
 // document. `essence test` writes its events there and keeps them on stderr.
-const JSON_REPLACES_DIAGNOSTICS = new Set(["build", "run", "check", "watch"])
+const JSON_REPLACES_DIAGNOSTICS = new Set([
+	"build",
+	"run",
+	"check",
+	"watch",
+	"format",
+])
 
 function readDiagnosticFormat(
 	{ diagnostics: raw, json }: { diagnostics?: unknown; json?: unknown },
@@ -942,7 +955,13 @@ export function parseArguments(
 		string | boolean | Array<string> | undefined
 	>
 
-	if (program.length > 0 && command.acceptsProgramArguments !== true) {
+	let takesFiles = command.acceptsFilesAfterSeparator === true
+
+	if (
+		program.length > 0 &&
+		!takesFiles &&
+		command.acceptsProgramArguments !== true
+	) {
 		throw new UsageError(
 			`${programName} ${command.name} does not pass arguments to a program.`,
 			command,
@@ -1019,9 +1038,15 @@ export function parseArguments(
 			seed: values.seed as string | undefined,
 			cases: readCases(values.cases as string | undefined, command),
 			stage: readStage(values.stage as string | undefined, command),
+			check: values.check === true,
+			stdin: values.stdin === true,
+			stdinFilepath: values["stdin-filepath"] as string | undefined,
 		},
-		files: parsed.positionals.map((positional) => String(positional)),
-		programArguments: program,
+		files: [
+			...parsed.positionals.map((positional) => String(positional)),
+			...(takesFiles ? program : []),
+		],
+		programArguments: takesFiles ? [] : program,
 		rawArguments: [],
 	}
 }

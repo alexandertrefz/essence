@@ -272,7 +272,10 @@ function canRun({
 		return true
 	}
 
-	let [least, most] = FILE_COUNTS[command.name] ?? [0, Infinity]
+	// Standard input stands in for the files of `format`.
+	let [least, most] = options.stdin
+		? [0, 0]
+		: (FILE_COUNTS[command.name] ?? [0, Infinity])
 	let count =
 		command.passthrough === true ? rawArguments.length : files.length
 	let { coverageOut, execute, out } = options

@@ -244,7 +244,7 @@ describe("cli", () => {
 				path.join(directory, "*.es"),
 			])
 
-			expect(code).toBe(EXIT_FAILURE)
+			expect(code).toBe(EXIT_USAGE)
 			expect(stderr).toContain("No files matched.")
 		})
 

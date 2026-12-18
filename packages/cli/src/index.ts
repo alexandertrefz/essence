@@ -11,6 +11,7 @@ import {
 import { DEFAULT_PROGRAM_NAME, findCommand } from "./commands"
 import { type CLIContext, createContext, version } from "./context"
 import { catchEverything, endWith, reportFailure, setRunning } from "./failure"
+import { runFormat } from "./format"
 import { renderCommandHelp, renderOverview } from "./help"
 import { runInit } from "./init"
 import { overviewSteps } from "./nextSteps"
@@ -72,19 +73,8 @@ async function showHelp(
 	return EXIT_SUCCESS
 }
 
-// The Formatter and the Language Server are imported where they are used, so
-// `essence check` never loads them.
-async function runFormat(
-	context: CLIContext,
-	rawArguments: Array<string>,
-): Promise<number> {
-	let { run: runFormatter } = await import("@essence-lang/formatter/cli")
-
-	return runFormatter(rawArguments, {
-		programName: `${context.programName} format`,
-	})
-}
-
+// The Language Server is imported where it is used, so `essence check` never loads
+// it.
 async function runLanguageServer(): Promise<number> {
 	let { startServer } = await import("@essence-lang/language-server")
 
@@ -167,7 +157,7 @@ async function dispatch(
 	context: CLIContext,
 	invocation: Invocation,
 ): Promise<number> {
-	let { command, files, options, programArguments, rawArguments } = invocation
+	let { command, files, options, programArguments } = invocation
 
 	switch (command.name) {
 		case "help":
@@ -221,7 +211,7 @@ async function dispatch(
 		}
 
 		case "format":
-			return runFormat(context, rawArguments)
+			return runFormat(context, command, files)
 
 		case "lsp":
 			return runLanguageServer()

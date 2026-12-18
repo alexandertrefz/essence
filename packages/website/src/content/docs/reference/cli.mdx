@@ -119,13 +119,13 @@ Everything after a bare `--` belongs to the compiled program, and only `run` pas
 
 </div>
 
-A `--` with nothing after it is ignored, so `essence help --` prints the overview. `format`, `lsp` and `dap` pass every argument to the tool they start, `--` included. The formatter reads `--` as the end of its options, so `essence format -- greeting.es` formats the file.
+A `--` with nothing after it is ignored, so `essence help --` prints the overview. `lsp` and `dap` pass every argument to the tool they start, `--` included. For `format`, what follows `--` are files, so one whose name starts with `-` can be named: `essence format -- -odd.es`.
 
 `essence` and `esc` are one program under two names, and `@essence-lang/cli` provides both. The screens and messages use the name you typed: `esc biuld` suggests `esc build`. `esfmt`, `esls` and `esdap` start the formatter, the language server and the debug adapter directly.
 
 ## Global options
 
-`build`, `run`, `check`, `explain`, `watch`, `test`, `init` and `help` take the global options, and every one of their screens lists them under GLOBAL OPTIONS. `format`, `lsp` and `dap` do not take them, because they hand their arguments to another tool. `-h` and `--help` are the exception: `essence` handles them itself for every command, so `essence lsp --help` prints a screen instead of starting a server.
+`build`, `run`, `check`, `explain`, `watch`, `test`, `init`, `format` and `help` take the global options, and every one of their screens lists them under GLOBAL OPTIONS. `lsp` and `dap` do not take them, because they hand their arguments to another tool. `-h` and `--help` are the exception: `essence` handles them itself for every command, so `essence lsp --help` prints a screen instead of starting a server.
 
 ### <span id="global--help">`-h`, `--help`</span>
 
@@ -982,9 +982,9 @@ src/Broken.es:3:1: Expected ')' but found '}'.
 
 </div>
 
-A glob that matches nothing prints `No files matched.` and exits with 1. With no arguments, the formatter prints its own usage and exits with 2. [Formatting](/docs/guides/formatting) covers the layout.
+A run without a file, or one whose globs and directories hold no `.es` file, is refused with exit code 2. [Formatting](/docs/guides/formatting) covers the layout.
 
-`format` passes its arguments to the formatter, which reads them itself, so the global options do not apply. `essence format --json` is refused as `Unknown option '--json'.`, with exit code 2.
+With [`--json`](/docs/reference/cli#global--json), each entry under `files` says in `changed` whether formatting changes the file, in `written` whether that was written, and in `diagnostics` why a file was refused.
 
 ### <span id="format--check">`--check`</span>
 
@@ -1000,15 +1000,11 @@ When every file is formatted, it prints nothing and exits with 0. This is the fo
 
 ### <span id="format--stdin">`--stdin`</span>
 
-Formats one program read from standard input, and writes it to standard output. It takes no file arguments. With `--check`, it writes nothing, and exits with 1 when the input is not formatted and with 0 when it is.
+Formats one program read from standard input, and writes it to standard output. Standard output holds that text and nothing else. It takes no file arguments. With `--check`, it writes nothing there, and exits with 1 when the input is not formatted and with 0 when it is. `--json` needs `--check` here, since the document and the source would share one output.
 
 ### <span id="format--stdin-filepath">`--stdin-filepath <path>`</span>
 
 The path that standard input should be read as, so that an editor can format an unsaved buffer under the path it belongs at. A parse error names this path instead of `<stdin>`. It only works with `--stdin`, and alone it is refused with exit code 2.
-
-### <span id="format--version">`--version`</span>
-
-Prints the formatter's version, where `essence --version` prints the compiler's.
 
 ## lsp
 
