@@ -95,7 +95,7 @@ function openWindow({
 
 // The theme follows the window alone. On a CI machine the badge would lose its block
 // otherwise.
-function contextOn(terminal: Terminal): CLIContext {
+function contextOn(terminal: Terminal, checksOnly = false): CLIContext {
 	let context = createContext(
 		{ ...emptyOptions, color: "never", diagnostics: "short" },
 		"essence",
@@ -108,7 +108,7 @@ function contextOn(terminal: Terminal): CLIContext {
 		...context,
 		theme,
 		palette,
-		report: { ...context.report, theme, palette },
+		report: { ...context.report, theme, palette, checksOnly },
 	}
 }
 
@@ -186,7 +186,7 @@ function startBatch(
 		folds
 			? foldFollowOnErrors(attributeDiagnostics(finished))
 			: attributeDiagnostics(finished)
-	let context = contextOn(window.terminal)
+	let context = contextOn(window.terminal, !emits)
 	let heading = emits ? "essence build" : "essence check"
 	let outputs = emits
 		? new Map(
@@ -240,7 +240,7 @@ function startBatch(
 		expected: ({ rows = 24, columns = 80 } = {}) => {
 			let plain = openWindow({ rows, columns })
 
-			report(contextOn(plain.terminal), null)
+			report(contextOn(plain.terminal, !emits), null)
 
 			return plain.screen.lines()
 		},
@@ -351,6 +351,34 @@ describe("the progress of a batch", () => {
 		expect(window.seen).toHaveLength(before + 1)
 		expect(window.seen.at(-1)).toContain("A.es: warning[unknown-name]: m")
 		expect(window.seen.at(-1)).toContain("BUILD SUCCESSFUL")
+	})
+
+	it("says what a broken import stopped, in the live row and the final one", () => {
+		for (let [emits, unfinished] of [
+			[false, "not checked"],
+			[true, "not built"],
+		] as const) {
+			let window = openWindow()
+			let batch = startBatch(window, ["Table.es", "Main.es", "C.es"], {
+				emits,
+				folds: true,
+			})
+			let row = `    ✖ Main.es   ${unfinished} · Table.es did not compile`
+
+			batch.finish("Table.es", [
+				{ fileName: real("Table.es"), found: ["error"] },
+			])
+			batch.finish("Main.es", [
+				{ fileName: real("Table.es"), found: ["error"] },
+				{ fileName: real("Main.es"), followsOn: true },
+			])
+			expect(window.screen.lines()).toContain(row)
+
+			batch.finish("C.es")
+			batch.end()
+			expect(window.screen.lines()).toContain(row)
+			expect(window.screen.lines()).toEqual(batch.expected())
+		}
 	})
 
 	it("ends a clean check on the line its bar was on", () => {

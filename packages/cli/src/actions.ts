@@ -61,6 +61,8 @@ async function compileAll(
 			cacheOutput: options.cacheOutput,
 			sourcemapMode: options.sourcemapMode,
 			report: { heading: `${context.programName} ${command.name}` },
+			// A tool that reads the JSON gets every error.
+			foldsFollowOn: !context.options.json,
 		})
 	} finally {
 		await plan.dispatcher.dispose()
@@ -119,10 +121,11 @@ export async function runBuild(
 }
 
 export async function runCheck(
-	context: CLIContext,
+	base: CLIContext,
 	command: CommandSpec,
 	files: Array<string>,
 ): Promise<number> {
+	let context = { ...base, report: { ...base.report, checksOnly: true } }
 	// With the tests section, so `check` reports tests that do not compile, as the
 	// editor does. Without contract goals, which are tests to run and say nothing
 	// about whether the file is correct.

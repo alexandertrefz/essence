@@ -45,6 +45,7 @@ import {
 import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
 import { shownPath } from "./paths"
+import { renderNotCompiled } from "./report"
 import {
 	bundleHashOf,
 	createStoreReader,
@@ -872,6 +873,8 @@ export async function runTest(
 		compilation = await runCompilation(context, plan, {
 			cacheOutput: true,
 			sourcemapMode: "inline",
+			// A tool that reads the JSON gets every error.
+			foldsFollowOn: !context.options.json,
 		})
 	} finally {
 		await plan.dispatcher.dispose()
@@ -893,11 +896,7 @@ export async function runTest(
 
 	for (let outcome of broken) {
 		context.terminal.err(
-			`  ${context.palette.lookHere(
-				context.theme.symbols.warning,
-			)} ${context.palette.context(
-				`${shownPath(outcome.inputFileName)} did not compile — its tests did not run`,
-			)}`,
+			renderNotCompiled(outcome, "its tests did not run", context.report),
 		)
 	}
 

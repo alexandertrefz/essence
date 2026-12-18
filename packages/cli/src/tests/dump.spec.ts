@@ -101,6 +101,31 @@ describe("essence dump", () => {
 		expect(javascript.err).toContain("needs a Program without errors")
 	})
 
+	it("reports a mistake in an imported file once", async () => {
+		writeFileSync(
+			path.join(directory, "Table.es"),
+			"implementation {\n\tconstant rows = missing\n}\n\nexport { rows }\n",
+		)
+
+		let importer =
+			'import {\n\tfrom "./Table.es" { rows }\n}\n\nimplementation {\n\tconstant _main = rows\n}\n'
+		let typed = await dump(importer, "--stage", "typed")
+		let javascript = await dump(importer)
+		let json = await dump(importer, "--json")
+
+		for (let { err } of [typed, javascript]) {
+			expect(err.split("'missing' is not declared")).toHaveLength(2)
+			expect(err).not.toContain("dependency-has-errors")
+		}
+
+		expect(typed.code).toBe(0)
+		expect(JSON.parse(typed.out).nodeType).toBe("Program")
+		expect(javascript.code).toBe(1)
+		expect(javascript.out).toBe("")
+		expect(json.code).toBe(1)
+		expect(json.err).toContain("dependency-has-errors")
+	})
+
 	it("refuses a stage it does not know", async () => {
 		let { code, err } = await dump(doubling, "--stage", "lexed")
 

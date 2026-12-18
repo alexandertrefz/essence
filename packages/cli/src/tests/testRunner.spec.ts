@@ -867,6 +867,60 @@ describe("essence test — running", () => {
 		)
 	})
 
+	const importer = (from: string, name: string, exported: string): string =>
+		[
+			"import {",
+			`\tfrom "./${from}" { ${name} }`,
+			"}",
+			"",
+			"implementation {",
+			`\tconstant ${exported} = ${name}`,
+			"}",
+			"",
+			"export {",
+			`\t${exported}`,
+			"}",
+			"",
+			`tests {\n\ttest "${exported}" {\n\t\texpect ${exported}::is(1)\n\t}\n}`,
+			"",
+		].join("\n")
+	const stopped = {
+		"Table.es":
+			"implementation {\n\tconstant rows = missing\n}\n\nexport {\n\trows\n}\n",
+		"Main.es": importer("Table.es", "rows", "main"),
+		"Other.es": importer("Main.es", "main", "other"),
+	}
+
+	it("counts a mistake in an imported file once, and names the file", async () => {
+		await withFiles(stopped, async (directory) => {
+			let { code, err } = await runTests(directory)
+
+			expect(err.split("'missing' is not declared")).toHaveLength(2)
+			expect(err.match(/^─── .*/gm)).toEqual(["─── 1 error"])
+			expect(err).not.toContain("dependency-has-errors")
+
+			for (let name of ["Main.es", "Other.es"]) {
+				expect(err).toMatch(
+					new RegExp(
+						`${name} did not compile, because of \\S*Table\\.es — its tests did not run`,
+					),
+				)
+			}
+
+			expect(code).toBe(EXIT_FAILURE)
+		})
+	})
+
+	it("keeps every error under `--json`", async () => {
+		await withFiles(stopped, async (directory) => {
+			let { code, err } = await runTests(directory, ["--json"])
+
+			expect(err.split("dependency-has-errors")).toHaveLength(3)
+			expect(err).not.toContain("because of")
+			expect(code).toBe(EXIT_FAILURE)
+		})
+	})
+
 	// Spawned and timed, since this guards against a synchronous hang. In process,
 	// it would hang the whole suite where no test timeout can interrupt it.
 	it("finishes on a mistyped row a test name interpolates", async () => {

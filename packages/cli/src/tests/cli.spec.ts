@@ -2647,6 +2647,189 @@ describe("CLI on a Module graph", () => {
 		})
 	})
 
+	describe("a mistake in an imported file", () => {
+		let reader = (name: string) =>
+			[
+				"import {",
+				'\tfrom "./Table.es" { rows }',
+				"}",
+				"",
+				"implementation {",
+				`\tconstant ${name} = rows`,
+				"}",
+				"",
+				`export { ${name} }`,
+				"",
+			].join("\n")
+		let project = {
+			"Table.es":
+				"implementation {\n\tconstant rows = missing\n}\n\nexport { rows }\n",
+			"Main.es": reader("main"),
+			"Other.es": reader("other"),
+			"Clean.es": "implementation {}\n",
+		}
+		// What a command writes when it runs inside the project.
+		let print = (
+			[command = "", ...files]: Array<string>,
+			...flags: Array<string>
+		) =>
+			withModules(project, (directory) =>
+				within(directory, async () => {
+					let { code, out, err } = await capture(() =>
+						run(
+							[
+								command,
+								...files.map((name) => `${name}.es`),
+								...(flags.includes("--json")
+									? []
+									: ["--color", "never"]),
+								...flags,
+							],
+							PROGRAM,
+						),
+					)
+
+					return { code, out, err, text: `${out}${err}` }
+				}),
+			)
+		let countOf = (text: string, part: string) =>
+			text.split(part).length - 1
+
+		for (let [command, lead] of [
+			["check", "CHECK FAILED "],
+			["build", "BUILD FAILED "],
+			["run", "✖"],
+		] as const) {
+			it(`is counted once by ${command}, which names the import`, async () => {
+				let { code, out, err } = await print([command, "Main"])
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(out).toBe("")
+				expect(countOf(err, "'missing' is not declared")).toBe(1)
+				expect(err).not.toContain("dependency-has-errors")
+				expect(err).toContain(
+					`\n  ${lead} Main.es 1 error · Table.es did not compile\n`,
+				)
+			})
+		}
+
+		for (let [command, unfinished] of [
+			["check", "not checked"],
+			["build", "not built"],
+		] as const) {
+			it(`is counted once by ${command} in a batch`, async () => {
+				let { code, err } = await print([
+					command,
+					"Table",
+					"Main",
+					"Other",
+					"Clean",
+				])
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(countOf(err, "'missing' is not declared")).toBe(1)
+				expect(err).not.toContain("dependency-has-errors")
+				expect(err).toContain(
+					[
+						"    ✖ Table.es  1 error",
+						`    ✖ Main.es   ${unfinished} · Table.es did not compile`,
+						`    ✖ Other.es  ${unfinished} · Table.es did not compile`,
+						"    ✔ ",
+					].join("\n"),
+				)
+				expect(err).toContain(
+					" FAILED  1 error · 3 of 4 files did not compile · ",
+				)
+			})
+		}
+
+		// `Table.es` has no row here, so the first file that reaches it has its error.
+		it("is counted once where the broken file is not an entry", async () => {
+			let { err } = await print(["check", "Main", "Other"])
+
+			expect(err).toContain(
+				[
+					"    ✖ Main.es   1 error · Table.es did not compile",
+					"    ✖ Other.es  not checked · Table.es did not compile",
+					"",
+				].join("\n"),
+			)
+			expect(err).toContain(
+				"  CHECK FAILED  1 error · 2 of 2 files did not compile · ",
+			)
+		})
+
+		it("has one file's line say what the command did not do", () => {
+			let line = (checksOnly: boolean) =>
+				renderSingleReport(
+					outcome({
+						ok: false,
+						outputFileName: null,
+						brokenBy: ["Table.es"],
+					}),
+					{ ...plainReport(), checksOnly },
+					{ verdict: verdicts.check },
+				)
+
+			expect(line(true)).toBe(
+				"  CHECK FAILED  Source.es not checked * Table.es did not compile",
+			)
+			expect(line(false)).toContain(" Source.es not built * ")
+		})
+
+		it("follows the same rule in every format, and under --quiet", async () => {
+			for (let flags of [
+				["--diagnostics", "short"],
+				["--diagnostics", "github"],
+				["--quiet"],
+			]) {
+				let { err } = await print(["check", "Main", "Other"], ...flags)
+
+				expect(countOf(err, "'missing' is not declared")).toBe(1)
+				expect(err).not.toContain("has errors of its own")
+				expect(err).toContain(
+					"  CHECK FAILED  1 error · 2 of 2 files did not compile · ",
+				)
+			}
+		})
+
+		it("keeps every error under --json, with the same exit code", async () => {
+			for (let command of ["check", "build", "run"]) {
+				let { code, out } = await print([command, "Main"], "--json")
+				let report = JSON.parse(out) as JSONReport
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(report.errors).toBe(2)
+				expect(
+					report.files[0]!.diagnostics.map(({ code }) => code),
+				).toEqual(["unknown-name", "dependency-has-errors"])
+			}
+		})
+
+		it("leaves the count per code to the errors that are left", () =>
+			withModules(
+				{
+					...project,
+					"Main.es": reader("main").replace("= rows", "= absent"),
+				},
+				(directory) =>
+					within(directory, async () => {
+						let { err } = await capture(() =>
+							run(
+								["check", "--color", "never", "Main.es"],
+								PROGRAM,
+							),
+						)
+
+						expect(err).toContain(
+							"  CHECK FAILED  Main.es 2 errors",
+						)
+						expect(err).toContain("    2  unknown-name\n")
+						expect(err).not.toContain("1  dependency")
+					}),
+			))
+	})
+
 	// A Diagnostic belongs to the file it was written in, often not the compiled
 	// one.
 	it("names the file each Diagnostic was written in under --json", async () => {

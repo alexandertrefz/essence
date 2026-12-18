@@ -578,6 +578,29 @@ describe("essence test --mutate", () => {
 		})
 	})
 
+	it("counts a mistake in an imported file once, but not under `--json`", async () => {
+		let files = {
+			"Table.es":
+				"implementation {\n\tconstant rows = missing\n}\n\nexport {\n\trows\n}\n",
+			"Main.tests.es":
+				'import {\n\tfrom "./Table.es" { rows }\n}\n\ntests {\n\ttest "rows" {\n\t\texpect rows::is(1)\n\t}\n}\n',
+		}
+
+		await withFiles(files, async (directory) => {
+			let plain = await mutate(directory)
+			let json = await mutate(directory, ["--json"])
+
+			expect(plain.err).toContain("'missing' is not declared")
+			expect(plain.err).toContain("─── 1 error")
+			expect(plain.err).not.toContain("dependency-has-errors")
+			expect(json.err).toContain("dependency-has-errors")
+			expect([plain.code, json.code]).toEqual([
+				EXIT_FAILURE,
+				EXIT_FAILURE,
+			])
+		})
+	})
+
 	// A focused baseline is refused before any mutant compiles: silenced tests would
 	// leave their sites looking unreached.
 	it("refuses a focused baseline", async () => {

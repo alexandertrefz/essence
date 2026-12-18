@@ -358,9 +358,9 @@ function isFollowOn({ code }: common.Diagnostic): boolean {
 // Takes out the errors that only say an import did not compile, and names the
 // broken files in `brokenBy` instead. They stay where no file with an error of
 // its own is found, so a failure never loses its reason.
-export function foldFollowOnErrors(
-	outcomes: Array<CompileOutcome>,
-): Array<CompileOutcome> {
+export function foldFollowOnErrors<
+	Outcome extends Pick<CompileOutcome, "modules" | "diagnostics">,
+>(outcomes: Array<Outcome>): Array<Outcome & { brokenBy?: Array<string> }> {
 	// Looked for in every outcome, since `attributeDiagnostics` may have left a
 	// shared file's errors under another entry.
 	let broken = new Set(

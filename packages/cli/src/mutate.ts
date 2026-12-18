@@ -457,6 +457,8 @@ export async function runMutation(
 		let compilation = await runCompilation(instrumented, plan, {
 			cacheOutput: true,
 			sourcemapMode: "inline",
+			// As for `essence test`.
+			foldsFollowOn: !context.options.json,
 		})
 
 		printDiagnostics(context, compilation)

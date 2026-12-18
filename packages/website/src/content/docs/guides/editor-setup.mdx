@@ -282,7 +282,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 
 ## Errors in closed files, and rename refusals
 
-**A file you have not opened can show errors.** The analysis of an open file reaches the modules it imports. What it finds in one of them is published under that module's own URI, so the error appears in that file while it is closed. The importing file gets [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) on the specifier that names the broken module — the same Diagnostic `essence check` prints, since the two run one analysis.
+**A file you have not opened can show errors.** The analysis of an open file reaches the modules it imports. What it finds in one of them is published under that module's own URI, so the error appears in that file while it is closed. The importing file gets [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) on the specifier that names the broken module. In the terminal, `essence check` counts only the mistake itself, and its last line names the broken module instead.
 
 **Rename refuses some names.** It refuses a name the compiler declares itself, such as [`Boolean`](/docs/library/boolean) or [`Terminal`](/docs/library/terminal), and any name in one of the standard library's own source files. It also refuses a name declared outside every workspace folder. That refusal reads "'…' is declared outside this workspace, so its other uses can not be found." The server never indexed the uses outside the workspace, so a rename there would leave them naming something that no longer exists. Linked editing refuses compiler-declared names and standard-library files as well.
 

@@ -29,6 +29,9 @@ export type ReportContext = {
 	verbose: boolean
 	quiet: boolean
 	diagnostics: DiagnosticFormat
+	// Whether the command builds nothing. A file it could not finish is then
+	// `not checked` rather than `not built`.
+	checksOnly?: boolean
 }
 
 // The words of the badge a command ends with. A command that goes on to something
@@ -169,7 +172,7 @@ function nameFiles(names: Array<string>): string {
 
 // What a failed file's line says: its counts, and which imports did not compile
 // where that was folded. An entry can be left with no error of its own, so it
-// then says that it was not built.
+// then says that it was not built, or not checked.
 export function renderFailureDetail(
 	outcome: CompileOutcome,
 	context: ReportContext,
@@ -184,12 +187,31 @@ export function renderFailureDetail(
 
 	let { errors } = countDiagnostics(diagnostics)
 	let verdict = [
-		...(errors === 0 ? [palette.failed("not built")] : []),
+		...(errors === 0
+			? [palette.failed(context.checksOnly ? "not checked" : "not built")]
+			: []),
 		...(counts === "" ? [] : [counts]),
 	].join(", ")
 
 	return `${verdict} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 		`${nameFiles(brokenBy.map(shownPath))} did not compile`,
+	)}`
+}
+
+// The warning of a command that goes on without a file that did not compile. It
+// names the imports that stopped it, where that error was folded.
+export function renderNotCompiled(
+	{ inputFileName, brokenBy = [] }: CompileOutcome,
+	consequence: string,
+	{ palette, theme }: ReportContext,
+): string {
+	let reason =
+		brokenBy.length === 0
+			? ""
+			: `, because of ${nameFiles(brokenBy.map(shownPath))}`
+
+	return `${INDENT}${palette.lookHere(theme.symbols.warning)} ${palette.context(
+		`${shownPath(inputFileName)} did not compile${reason} — ${consequence}`,
 	)}`
 }
 
@@ -793,7 +815,8 @@ function batchRows(
 }
 
 // The line a batch ends with, and all that `--quiet` prints. A failure counts
-// the errors and the files they are in.
+// the errors and the files they are in. Where a broken import stopped a file, the
+// errors are not in every file that failed, so the two are counted apart.
 function batchVerdict(
 	outcomes: Array<CompileOutcome>,
 	context: ReportContext,
@@ -825,8 +848,15 @@ function batchVerdict(
 		errors === 0 ? "failed" : pluralise(errors, "error"),
 	)
 
+	let isStoppedByImport = outcomes.some(
+		({ brokenBy = [] }) => brokenBy.length > 0,
+	)
+	let failureParts = isStoppedByImport
+		? [failure, `${failed} of ${files} did not compile`]
+		: [`${failure} in ${failed} of ${files}`]
+
 	let parts = [
-		failed > 0 ? `${failure} in ${failed} of ${files}` : files,
+		...(failed > 0 ? failureParts : [files]),
 		failed > 0 || bytes === 0 ? "" : palette.measure(formatBytes(bytes)),
 		palette.measure(formatDuration(duration)),
 		context.verbose && workers > 1

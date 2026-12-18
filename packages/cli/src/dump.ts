@@ -17,6 +17,7 @@ import type { CLIContext } from "./context"
 import { renderDiagnosticFiles } from "./diagnosticFormats"
 import { resolveInputFiles } from "./inputs"
 import { shownPath } from "./paths"
+import { type CompiledModule, foldFollowOnErrors } from "./pipeline"
 import { createCompileSession } from "./session"
 
 // `essence dump`: what one stage makes of one source, so a miscompile can be
@@ -55,7 +56,7 @@ export async function runDump(
 	if (stage === "parsed") {
 		let entry = session.modules(fileName).at(-1)!
 
-		printDiagnostics(context, [entry])
+		printDiagnostics(context, [{ ...entry, fileName: entry.filePath }])
 		context.terminal.out(stageJSON(entry.program))
 
 		return EXIT_SUCCESS
@@ -64,14 +65,21 @@ export async function runDump(
 	let linked = session.linked(fileName)
 	let analyses = analyseLinkedModules(linked)
 	let modules = linked.map((module) => ({
-		filePath: module.module.filePath,
+		fileName: module.module.filePath,
 		sourceText: module.module.sourceText,
 		diagnostics:
 			analyses?.get(module.module.filePath) ?? module.diagnostics,
 	}))
+	let diagnostics = modules.flatMap((module) => module.diagnostics)
 	let entry = linked.at(-1)!
 
-	printDiagnostics(context, modules)
+	// As in every command, `--json` keeps the errors that follow from an import.
+	printDiagnostics(
+		context,
+		context.options.json
+			? modules
+			: foldFollowOnErrors([{ modules, diagnostics }])[0]!.modules,
+	)
 
 	if (stage === "typed") {
 		context.terminal.out(stageJSON(entry.program))
@@ -79,7 +87,7 @@ export async function runDump(
 		return EXIT_SUCCESS
 	}
 
-	if (containsErrors(modules.flatMap((module) => module.diagnostics))) {
+	if (containsErrors(diagnostics)) {
 		context.terminal.err(
 			`The ${stage} stage needs a Program without errors. The parsed ` +
 				"and typed stages print one with them.",
@@ -144,18 +152,16 @@ async function laterStage(
 
 function printDiagnostics(
 	context: CLIContext,
-	modules: Array<{
-		filePath: string
-		sourceText: string
-		diagnostics: Array<common.Diagnostic>
-	}>,
+	modules: Array<
+		Pick<CompiledModule, "fileName" | "sourceText" | "diagnostics">
+	>,
 ): void {
 	for (let module of modules) {
 		if (module.diagnostics.length > 0) {
 			context.terminal.err(
 				renderDiagnosticFiles(
 					context.report.diagnostics,
-					[{ ...module, fileName: module.filePath }],
+					[module],
 					context.report,
 				),
 			)

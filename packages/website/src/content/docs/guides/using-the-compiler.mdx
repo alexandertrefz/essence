@@ -242,7 +242,7 @@ Now save a mistake. Change the line in `Settings.es` to `constant name: Integer 
   BUILD FAILED  00:50:20  r rebuild · c clear · q quit
 ```
 
-`check` counts 2 errors here, since it also reports [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) on the import in `greeting.es`. `watch` counts only the mistake, and names the file that stopped the build. Nothing runs, and `greeting.js` keeps the last build that compiled. Change the line back and save, and `watch` rebuilds and runs the program again.
+`watch` counts the mistake once and names the file that stopped the build, as `check` and `build` do. Nothing runs, and `greeting.js` keeps the last build that compiled. Change the line back and save, and `watch` rebuilds and runs the program again.
 
 While `watch` runs, `r` forces a rebuild, `c` clears the screen, and `q` or Ctrl+C quits. The title of the terminal tab shows whether the last builds worked, so you can keep `watch` in a tab of its own. With [`--notify`](/docs/reference/cli#watch--notify), a notification tells you when a save breaks the build and when one repairs it. `essence build greeting.es` with [`--watch`](/docs/reference/cli#build--watch) starts the same session. `watch` also takes the output flags of `build`, such as `-o` and `--sourcemap`.
 
@@ -324,7 +324,7 @@ $ essence check greeting.es --json
 }
 ```
 
-The JSON document is the only thing on stdout. Each entry carries its stage timings and a `diagnostics` array. Every item in that array has a code, a severity, a message and a span, for a tool that shows them its own way. An item's `file` is the file the problem is in, so the first is `Settings.es` while `input` is `greeting.es`. The second is `greeting.es` answering for itself: a module whose dependency did not compile did not compile either, and `dependency-has-errors` is where it says so.
+The JSON document is the only thing on stdout. Each entry carries its stage timings and a `diagnostics` array. Every item in that array has a code, a severity, a message and a span, for a tool that shows them its own way. An item's `file` is the file the problem is in, so the first is `Settings.es` while `input` is `greeting.es`. The second is `greeting.es` answering for itself: a module whose dependency did not compile did not compile either, and [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) is where it says so. Without `--json`, `check` leaves that second error out and counts the mistake once: `CHECK FAILED  greeting.es 1 error · Settings.es did not compile`.
 
 On GitHub Actions, no tool is needed. [`--diagnostics github`](/docs/reference/cli#global--diagnostics) turns every Error and warning into an annotation on the pull request. `--diagnostics short` writes one line for each, for an editor or `grep`.
 

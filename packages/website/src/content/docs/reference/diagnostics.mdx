@@ -7240,7 +7240,9 @@ Taught on: [Modules › Importing names](/docs/language/modules#importing-names)
 
 ### `dependency-has-errors`
 
-**Error.** An imported module has errors of its own, reported on the import line — in the editor, so you see it without opening the other file, and in the terminal, which prints the other file's own errors beside it. It is why a module nothing is wrong with does not compile. [`essence watch`](/docs/reference/cli#watch) leaves it out and names the module on the source's line instead.
+**Error.** An imported module has errors of its own, reported on the import line. It is why a module nothing is wrong with does not compile. The editor shows it, so you see it without opening the other file, and a command reports it under [`--json`](/docs/reference/cli#global--json).
+
+Every other report leaves it out, so that a mistake counts once however many files import it. The line of the file names the broken module instead: `Main.es 1 error · Table.es did not compile`.
 
 It travels up the whole chain, re-exports included. With `Main.es` importing `Middle.es` importing `Bottom.es`, and the error in `Bottom.es`, `Middle.es` gets it on its import of `Bottom.es` and `Main.es` on its import of `Middle.es`, so every file names the import to follow. In a cycle, a module is not told about an import whose only problem leads back to the module itself.
 

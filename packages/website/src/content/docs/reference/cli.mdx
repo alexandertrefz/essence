@@ -509,6 +509,17 @@ error[no-matching-overload]: No overload of 'is' accepts these Arguments
 
 When nothing is wrong, that line is the whole report: `CHECK PASSED  3 files · 33 ms`.
 
+One mistake in a module can stop every file that imports it. Every command reports and counts the mistake once, and leaves out the [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) Errors that follow from it. The line of each file names the module instead. Where the file has no Error left to count, it says `not checked`, or `not built` under `build` and `watch`. `--json` keeps every Error.
+
+<div class="error-output">
+
+```
+    ✖ Table.es  1 error
+    ✖ Main.es   not checked · Table.es did not compile
+```
+
+</div>
+
 `essence check greeting.es` exits with 1, and `essence build greeting.es` still writes `greeting.js` and exits with 0.
 
 ### <span id="check--jobs">`-j`, `--jobs <count>`</span>
@@ -577,7 +588,7 @@ $es_Terminal_print($host.terminal, greeting($pool_0), void 0, $pool_1);
 
 The other stages are trees, printed as JSON. Each type is spelled as it is written, such as `List<Integer>`, and each position is `line:column-line:column`.
 
-`dump` prints the `parsed` and `typed` stages even when the program has errors, since the tree the compiler recovered is often what needs reading. The later stages need a program without errors, and `dump` exits with 1 without printing one.
+`dump` prints the `parsed` and `typed` stages even when the program has errors, since the tree the compiler recovered is often what needs reading. The later stages need a program without errors, and `dump` exits with 1 without printing one. The errors go to stderr, and a mistake in an imported module counts once, as under [`check`](/docs/reference/cli#check).
 
 ### <span id="dump--stage">`--stage <name>`</span>
 
@@ -620,7 +631,7 @@ It says how the session stands, when the last build ended, and the keys: `r` for
 
 In a terminal, the title of the tab shows how the session stands, so you can read it from another tab: `✔ essence watch · league`, or `✖ 1 error · essence watch · league`. `league` is the project's folder. It covers every source you watch, so it stays `✖` until the last broken one builds. Quitting gives the tab its old title back. `ESSENCE_TAB_TITLE=0` turns the title off.
 
-One mistake in a module can stop every source that imports it. `watch` reports and counts the mistake once, and leaves out the [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) Errors that follow from it. The line of each source names the module instead: `✖ 10:38:55  Main.es  1 error · Table.es did not compile`. A source with no Error left to count says `not built` in place of the count.
+One mistake in a module can stop every source that imports it. `watch` counts the mistake once, as [`check`](/docs/reference/cli#check) does, and the line of each source names the module: `✖ 10:38:55  Main.es  1 error · Table.es did not compile`.
 
 ### <span id="watch--out">`-o`, `--out <path>`</span>
 
