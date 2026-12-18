@@ -658,7 +658,7 @@ function simplifyMethodInvocation(
 			type: node.namespace.type,
 			position: node.position,
 		},
-		member: { name: memberName },
+		member: { name: memberName, position: node.member.position },
 		...(node.omittedParameterIndices.length === 0
 			? {}
 			: { omitsArguments: true as const }),

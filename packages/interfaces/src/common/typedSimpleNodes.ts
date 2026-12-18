@@ -504,6 +504,8 @@ export interface MethodInvocationNode {
 	base: IdentifierNode
 	member: {
 		name: string
+		// Where the source wrote the name, which a swap of it is reported at.
+		position?: Position
 	}
 	arguments: Array<ArgumentNode>
 	// Set where the call left an Argument out, so a native callee is reached

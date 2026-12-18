@@ -257,7 +257,12 @@ function mutateExpression(
 
 	switch (node.nodeType) {
 		case "MethodInvocation":
-			return offer(node, position, memberSwaps(node, context))
+			// Only the name changes, so only the name is the site.
+			return offer(
+				node,
+				node.member.position ?? position,
+				memberSwaps(node, context),
+			)
 		case "BooleanValue":
 			return offer(node, position, [
 				{
@@ -440,7 +445,7 @@ function memberSwaps(
 				description: `swap ::${member} for ::${target}`,
 				rewrite: (): common.typedSimple.ExpressionNode => ({
 					...node,
-					member: { name },
+					member: { ...node.member, name },
 				}),
 			})
 		}

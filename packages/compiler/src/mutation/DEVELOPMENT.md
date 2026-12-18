@@ -20,6 +20,9 @@ Only Nodes the source wrote are sites. The simplifier builds Nodes without a Pos
 point at one. `SITES_PER_LINE` caps the sites kept on one line, dropping the last in walk order. The cap is
 applied after the ids are assigned, so it never renumbers a site.
 
+A site stands at what the mutant changes. For a Method swap that is the name, `member.position`, rather than the whole
+call. The links of a chain written over several lines are then sites of their own lines, and the cap counts them there.
+
 The walk rebuilds only the spine above the Node it replaced, as an optimiser pass does. The Program handed in is
 never changed, and `CONTEXTS` keeps one context per Program for the many walks a run makes.
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
+import type { common } from "@essence-lang/interfaces"
+
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import {
@@ -102,6 +104,15 @@ function only(
 		.map((site) => `${site.position.start.line} ${site.description}`)
 }
 
+// What the source says on the one line a Position spans.
+function textAt(source: string, { start, end }: common.Position): string {
+	expect(end.line).toBe(start.line)
+
+	return source
+		.split("\n")
+		[start.line - 1]!.slice(start.column - 1, end.column - 1)
+}
+
 // Every pass off, as `--no-optimise` builds.
 function emitted(site: number, source: string = SOURCE): string {
 	return rewrite(
@@ -163,6 +174,53 @@ describe("Mutation sites", () => {
 	it("finds the arithmetic rotation", () => {
 		expect(only(sitesOf(), "arithmetic")).toEqual([
 			"29 swap ::add for ::subtract",
+		])
+	})
+
+	// Only the name is swapped, so the site is the name rather than the call
+	// with its receiver and Arguments.
+	it("stands a Method swap at the Method's name", () => {
+		let names = sitesOf()
+			.filter((site) => site.description.startsWith("swap ::"))
+			.map(({ description, position }) => [
+				description,
+				textAt(SOURCE, position),
+			])
+
+		expect(names).toEqual([
+			[
+				"swap ::isGreaterThan for ::isGreaterThanOrEqualTo",
+				"isGreaterThan",
+			],
+			["swap ::isGreaterThan for ::isLessThan", "isGreaterThan"],
+			["swap ::add for ::subtract", "add"],
+			["swap ::is for ::isNot", "is"],
+		])
+	})
+
+	// The calls of a chain all start where its first receiver does, so only the
+	// names tell them apart. Each link counts towards the cap of its own line.
+	it("tells the links of a chain over several lines apart", () => {
+		let source = [
+			"implementation {",
+			"	function sum(_ n: Integer) -> Integer {",
+			"		<- n",
+			"			::add(n)",
+			"			::subtract(n)",
+			"			::add(n)",
+			"			::subtract(n)",
+			"			::add(n)",
+			"	}",
+			"}",
+			"",
+		].join("\n")
+
+		expect(only(sitesOf(source), "arithmetic").toSorted()).toEqual([
+			"4 swap ::add for ::subtract",
+			"5 swap ::subtract for ::add",
+			"6 swap ::add for ::subtract",
+			"7 swap ::subtract for ::add",
+			"8 swap ::add for ::subtract",
 		])
 	})
 

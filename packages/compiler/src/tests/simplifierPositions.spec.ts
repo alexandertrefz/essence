@@ -61,6 +61,29 @@ describe("Simplifier Positions", () => {
 		)
 	})
 
+	// A mutation that swaps the Method is reported at its name.
+	it("keeps the position of a Method's name", () => {
+		let { typed, simplified } = simplifyWithTyped(`implementation {
+			constant doubled = 2::multiply(with 2)
+		}`)
+
+		let typedStatement = typed.implementation.nodes[0]!
+		let simplifiedStatement = simplified.implementation.nodes[0]!
+
+		if (
+			typedStatement.nodeType !== "ConstantDeclarationStatement" ||
+			typedStatement.value.nodeType !== "MethodInvocation" ||
+			simplifiedStatement.nodeType !== "VariableDeclarationStatement" ||
+			simplifiedStatement.value.nodeType !== "MethodInvocation"
+		) {
+			throw new Error("The declaration did not simplify as expected")
+		}
+
+		expect(simplifiedStatement.value.member.position).toEqual(
+			typedStatement.value.member.position,
+		)
+	})
+
 	// Stepping into a call that took a default stops on the `= …` in the
 	// source.
 	it("keeps a default's own position", () => {
