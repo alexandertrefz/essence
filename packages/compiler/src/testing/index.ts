@@ -706,6 +706,8 @@ export {
 	type MissedPoint,
 	neverConstructed,
 	percentageOf,
+	type UnrunLines,
+	unrunLines,
 } from "./coverage"
 export {
 	collectCorpusChanges,

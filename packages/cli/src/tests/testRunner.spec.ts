@@ -2361,7 +2361,7 @@ describe("essence test --coverage", () => {
 		await withFiles({ "Fixture.es": covered }, async (directory) => {
 			let { out } = await runTests(directory)
 
-			expect(out).not.toContain("Not taken")
+			expect(out).not.toContain("Branches")
 		})
 	})
 
@@ -2374,7 +2374,7 @@ describe("essence test --coverage", () => {
 			expect(out).toContain("Lines")
 			expect(out).toContain("Branches")
 			expect(out).toContain("Cases")
-			expect(out).toContain("Not taken")
+			expect(out).toMatch(/not taken/i)
 			expect(out).toContain("Fixture.es")
 		})
 	})
@@ -2383,8 +2383,8 @@ describe("essence test --coverage", () => {
 		await withFiles({ "Fixture.es": covered }, async (directory) => {
 			let { out } = await runTests(directory, ["--coverage"])
 
-			expect(out).toContain("points › case #Postponed")
-			expect(out).toContain("share › if")
+			expect(out).toContain("10 points › case #Postponed")
+			expect(out).toContain("16 share › if")
 		})
 	})
 
@@ -2434,7 +2434,7 @@ describe("essence test --coverage", () => {
 			let coverage = events.filter((event) => event.kind === "coverage")
 
 			expect(coverage).toHaveLength(1)
-			expect(out).not.toContain("Not taken")
+			expect(out).not.toContain("Branches")
 		})
 	})
 

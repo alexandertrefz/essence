@@ -646,9 +646,9 @@ export const commands: Array<CommandSpec> = [
 				"a survivor exit non-zero.",
 			"--coverage compiles the tests with counters in them and reports " +
 				"what ran: lines and branches as percentages, Match arms as " +
-				"taken out of total, every branch and arm nothing reached " +
-				"named by the Method it stands in, and every Case of a choice " +
-				"no test ever built. --coverage-report writes lcov or json " +
+				"taken out of total, every line, branch and arm nothing " +
+				"reached named by the Method it stands in, and every Case of " +
+				"a choice no test ever built. --coverage-report writes lcov or json " +
 				"beside the table, into --coverage-out.",
 			"The exit code is 0 when everything that ran passed, 1 when a test " +
 				"failed, and 2 when a run nobody narrowed still holds a " +

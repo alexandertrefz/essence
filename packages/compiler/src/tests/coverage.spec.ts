@@ -31,6 +31,7 @@ import {
 	percentageOf,
 	toCoverageJson,
 	toLcov,
+	unrunLines,
 } from "../testing/index"
 import { instrumentCoverage } from "../testing/instrumentCoverage"
 import { validate } from "../validator/index"
@@ -858,6 +859,43 @@ describe("Folding a coverage run", () => {
 
 	it("keeps a doorway's mark on what was missed", () => {
 		expect(sampleFile.missed[0]!.refinement).toBe(true)
+	})
+
+	it("joins lines that never ran until one ran or the scope changes", () => {
+		let line = (line: number, count: number, scope = "Standing::rank") =>
+			point({ kind: "statement", line, count, scope })
+		let file = fileCoverageOf("/project/Standings.es", [
+			// Not in order, as points are not.
+			line(9, 1),
+			line(3, 0),
+			line(4, 0),
+			// The blank line 5 ends no range.
+			line(6, 0),
+			line(10, 0),
+			line(11, 0, "Standing::toString"),
+			// A line of which any part ran is a line that ran.
+			line(12, 0, "Standing::toString"),
+			line(12, 1, "Standing::toString"),
+			line(13, 0, "Standing::toString"),
+			point({ kind: "construction", line: 14, count: 0 }),
+		])
+
+		expect(
+			unrunLines(file).map(({ start, end, lines, scope }) => [
+				start.line,
+				end,
+				lines,
+				scope,
+			]),
+		).toEqual([
+			[3, 6, 3, "Standing::rank"],
+			[10, 10, 1, "Standing::rank"],
+			[11, 11, 1, "Standing::toString"],
+			[13, 13, 1, "Standing::toString"],
+		])
+		expect(
+			unrunLines(file).reduce((sum, { lines }) => sum + lines, 0),
+		).toBe(file.lines.total - file.lines.covered)
 	})
 
 	it("answers a ratio with nothing in it with no percentage", () => {

@@ -42,6 +42,7 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
+import { renderCoverage } from "./coverageReport"
 import { discoverTestFiles } from "./discovery"
 import { shownPath } from "./paths"
 import { renderNotCompiled, testVerdict } from "./report"
@@ -70,7 +71,6 @@ import {
 	emptyCoverage,
 	emptyRun,
 	type FocusedTest,
-	renderCoverage,
 	renderFocusedTests,
 	renderNoTests,
 	renderTestDots,

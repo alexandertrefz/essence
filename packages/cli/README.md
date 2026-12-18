@@ -74,7 +74,8 @@ A failed `expect` is reported as an ordinary Diagnostic, showing the value of
 every sub-expression the compiler recorded at the span it was written at.
 `-f` filters by name, `--tag` and `--skip-tag` by tag, `--watch` stays up and
 re-runs only what a change reached, `--coverage` reports what the run reached —
-lines, branches, `match` arms and the Cases of a `choice` nothing built, with
+lines, branches, `match` arms and the Cases of a `choice` nothing built, naming
+what did not run, with
 `--coverage-report lcov|json` writing a file as well — and a project skips tags
 by default by naming them in its `essence.json`:
 

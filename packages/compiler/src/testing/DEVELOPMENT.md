@@ -102,6 +102,10 @@ towards their line, since control arrives there as at a Statement. A Case constr
 Expression inside a Statement already counted. So a `Foo.tests.es` file, instrumented only for the Cases its tests
 build, has no line coverage. `isReported` leaves it out of the table, and its constructions still count.
 
+`unrunLines` names the lines behind a line ratio below 100%. It joins neighbours of one scope into a range. A line
+without a point, such as a blank one, ends no range, and a line that ran does. `missed` stays apart from it: the
+`else` of an `if` without one stands on the line of the `if`, which ran.
+
 `percentageOf` answers null where there is nothing to measure, which a report draws as a dash. It rounds down, so
 100% means every point: 199 of 200 is 99, and a gate reading it does not pass a missed branch.
 

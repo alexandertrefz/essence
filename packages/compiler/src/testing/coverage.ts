@@ -236,6 +236,58 @@ export function fileCoverageOf(
 	}
 }
 
+// Lines of one scope that never ran, with no line between them that did. `lines`
+// counts those with a point on them, so blank lines in the range are left out.
+export type UnrunLines = {
+	start: common.Cursor
+	end: number
+	lines: number
+	scope: string
+}
+
+// The lines behind a ratio below 100%, in the order they are written.
+export function unrunLines(file: FileCoverage): Array<UnrunLines> {
+	let lines = new Map<number, { first: CoveredPointRecord; ran: boolean }>()
+
+	for (let point of file.points) {
+		if (point.kind === "construction") {
+			continue
+		}
+
+		let line = point.position.start.line
+		let held = lines.get(line)
+
+		lines.set(line, {
+			first: held?.first ?? point,
+			ran: (held?.ran ?? false) || point.count > 0,
+		})
+	}
+
+	let ranges: Array<UnrunLines> = []
+	let open: UnrunLines | null = null
+
+	for (let [line, { first, ran }] of [...lines].sort(
+		([left], [right]) => left - right,
+	)) {
+		if (ran) {
+			open = null
+		} else if (open !== null && open.scope === first.scope) {
+			open.end = line
+			open.lines += 1
+		} else {
+			open = {
+				start: first.position.start,
+				end: line,
+				lines: 1,
+				scope: first.scope,
+			}
+			ranges.push(open)
+		}
+	}
+
+	return ranges
+}
+
 // A percentage, or null where there is nothing to measure. Rounded down, so
 // 100% means every point.
 export function percentageOf(ratio: CoverageRatio): number | null {

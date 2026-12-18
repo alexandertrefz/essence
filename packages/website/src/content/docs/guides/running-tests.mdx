@@ -421,21 +421,27 @@ $ essence test --coverage Points.es
       ✓ calls a level score a draw
     ✓ sums up two wins
 
-  File       Lines  Branches  Cases  Not taken
-  Points.es  75%    75%       1/3    outcomeOf › else
-                                     Outcome::points › case #Draw
-                                     Outcome::points › case #Loss
+  File       Lines  Branches  Cases
+  Points.es  75%    75%       1/3
+    not run    21 outcomeOf
+               29–30 Outcome::points
+    not taken  21 outcomeOf › else
+               29 Outcome::points › case #Draw
+               30 Outcome::points › case #Loss
   Choice Outcome: #Loss never constructed by a test
 
   TESTS PASSED  3 passed · 0.68 ms
 ```
 
-Read the table column by column:
+Read the table from left to right, and then the lists under the file:
 
 - `Lines` and `Branches` are percentages. A branch is one side of an `if`: its body, or its `else`.
 - `Cases` counts [`match`](/docs/language/choices-and-match) arms, not the cases of a choice: the arms that ran, out of all arms, here 1 of 3.
-- `Not taken` names every branch and arm no test reached, by the function or method it stands in. `outcomeOf › else` is the last `else` of `outcomeOf`, because no test passes a losing score.
+- `not run` names the lines that never ran, with the function or method they stand in. Neighbouring lines of one function are a range, as `29–30 Outcome::points` is. Those lines are what `Lines` is missing.
+- `not taken` names every branch and arm no test reached, with its line. `21 outcomeOf › else` is the last `else` of `outcomeOf`, because no test passes a losing score. A branch can be listed here although its line ran: an `if` without an `else` that was always true.
 - The line under the table names each case of a choice that no test ever built. A choice has a fixed set of cases, so that list is complete. Nothing the tests ran builds a `#Loss`.
+
+In a wide terminal the two lists are columns of the table, beside the numbers. A list with more than eight entries is cut, and ends in what it leaves out, such as `… 38 more lines`. [`--verbose`](/docs/reference/cli#global--verbose) lists them all.
 
 [`--coverage-report lcov`](/docs/reference/cli#test--coverage-report), or `--coverage-report json`, also writes the coverage to a file, and implies `--coverage`. `essence test --coverage-report lcov Points.es` ends its report with `coverage written to coverage/lcov.info`. The file goes to `coverage/` under the working directory, named `lcov.info` or `coverage.json`. [`--coverage-out`](/docs/reference/cli#test--coverage-out) names another directory.
 

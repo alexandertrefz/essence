@@ -465,19 +465,25 @@ for it; `essence test --json` carries it as a `probe` event.
 ```
 $ essence test --coverage
 
-  File        Lines  Branches  Cases  Not taken
-  Range.es    90%    88%       6/8    Range::parse › if
-                                      Range::toString › case #Any
-                                      Range::admits › case #Any
+  File        Lines  Branches  Cases
+  Range.es    90%    88%       6/8
+    not run    23 Range::parse
+               39 Range::toString
+               58 Range::admits
+    not taken  23 Range::parse › if
+               39 Range::toString › case #Any
+               58 Range::admits › case #Any
   Version.es  100%   100%      15/15
   Choice Range: #Any never constructed by a test
 ```
 
-Lines and branches are the numbers Istanbul gives. The rest it cannot give,
-because JavaScript has nothing to count:
+Lines, branches and the lines not run are what Istanbul gives, here with the
+method each line stands in. In a wide terminal the two lists are columns beside
+the numbers. The rest Istanbul cannot give, because JavaScript has nothing to
+count:
 
 - **Cases** counts `match` arms: 6 of the 8 in `Range.es` ran.
-- **Not taken** names each one that did not, by the method it stands in.
+- **Not taken** names each one that did not, and each branch.
 - **The last line** is about the Choice itself. A `Range` has four Cases and no
   others, so "no test ever built an `#Any`" is a complete statement.
 

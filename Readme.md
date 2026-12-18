@@ -179,7 +179,7 @@ of the project rather than a log. A line ending in a `//?` value comment answers
 comment to a build, a probe to a test run.
 
 `--coverage` compiles with an instrumentation pass on and reports what the run reached: lines and branches as
-percentages, `match` arms as taken out of total, and — because the language is exhaustive — every arm no value
+percentages, the lines that never ran by the Method they stand in, `match` arms as taken out of total, and — because the language is exhaustive — every arm no value
 took and every Case of a `choice` no test ever built, named rather than counted. `--coverage-report lcov|json`
 writes a file beside the table.
 

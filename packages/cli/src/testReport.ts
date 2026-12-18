@@ -5,16 +5,9 @@ import { canonicalPath } from "@essence-lang/compiler/modules"
 import {
 	benchmarkHelps,
 	benchmarkNotes,
-	caseNameOf,
-	type CoverageRatio,
-	type CoverageSummary,
-	type FileCoverage,
 	type FocusedTest,
 	focusedTestsDiagnostic,
 	formatNanoseconds,
-	hasCoverage,
-	isReported,
-	percentageOf,
 	type PropertyRecord,
 	propertyNotes,
 	rowLabel,
@@ -77,7 +70,7 @@ const INDENT = "  "
 
 // #region The tree
 
-function moduleLabel(module: string | null): string {
+export function moduleLabel(module: string | null): string {
 	return module === null ? "(no module)" : shownPath(module)
 }
 
@@ -939,87 +932,3 @@ export function renderTestReport(
 		summary: renderTestSummary(run, context, details),
 	}
 }
-
-// #region Coverage
-
-// The `--coverage` table: per file, lines and branches as percentages, Match
-// arms as taken out of total, and every branch and arm nothing reached. Then a
-// line per `choice` Case no test built. A dash marks a ratio of nothing.
-export function renderCoverage(
-	summary: CoverageSummary,
-	context: ReportContext,
-): Array<string> {
-	if (!hasCoverage(summary)) {
-		return []
-	}
-
-	let { palette } = context
-	let rows = summary.files.filter(isReported).flatMap((file) => {
-		let [first = "", ...others] = missedLabels(file)
-		let cases =
-			file.cases.total === 0
-				? "–"
-				: `${file.cases.covered}/${file.cases.total}`
-
-		return [
-			[
-				moduleLabel(file.module),
-				palette.measure(ratioLabel(file.lines)),
-				palette.measure(ratioLabel(file.branches)),
-				palette.measure(cases),
-				palette.context(first),
-			],
-			...others.map((missed) => [
-				"",
-				"",
-				"",
-				"",
-				palette.context(missed),
-			]),
-		]
-	})
-	let lines = columns([
-		["File", "Lines", "Branches", "Cases", "Not taken"],
-		...rows,
-	]).map((line, index) =>
-		index === 0 ? palette.context(`${INDENT}${line}`) : `${INDENT}${line}`,
-	)
-
-	for (let choice of summary.choices) {
-		for (let entry of choice.cases) {
-			if (entry.constructed) {
-				continue
-			}
-
-			lines.push(
-				palette.context(
-					`${INDENT}Choice ${choice.name}: ${caseNameOf(
-						entry.tag,
-					)} never constructed by a test`,
-				),
-			)
-		}
-	}
-
-	return lines
-}
-
-// A missed branch whose condition refines a value is marked as guarded, since
-// nothing else in the file reaches its path.
-function missedLabels(file: FileCoverage): Array<string> {
-	return file.missed.map((missed) => {
-		let where = missed.scope === "" ? "" : `${missed.scope} › `
-		let mark =
-			missed.refinement && missed.kind === "branch" ? " (guarded)" : ""
-
-		return `${where}${missed.label}${mark}`
-	})
-}
-
-function ratioLabel(ratio: CoverageRatio): string {
-	let percentage = percentageOf(ratio)
-
-	return percentage === null ? "–" : `${percentage}%`
-}
-
-// #endregion

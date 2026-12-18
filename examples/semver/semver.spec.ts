@@ -40,6 +40,7 @@ afterAll(() => {
 async function essence(
 	directory: string,
 	essenceArguments: Array<string>,
+	env: Record<string, string> = {},
 ): Promise<{ code: number | null; out: string; err: string }> {
 	let run = await spawnAndWait(
 		[
@@ -60,6 +61,7 @@ async function essence(
 				...process.env,
 				ESSENCE_CLI_CACHE: cache,
 				ESSENCE_RESULTS_CACHE: results,
+				...env,
 			},
 		},
 	)
@@ -161,6 +163,18 @@ describe("examples/semver", () => {
 				.trim(),
 		)
 		expect(code).toBe(0)
+	})
+
+	it("prints the coverage table the README quotes", async () => {
+		let { out } = await essence(EXAMPLE, ["test", "--coverage"], {
+			COLUMNS: "80",
+		})
+		let quoted =
+			/\$ essence test --coverage\n\n([^]*?)```/.exec(
+				readFileSync(path.join(EXAMPLE, "README.md"), "utf8"),
+			)?.[1] ?? "nothing is quoted"
+
+		expect(out).toContain(quoted)
 	})
 
 	it("holds every Method to its declaration", async () => {
