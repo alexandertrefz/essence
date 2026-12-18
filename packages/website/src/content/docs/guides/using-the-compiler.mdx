@@ -116,7 +116,14 @@ The line gives the file it wrote, its size as written and gzipped, and the time 
 
 `greeting.js` is one self-contained ES module. It carries the parts of Essence's runtime library that the program uses, and it imports nothing. `node greeting.js` and `bun greeting.js` both print `Hello, world!`, with no package installed beside it and no `"type": "module"` in a `package.json`. Each file you name on the command line is an entry. Every module an entry imports goes into its file, so each entry becomes exactly one bundle.
 
-Build it a second time without changing it, and the stages from `simplify` to `bundle` do not run. The CLI keeps each bundle it emits in a cache, so the second build checks the unchanged source and writes the cached bundle. Step 3 says where the cache lives.
+Build it a second time without changing it, and the line says `bundle reused`:
+
+```sh
+$ essence build greeting.es
+  BUILD SUCCESSFUL  greeting.es → greeting.js · 7.2 kB · 2.3 kB gzip · bundle reused · 68 ms
+```
+
+The CLI keeps each bundle it emits in a cache, so the second build checks the unchanged source and writes the cached bundle. The stages from `simplify` to `bundle` do not run. Step 3 says where the cache lives.
 
 [`-o`](/docs/reference/cli#build--out) says where the output goes. Without it, each output lands beside its source. With one entry, `-o` names a file, unless the path ends in `/` or is a directory that already exists. With several, it names a directory, and each output keeps its source's name. Missing parent directories are created:
 

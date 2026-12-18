@@ -325,10 +325,6 @@ function renderSuccess(
 				)}`
 	let parts = [file]
 
-	if (outputInCache && outcome.cached) {
-		parts.push(palette.context("bundle reused"))
-	}
-
 	if (!context.quiet) {
 		if (!outputInCache && outcome.bytes !== null) {
 			parts.push(palette.measure(formatBytes(outcome.bytes)))
@@ -338,6 +334,11 @@ function renderSuccess(
 					palette.context(`${formatBytes(outcome.gzipBytes)} gzip`),
 				)
 			}
+		}
+
+		// It stands beside the time, since it is why the time is short.
+		if (outcome.cached) {
+			parts.push(palette.context("bundle reused"))
 		}
 
 		parts.push(palette.measure(formatDuration(outcome.duration)))

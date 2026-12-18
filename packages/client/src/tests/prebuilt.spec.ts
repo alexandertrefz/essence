@@ -506,14 +506,10 @@ export {
 			"-o",
 			bundle,
 			"--embed",
-			"--verbose",
 		)
 
 		expect(run.code).toBe(0)
-		// The reported timeline skips from validation to the write, which
-		// shows the bundle was found.
-		expect(run.output).toMatch(/^\s+write\s/m)
-		expect(run.output).not.toMatch(/^\s+bundle\s/m)
+		expect(run.output).toContain("bundle reused")
 		expect(readdirSync(again).sort()).toEqual([
 			"Calls.descriptor.json",
 			"Calls.js",

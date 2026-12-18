@@ -127,7 +127,7 @@ Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
-Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The per-file table, the output sizes and the progress display are left out. One file leaves the line that names it, without its time: `BUILD SUCCESSFUL  greeting.es → greeting.js`. Several files leave the line with the result, `CHECK PASSED  2 files · 22 ms`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
+Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The per-file table, the output sizes, `bundle reused` and the progress display are left out. One file leaves the line that names it, without its time: `BUILD SUCCESSFUL  greeting.es → greeting.js`. Several files leave the line with the result, `CHECK PASSED  2 files · 22 ms`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
 
 ### <span id="global--json">`--json`</span>
 
@@ -249,7 +249,7 @@ With warnings the line counts them, and the badge is yellow rather than green.
 
 A build runs nine stages, and [`--verbose`](/docs/reference/cli#global--verbose) times each one: `read`, `parse`, `enrich`, `validate`, `simplify`, `optimise`, `generate`, `bundle` and `write`. `enrich` is the stage that infers types. The four that read the source all run, whatever the ones before them found, so one report holds every mistake in the file; the five that produce the output run only when none of them reported an Error. Warnings never stop a build. `build` drops the `tests { … }` block, so an error inside a test does not stop it either; [`check`](/docs/reference/cli#check) reports it.
 
-Building an unchanged source again reuses the bundle it emitted last time, from the cache described under Caches and environment variables. The stages from `simplify` to `bundle` then do not run.
+Building an unchanged source again reuses the bundle it emitted last time, from the cache described under Caches and environment variables. The line then says `bundle reused` before the time, and the stages from `simplify` to `bundle` do not run.
 
 Given several files, the report has a row for each output, with its size, and one line for the whole build:
 
@@ -950,7 +950,7 @@ A glob that matches nothing is refused by `build`, `run`, `check`, `watch` and `
 | `files[].ok` | boolean | Whether this file succeeded |
 | `files[].bytes`, `files[].gzipBytes` | number or `null` | The output's size, plain and gzipped |
 | `files[].durationMs` | number | Wall time for this file |
-| `files[].stages` | object | Milliseconds per stage that ran, keyed by stage name. No field names a stage that refused the file: the four stages that read the source all run, and the five that produce the output run only when none of them reported an Error. |
+| `files[].stages` | object | Milliseconds per stage that ran, keyed by stage name. No field names a stage that refused the file: the four stages that read the source all run, and the five that produce the output run only when none of them reported an Error. A build that reuses a cached bundle leaves out `simplify` to `bundle`. |
 | `files[].diagnostics` | array | Each entry has `file`, `severity`, `message`, `code`, `line`, `column`, `endLine` and `endColumn`. The position fields are `null` for a Diagnostic with no place in a file, such as `file-not-found`. |
 | `error` | string | Only on a refused command line: the message |
 

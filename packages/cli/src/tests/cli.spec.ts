@@ -1119,7 +1119,7 @@ describe("CLI", () => {
 	})
 
 	describe("the report of a bundle in the cache", () => {
-		let { report } = createContext(testOptions({ quiet: true }), "essence")
+		let { report } = createContext(testOptions(), "essence")
 		let inCache = (
 			overrides: Partial<CompileOutcome> = {},
 			unicode = true,
@@ -1134,9 +1134,9 @@ describe("CLI", () => {
 			)
 
 		it("names the source, and the reuse only when the bundle was reused", () => {
-			expect(inCache()).toBe("  ✔ compiled Source.es")
+			expect(inCache()).toBe("  ✔ compiled Source.es · 12 ms")
 			expect(inCache({ cached: true })).toBe(
-				"  ✔ compiled Source.es · bundle reused",
+				"  ✔ compiled Source.es · bundle reused · 12 ms",
 			)
 		})
 
@@ -1154,7 +1154,7 @@ describe("CLI", () => {
 					},
 					false,
 				),
-			).toBe("  ! compiled Source.es * bundle reused * 1 warning")
+			).toBe("  ! compiled Source.es * bundle reused * 12 ms * 1 warning")
 		})
 
 		it("still says that a compile failed", () => {
@@ -1286,6 +1286,12 @@ describe("CLI", () => {
 			)
 		})
 
+		it("says when the bundle was reused, beside the time", () => {
+			expect(worked({ cached: true })).toEndWith(
+				" · 512 B gzip · bundle reused · 12 ms",
+			)
+		})
+
 		it("counts the warnings, and turns the badge yellow", () => {
 			let palette = createPalette(createTheme(true, true))
 			let colored = { ...report, palette }
@@ -1308,10 +1314,10 @@ describe("CLI", () => {
 			expect(lines[2]).toBe(worked())
 		})
 
-		it("leaves out the sizes, the time and the stages under --quiet", () => {
+		it("names only the file and its warnings under --quiet", () => {
 			let quiet = { ...report, quiet: true, verbose: true }
 
-			expect(worked(warned, quiet)).toBe(
+			expect(worked({ ...warned, cached: true }, quiet)).toBe(
 				"  BUILD SUCCESSFUL  Source.es → Source.js · 1 warning",
 			)
 			expect(worked(checked, quiet, verdicts.check)).toBe(
@@ -3237,11 +3243,17 @@ describe("essence run", () => {
 			async (directory) => {
 				let source = path.join(directory, "Silent.es")
 				let output = path.join(directory, "Kept.js")
-				let firstLine = async (out?: string): Promise<string> => {
+				let firstLine = async ({
+					out,
+					quiet = true,
+				}: {
+					out?: string
+					quiet?: boolean
+				} = {}): Promise<string> => {
 					let { terminal, errors } = captureTerminal()
 					let code = await runRun(
 						createContext(
-							testOptions({ quiet: true, out }),
+							testOptions({ quiet, out }),
 							"essence",
 							terminal,
 						),
@@ -3252,12 +3264,14 @@ describe("essence run", () => {
 
 					expect(code).toBe(EXIT_SUCCESS)
 
-					return errors.join("\n")
+					return errors[0]
 				}
 
 				expect(await firstLine()).toEndWith(`compiled ${source}`)
-				expect(await firstLine()).toEndWith("bundle reused")
-				expect(await firstLine(output)).toEndWith(output)
+				expect(await firstLine({ quiet: false })).toMatch(
+					/Silent\.es · bundle reused · [\d.]+ ms$/,
+				)
+				expect(await firstLine({ out: output })).toEndWith(output)
 			},
 		)
 	})
