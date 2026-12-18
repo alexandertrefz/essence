@@ -107,3 +107,22 @@ set another without a plugin. So the heading keeps that lowercase id, and its te
 `scripts/libraryRender.ts` simulates the slugger for ASCII, which is all a heading here holds. So the writer knows
 every id a page will carry, records them in the manifest, and refuses a page where two things would share one.
 `tests/stdlibMembers.spec.ts` checks the simulation against the real slugger.
+
+## Quoted reports
+
+A page quotes a report as the CLI prints it. `tests/diagnosticReports.spec.ts` compiles the program behind every quote
+that draws its source, and fails when no report of it is the one quoted. The program comes from the first of these that
+the quote has:
+
+1. On `reference/diagnostics.mdx`, the showcase in `packages/fixtures/files/diagnostics/` whose file name the quote has.
+2. A program in `tests/reportSources/`, in the file named after the page, under the quote's place and code.
+3. The page itself: each program on it, then an empty block, with the quoted lines put in at their own line numbers.
+
+So a quote of a program the page shows, changed by a line, needs nothing stored. Store a program when the spec cannot
+recover one. The files a page names with `// file:` are there for a stored program to import, and a stored program
+names its own further files the same way.
+
+`test-failed` and `focused-tests-remain` come from a run of `essence test`, with the seed the quote shows. The draw
+also depends on the file's path, so the count of cases is not compared. Spaces that end a line are not compared either.
+
+A report quoted without its frame, such as `file-not-found`, is not checked, and neither is a `CHECK FAILED` line.

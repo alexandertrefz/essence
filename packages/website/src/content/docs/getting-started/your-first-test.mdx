@@ -120,9 +120,9 @@ Run the tests again:
    ✗ thirds add to one
 
 error[test-failed]: 'thirds add to one' failed
-    ╭─┤ hello.es:12:10 │
+    ╭─┤ hello.es:16:10 │
     │
- 12 │        expect sum::is(2)
+ 16 │        expect sum::is(2)
     │               ─┬───┬────
     │                │   ╰────── this expect failed
     │                │
@@ -155,9 +155,9 @@ expect oneThird::add(twoThirds)::is(2)
 
 ```
 error[test-failed]: 'thirds add to one' failed
-    ╭─┤ hello.es:12:10 │
+    ╭─┤ hello.es:16:10 │
     │
- 12 │        expect oneThird::add(twoThirds)::is(2)
+ 16 │        expect oneThird::add(twoThirds)::is(2)
     │               ────────────┬──┬───────────────
     │                           │  ╰───────────────── this expect failed
     │                           │
@@ -247,13 +247,11 @@ constant #Value(count) = Integer.parse("three")
    ✗ three thirds make one
 
 error[test-failed]: 'three thirds make one' failed
-    ╭─┤ hello.es:20:12 │
+    ╭─┤ hello.es:24:12 │
     │
- 20 │        constant #Value(count) = Integer.parse("three")
-    │                 ───────────────────┬──┬────┬──────────
-    │                                    │  │    ╰──────────── Optional#Empty
-    │                                    │  │
-    │                                    │  ╰───────────────── Function
+ 24 │        constant #Value(count) = Integer.parse("three")
+    │                 ───────────────────┬───────┬──────────
+    │                                    │       ╰──────────── Optional#Empty
     │                                    │
     │                                    ╰──────────────────── this constant failed
 ────╯
@@ -263,7 +261,7 @@ error[test-failed]: 'three thirds make one' failed
 
 </div>
 
-The `constant` failed, so the test ended on that line and the `expect` below it never ran. The labels show what stood right of the `=`. `Integer.parse` read on its own is a function value, so its label says `Function`. Calling it returned `Optional#Empty`, which is `#Empty` written with its type's name, and that does not fit the matcher `#Value(count)`.
+The `constant` failed, so the test ended on that line and the `expect` below it never ran. The labels show what stood right of the `=`. `Integer.parse` returned `Optional#Empty`, which is `#Empty` written with its type's name, and that does not fit the matcher `#Value(count)`.
 
 </StepItem>
 

@@ -156,14 +156,14 @@ A name the position's choice does not declare is [`unknown-case`](/docs/referenc
 
 ```
 error[unknown-case]: 'Route' declares no Case '#Artcle'
-    ╭─┤ routes.es:17:29 │
+    ╭─┤ routes.es:21:29 │
     │
- 17 │     constant reading: Route = #Artcle({ slug = "choices" })
+ 21 │     constant reading: Route = #Artcle({ slug = "choices" })
     │                                ───┬──
     │                                   ╰──── no such Case
     │
     │ Help: Did you mean '#Article'?
- 17 │     constant reading: Route = #Article({ slug = "choices" })
+ 21 │     constant reading: Route = #Article({ slug = "choices" })
     │                                +++++++
     │
     │ Note: This position takes a Route: '#Home', '#Article(slug)', '#Search({ query, page })'.
@@ -326,9 +326,9 @@ In a case arm, `@` has the case type, `Route#Article`, and reads the payload's m
 
 ```
 error[type-without-members]: This value has no members to look up
-    ╭─┤ routes.es:11:35 │
+    ╭─┤ routes.es:15:35 │
     │
- 11 │          case #Article { <- "/articles/{route.slug}" }
+ 15 │          case #Article { <- "/articles/{route.slug}" }
     │                                         ──┬──
     │                                           ╰──── this is a Route
     │
@@ -401,13 +401,16 @@ A function whose body ends in a `match` without `<-` in front of it returns noth
 
 ```
 error[missing-return]: Not every path through this Function returns
-    ╭─┤ routes.es:8:2 │
+    ╭─┤ routes.es:12:2 │
     │
-  8 │ ╭─▶     function path(_ route: Route) -> String {
+ 12 │ ╭─▶     function path(_ route: Route) -> String {
     ┆ ┆
- 14 │ ├─▶     }
+ 18 │ ├─▶     }
     │ │
     │ ╰─────────── this path falls off the end
+    │
+    │ Help 1: Write a '<-' answering a String at the end of the body.
+    │ Help 2: Or give every branch one — an 'if' with no 'else' leaves the path around it falling through.
     │
     │ Note: The declared return Type is String, so every path must yield one.
 ────╯
@@ -454,16 +457,16 @@ A [guard](/docs/reference/syntax-glossary#where-guard) is `where` and a [`Boolea
 
 ```
 warning[unreachable-case]: This Case can never match
-    ╭─┤ routes.es:12:9 │
+    ╭─┤ routes.es:16:9 │
     │
- 11 │          case #Article(slug) { <- slug }
+ 15 │          case #Article(slug) { <- slug }
     │               ───────┬──────
     │                      ╰──────── this Case runs first
- 12 │          case #Article(slug) where slug::isEmpty() { <- "Untitled" }
+ 16 │          case #Article(slug) where slug::isEmpty() { <- "Untitled" }
     │               ───────┬──────
     │                      ╰──────── an earlier Case already answers for every Type this one matches
     │
-    │ Help: Remove this Case, or write it above the one that covers it.
+    │ Help: Remove this Case — the Case above answers for every value it would take, in whichever order the two are written.
     │
     │ Note: Cases are tried in order, and the first one that fits wins.
 ────╯
@@ -477,9 +480,9 @@ A match handles every case of its subject. Give `Route` in the first program a f
 
 ```
 error[missing-case]: This Match Expression does not handle every Case
-    ╭─┤ routes.es:10:6 │
+    ╭─┤ routes.es:14:6 │
     │
- 10 │        <- match route -> String {
+ 14 │        <- match route -> String {
     │                 ──┬──
     │                   ╰──── this is a Route
     │
@@ -632,11 +635,13 @@ Apart from those two literal shapes, a match needs a choice or a union as its su
 
 ```
 error[match-on-non-union]: Match Expressions require a Union Type
-   ╭─┤ paid.es:4:23 │
+   ╭─┤ paid.es:4:24 │
    │
  4 │     terminal::print(match paid -> String {
-   │                          ──┬─
-   │                            ╰─── this is a Boolean
+   │                           ──┬─
+   │                             ╰─── this is a Boolean
+   │
+   │ Help: Ask about the value with an 'if', or choose between answers with a 'define'.
    │
    │ Note: Matching a Type with only one possible shape has only one outcome.
 ───╯

@@ -113,11 +113,11 @@ There is no indexing. `item(at:)` reads a position, counting from 0, and `item(f
 
 ```
 error[foreign-syntax]: A value is not indexed with brackets
-   ╭─┤ podium.es:4:23 │
+   ╭─┤ podium.es:4:24 │
    │
  4 │     terminal::print(scores[0])
-   │                          ─┬─
-   │                           ╰─── nothing reads a value with brackets
+   │                           ─┬─
+   │                            ╰─── nothing reads a value with brackets
    │
    │ Help 1: Write 'scores::item(at 0)' for a List, and 'scores::character(at 0)' for a String.
    │ Help 2: Write 'scores::value(at 0)' for a Dictionary, whose keys are values of its own key Type rather than positions.
@@ -208,11 +208,11 @@ On a proven list, `firstItem()`, `lastItem()` and the number statistics can neve
 
 ```
 warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
-   ╭─┤ winner.es:2:38 │
+   ╭─┤ winner.es:2:39 │
    │
  2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0))
-   │                                         ───────┬──────
-   │                                                ╰──────── this fallback can never be read
+   │                                          ───────┬──────
+   │                                                 ╰──────── this fallback can never be read
    │
    │ Help: Drop the 'defaultingTo' Argument; the call already answers an Integer.
    │
@@ -427,15 +427,16 @@ A record has no order of its own, so `sort()` on a list of records is refused as
 
 ```
 error[unsatisfied-bound]: { name: String, price: Integer } does not conform to 'Comparable'
-   ╭─┤ cheapest.es:7:17 │
+   ╭─┤ cheapest.es:7:18 │
    │
  7 │     terminal::print(products::sort())
-   │                    ────────┬───────
-   │                            ╰───────── this binds a Type Parameter bound to 'Comparable'
+   │                     ────────┬───────
+   │                             ╰───────── this binds a Type Parameter bound to 'Comparable'
    │
-   │ Help: Declare a Namespace 'for { name: String, price: Integer } is Comparable'.
+   │ Help: Write 'type … = { name: String, price: Integer }' in this Module, and make the alias conform.
    │
-   │ Note: No Namespace in scope makes { name: String, price: Integer } conform to 'Comparable'.
+   │ Note 1: No Namespace in scope makes { name: String, price: Integer } conform to 'Comparable'.
+   │ Note 2: Only the standard library may make { name: String, price: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { name: String, price: Integer }.
 ───╯
 ```
 

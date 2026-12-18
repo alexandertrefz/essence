@@ -163,20 +163,20 @@ The module is self-contained. The parts of the runtime the program uses are bund
 
 <StepItem title="Break it">
 
-Declare `sum` as an `Integer`: change the `constant sum` line (line 6) to `constant sum: Integer = oneThird::add(twoThirds)` and check again:
+Declare `sum` as an `Integer`: change the `constant sum` line (line 10) to `constant sum: Integer = oneThird::add(twoThirds)` and check again:
 
 <div class="error-output">
 
 ```
 error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'sum'
-   ╭─┤ hello.es:6:26 │
-   │
- 6 │     constant sum: Integer = oneThird::add(twoThirds)
-   │                             ────────────┬───────────
-   │                                         ╰───────────── this is a Rational
-   │
-   │ Note: 'sum' is declared as Integer.
-───╯
+    ╭─┤ hello.es:10:26 │
+    │
+ 10 │     constant sum: Integer = oneThird::add(twoThirds)
+    │                             ────────────┬───────────
+    │                                         ╰───────────── this is a Rational
+    │
+    │ Note: 'sum' is declared as Integer.
+────╯
 
   CHECK FAILED  hello.es 1 error
 ```
@@ -193,17 +193,17 @@ Now take the annotation out again, and write the sum the way JavaScript would: `
 
 ```
 error[operator-not-supported]: Essence has no '+' operator
-   ╭─┤ hello.es:6:26 │
-   │
- 6 │     constant sum = oneThird + twoThirds
-   │                             ▲  
-   │                             ╰── this is not a Method call
-   │ 
-   │ Help 1: Write 'a::add(b)' for Numbers.
-   │ Help 2: Write 'a::append(b)' to join two Strings.
-   │ 
-   │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
-───╯
+    ╭─┤ hello.es:10:26 │
+    │
+ 10 │     constant sum = oneThird + twoThirds
+    │                             ▲  
+    │                             ╰── this is not a Method call
+    │ 
+    │ Help 1: Write 'a::add(b)' for Numbers.
+    │ Help 2: Write 'a::append(b)' to join two Strings.
+    │ 
+    │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
+────╯
 
   CHECK FAILED  hello.es 1 error
 ```
@@ -218,7 +218,7 @@ Three JavaScript habits to leave behind:
 - **No semicolons.** A statement needs no terminator, and a `;` at the end of one is an error.
 - **`terminal::print` is `console.log`.** There is no `console`, and `console.log("hi")` is a `foreign-syntax` error too. `terminal` is in scope only where the import block names it.
 
-[What the compiler says when you type JavaScript](/docs/getting-started/coming-from-javascript#if-you-typed-javascript) lists the other habits and the error each one produces. Put line 6 back to `constant sum = oneThird::add(twoThirds)`, and `hello.es` runs again.
+[What the compiler says when you type JavaScript](/docs/getting-started/coming-from-javascript#if-you-typed-javascript) lists the other habits and the error each one produces. Put line 10 back to `constant sum = oneThird::add(twoThirds)`, and `hello.es` runs again.
 
 </StepItem>
 

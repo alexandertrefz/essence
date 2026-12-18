@@ -385,9 +385,9 @@ The compiler checks the combinations. Drop the `#Yellow` arm from `next`, and th
 
 ```
 error[missing-case]: This Match Expression does not handle every Case
-    ╭─┤ lights.es:14:6 │
+    ╭─┤ lights.es:18:6 │
     │
- 14 │        <- match { light, event } {
+ 18 │        <- match { light, event } {
     │                 ────────┬───────
     │                         ╰───────── this is a { light: Light, event: Event }
     │
@@ -584,9 +584,9 @@ The compiler counts what the arms take. `describe` needs no `case _`, because no
 
 ```
 error[missing-case]: This Match Expression does not handle every Case
-   ╭─┤ scores.es:3:6 │
+   ╭─┤ scores.es:7:6 │
    │
- 3 │        <- match scores {
+ 7 │        <- match scores {
    │                 ───┬──
    │                    ╰──── this is a List<Integer>
    │

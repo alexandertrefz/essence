@@ -109,9 +109,9 @@ An `Integer` is not an `Optional<Integer>`, and nothing wraps one for you. Retur
 
 ```
 error[return-type-mismatch]: This value does not fit the declared return Type
-   ╭─┤ discount.es:4:7 │
+   ╭─┤ discount.es:8:7 │
    │
- 4 │          <- 10
+ 8 │          <- 10
    │             ─┐
    │              ╰── this is an Integer
    │
@@ -181,11 +181,13 @@ A record or list literal written straight into an argument passes nothing down t
 
 ```
 error[undecided-type-arguments]: Nothing decides the Type Arguments of '#Empty'
-   ╭─┤ profile.es:8:52 │
+   ╭─┤ profile.es:8:53 │
    │
  8 │     terminal::print(label({ name = "Grace", nickname = #Empty }))
-   │                                                       ───┬──
-   │                                                          ╰──── no Type Arguments here, and nothing around it decides them
+   │                                                        ───┬──
+   │                                                           ╰──── no Type Arguments here, and nothing around it decides them
+   │
+   │ Help: Apply the Type Arguments here — 'Optional<…>#Empty', with the Type you mean in place of each '…'.
    │
    │ Note 1: 'Optional' takes 1 Type Parameter: 'ItemType'.
    │ Note 2: A Choice's Type Parameters are applied, never inferred — the payload is checked against them, it does not choose them.
@@ -327,13 +329,13 @@ Only a constant or a parameter narrows, as with [checked refinements](/docs/lang
 
 ```
 error[unknown-method]: No Method named 'uppercase' for this value
-   ╭─┤ nickname.es:8:27 │
+   ╭─┤ nickname.es:8:28 │
    │
  8 │     terminal::print(nickname::uppercase())
-   │                    ────┬───  ────┬────
-   │                        │         ╰────── no Method of this name
-   │                        │
-   │                        ╰──────────────── this is an Optional<String>
+   │                     ────┬───  ────┬────
+   │                         │         ╰────── no Method of this name
+   │                         │
+   │                         ╰──────────────── this is an Optional<String>
    │
    │ Help 1: Read the value out with '::value(defaultingTo …)' and call '::uppercase()' on it, or reach through it with '::map((value) { <- value::uppercase() })'.
    │ Help 2: Or take it apart with a 'match', and call '::uppercase()' on the payload.

@@ -242,15 +242,17 @@ A static method called on a value with `::` is [`static-method-on-value`](/docs/
 
 ```
 error[static-method-on-value]: 'of' is a static Method
-   ╭─┤ dot.es:8:23 │
+   ╭─┤ dot.es:8:24 │
    │
  8 │     terminal::print(1205::of(euros 12, and 5))
-   │                    ──┬─  ─┐  
-   │                      │    ╰── a static Method is called on its Namespace, not on a value
-   │                      │       
-   │                      ╰─────── this is a PositiveInteger
+   │                     ──┬─  ─┐  
+   │                       │    ╰── a static Method is called on its Namespace, not on a value
+   │                       │       
+   │                       ╰─────── this is a PositiveInteger
    │ 
-   │ Help: Write 'Money.of(…)', passing the value as an Argument if it needs one.
+   │ Help: Write 'Money.of(…)' without the value — the signature takes no receiver.
+ 8 │     terminal::print(Money.of(euros 12, and 5))
+   │                     +++++++++
    │ 
    │ Note: 'Money' declares 'of' as static.
 ───╯
@@ -633,13 +635,13 @@ This is the `Whole` and `Exact` pair from above, kept under one name in one name
 
 ```
 error[no-matching-overload]: No overload of 'wrap' accepts these Arguments
-    ╭─┤ wrap.es:18:17 │
+    ╭─┤ wrap.es:18:18 │
     │
  18 │     terminal::print("essence"::wrap(around "*"))
-    │                               ──┬─        ─┬─  
-    │                                 │          ╰─── this is labelled 'around'
-    │                                 │              
-    │                                 ╰────────────── 'Wrapping::wrap' takes Parameter 'in' here
+    │                                ──┬─        ─┬─  
+    │                                  │          ╰─── this is labelled 'around'
+    │                                  │              
+    │                                  ╰────────────── 'Wrapping::wrap' takes Parameter 'in' here
     │ 
     │ Help: Write 'in' before the value.
     │ 
@@ -687,11 +689,11 @@ A function body runs only when the function is called, so it may use a namespace
 
 ```
 error[use-before-declaration]: Namespace 'Doubling' is used before it is declared
-   ╭─┤ order.es:2:21 │
+   ╭─┤ order.es:2:22 │
    │
  2 │     terminal::print(21::doubled())
-   │                        ───┬───  
-   │                           ╰───── this Method comes from it
+   │                         ───┬───  
+   │                            ╰───── this Method comes from it
    │ 
  4 │     namespace Doubling for Integer {
    │               ────┬───  

@@ -56,15 +56,15 @@ The first line says the file has no errors. Each row below it is a stage of the 
 | `enrich` | Resolves every name and infers the type of every expression. |
 | `validate` | Checks the typed program against the language's rules, such as whether a value fits its declared type. |
 
-Now give `name` a type it does not have. Change line 3 to `constant name: Integer = "world"` and check again:
+Now give `name` a type it does not have. Change line 7 to `constant name: Integer = "world"` and check again:
 
 <div class="error-output">
 
 ```
 error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'name'
-   ╭─┤ greeting.es:3:27 │
+   ╭─┤ greeting.es:7:27 │
    │
- 3 │     constant name: Integer = "world"
+ 7 │     constant name: Integer = "world"
    │                              ───┬───
    │                                 ╰───── this is a String
    │
@@ -93,7 +93,7 @@ Warnings never stop anything: a file with only Warnings checks with exit code 0,
 - Every [module](/docs/language/modules) the file imports is checked with it. An error in an imported module is reported under that module's name.
 - The [`tests { … }`](/docs/language/tests) block is checked too. A build leaves that block out, so a type error inside a test fails `essence check` while `essence build` of the same file succeeds.
 
-Put line 3 back to `constant name = "world"` before the next step.
+Put line 7 back to `constant name = "world"` before the next step.
 
 </StepItem>
 

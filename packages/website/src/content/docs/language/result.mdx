@@ -133,9 +133,9 @@ function report(_ age: Integer) -> String {
 
 ```
 error[missing-case]: This Match Expression does not handle every Case
-    ╭─┤ report.es:11:6 │
+    ╭─┤ report.es:15:6 │
     │
- 11 │        <- match checkAge(age) -> String {
+ 15 │        <- match checkAge(age) -> String {
     │                 ──────┬──────
     │                       ╰──────── this is a Result<Integer, String>
     │
@@ -527,11 +527,13 @@ error[unsatisfied-conformance-condition]: Result<Integer, Problem> does not conf
     ╭─┤ print.es:11:2 │
     │
  11 │     terminal::print(readNumber("42"))
-    │     ────────────────┬───────────────
-    │                     ╰───────────────── this binds a Type Parameter bound to 'Printable'
+    │     ────────────────┬────────────────
+    │                     ╰────────────────── this binds a Type Parameter bound to 'Printable'
     │
-    │ Note 1: Result<Integer, Problem> does not conform to 'Printable'.
-    │ Note 2: Problem does not conform to 'Printable'.
+    │ Help 1: Write 'Terminal.inspect(…)' instead — it renders any value structurally and asks for no conformance.
+    │ Help 2: Declare a Namespace 'for Problem is Printable' — its body may be empty, since a Choice whose Cases carry no payload prints as their names.
+    │
+    │ Note: Problem does not conform to 'Printable'.
 ────╯
 ```
 

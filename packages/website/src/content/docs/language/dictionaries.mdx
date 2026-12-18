@@ -140,9 +140,10 @@ error[unsatisfied-bound]: String | Integer does not conform to 'Equatable'
    │                      ────────────────┬───────────────
    │                                      ╰───────────────── this binds a Type Parameter bound to 'Equatable'
    │
-   │ Help: Declare a Namespace 'for String | Integer is Equatable'.
+   │ Help: Wrap String | Integer in a Record or Choice of this Module, and make that conform.
    │
-   │ Note: No Namespace in scope makes String | Integer conform to 'Equatable'.
+   │ Note 1: No Namespace in scope makes String | Integer conform to 'Equatable'.
+   │ Note 2: Only the standard library may make String | Integer conform to 'Equatable', since it declares the Protocol and String | Integer holds a member this Module does not declare.
 ───╯
 ```
 
@@ -458,48 +459,6 @@ implementation {
 ```
 
 `insert(contentsOf:)` is the union, `everyItem(alsoIn:)` the intersection and `removeEvery(contentsOf:)` the difference, each a new set. Items are compared with `is`, and two sets are equal when they hold the same items in any order. [`toList()`](/docs/library/set#toList) answers the items in the order they were first added, which is also the order a set prints in.
-
-## Records with Optional members
-
-When the records in an annotated dictionary mix `#Value(…)` and `#Empty`, the dictionary's value type is the union of two record shapes. That union does not fit the annotation, and the compiler reports `assignment-type-mismatch`:
-
-<div class="error-output">
-
-```
-error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'users'
-   ╭─┤ users.es:4:45 │
-   │
- 4 │ ╭─▶     constant users: Dictionary<String, User> = [
-   ┆ ┆
- 7 │ ├─▶     ]
-   │ │
-   │ ╰─────────── this is a Dictionary<String, { name: String, email: Optional<String>#Value } | { name: String, email: Optional<String>#Empty }>
-   │
-   │ Note: 'users' is declared as Dictionary<String, User>.
-───╯
-```
-
-</div>
-
-The label shows the two shapes: one whose `email` is `#Value` and one whose `email` is `#Empty`. Each alone fits `User`, but a value that may be either does not. Annotate each record instead, then build the dictionary from the annotated constants:
-
-```essence
-import {
-	from host { terminal }
-}
-
-implementation {
-	type User = { name: String, email: Optional<String> }
-
-	constant alex: User = { name = "Alex", email = #Value("alex@example.com") }
-	constant sam: User  = { name = "Sam", email = #Empty }
-	constant users: Dictionary<String, User> = ["alex" = alex, "sam" = sam]
-
-	terminal::print(users::length()) // 2
-}
-```
-
-It happens only when the records mix the two cases. When every record holds `#Value(…)`, or every one holds `#Empty`, the literal compiles. A list literal of such records behaves the same way.
 
 <SeeAlso links={[
 	{ label: "Lists", href: "/docs/language/lists" },

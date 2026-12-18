@@ -102,6 +102,8 @@ error[condition-not-boolean]: An If Condition has to be a Boolean
    │        ────┬────  
    │            ╰────── this is an Integer
    │ 
+   │ Help: Ask a question that answers a Boolean — '::isGreaterThan(0)' reads an Integer.
+   │ 
    │ Note: Essence has no truthiness — only a Boolean can be a Condition.
 ───╯
 ```
@@ -272,16 +274,16 @@ What the compiler does check is position. The `otherwise` arm always holds, so a
 
 ```
 error[unreachable-define-arm]: This arm stands below the 'otherwise' arm
-   ╭─┤ grade.es:7:3 │
-   │
- 7 │        as "pass"        if score::isGreaterThanOrEqualTo(50)
-   │        ──────────────────────────┬──────────────────────────  
-   │                                  ╰──────────────────────────── nothing here can ever be reached
-   │ 
-   │ Help: Move this arm above the 'otherwise' arm, or delete it.
-   │ 
-   │ Note: The 'otherwise' arm is the one that always holds, so a 'define' answers there whenever it gets that far.
-───╯
+    ╭─┤ grade.es:11:3 │
+    │
+ 11 │        as "pass"        if score::isGreaterThanOrEqualTo(50)
+    │        ──────────────────────────┬──────────────────────────  
+    │                                  ╰──────────────────────────── nothing here can ever be reached
+    │ 
+    │ Help: Move this arm above the 'otherwise' arm, or delete it.
+    │ 
+    │ Note: The 'otherwise' arm is the one that always holds, so a 'define' answers there whenever it gets that far.
+────╯
 ```
 
 </div>
@@ -322,18 +324,18 @@ Every arm but the last carries a condition. A `define` without an `otherwise` ar
 
 ```
 error[define-without-otherwise]: This 'define' has no 'otherwise' arm
-   ╭─┤ grade.es:4:19 │
-   │
- 4 │ ╭─▶     constant grade = define {
-   ┆ ┆   
- 7 │ ├─▶     }
-   │ │           
-   │ ╰─────────── every value here has a condition on it
-   │ 
-   │ Help: Write the last arm as 'as <value> otherwise'.
-   │ 
-   │ Note: A 'define' answers with a value wherever it stands, so one of its arms has to be the one that always holds.
-───╯
+    ╭─┤ grade.es:8:19 │
+    │
+  8 │ ╭─▶     constant grade = define {
+    ┆ ┆   
+ 11 │ ├─▶     }
+    │ │           
+    │ ╰─────────── every value here has a condition on it
+    │ 
+    │ Help: Write the last arm as 'as <value> otherwise'.
+    │ 
+    │ Note: A 'define' answers with a value wherever it stands, so one of its arms has to be the one that always holds.
+────╯
 ```
 
 </div>

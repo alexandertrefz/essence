@@ -240,11 +240,11 @@ Nothing else turns into a `Meters`. Pass `wait` to `walk` and the call is [`argu
 
 ```
 error[argument-type-mismatch]: This Argument does not fit Parameter 1
-    ╭─┤ walk.es:15:22 │
+    ╭─┤ walk.es:16:23 │
     │
- 15 │     terminal::print(walk(wait))
-    │                         ──┬─  
-    │                           ╰─── this is a Seconds
+ 16 │     terminal::print(walk(wait))
+    │                          ──┬─  
+    │                            ╰─── this is a Seconds
     │ 
     │ Help: Build one with its constructor — 'Meters(…)'.
     │ 
@@ -359,13 +359,13 @@ When one member lacks the method, the call is [`unknown-method`](/docs/reference
 
 ```
 error[unknown-method]: No Method named 'hasCharacters' for Integer
-   ╭─┤ subject.es:6:26 │
+   ╭─┤ subject.es:6:27 │
    │
  6 │     terminal::print(subject::hasCharacters())
-   │                    ───┬───  ──────┬──────  
-   │                       │           ╰──────── Integer has no Method of this name
-   │                       │                    
-   │                       ╰──────────────────── this is a Greetable
+   │                     ───┬───  ──────┬──────  
+   │                        │           ╰──────── Integer has no Method of this name
+   │                        │                    
+   │                        ╰──────────────────── this is a Greetable
    │ 
    │ Note 1: Every member of the Union must provide 'hasCharacters' — the receiver's Type is only known at runtime.
    │ Note 2: 'hasCharacters' answers for String, and not for Integer.
@@ -411,11 +411,13 @@ Reading a member with `.` is never allowed on a union, even a member that every 
 
 ```
 error[type-without-members]: This value has no members to look up
-   ╭─┤ input.es:7:17 │
+   ╭─┤ input.es:7:18 │
    │
  7 │     terminal::print(input.target)
-   │                    ──┬──  
-   │                      ╰──── this is a Click | KeyPress
+   │                     ──┬──  
+   │                       ╰──── this is a Click | KeyPress
+   │ 
+   │ Help: Read '@.target' in a Match arm that narrows the value — 'case Click { … }'.
    │ 
    │ Note: Only Records, Cases and Namespaces have members.
 ───╯
@@ -530,11 +532,13 @@ That compiles, but no union is left in it. Both aliases name `{ degrees: Integer
 
 ```
 error[match-on-non-union]: Match Expressions require a Union Type
-   ╭─┤ reading.es:7:23 │
+   ╭─┤ reading.es:7:24 │
    │
  7 │     terminal::print(match reading -> String {
-   │                          ───┬───  
-   │                             ╰───── this is a Celsius
+   │                           ───┬───  
+   │                              ╰───── this is a Celsius
+   │ 
+   │ Help: Ask about the value with an 'if', or choose between answers with a 'define'.
    │ 
    │ Note: Matching a Type with only one possible shape has only one outcome.
 ───╯

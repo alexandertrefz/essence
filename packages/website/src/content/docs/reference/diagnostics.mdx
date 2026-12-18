@@ -3774,6 +3774,8 @@ error[empty-choice]: A Choice must declare at least one Case
  2 │     choice Nothing {}
    │     ────────┬────────  
    │             ╰────────── this Choice declares none
+   │ 
+   │ Help: Write a Case — 'choice Nothing { First }' — or drop the declaration.
 ───╯
 ```
 
@@ -4260,18 +4262,17 @@ A case that overlaps no member at all reports under the same code, with its own 
 
 ```
 warning[unreachable-case]: This Case can never match
-    ╭─┤ Describe.es:5:9 │
-    │
-  4 │        constant described = match value -> String {
-    │                                   ──┬──  
-    │                                     ╰──── this is an Integer | Boolean
-    │ 
-  5 │          case String { <- "never" }
-    │               ───┬──  
-    │                  ╰──── String is not a member of the matched Union
-    │ 
-    │ Help: Remove this Case, or name a member of Integer | Boolean.
-────╯
+   ╭─┤ Describe.es:5:9 │
+   │
+ 4 │        constant described = match value -> String {
+   │                                   ──┬──  
+   │                                     ╰──── this is an Integer | Boolean
+ 5 │          case String { <- "never" }
+   │               ───┬──  
+   │                  ╰──── String is not a member of the matched Union
+   │ 
+   │ Help: Remove this Case, or name a member of Integer | Boolean.
+───╯
 ```
 
 </div>
@@ -4323,21 +4324,20 @@ same code with a different Help, because reordering cannot help there:
 
 ```
 error[erased-case-conflict]: This Case can never match
-    ╭─┤ Show.es:8:9 │
-    │
-  7 │          case Handler { <- "a handler" }
-    │               ───┬───  
-    │                  ╰───── this Case runs first
-    │ 
-  8 │          case Logger { <- "a logger" }
-    │               ───┬──  
-    │                  ╰──── an earlier Case already answers for every Type this one matches
-    │ 
-    │ Help: Tell the two Cases apart by a member that survives to runtime — a member whose Type is not a Function.
-    │ 
-    │ Note 1: Cases are tried in order, and the first one that fits wins.
-    │ Note 2: A Function's Signature erases before a Match runs, so a Function-typed member is only ever checked for being callable — which makes these two Matchers ask the same question.
-────╯
+   ╭─┤ Show.es:8:9 │
+   │
+ 7 │          case Handler { <- "a handler" }
+   │               ───┬───  
+   │                  ╰───── this Case runs first
+ 8 │          case Logger { <- "a logger" }
+   │               ───┬──  
+   │                  ╰──── an earlier Case already answers for every Type this one matches
+   │ 
+   │ Help: Tell the two Cases apart by a member that survives to runtime — a member whose Type is not a Function.
+   │ 
+   │ Note 1: Cases are tried in order, and the first one that fits wins.
+   │ Note 2: A Function's Signature erases before a Match runs, so a Function-typed member is only ever checked for being callable — which makes these two Matchers ask the same question.
+───╯
 ```
 
 </div>
@@ -5248,6 +5248,8 @@ error[missing-return-type]: This Function must write its return Type
    │                       ─────────┬─────────  
    │                                ╰─────────── no '-> Type' here
    │ 
+   │ Help: Write the return Type after the Parameter list — '-> Integer', which is what this body answers with.
+   │ 
    │ Note: A Function literal takes its Types only from a Function Type expected where it stands.
 ───╯
 ```
@@ -5275,6 +5277,8 @@ error[protocol-as-value]: Protocol 'Comparable' can not be used as a value
  2 │     constant ordering = Comparable
    │                         ─────┬────  
    │                              ╰────── this names a Protocol
+   │ 
+   │ Help: Name a value instead, and bound the Type Parameter that takes it: '<T is Comparable>'.
    │ 
    │ Note: A Protocol is only usable as a Generic bound ('<T is Comparable>') or in a conformance clause ('is Comparable').
 ───╯
@@ -5567,6 +5571,8 @@ error[ambiguous-conformance]: More than one Namespace makes { x: Integer, y: Int
     │                       ──┬─  
     │                         ╰─── the conformance can not be chosen here
     │ 
+    │ Help: Drop the conformance from one of them, or narrow one target Type so it is the more specific for { x: Integer, y: Integer }.
+    │ 
     │ Note 1: 'Plain' conforms to 'Printable'.
     │ Note 2: 'Fancy' conforms to 'Printable'.
 ────╯
@@ -5658,6 +5664,8 @@ error[conformance-needs-target-type]: Only a Namespace with a target Type can co
  2 │     namespace Tools is Printable {}
    │                        ────┬────  
    │                            ╰────── this Namespace has no 'for …'
+   │ 
+   │ Help: Give this Namespace a target Type: 'namespace Tools for … is Printable'.
    │ 
    │ Note: A conformance says what a Type can do, so there has to be a Type.
 ───╯
@@ -5842,11 +5850,11 @@ Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-paramet
 
 ```
 error[protocol-bound-namespace-generic]: A Namespace's Type Parameters can not carry Protocol bounds
-   ╭─┤ Boxes.es:4:32 │
+   ╭─┤ Boxes.es:4:26 │
    │
  4 │     namespace Boxes<Item is Comparable> for Box<Item> is Printable {
-   │                                   ─────┬────  
-   │                                        ╰────── this bound is not supported here
+   │                             ─────┬────  
+   │                                  ╰────── this bound is not supported here
    │ 
    │ Help 1: Bound it on each Method that needs it: write 'where Item is Comparable' after that Method's return Type.
    │ Help 2: A Method that fulfils 'Printable' can carry no bound of its own, so bound it on the conformance instead: 'is Printable where Item is Comparable'.
@@ -5957,11 +5965,11 @@ Taught on: [Generics › A namespace infers from its receiver](/docs/language/ge
 
 ```
 error[unknown-where-generic]: 'Other' is not a Type Parameter of this Namespace
-   ╭─┤ Pairs.es:4:71 │
+   ╭─┤ Pairs.es:4:65 │
    │
  4 │     namespace Pairs<Item> for Pair<Item, Other> is Printable where Other is Printable {
-   │                                                                          ──┬──  
-   │                                                                            ╰──── no such Type Parameter
+   │                                                                    ──┬──  
+   │                                                                      ╰──── no such Type Parameter
    │ 
    │ Help: Declare it in the Namespace's Generic list: '<Other>'.
 ───╯
@@ -5989,11 +5997,11 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 
 ```
 error[unwitnessable-where-condition]: 'Other' does not appear in this Namespace's target Type
-   ╭─┤ Bags.es:4:76 │
+   ╭─┤ Bags.es:4:64 │
    │
  4 │     namespace Pairs<Item, Other> for Bag<Item> is Printable where Other is Printable {
-   │                                                                               ──┬──  
-   │                                                                                 ╰──── not part of the target Type
+   │                                                                   ──┬──  
+   │                                                                     ╰──── not part of the target Type
    │ 
    │ Help: Mention 'Other' in the target Type, or drop the condition.
    │ 
@@ -6779,6 +6787,8 @@ error[unknown-export]: ./Geometry.es declares nothing named 'aera'
    │                              ╰─── no such name in that Module
    │ 
    │ Help 1: Did you mean 'area'?
+ 2 │     from "./Geometry.es" { area }
+   │                            ++++
    │ Help 2: Check the spelling, and that the specifier names the file you meant.
    │ 
    │ Note: The name is matched against what that Module exports, under the names it exports them as — an 'as' on its export entry renames it for everyone.
@@ -6806,6 +6816,8 @@ error[unknown-capability]: The host offers no 'terminl'
    │                    ╰───── no capability of this name
    │ 
    │ Help: Did you mean 'terminal'?
+ 2 │     from host { terminal }
+   │                 ++++++++
    │ 
    │ Note: The host offers 'clock', 'files', 'http', 'random', 'terminal', 'timer'.
 ───╯
@@ -7178,8 +7190,8 @@ warning[cyclic-side-effects]: This Statement runs in an order the cycle does not
     ╭─┤ Ping.es:10:2 │
     │
  10 │     terminal::print("Ping.es runs")
-    │     ────────────────┬──────────────  
-    │                     ╰──────────────── this runs when the Module body runs
+    │     ───────────────┬───────────────  
+    │                    ╰───────────────── this runs when the Module body runs
     │ 
     │ Help: Break the cycle, or move the Statement into a Module outside it.
     │ 
@@ -8119,7 +8131,7 @@ error[unreachable-conformance]: Namespace 'Pairs' is generic, so its 'Generatabl
     │ Help: Declare 'Generatable' on a Namespace whose target Type is already applied, rather than on a generic one.
     │ 
     │ Note 1: 'generate' is a static taking a 'Randomness' and nothing else, so a call has no Argument to work 'Item' out from — and a call can not be written with a Type Argument.
-    │ Note 2: Passed over, the structural generator would draw and shrink a { held: { first: Integer, second: Integer }, mark: Integer } instead, which is what this conformance was written to replace.
+    │ Note 2: Passed over, the structural generator would draw and shrink a Pair<Twin> instead, which is what this conformance was written to replace.
 ────╯
 ```
 
@@ -8460,7 +8472,7 @@ warning[unknown-setting]: "exclusions" is not a setting
    │ 
    │ Help: Remove the key, or write one of the settings above.
    │ 
-   │ Note 1: The settings at the top of essence.json are "$schema", "exclude", "test", "build".
+   │ Note 1: The settings at the top of essence.json are "$schema", "exclude", "test", "build", "diagnostics".
    │ Note 2: Nothing was read from this key.
 ───╯
 ```

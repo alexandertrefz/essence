@@ -336,9 +336,9 @@ implementation {
 
 ```
 error[test-failed]: 'examples › total example' failed
-   ╭─┤ order.es:5:15 │
+   ╭─┤ order.es:9:15 │
    │
- 5 │     ///   expect total(of 250, times 3)::is(700)
+ 9 │     ///   expect total(of 250, times 3)::is(700)
    │                  ───────────┬───┬───────────────  
    │                             │   ╰───────────────── this expect failed
    │                             │                     
@@ -406,14 +406,14 @@ Four warnings check a block's tag lines. Three compare the `@param` lines with t
 
 ```
 warning[missing-documentation-separator]: This '@param' tag is not separated from its text
-   ╭─┤ pricing.es:4:15 │
+   ╭─┤ pricing.es:8:15 │
    │
- 4 │     /// @param _ the price before the fee
+ 8 │     /// @param _ the price before the fee
    │                  ────────────┬───────────  
    │                              ╰───────────── an em-dash belongs here
    │ 
    │ Help: Write '@param _ —' before the text.
- 4 │     /// @param _ — the price before the fee
+ 8 │     /// @param _ — the price before the fee
    │                  +
    │ 
    │ Note 1: A tag carrying its text on its own line separates the two with an em-dash — that is where the description begins, and how an Editor renders the tag back. A tag that leaves its text to the lines below it needs no separator.
@@ -431,14 +431,14 @@ warning[missing-documentation-separator]: This '@param' tag is not separated fro
 
 ```
 warning[misnamed-documentation-parameter]: This '@param' does not name the Parameter at its position
-    ╭─┤ pricing.es:12:13 │
+    ╭─┤ pricing.es:16:13 │
     │
- 12 │     /// @param price — the price of one item
+ 16 │     /// @param price — the price of one item
     │                ──┬──  
     │                  ╰──── Parameter 1 is 'of'
     │ 
     │ Help: Write '@param of'.
- 12 │     /// @param of — the price of one item
+ 16 │     /// @param of — the price of one item
     │                ++
     │ 
     │ Note 1: A '@param' line documents the Parameter at its own position — the first line the first Parameter — and names it the way the signature does: its label, or '_' where it carries none.
@@ -456,9 +456,9 @@ warning[misnamed-documentation-parameter]: This '@param' does not name the Param
 
 ```
 warning[undocumented-parameter]: This Parameter has no '@param' line
-    ╭─┤ pricing.es:21:40 │
+    ╭─┤ pricing.es:25:40 │
     │
- 21 │     function discounted(_ price: Integer, by discount: Integer) -> Integer {
+ 25 │     function discounted(_ price: Integer, by discount: Integer) -> Integer {
     │                                           ──────────┬─────────  
     │                                                     ╰─────────── Parameter 2 is undocumented
     │ 
@@ -478,9 +478,9 @@ warning[undocumented-parameter]: This Parameter has no '@param' line
 
 ```
 warning[unknown-documentation-parameter]: This '@param' names a Parameter that does not exist
-    ╭─┤ pricing.es:28:13 │
+    ╭─┤ pricing.es:32:13 │
     │
- 28 │     /// @param by — how many times to double it
+ 32 │     /// @param by — how many times to double it
     │                ─┐  
     │                 ╰── there is no Parameter 2
     │ 

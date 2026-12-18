@@ -81,12 +81,14 @@ The compiler checks a conformance at the namespace, not where it is used. A requ
 
 ```
 error[nonconforming-namespace]: Namespace 'Books' does not conform to 'Describable'
-   ╭─┤ books.es:8:30 │
-   │
- 8 │     namespace Books for Book is Describable, is Printable {
-   │                                 ─────┬─────  
-   │                                      ╰─────── Method 'describe' is missing
-───╯
+    ╭─┤ books.es:12:30 │
+    │
+ 12 │     namespace Books for Book is Describable, is Printable {
+    │                                 ─────┬─────  
+    │                                      ╰─────── Method 'describe' is missing
+    │ 
+    │ Help: Write 'describe' as 'Describable' declares it, or drop the 'is Describable'.
+────╯
 ```
 
 </div>
@@ -140,16 +142,16 @@ Having the method is not conforming. Delete `is Describable` from the namespace 
 <div class="error-output">
 
 ```
-error[unsatisfied-bound]: { title: String, pages: Integer } does not conform to 'Describable'
-    ╭─┤ announce.es:20:17 │
+error[unsatisfied-bound]: Book does not conform to 'Describable'
+    ╭─┤ announce.es:24:18 │
     │
- 20 │     terminal::print(announce(ficciones))
-    │                    ─────────┬─────────  
-    │                             ╰─────────── this binds a Type Parameter bound to 'Describable'
+ 24 │     terminal::print(announce(ficciones))
+    │                     ─────────┬─────────  
+    │                              ╰─────────── this binds a Type Parameter bound to 'Describable'
     │ 
-    │ Help: Declare a Namespace 'for { title: String, pages: Integer } is Describable'.
+    │ Help: Declare a Namespace 'for Book is Describable'.
     │ 
-    │ Note: No Namespace in scope makes { title: String, pages: Integer } conform to 'Describable'.
+    │ Note: No Namespace in scope makes Book conform to 'Describable'.
 ────╯
 ```
 
@@ -739,16 +741,16 @@ The compiler solves conditions at each call, one level at a time. `nested` sorts
 
 ```
 error[unsatisfied-conformance-condition]: { value: { grams: Integer } } does not conform to 'Comparable'
-    ╭─┤ boxes.es:30:17 │
+    ╭─┤ boxes.es:30:18 │
     │
  30 │     terminal::print(weights::sort())
-    │                    ───────┬───────  
-    │                           ╰───────── this binds a Type Parameter bound to 'Comparable'
+    │                     ───────┬───────  
+    │                            ╰───────── this binds a Type Parameter bound to 'Comparable'
     │ 
-    │ Help: Declare a Namespace 'for { value: { grams: Integer } } is Comparable'.
+    │ Help: Write 'type … = { grams: Integer }' in this Module, and make the alias conform.
     │ 
-    │ Note 1: { value: { grams: Integer } } does not conform to 'Comparable'.
-    │ Note 2: { grams: Integer } does not conform to 'Comparable'.
+    │ Note 1: { grams: Integer } does not conform to 'Comparable'.
+    │ Note 2: Only the standard library may make { grams: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { grams: Integer }.
 ────╯
 ```
 
@@ -885,11 +887,11 @@ A bare case, written without its choice's name, binds a type parameter to that o
 
 ```
 error[unsatisfied-bound]: Colour#Red does not conform to 'Enumerable'
-    ╭─┤ colours.es:44:17 │
+    ╭─┤ colours.es:44:18 │
     │
  44 │     terminal::print(countOptions(#Red))
-    │                    ─────────┬────────  
-    │                             ╰────────── this binds a Type Parameter bound to 'Enumerable'
+    │                     ─────────┬────────  
+    │                              ╰────────── this binds a Type Parameter bound to 'Enumerable'
     │ 
     │ Help: Annotate the value at 'Colour': a bare Case binds the Case, not the Choice.
     │ 

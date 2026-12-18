@@ -147,14 +147,14 @@ An annotation is checked. Leave `height` out of `screen` and the compiler report
 
 ```
 error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'screen'
-   ╭─┤ screen.es:4:26 │
-   │
- 4 │     constant screen: Size = { width = 1920 }
-   │                             ────────┬───────
-   │                                     ╰───────── 'height' is missing
-   │
-   │ Note: 'screen' is declared as Size.
-───╯
+    ╭─┤ screen.es:18:26 │
+    │
+ 18 │     constant screen: Size = { width = 1920 }
+    │                             ────────┬───────
+    │                                     ╰───────── 'height' is missing
+    │
+    │ Note: 'screen' is declared as Size.
+────╯
 ```
 
 </div>
@@ -420,11 +420,11 @@ The default does not fill in `host`, so every call writes it. Leave the whole ar
 
 ```
 error[incomplete-record-argument]: This Argument is missing 1 member the default does not fill in
-    ╭─┤ connect.es:11:46 │
+    ╭─┤ connect.es:15:47 │
     │
- 11 │     terminal::print(connect("example.com", using { retries = 5 }))
-    │                                                 ───────┬───────
-    │                                                        ╰───────── 'host' not written here
+ 15 │     terminal::print(connect("example.com", using { retries = 5 }))
+    │                                                  ───────┬───────
+    │                                                         ╰───────── 'host' not written here
     │
     │ Help: Write 'host' into this Record.
     │

@@ -186,15 +186,16 @@ implementation {
 
 ```
 error[unsatisfied-bound]: { id: Integer, price: Integer } does not conform to 'Comparable'
-   ╭─┤ Orders.es:4:17 │
+   ╭─┤ Orders.es:4:18 │
    │
  4 │     terminal::print(orders::sort())
-   │                    ───────┬──────  
-   │                           ╰──────── this binds a Type Parameter bound to 'Comparable'
+   │                     ───────┬──────  
+   │                            ╰──────── this binds a Type Parameter bound to 'Comparable'
    │ 
-   │ Help: Declare a Namespace 'for { id: Integer, price: Integer } is Comparable'.
+   │ Help: Write 'type … = { id: Integer, price: Integer }' in this Module, and make the alias conform.
    │ 
-   │ Note: No Namespace in scope makes { id: Integer, price: Integer } conform to 'Comparable'.
+   │ Note 1: No Namespace in scope makes { id: Integer, price: Integer } conform to 'Comparable'.
+   │ Note 2: Only the standard library may make { id: Integer, price: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { id: Integer, price: Integer }.
 ───╯
 ```
 

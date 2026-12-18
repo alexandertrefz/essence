@@ -113,7 +113,8 @@ error[invalid-refinement-predicate]: A 'where' clause can not refine NonEmptyStr
    │                    ───────┬──────  
    │                           ╰──────── this is NonEmptyString
    │ 
-   │ Help: Drop the 'where' clause from 'Initial'.
+   │ Help 1: Drop the 'where' clause from 'Initial', which leaves the Alias naming NonEmptyString and nothing more.
+   │ Help 2: Or write the refinement on a base one can be checked against — an Integer, a Rational, a String, an applied List or an applied Dictionary.
    │ 
    │ Note: A checked refinement is written on an Integer, a Rational, a String, an applied List or an applied Dictionary — 'List<String>', never a bare 'List'.
 ───╯
@@ -247,17 +248,17 @@ Leave the `if` out of `split` from the top of the page, and the call to `perGues
 
 ```
 error[argument-type-mismatch]: This Argument does not fit Parameter 2
-   ╭─┤ split.es:9:22 │
-   │
- 9 │        <- perGuest(total, guests)
-   │                           ───┬──  
-   │                              ╰──── this is an Integer
-   │ 
-   │ Help: Check '@::isNot(0)' on the value in an 'if' or a 'match', or pass a value that already has Type 'NonZero'.
-   │ 
-   │ Note 1: Parameter 2 is NonZero.
-   │ Note 2: Every value of 'NonZero' has been proven to answer '@::isNot(0)'.
-───╯
+    ╭─┤ split.es:13:22 │
+    │
+ 13 │        <- perGuest(total, guests)
+    │                           ───┬──  
+    │                              ╰──── this is an Integer
+    │ 
+    │ Help: Check '@::isNot(0)' on the value in an 'if' or a 'match', or pass a value that already has Type 'NonZero'.
+    │ 
+    │ Note 1: Parameter 2 is NonZero.
+    │ Note 2: Every value of 'NonZero' has been proven to answer '@::isNot(0)'.
+────╯
 ```
 
 </div>
@@ -519,11 +520,11 @@ When a proof makes a fallback unreachable, the compiler warns. `divide(by:defaul
 
 ```
 warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
-   ╭─┤ bill.es:4:39 │
+   ╭─┤ bill.es:4:40 │
    │
  4 │     terminal::print(12::divide(by guests, defaultingTo 0/1))
-   │                                          ────────┬───────  
-   │                                                  ╰───────── this fallback can never be read
+   │                                           ────────┬───────  
+   │                                                   ╰───────── this fallback can never be read
    │ 
    │ Help: Drop the 'defaultingTo' Argument; the call already answers a NonZeroRational.
    │ 

@@ -432,15 +432,16 @@ Importing a type does not import the namespaces written for it. `Money.of` works
 
 ```
 error[unknown-method]: No Method named 'format' for this value
-    ╭─┤ Shop.es:13:23 │
+    ╭─┤ Shop.es:14:24 │
     │
- 13 │     terminal::print(sale::format())
-    │                    ──┬─  ───┬──
-    │                      │      ╰──── no Method of this name
-    │                      │
-    │                      ╰─────────── this is a Money
+ 14 │     terminal::print(sale::format())
+    │                     ──┬─  ───┬──
+    │                       │      ╰──── no Method of this name
+    │                       │
+    │                       ╰─────────── this is a Money
     │
-    │ Help: 'MoneyFormatting' in ./Catalogue.es declares 'format' for Money — import it.
+    │ Help 1: 'MoneyFormatting' in ./Catalogue.es declares 'format' for Money — import it.
+    │ Help 2: 'MoneyFormatting' in ./Money.es declares 'format' for Money — import it.
     │
     │ Note: Searched Namespaces 'Record', 'Money'.
 ────╯
@@ -448,7 +449,7 @@ error[unknown-method]: No Method named 'format' for this value
 
 </div>
 
-The Help names the namespace that has `format`, and a file this module already imports that exports it. In the editor, a Quick Fix adds the entry.
+The first Help names the namespace that has `format`, and a file this module already imports that exports it. The second names the file that declares it. In the editor, a Quick Fix adds the entry.
 
 A method call reaches the namespaces declared in its own file, the ones the file imports by name, and the standard library's. What `::format()` means can therefore be read off the file's own import block. A dependency that gains a namespace cannot change a call in a file that never imported it. A conformance is the one exception, as [Conformances travel with their type](#conformances-travel-with-their-type) explains.
 
@@ -628,6 +629,8 @@ error[invalid-module-specifier]: Module specifier './Pricing' does not name a '.
    │               ╰─────── the extension is part of the path
    │
    │ Help: Write './Pricing.es'.
+ 2 │     from "./Pricing.es" { withVat }
+   │          ++++++++++++++
    │
    │ Note: A specifier is read exactly as written — no extension is appended and no directory is tried — so what it names is what is read.
 ───╯

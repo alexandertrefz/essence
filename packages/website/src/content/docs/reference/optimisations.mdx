@@ -580,15 +580,17 @@ implementation {
 
 ```
 warning[unreachable-case]: This Case can never match
-   ╭─┤ Describe.es:5:9 │
+   ╭─┤ Describe.es:9:9 │
    │
- 3 │        <- match value -> String {
+ 7 │        <- match value -> String {
    │                 ──┬──  
    │                   ╰──── this is an Integer | String
    │ 
- 5 │          case Boolean { <- "never" }
+ 9 │          case Boolean { <- "never" }
    │               ───┬───  
    │                  ╰───── Boolean is not a member of the matched Union
+   │ 
+   │ Help: Remove this Case, or name a member of Integer | String.
 ───╯
 ```
 

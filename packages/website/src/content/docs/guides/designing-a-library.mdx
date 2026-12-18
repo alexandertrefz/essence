@@ -348,21 +348,21 @@ The rules lead to conventions that callers expect of your methods too:
 - A static constant is named like a proper noun, with a capital letter: `Money.Zero`, like the standard library's [`Irrational.Pi`](/docs/library/irrational#Pi).
 - Return types stay as narrow as the value allows, and a new signature is an overload rather than a wider type. `split` returns a [`NonEmptyList<Money>`](/docs/library/list#NonEmptyList), a list known to hold at least one item, so [`shares::firstItem()`](/docs/library/list#firstItem) is a `Money`, not an `Optional`. The standard library's [`Integer::add`](/docs/library/integer#add) has a signature that takes and returns an `Integer`, beside one that takes and returns a [`Rational`](/docs/library/rational).
 
-A default can make two signatures of one overload accept the same call. `multiply(with factor: Integer)` beside `multiply(with rate: Rational)` compiles, and a call picks one by the argument's type. Give the `Rational` one a defaulted `toward direction: Rounding = #Nearest`, and leaving the rounding out makes both take one argument labelled `with`. The compiler then refuses the pair with [`ambiguous-overload-default`](/docs/reference/diagnostics#ambiguous-overload-default), whatever the types:
+A default can make two signatures of one overload accept the same call. `multiply(with factor: Integer)` beside `multiply(with rate: Rational)` compiles, and a call picks one by the argument's type. Make `factor` a `Rational` too, give the other signature a defaulted `toward direction: Rounding = #Nearest`, and leaving the rounding out makes both take one `Rational` labelled `with`. The compiler then refuses the pair with [`ambiguous-overload-default`](/docs/reference/diagnostics#ambiguous-overload-default):
 
 <div class="error-output">
 
 ```
 error[ambiguous-overload-default]: This default makes two Overloads accept the same call
-    ╭─┤ Overlap.es:10:55 │
+    ╭─┤ Overlap.es:14:55 │
     │
-  6 │ ╭─▶          (with factor: Integer) -> Money {
-  7 │ │             <- { cents = @.cents::multiply(with factor) }
-  8 │ ├─▶          }
+ 10 │ ╭─▶          (with factor: Rational) -> Money {
+ 11 │ │             <- { cents = @.cents::multiply(with factor)::round() }
+ 12 │ ├─▶          }
     │ │
     │ ╰──────────────── this entry takes 1 Argument, 'with'
     │
- 10 │              (with rate: Rational, toward direction: Rounding = #Nearest) -> Money {
+ 14 │              (with rate: Rational, toward direction: Rounding = #Nearest) -> Money {
     │                                                                 ────┬───
     │                                                                     ╰───── leaving this out takes 1 Argument, 'with'
     │
@@ -374,7 +374,7 @@ error[ambiguous-overload-default]: This default makes two Overloads accept the s
 
 </div>
 
-Once a parameter can be left out, two signatures must differ in the labels a call writes.
+Once a parameter can be left out, two signatures must differ in the labels a call writes, or in the types behind them.
 
 </StepItem>
 
@@ -390,16 +390,16 @@ The compiler checks a rule in a signature at every call it compiles. A rule in a
 
 ```
 error[no-matching-overload]: No overload of 'split' accepts these Arguments
-   ╭─┤ Guests.es:9:17 │
-   │
- 9 │     terminal::print(bill::split(into guests))
-   │                          ──┬──      ───┬──
-   │                            │           ╰──── this is an Integer
-   │                            │
-   │                            ╰──────────────── 'Money::split' takes a PositiveInteger as Parameter 'into'
-   │
-   │ Note: 'Money::split' takes 1 Argument: Parameter 'into' is PositiveInteger.
-───╯
+    ╭─┤ Guests.es:10:18 │
+    │
+ 10 │     terminal::print(bill::split(into guests))
+    │                           ──┬──      ───┬──
+    │                             │           ╰──── this is an Integer
+    │                             │
+    │                             ╰──────────────── 'Money::split' takes a PositiveInteger as Parameter 'into'
+    │
+    │ Note: 'Money::split' takes 1 Argument: Parameter 'into' is PositiveInteger.
+────╯
 ```
 
 </div>

@@ -176,6 +176,8 @@ A name that matches no file is the error [`file-not-found`](/docs/reference/diag
 ```
 error[file-not-found]: No such file: /…/league/Standing.es
 
+Help: Check the path, and that the file is saved where it says.
+
 ─── 1 error
   ⚠ Standing.es did not compile — its tests did not run
 ```
@@ -245,9 +247,9 @@ Only that test runs. The rest are counted as `not focused`, and the run exits wi
 
 
 error[focused-tests-remain]: This test is still focused
-    ╭─┤ Points.es:52:3 │
+    ╭─┤ Points.es:56:3 │
     │
- 52 │        test "calls a level score a draw" focused {
+ 56 │        test "calls a level score a draw" focused {
     │        ──┬─  
     │          ╰─── only focused tests ran
     │ 
@@ -378,9 +380,9 @@ The snapshot test fails, and its Notes show the difference:
 
 ```
 error[test-failed]: 'sums up two wins' failed
-    ╭─┤ Points.es:58:10 │
+    ╭─┤ Points.es:62:10 │
     │
- 58 │        expect summary([#Win, #Win]) matches snapshot "2 played, 6 points"
+ 62 │        expect summary([#Win, #Win]) matches snapshot "2 played, 6 points"
     │               ─────────────────────────────┬─────────────────────────────  
     │                                            ╰─────────────────────────────── this expect failed
     │ 

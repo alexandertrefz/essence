@@ -188,7 +188,8 @@ error[unused-future]: Nothing here runs
    │     ──────┬─────
    │           ╰─────── this is a Future<String>, and its value goes nowhere
    │
-   │ Help: Did you mean 'complete', to wait for it — or 'start', to put it in flight and carry on?
+   │ Help 1: Did you mean 'complete', to wait for it — or 'start', to put it in flight and carry on?
+   │ Help 2: Or, where the call was written for what it does rather than for what it answers, hold its answer in a Constant.
    │
    │ Note: A Future describes work. Building one runs none of it — 'start' puts it in flight and 'complete' waits for what it answers with.
 ───╯

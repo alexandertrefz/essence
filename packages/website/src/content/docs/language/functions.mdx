@@ -119,9 +119,9 @@ The value must fit the declared type. Declare `double` as `-> String` and its bo
 
 ```
 error[return-type-mismatch]: This value does not fit the declared return Type
-   ╭─┤ wrong.es:3:6 │
+   ╭─┤ wrong.es:7:6 │
    │
- 3 │        <- value::multiply(with 2)
+ 7 │        <- value::multiply(with 2)
    │           ───────────┬───────────
    │                      ╰───────────── this is an Integer
    │
@@ -174,16 +174,19 @@ function sign(_ value: Integer) -> String {
 
 ```
 error[missing-return]: Not every path through this Function returns
-   ╭─┤ branches.es:2:2 │
-   │
- 2 │ ╭─▶     function sign(_ value: Integer) -> String {
-   ┆ ┆
- 8 │ ├─▶     }
-   │ │
-   │ ╰─────────── this path falls off the end
-   │
-   │ Note: The declared return Type is String, so every path must yield one.
-───╯
+    ╭─┤ branches.es:6:2 │
+    │
+  6 │ ╭─▶     function sign(_ value: Integer) -> String {
+    ┆ ┆
+ 12 │ ├─▶     }
+    │ │
+    │ ╰─────────── this path falls off the end
+    │
+    │ Help 1: Write a '<-' answering a String at the end of the body.
+    │ Help 2: Or give every branch one — an 'if' with no 'else' leaves the path around it falling through.
+    │
+    │ Note: The declared return Type is String, so every path must yield one.
+────╯
 ```
 
 </div>
@@ -272,18 +275,18 @@ Every argument a call writes carries its parameter's label, in declaration order
 
 ```
 error[argument-label-mismatch]: This Argument is not labelled 'of'
-   ╭─┤ letter.es:6:25 │
-   │
- 6 │     terminal::print(letter("Essence", at 0))
-   │                            ────┬────
-   │                                ╰────── this Argument carries no label
-   │
-   │ Help: Write 'of' before the value.
- 6 │     terminal::print(letter(of "Essence", at 0))
-   │                            ++
-   │
-   │ Note: The signature takes 2 Arguments: Parameter 'of' is String, Parameter 'at' is Integer.
-───╯
+    ╭─┤ letter.es:31:25 │
+    │
+ 31 │     terminal::print(letter("Essence", at 0))
+    │                            ────┬────
+    │                                ╰────── this Argument carries no label
+    │
+    │ Help: Write 'of' before the value.
+ 31 │     terminal::print(letter(of "Essence", at 0))
+    │                            ++
+    │
+    │ Note: The signature takes 2 Arguments: Parameter 'of' is String, Parameter 'at' is Integer.
+────╯
 ```
 
 </div>
@@ -294,11 +297,11 @@ The same error, [`argument-label-mismatch`](/docs/reference/diagnostics#argument
 
 ```
 error[argument-label-mismatch]: This Argument is labelled where Parameter 1 takes no label
-    ╭─┤ calls.es:12:31 │
+    ╭─┤ calls.es:32:32 │
     │
- 12 │     terminal::print(shout(message "Look"))
-    │                                  ───┬──
-    │                                     ╰──── this is labelled 'message'
+ 32 │     terminal::print(shout(message "Look"))
+    │                                   ───┬──
+    │                                      ╰──── this is labelled 'message'
     │
     │ Help: Pass the value with no label.
     │
@@ -596,6 +599,10 @@ A function is a name in its scope, like a constant, and a name is declared once.
 ```
 error[duplicate-variable]: Variable 'describe' is already declared
    ╭─┤ describe.es:6:11 │
+   │
+ 2 │     function describe(_ value: Integer) -> String {
+   │              ────┬───
+   │                  ╰───── first declared here
    │
  6 │     function describe(_ value: String) -> String {
    │              ────┬───

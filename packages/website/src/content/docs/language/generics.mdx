@@ -558,20 +558,20 @@ Types erase: no type argument exists when the program runs. A `match` cannot tes
 
 ```
 error[erased-case-conflict]: This Case can never match
-   ╭─┤ unwrap.es:8:9 │
-   │
- 7 │          case Value  { <- @ }
-   │               ──┬──  
-   │                 ╰──── this Case runs first
- 8 │          case String { <- fallbackValue }
-   │               ───┬──  
-   │                  ╰──── an earlier Case already answers for every Type this one matches
-   │ 
-   │ Help: Write this Case above 'case Value', which can only ever be the last one.
-   │ 
-   │ Note 1: Cases are tried in order, and the first one that fits wins.
-   │ Note 2: Types erase before a Match runs, so the Generic Case 'Value' narrows nothing and accepts every value that reaches it.
-───╯
+    ╭─┤ unwrap.es:12:9 │
+    │
+ 11 │          case Value  { <- @ }
+    │               ──┬──  
+    │                 ╰──── this Case runs first
+ 12 │          case String { <- fallbackValue }
+    │               ───┬──  
+    │                  ╰──── an earlier Case already answers for every Type this one matches
+    │ 
+    │ Help: Write this Case above 'case Value', which can only ever be the last one.
+    │ 
+    │ Note 1: Cases are tried in order, and the first one that fits wins.
+    │ Note 2: Types erase before a Match runs, so the Generic Case 'Value' narrows nothing and accepts every value that reaches it.
+────╯
 ```
 
 </div>
@@ -619,12 +619,12 @@ Without the [`where`](/docs/reference/syntax-glossary#where-guard) guards, `case
 
 ```
 warning[empty-list-overlap]: This Case never sees an empty List
-   ╭─┤ kind.es:5:9 │
+   ╭─┤ kind.es:9:9 │
    │
- 4 │          case List<Integer> { <- "numbers" }
+ 8 │          case List<Integer> { <- "numbers" }
    │               ──────┬──────  
    │                     ╰──────── this Case runs first
- 5 │          case List<String>  { <- "words" }
+ 9 │          case List<String>  { <- "words" }
    │               ──────┬─────  
    │                     ╰─────── an empty List<String> fits the Case above too
    │ 

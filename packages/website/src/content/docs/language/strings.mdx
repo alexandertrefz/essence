@@ -67,16 +67,18 @@ The fallback has to be one character too. `""` has none, so the call is [`no-mat
 
 ```
 error[no-matching-overload]: No overload of 'character' accepts these Arguments
-   ╭─┤ fallback.es:4:17 │
+   ╭─┤ fallback.es:4:18 │
    │
  4 │     terminal::print(word::character(at 9, defaultingTo ""))
-   │                          ────┬────                    ─┐
-   │                              │                         ╰── this is a String
-   │                              │
-   │                              ╰──────────────────────────── 'String::character' takes a Character as Parameter 'defaultingTo'
+   │                           ────┬────                    ─┐
+   │                               │                         ╰── this is a String
+   │                               │
+   │                               ╰──────────────────────────── 'String::character' takes a Character as Parameter 'defaultingTo'
    │
    │ Note 1: 'String::character' takes 1 Argument: Parameter 'at' is Integer.
    │ Note 2: 'String::character' takes 2 Arguments: Parameter 'at' is Integer, Parameter 'defaultingTo' is Character.
+   │ Note 3: 'String::character' takes 1 Argument: Parameter 'fromEnd' is Integer.
+   │ Note 4: 'String::character' takes 2 Arguments: Parameter 'fromEnd' is Integer, Parameter 'defaultingTo' is Character — this call writes 'at' where Parameter 'fromEnd' is expected.
 ───╯
 ```
 
@@ -192,13 +194,13 @@ implementation {
 
 ```
 error[unknown-method]: No Method named 'isBetween' for this value
-   ╭─┤ range.es:4:24 │
+   ╭─┤ range.es:4:25 │
    │
  4 │     terminal::print(fruit::isBetween("apple", and "pear"))
-   │                    ──┬──  ────┬────
-   │                      │        ╰────── no Method of this name
-   │                      │
-   │                      ╰─────────────── this is a String
+   │                     ──┬──  ────┬────
+   │                       │        ╰────── no Method of this name
+   │                       │
+   │                       ╰─────────────── this is a String
    │
    │ Note: Searched Namespace 'String'.
 ───╯
