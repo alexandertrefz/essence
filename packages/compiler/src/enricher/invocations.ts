@@ -29,6 +29,7 @@ import {
 	matchesType,
 	matchesTypeWithBindings,
 } from "../types/algebra"
+import type { Admission } from "../types/existentialAdmission"
 import {
 	type ArgumentPosition,
 	type ArgumentPositions,
@@ -102,6 +103,7 @@ import {
 	PayloadReadings,
 } from "./enrichers"
 import type { Enrichment } from "./enrichment"
+import { admissionIn } from "./existentials"
 import {
 	instantiatingLiteral,
 	namesWrappedFunction,
@@ -247,7 +249,7 @@ function admitted(
 	admissions: Admissions,
 	value: parser.ExpressionNode,
 	expectedType: common.Type,
-	widening: Widening,
+	admission: Admission,
 	enrichOnce: (value: parser.ExpressionNode) => common.typed.ExpressionNode,
 ): common.Type | null {
 	if (!asksAdmission(expectedType)) {
@@ -263,12 +265,12 @@ function admitted(
 
 	// A probe asks with and without widening, to tell whether it converted the
 	// value, so each answer is kept apart.
-	let spelling = `${describeType(expectedType)} ${widening}`
+	let spelling = `${describeType(expectedType)} ${admission.widening}`
 
 	if (!bySpelling.has(spelling)) {
 		bySpelling.set(
 			spelling,
-			admittedTypeOf(expectedType, enrichOnce(value), widening),
+			admittedTypeOf(expectedType, enrichOnce(value), admission),
 		)
 	}
 
@@ -312,7 +314,13 @@ function admittedArgumentType(
 	}
 
 	let admit = (widening: Widening) =>
-		admitted(admissions, value, expectedType, widening, enrichOnce)
+		admitted(
+			admissions,
+			value,
+			expectedType,
+			admissionIn(reading, widening),
+			enrichOnce,
+		)
 	let admittedType = admit(reading.widening)
 
 	if (!isDeepStrictEqual(admittedType, admit("none"))) {
@@ -748,7 +756,7 @@ function payloadDecidedCaseType(
 					wrapSingleMemberShorthand(
 						declared,
 						value,
-						enrichment.widening,
+						admissionIn(enrichment),
 					),
 					trial,
 					node.position,
@@ -801,7 +809,7 @@ function caseValueAt(
 				result,
 				payloadType,
 				payload.valueUnder(result),
-				enrichment.widening,
+				admissionIn(enrichment),
 			)
 
 		if (fits) {
@@ -1728,7 +1736,7 @@ export function argumentMatchables(
 					enrichment,
 					position,
 				),
-				enrichment.widening,
+				admissionIn(enrichment),
 			),
 		spellsItsMembers: argument.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argument.value),

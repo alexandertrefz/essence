@@ -1,34 +1,36 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { matchesType } from "./algebra"
+import type { Widening } from "./widening"
 
 // A value of a Type that conforms to `P` is admitted where `any P` is
-// declared, and boxed there with its witness. Conformance is a question for
-// the Module's Scope, which this layer does not hold, so the enricher hands
-// it in for the time it runs. Outside that, nothing is admitted, so a value
-// left unboxed is a mismatch. See "Existentials" in
-// packages/compiler/src/enricher/DEVELOPMENT.md.
+// declared, and boxed there with its witness. Conformance is a question for a
+// Scope, which this layer does not hold, so each admission is handed one. See
+// "Existentials" in packages/compiler/src/enricher/DEVELOPMENT.md.
 
-type ConformanceOracle = (type: common.Type, protocol: string) => boolean
+// Whether a Type conforms to a Protocol, by its identity.
+export type Conforms = (type: common.Type, protocol: string) => boolean
 
-let oracles: Array<ConformanceOracle> = []
-
-export function underConformanceOracle<Result>(
-	oracle: ConformanceOracle,
-	work: () => Result,
-): Result {
-	oracles.push(oracle)
-
-	try {
-		return work()
-	} finally {
-		oracles.pop()
-	}
+// How a position admits a value of a Type it does not declare. It says which
+// Integers widen to a Rational, and which Types go in a box at an `any P`.
+export type Admission = {
+	widening: Widening
+	conforms: Conforms
 }
 
-// Whether a Type conforms to a Protocol, where an enrichment can say so.
-export function conformsNow(type: common.Type, protocol: string): boolean {
-	return oracles.at(-1)?.(type, protocol) === true
+const conformsNowhere: Conforms = () => false
+
+// Every widening and no box, for a reader with no Scope to ask. The validator
+// is one, and it admits no box the enricher did not make.
+export const unboxedAdmission: Admission = {
+	widening: "all",
+	conforms: conformsNowhere,
+}
+
+// A receiver's, which is no admission: nothing widens and nothing is boxed.
+export const noAdmission: Admission = {
+	widening: "none",
+	conforms: conformsNowhere,
 }
 
 // The `any P` a value of this Type is boxed as where `expected` is declared.
@@ -38,6 +40,7 @@ export function conformsNow(type: common.Type, protocol: string): boolean {
 export function boxedExistentialType(
 	expected: common.Type,
 	actual: common.Type,
+	conforms: Conforms,
 ): common.ExistentialType | null {
 	let candidates =
 		expected.kind === "Existential"
@@ -66,7 +69,7 @@ export function boxedExistentialType(
 
 	return (
 		candidates.find((candidate) =>
-			conformsNow(actual, candidate.constraint),
+			conforms(actual, candidate.constraint),
 		) ?? null
 	)
 }
@@ -86,6 +89,7 @@ export type BoxedItems = {
 export function boxedItemsOf(
 	expected: common.Type,
 	actual: common.Type,
+	conforms: Conforms,
 ): BoxedItems | null {
 	let each: Array<common.typed.BoxedStep> = []
 	let wanted = expected
@@ -113,7 +117,7 @@ export function boxedItemsOf(
 		return null
 	}
 
-	let existential = boxedExistentialType(wanted, given)
+	let existential = boxedExistentialType(wanted, given, conforms)
 
 	return existential === null ? null : { each, existential, itemType: given }
 }

@@ -1039,9 +1039,11 @@ one holding it, reaches them too. `solveConformance` answers a Protocol the box'
 source, and asks the Namespaces for any other. A Method both declare is `ambiguous-namespace`, and the Help picks by
 the Protocol: `shape::<Shape>area()`.
 
-Whether a Type conforms is a question for a Scope, which the Type algebra has no access to. `enrich` and
-`enrichPrograms` push `conformanceOracle(scope)` with `underConformanceOracle` around their work, and `conformsNow`
-asks the innermost one. It solves silently, so an admission that fails reports a plain mismatch.
+Whether a Type conforms is a question for a Scope, which the Type algebra has no access to. So each admission is handed
+an `Admission`: the widening it allows and a `conforms` question. `admissionIn(enrichment)` builds one that solves in
+the Enrichment's own Scope, silently, so an admission that fails reports a plain mismatch. The validator asks with
+`unboxedAdmission`, which boxes nothing the enricher did not, and a receiver with `noAdmission`. A box needs no Scope to
+say which `any P` takes it as it is. Its `grants` list `P` and every Protocol `P` extends, which `matchTypes` reads.
 
 **Conversion.** `convertAdmittedValues` boxes at the same places it widens an Integer. `boxedValue` solves the value's
 conformance again and wraps it in an `ExistentialValue` carrying it. The simplifier lowers it to a witness like any

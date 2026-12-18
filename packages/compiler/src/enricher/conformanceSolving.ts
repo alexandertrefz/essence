@@ -9,6 +9,7 @@ import {
 	substituteProtocolIdentity,
 	unfixedIdentity,
 } from "../helpers/appliedProtocols"
+import { composedParts } from "../helpers/composedIdentity"
 import {
 	computeConformanceMethodMap,
 	type ConformanceCheckResult,
@@ -25,7 +26,6 @@ import {
 	type ConformanceMethodMap,
 } from "../helpers/conformance"
 import {
-	composedParts,
 	describeParameter,
 	describeType,
 	displayGenericName,

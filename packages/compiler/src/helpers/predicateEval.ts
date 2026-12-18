@@ -9,6 +9,7 @@ import {
 import {
 	boxedExistentialType,
 	boxedItemsOf,
+	type Admission,
 	existentialInside,
 } from "../types/existentialAdmission"
 import { provenConjuncts } from "../types/predicates"
@@ -22,11 +23,7 @@ import {
 	measuredValue,
 	refusedFunctionsAsHoles,
 } from "../types/walks"
-import {
-	type Widening,
-	wideningInside,
-	widenedIntegerType,
-} from "../types/widening"
+import { wideningInside, widenedIntegerType } from "../types/widening"
 import {
 	evaluatePrimitive,
 	integerLiteral,
@@ -40,9 +37,9 @@ import {
 function admittedByEvaluation(
 	refinement: common.RefinementType,
 	value: common.typed.ExpressionNode,
-	widening: Widening,
+	admission: Admission,
 ): boolean {
-	return admissionOfWrittenValue(value, widening)?.(refinement) ?? false
+	return admissionOfWrittenValue(value, admission)?.(refinement) ?? false
 }
 
 // The Type a written value is admitted at, given the Type its position asks
@@ -52,20 +49,20 @@ function admittedByEvaluation(
 export function admittedTypeOf(
 	expected: common.Type,
 	value: common.typed.ExpressionNode,
-	widening: Widening,
+	admission: Admission,
 	// Whether the position binds the Type Parameters it names, as an
 	// Argument's does. See "Generic refinements" in DEVELOPMENT.md.
 	binds: boolean = true,
 ): common.Type | null {
 	// Any Integer, written or not, is admitted where a Rational is declared.
-	let widened = widenedIntegerType(expected, value.type, widening)
+	let widened = widenedIntegerType(expected, value.type, admission.widening)
 
 	if (widened !== null) {
 		return widened
 	}
 
 	// A value of a conforming Type is admitted at an `any P` in a box.
-	let boxed = boxedExistentialType(expected, value.type)
+	let boxed = boxedExistentialType(expected, value.type, admission.conforms)
 
 	if (boxed !== null) {
 		return boxed
@@ -75,7 +72,7 @@ export function admittedTypeOf(
 	// written one is asked part by part.
 	if (
 		!isWrittenContainer(value) &&
-		boxedItemsOf(expected, value.type) !== null
+		boxedItemsOf(expected, value.type, admission.conforms) !== null
 	) {
 		return expected
 	}
@@ -88,7 +85,7 @@ export function admittedTypeOf(
 	if (expected.kind === "Refinement") {
 		let asked = binds ? refinementDecidedBy(expected, value.type) : expected
 
-		return asked !== null && admittedByEvaluation(asked, value, widening)
+		return asked !== null && admittedByEvaluation(asked, value, admission)
 			? asked
 			: null
 	}
@@ -97,11 +94,11 @@ export function admittedTypeOf(
 		expected.kind === "Dictionary" &&
 		value.nodeType === "DictionaryValue"
 	) {
-		return admittedDictionaryTypeOf(expected, value, widening, binds)
+		return admittedDictionaryTypeOf(expected, value, admission, binds)
 	}
 
 	if (expected.kind === "Record" && value.nodeType === "RecordValue") {
-		return admittedRecordTypeOf(expected, value, widening, binds)
+		return admittedRecordTypeOf(expected, value, admission, binds)
 	}
 
 	if (
@@ -115,7 +112,7 @@ export function admittedTypeOf(
 	let itemTypes: Array<common.Type> = []
 
 	for (let item of value.values.map(measuredValue)) {
-		let decided = admittedTypeOf(expected.itemType, item, widening, binds)
+		let decided = admittedTypeOf(expected.itemType, item, admission, binds)
 
 		if (
 			decided === null &&
@@ -145,7 +142,7 @@ function isWrittenContainer(value: common.typed.ExpressionNode): boolean {
 function admittedDictionaryTypeOf(
 	expected: common.DictionaryType,
 	value: common.typed.DictionaryValueNode,
-	widening: Widening,
+	admission: Admission,
 	binds: boolean,
 ): common.Type | null {
 	if (
@@ -161,8 +158,8 @@ function admittedDictionaryTypeOf(
 	for (let entry of value.entries) {
 		let written = measuredValue(entry.key)
 		let stored = measuredValue(entry.value)
-		let key = admittedTypeOf(expected.keyType, written, widening, binds)
-		let held = admittedTypeOf(expected.valueType, stored, widening, binds)
+		let key = admittedTypeOf(expected.keyType, written, admission, binds)
+		let held = admittedTypeOf(expected.valueType, stored, admission, binds)
 
 		if (
 			(key === null &&
@@ -190,14 +187,14 @@ function admittedDictionaryTypeOf(
 function admittedRecordTypeOf(
 	expected: common.RecordType,
 	value: common.typed.RecordValueNode,
-	widening: Widening,
+	admission: Admission,
 	binds: boolean,
 ): common.Type | null {
 	if (value.merged === true || !asksAdmission(expected)) {
 		return null
 	}
 
-	let admitted = admittedMembersOf(expected, value, widening, binds)
+	let admitted = admittedMembersOf(expected, value, admission, binds)
 
 	return fitsAsItStands(expected, admitted, binds) ? admitted : null
 }
@@ -209,10 +206,10 @@ export function admittedPartialType(
 	whole: common.RecordType,
 	written: common.RecordType,
 	value: common.typed.ExpressionNode | null | undefined,
-	widening: Widening,
+	admission: Admission,
 ): common.RecordType {
 	return value?.nodeType === "RecordValue"
-		? admittedMembersOf(whole, value, widening, false)
+		? admittedMembersOf(whole, value, admission, false)
 		: (refusedFunctionsAsHoles(written) as common.RecordType)
 }
 
@@ -222,7 +219,7 @@ export function admittedPartialType(
 export function admittedMergeValue(
 	into: common.Type | common.GenericUse,
 	value: common.typed.ExpressionNode | null | undefined,
-	widening: Widening,
+	admission: Admission,
 	binds: boolean = true,
 ): common.typed.ExpressionNode | null | undefined {
 	if (into.kind !== "Record" || value?.nodeType !== "RecordValue") {
@@ -241,9 +238,9 @@ export function admittedMergeValue(
 			members[name] = member
 		} else if (isMergedLevel(member)) {
 			members[name] =
-				admittedMergeValue(slot, member, widening, binds) ?? member
+				admittedMergeValue(slot, member, admission, binds) ?? member
 		} else {
-			let decided = admittedTypeOf(slot, member, widening, binds)
+			let decided = admittedTypeOf(slot, member, admission, binds)
 
 			members[name] =
 				decided === null
@@ -268,7 +265,7 @@ export function admittedMergeValue(
 function admittedMembersOf(
 	expected: common.RecordType,
 	value: common.typed.RecordValueNode,
-	widening: Widening,
+	admission: Admission,
 	binds: boolean,
 ): common.RecordType {
 	let members: Record<string, common.Type> = {}
@@ -282,7 +279,7 @@ function admittedMembersOf(
 		members[name] =
 			(slot === undefined
 				? null
-				: admittedTypeOf(slot, member, widening, binds)) ?? member.type
+				: admittedTypeOf(slot, member, admission, binds)) ?? member.type
 	}
 
 	return { kind: "Record", members }
@@ -312,12 +309,12 @@ function fitsAsItStands(
 export function fitsWritten(
 	expected: common.Type,
 	value: common.typed.ExpressionNode,
-	widening: Widening,
+	admission: Admission,
 	binds: boolean = false,
 ): boolean {
 	return (
 		matchesType(expected, value.type) ||
-		admittedTypeOf(expected, value, widening, binds) !== null
+		admittedTypeOf(expected, value, admission, binds) !== null
 	)
 }
 
@@ -360,7 +357,7 @@ type UnadmittedWrittenPart = {
 export function unadmittedWrittenItem(
 	expected: common.Type,
 	value: common.typed.ExpressionNode,
-	widening: Widening,
+	admission: Admission,
 ): UnadmittedWrittenPart | null {
 	let container = expected.kind === "Refinement" ? expected.base : expected
 
@@ -373,21 +370,21 @@ export function unadmittedWrittenItem(
 			let key = measuredValue(entry.key)
 			let held = measuredValue(entry.value)
 
-			if (!partFits(container.keyType, key, widening)) {
+			if (!partFits(container.keyType, key, admission)) {
 				return unadmittedWrittenPart(
 					container.keyType,
 					key,
 					"key",
-					widening,
+					admission,
 				)
 			}
 
-			if (!partFits(container.valueType, held, widening)) {
+			if (!partFits(container.valueType, held, admission)) {
 				return unadmittedWrittenPart(
 					container.valueType,
 					held,
 					"value",
-					widening,
+					admission,
 				)
 			}
 		}
@@ -404,11 +401,16 @@ export function unadmittedWrittenItem(
 	}
 
 	for (let item of value.values.map(measuredValue)) {
-		if (partFits(container.itemType, item, widening)) {
+		if (partFits(container.itemType, item, admission)) {
 			continue
 		}
 
-		return unadmittedWrittenPart(container.itemType, item, "item", widening)
+		return unadmittedWrittenPart(
+			container.itemType,
+			item,
+			"item",
+			admission,
+		)
 	}
 
 	return null
@@ -419,10 +421,10 @@ export function unadmittedWrittenItem(
 function partFits(
 	slot: common.Type,
 	part: common.typed.ExpressionNode,
-	widening: Widening,
+	admission: Admission,
 ): boolean {
 	return (
-		fitsWritten(slot, part, widening, true) ||
+		fitsWritten(slot, part, admission, true) ||
 		fitsAsItStands(slot, part.type, true)
 	)
 }
@@ -433,10 +435,10 @@ function unadmittedWrittenPart(
 	expected: common.Type,
 	part: common.typed.ExpressionNode,
 	name: "item" | "key" | "value",
-	widening: Widening,
+	admission: Admission,
 ): UnadmittedWrittenPart | null {
 	return (
-		unadmittedWrittenItem(expected, part, widening) ??
+		unadmittedWrittenItem(expected, part, admission) ??
 		(expected.kind === "Refinement"
 			? { value: part, refinement: expected, part: name }
 			: null)
@@ -450,14 +452,14 @@ export function fitsRefinementBase(
 	refinement: common.RefinementType,
 	value: common.typed.ExpressionNode,
 	bindable: ReadonlySet<common.GenericName>,
-	widening: Widening,
+	admission: Admission,
 ): boolean {
 	let parameters = [...genericNamesMentioned(refinement.base)].filter(
 		(name) => bindable.has(name),
 	)
 
 	return parameters.length === 0
-		? fitsWritten(refinement.base, value, widening)
+		? fitsWritten(refinement.base, value, admission)
 		: matchesTypeWithBindings(refinement.base, value.type, {
 				bindableNames: new Set(parameters),
 				bindings: new Map(),
@@ -468,7 +470,7 @@ export function fitsRefinementBase(
 // Method receiver. Null where the value is no Literal the table can read.
 export function admissionOfWrittenValue(
 	value: common.typed.ExpressionNode,
-	widening: Widening,
+	admission: Admission,
 ): ((refinement: common.RefinementType) => boolean) | null {
 	let literal = literalValueOf(value)
 
@@ -480,7 +482,7 @@ export function admissionOfWrittenValue(
 	// about a `List<Integer>` base.
 	return (refinement) =>
 		refinement.distinct === undefined &&
-		fitsWritten(refinement.base, value, widening) &&
+		fitsWritten(refinement.base, value, admission) &&
 		provenConjuncts(refinement).every(
 			(conjunct) => evaluateConjunct(conjunct, literal) === true,
 		)

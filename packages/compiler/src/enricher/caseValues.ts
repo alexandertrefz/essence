@@ -33,8 +33,8 @@ import {
 	mergedRecordType,
 } from "../types/algebra"
 import { isOpaque, memberView } from "../types/distinct"
+import type { Admission } from "../types/existentialAdmission"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
-import type { Widening } from "../types/widening"
 import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
 import {
 	declareVariableInScope,
@@ -44,6 +44,7 @@ import {
 	refuseRefinementMatcher,
 } from "./enrichers"
 import { type Enrichment } from "./enrichment"
+import { admissionIn } from "./existentials"
 import { heldValuesOf } from "./invocationRefusals"
 import { listBindingsOf, resolveListPattern } from "./listPatterns"
 import { refusedOpaqueReach } from "./opaqueTypes"
@@ -624,7 +625,7 @@ function resolvePrefixedCaseValueType(
 			expectedType,
 			payloadUnder,
 			aliasGenerics,
-			enrichment.widening,
+			admissionIn(enrichment),
 		)
 
 		if (decided !== null) {
@@ -681,7 +682,7 @@ function decideCaseFromExpectedType(
 	payloadUnder: PayloadReader,
 	// Set where the Case is written through a generic Alias of an application.
 	aliasGenerics: Array<common.GenericDeclaration> | null,
-	widening: Widening,
+	admission: Admission,
 ): common.CaseType | null {
 	let candidates = offeredCases(declaredCase, expectedType, aliasGenerics)
 
@@ -704,7 +705,7 @@ function decideCaseFromExpectedType(
 			// it, although an Error matches everything elsewhere.
 			return (
 				!typeContainsError(payload.type) &&
-				payloadFitsCase(candidate, payload.type, payload, widening)
+				payloadFitsCase(candidate, payload.type, payload, admission)
 			)
 		}) ?? candidates[0]
 	)
@@ -718,14 +719,19 @@ export function payloadFitsCase(
 	// The payload as written, so path keys are measured by the merge and a
 	// written member answers a refinement.
 	payloadValue: common.typed.ExpressionNode | null,
-	widening: Widening,
+	admission: Admission,
 ): boolean {
 	let recordShape: common.RecordType = {
 		kind: "Record",
 		members: caseType.members,
 	}
 	// Each written member is typed as it is admitted, a partial's included.
-	let written = admittedMergeValue(recordShape, payloadValue, widening, false)
+	let written = admittedMergeValue(
+		recordShape,
+		payloadValue,
+		admission,
+		false,
+	)
 	let effectiveType =
 		mergedRecordType(
 			recordShape,
@@ -765,7 +771,7 @@ export function payloadFitsCase(
 			admittedTypeOf(
 				caseType.members[memberNames[0]]!,
 				payloadValue,
-				widening,
+				admission,
 				false,
 			) !== null)
 	)

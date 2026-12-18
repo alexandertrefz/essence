@@ -6,13 +6,13 @@
 
 import type { common } from "@essence-lang/interfaces"
 
+import { composedParts } from "../helpers/composedIdentity"
 import {
 	distinctChain,
 	isDistinct,
 	isOpaque,
 	provenAlongChain,
 } from "./distinct"
-import { conformsNow } from "./existentialAdmission"
 import {
 	impliedConjunctKeys,
 	predicateConjunctKey,
@@ -876,11 +876,7 @@ export function matchTypes(
 	// Any other value is boxed where it is admitted, not matched here. See
 	// "Existentials" in packages/compiler/src/enricher/DEVELOPMENT.md.
 	if (expected.kind === "Existential") {
-		return (
-			actual.kind === "Existential" &&
-			(actual.constraint === expected.constraint ||
-				conformsNow(actual, expected.constraint))
-		)
+		return actual.kind === "Existential" && boxGrants(actual, expected)
 	}
 
 	if (actual.kind === "Existential" && expected.kind !== "Union") {
@@ -1153,4 +1149,15 @@ export function matchTypes(
 	}
 
 	return false
+}
+
+// Whether a box answers for every Protocol an `any P` asks for, a composed
+// one's parts each.
+function boxGrants(
+	box: common.ExistentialType,
+	wanted: common.ExistentialType,
+): boolean {
+	return (composedParts(wanted.constraint) ?? [wanted.constraint]).every(
+		(part) => box.grants.includes(part),
+	)
 }

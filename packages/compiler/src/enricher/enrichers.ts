@@ -48,6 +48,7 @@ import {
 	memberView,
 	untestableRefinementIn,
 } from "../types/distinct"
+import type { Admission } from "../types/existentialAdmission"
 import {
 	createFreshenedChoiceInference,
 	mentionsUnsolvedTypeParameter,
@@ -68,7 +69,6 @@ import {
 	typeMentionsGeneric,
 	unionMembersKeepingNames,
 } from "../types/walks"
-import type { Widening } from "../types/widening"
 import { enrichAssertionStatement, enrichRefutableConstant } from "./assertions"
 import {
 	checkAssociatedTypeBounds,
@@ -92,12 +92,14 @@ import {
 	resolveConformances,
 } from "./conformanceChecks"
 import { solveConformance } from "./conformanceSolving"
+import { reportUndecidedAnswerType, settledAnswerType } from "./defineAnswer"
 import {
 	derivedCaseTags,
 	derivedEnumerableNamespaceFor,
 } from "./derivedConformances"
 import { distinctConstructorOf } from "./distinctTypes"
 import { Enrichment } from "./enrichment"
+import { admissionIn } from "./existentials"
 import {
 	branchScope,
 	conditionEvidence,
@@ -522,7 +524,11 @@ export function enrichCaseValue(
 		// The one-member shorthand rewraps first, so `#Done(5)` and `#Done({
 		// value = 5 })` bind the Choice's Type Parameters from the same Record.
 		if (value !== null) {
-			value = wrapSingleMemberShorthand(type, value, enrichment.widening)
+			value = wrapSingleMemberShorthand(
+				type,
+				value,
+				admissionIn(enrichment),
+			)
 		}
 
 		// Kept before the instantiation drops them, for the undecided report.
@@ -539,7 +545,7 @@ export function enrichCaseValue(
 
 		if (
 			choiceGenerics !== undefined &&
-			payloadStandsForCase(type, value, enrichment.widening) &&
+			payloadStandsForCase(type, value, admissionIn(enrichment)) &&
 			!positionWasRefused(context)
 		) {
 			type = reportUndecidedPayloadTypeArguments(
@@ -886,13 +892,13 @@ function reportUndecidedPayloadTypeArguments(
 function payloadStandsForCase(
 	caseType: common.CaseType,
 	value: common.typed.ExpressionNode | null,
-	widening: Widening,
+	admission: Admission,
 ): boolean {
 	if (value === null || typeContainsError(value.type)) {
 		return false
 	}
 
-	return payloadFitsCase(caseType, value.type, value, widening)
+	return payloadFitsCase(caseType, value.type, value, admission)
 }
 
 function enrichMethodInvocation(
@@ -1222,10 +1228,11 @@ function reportUnsettableEntries(
 	lhs: common.typed.ExpressionNode,
 	enrichment: Enrichment,
 ): void {
-	let { diagnostics, widening } = enrichment
+	let { diagnostics } = enrichment
+	let admission = admissionIn(enrichment)
 
 	for (let entry of rhs.entries) {
-		if (keyType !== null && !fitsWritten(keyType, entry.key, widening)) {
+		if (keyType !== null && !fitsWritten(keyType, entry.key, admission)) {
 			diagnostics.reportError(
 				"This is not a key the Dictionary can hold",
 				entry.key.position,
@@ -1252,7 +1259,7 @@ function reportUnsettableEntries(
 		// is a hole here.
 		let held = measuredValue(entry.value)
 
-		if (valueType !== null && !fitsWritten(valueType, held, widening)) {
+		if (valueType !== null && !fitsWritten(valueType, held, admission)) {
 			// The labels name the entry and the Dictionary. A Record value's
 			// refusing member goes into the notes rather than a third label.
 			let record = recordMismatchEvidence(valueType, held.type, null)
@@ -3505,7 +3512,11 @@ function enrichDefine(
 		declaredType ??
 		(expectedType === null
 			? null
-			: settledAnswerType(expectedType, answers, enrichment.widening)) ??
+			: settledAnswerType(
+					expectedType,
+					answers,
+					admissionIn(enrichment),
+				)) ??
 		unionOfTypes(answers.map((answer) => answer.type)) ??
 		otherwise.value.type
 
@@ -3521,71 +3532,6 @@ function enrichDefine(
 		type,
 		...(declaredType === null ? {} : { declared: true as const }),
 	}
-}
-
-// What a `define` answers where the position offered a Type: the offers its
-// arms took. See "define arms" in DEVELOPMENT.md.
-function settledAnswerType(
-	expectedType: common.Type,
-	answers: Array<common.typed.ExpressionNode>,
-	widening: Widening,
-): common.Type {
-	let offered =
-		expectedType.kind === "Union" &&
-		expectedType.name === undefined &&
-		expectedType.alias === undefined
-			? expectedType.types
-			: [expectedType]
-
-	if (offered.length < 2) {
-		return expectedType
-	}
-
-	let taken = offered.filter((offer) =>
-		answers.some((answer) => fitsWritten(offer, answer, widening)),
-	)
-
-	if (
-		taken.length === offered.length ||
-		!answers.every((answer) =>
-			taken.some((offer) => fitsWritten(offer, answer, widening)),
-		)
-	) {
-		return expectedType
-	}
-
-	return buildUnion(taken)
-}
-
-// An arm decided no Type, as a bare Case does, and the `define` had none to
-// hand it. The arrow always works, so it leads the Helps. An Argument position
-// hands nothing down, since a call picks its Overload by the Arguments.
-function reportUndecidedAnswerType(
-	node: parser.DefineNode,
-	undecided: common.typed.ExpressionNode,
-	diagnostics: Diagnostics,
-): void {
-	diagnostics.reportError(
-		"Nothing decides what this 'define' answers",
-		node.position,
-		{
-			code: "define-without-answer-type",
-			labels: [
-				primary(node.position, "this 'define' has no answer Type"),
-				secondary(
-					undecided.position,
-					"this arm has none of its own to lend it",
-				),
-			],
-			notes: [
-				"A 'define' takes its answer Type from its arrow, from the position it stands in, or from what its arms answer with — and an arm that decides no Type Arguments of its own leaves nothing to take.",
-			],
-			helps: [
-				"Write the answer Type on the 'define' itself: 'define -> Type { … }' — it is pushed into every arm.",
-				"Or annotate the Declaration it stands in, where it stands in one. An Argument position hands nothing down: a call picks its Overload BY the Arguments, so no Parameter Type is decided before they are read.",
-			],
-		},
-	)
 }
 
 // #endregion
@@ -4671,7 +4617,7 @@ function enrichCasePayloadDefault(
 		kind: "Record",
 		members: caseType.members,
 	}
-	let { widening } = enrichment
+	let admission = admissionIn(enrichment)
 	let value = enrichExpression(
 		choiceCase.defaultValue,
 		enrichment,
@@ -4702,7 +4648,7 @@ function enrichCasePayloadDefault(
 
 	// A written member carries its own evidence for a refinement, and a
 	// Function refused as a value is a hole, reported where it is written.
-	let written = admittedPartialType(payloadType, value.type, value, widening)
+	let written = admittedPartialType(payloadType, value.type, value, admission)
 
 	if (!isPartialOf(payloadType, written)) {
 		// A partial, so a member the default leaves out is not missing. Only
@@ -6091,7 +6037,8 @@ function enrichParameterDefault(
 	enrichment: Enrichment,
 	barrier: enricher.Scope["parameterDefaultBarrier"] | null,
 ): common.typed.ExpressionNode | null {
-	let { scope, widening } = enrichment
+	let { scope } = enrichment
+	let admission = admissionIn(enrichment)
 
 	if (node.defaultValue === null) {
 		return null
@@ -6116,7 +6063,7 @@ function enrichParameterDefault(
 
 	// A written default is admitted by deciding a refinement's predicate, as a
 	// written Argument is.
-	if (!undeclared && fitsWritten(type, measured, widening)) {
+	if (!undeclared && fitsWritten(type, measured, admission)) {
 		return value
 	}
 
@@ -6128,7 +6075,10 @@ function enrichParameterDefault(
 		type.kind === "Record" &&
 		valueType.kind === "Record" &&
 		node.defaultValue.nodeType === "RecordValue" &&
-		isPartialOf(type, admittedPartialType(type, valueType, value, widening))
+		isPartialOf(
+			type,
+			admittedPartialType(type, valueType, value, admission),
+		)
 	) {
 		return value
 	}

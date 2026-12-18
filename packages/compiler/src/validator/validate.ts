@@ -40,6 +40,7 @@ import {
 	matchesType,
 	mergedRecordType,
 } from "../types/algebra"
+import { unboxedAdmission } from "../types/existentialAdmission"
 import {
 	type ArgumentMatchResult,
 	type ArgumentMismatch,
@@ -2078,7 +2079,8 @@ function casePayloadType(
 		kind: "Record",
 		members: caseType.members,
 	}
-	let written = admittedMergeValue(payload, value, "all", false) ?? value
+	let written =
+		admittedMergeValue(payload, value, unboxedAdmission, false) ?? value
 
 	return refusedFunctionsAsHoles(
 		mergedRecordType(payload, caseType.payloadDefault?.nesting, written) ??
@@ -3024,7 +3026,11 @@ function matchableArgumentsFromTypedNodes(
 	return argumentNodes.map((argumentNode) => ({
 		name: argumentNode.name,
 		mergedValue: ({ expectedType }) =>
-			admittedMergeValue(expectedType, argumentNode.value, "all"),
+			admittedMergeValue(
+				expectedType,
+				argumentNode.value,
+				unboxedAdmission,
+			),
 		spellsItsMembers: argumentNode.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argumentNode.value),
 		// An Argument with an undecided slot binds nothing and is matched after
@@ -3035,7 +3041,8 @@ function matchableArgumentsFromTypedNodes(
 			let measured = measuredValue(argumentNode.value)
 
 			return (
-				admittedTypeOf(expectedType, measured, "all") ?? measured.type
+				admittedTypeOf(expectedType, measured, unboxedAdmission) ??
+				measured.type
 			)
 		},
 	}))
@@ -3150,8 +3157,11 @@ function argumentRecordType(
 	argumentNode: common.typed.ArgumentNode,
 ): common.Type {
 	let written =
-		admittedMergeValue(parameter.type, argumentNode.value, "all") ??
-		argumentNode.value
+		admittedMergeValue(
+			parameter.type,
+			argumentNode.value,
+			unboxedAdmission,
+		) ?? argumentNode.value
 
 	return refusedFunctionsAsHoles(
 		mergedRecordType(parameter.type, parameter.defaultNesting, written) ??

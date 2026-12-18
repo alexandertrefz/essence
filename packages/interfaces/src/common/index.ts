@@ -1208,6 +1208,10 @@ export type ExistentialType = {
 	kind: "Existential"
 	// The identity of the Protocol, as a bound's.
 	constraint: string
+	// The Protocols the box's own witness answers for: `constraint` and every
+	// Protocol it extends, by identity. So the Type algebra can tell which
+	// `any P` takes the box without asking a Scope.
+	grants: Array<string>
 }
 
 export type RecursiveType = {

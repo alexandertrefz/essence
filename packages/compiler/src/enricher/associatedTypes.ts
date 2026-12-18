@@ -1,8 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary } from "../diagnostics/index"
+import { composedIdentity } from "../helpers/composedIdentity"
 import { projectionName } from "../helpers/conformance"
-import { composedIdentity, describeType } from "../helpers/describe"
+import { describeType } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
 import { NotHoistedYet } from "../types/pendingRefinements"
 import {

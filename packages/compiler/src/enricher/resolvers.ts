@@ -4,6 +4,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { substituteProtocolIdentity } from "../helpers/appliedProtocols"
+import { composedParts } from "../helpers/composedIdentity"
 import {
 	derivedEquatableNamespaceName,
 	derivedPrintableNamespaceName,
@@ -15,7 +16,6 @@ import {
 import { recordDefaultMembers, recordDefaultNesting } from "../helpers/defaults"
 import {
 	choiceIdentity,
-	composedParts,
 	countOf,
 	typeApplicationHelp,
 	describeType,
@@ -68,6 +68,7 @@ import {
 	withBoxNamespace,
 	protocolAsTypeRemedy,
 	resolveExistentialTypeDeclarationType,
+	admissionIn,
 } from "./existentials"
 import { reportTypeWithoutMembers } from "./memberHelps"
 import {
@@ -278,7 +279,8 @@ export function combinationTypeOf(
 		return { kind: "Error" }
 	}
 
-	let { diagnostics, widening } = enrichment
+	let { diagnostics } = enrichment
+	let admission = admissionIn(enrichment)
 
 	let distinct = distinctCombination(
 		lhsType,
@@ -318,7 +320,7 @@ export function combinationTypeOf(
 
 	// A Function refused as a value is reported by the validator, so it is a
 	// hole here. A written member carries its own evidence for a refinement.
-	let written = admittedPartialType(combined, rhsType, rhs, widening)
+	let written = admittedPartialType(combined, rhsType, rhs, admission)
 
 	// A Partial, so only what the update writes can be wrong.
 	let record = updateRefusal(combined, written, rhs)

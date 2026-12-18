@@ -2,6 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import { fitsWritten } from "../helpers/predicateEval"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
+import { unboxedAdmission } from "../types/existentialAdmission"
 import {
 	measuredValue,
 	returnedTypeOf,
@@ -24,7 +25,7 @@ export function fitsExpectedType(
 	return (
 		typeContainsError(expected) ||
 		measured.type.kind === "Error" ||
-		(fitsWritten(expected, measured, "all") &&
+		(fitsWritten(expected, measured, unboxedAdmission) &&
 			(declared === null ||
 				undeclaredMembers(declared, measured).length === 0))
 	)

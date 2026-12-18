@@ -1,6 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { type Diagnostics, primary, secondary } from "../diagnostics/index"
+import { composedParts } from "../helpers/composedIdentity"
 import {
 	derivedEquatableNamespaceName,
 	derivedPrintableNamespaceName,
@@ -8,7 +9,6 @@ import {
 import {
 	asynchronyState,
 	barredCompletion,
-	composedParts,
 	countOf,
 	describeParameter,
 	describeArity,

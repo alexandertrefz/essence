@@ -4,7 +4,9 @@ import { dispatchedLazyIndices } from "../helpers/lazyParameters"
 import { fitsWritten } from "../helpers/predicateEval"
 import { buildUnion, matchesTypeWithBindings } from "../types/algebra"
 import {
+	Admission,
 	type BoxedItems,
+	Conforms,
 	boxedExistentialType,
 	boxedItemsOf,
 } from "../types/existentialAdmission"
@@ -17,7 +19,7 @@ import { isIntegerKind, widenedIntegerType } from "../types/widening"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 import { findDeclaringScope } from "./enrichers"
 import { type Enrichment } from "./enrichment"
-import { boxedValue, boxWitness } from "./existentials"
+import { admissionIn, boxedValue, boxWitness } from "./existentials"
 
 // A value admitted at a Type it is not is converted where it is admitted. An
 // Integer where a Rational is declared becomes a Rational. A written Integer
@@ -35,6 +37,7 @@ export function convertAdmittedValues(
 	let integers = member?.kind === "Namespace" ? member : null
 	let convert: Converter = {
 		integers,
+		admission: admissionIn(enrichment, "all"),
 		box: (value, existential) => boxedValue(value, existential, enrichment),
 		boxEach: (value, items, type) =>
 			boxedValue(value, items.existential, enrichment, {
@@ -277,7 +280,7 @@ function widenDispatchedArguments(
 	convert: Converter,
 ): void {
 	let converted = dispatch.map((dispatchCase) =>
-		convertedByCase(node, dispatchCase),
+		convertedByCase(node, dispatchCase, convert.admission.conforms),
 	)
 
 	for (let [index, argument] of node.arguments.entries()) {
@@ -369,6 +372,7 @@ function caseArgumentType(
 function convertedByCase(
 	node: common.typed.MethodInvocationNode,
 	dispatchCase: common.DispatchCase,
+	conforms: Conforms,
 ): Map<number, CaseConversion> {
 	let converted = new Map<number, CaseConversion>()
 	let signature = signatureOf(
@@ -415,7 +419,7 @@ function convertedByCase(
 			genericNamesMentioned(expected).size > 0
 				? null
 				: (widenedIntegerType(expected, actual, "all") ??
-					boxedExistentialType(expected, actual))
+					boxedExistentialType(expected, actual, conforms))
 
 		if (conversion !== null) {
 			converted.set(index, conversion)
@@ -463,6 +467,8 @@ function signatureOf(
 // off, and the boxing of a value admitted at an `any P`.
 type Converter = {
 	integers: common.NamespaceType | null
+	// How a value is admitted where it was not declared: every Integer widens.
+	admission: Admission
 	box: (
 		value: common.typed.ExpressionNode,
 		existential: common.ExistentialType,
@@ -489,13 +495,17 @@ function widenedValue(
 ): common.typed.ExpressionNode {
 	let rational =
 		widenedIntegerType(expected, value.type, "all") ??
-		refinedRational(expected, value)
+		refinedRational(expected, value, convert.admission)
 
 	if (rational !== null) {
 		return convertedInteger(value, rational, convert.integers)
 	}
 
-	let existential = boxedExistentialType(expected, value.type)
+	let existential = boxedExistentialType(
+		expected,
+		value.type,
+		convert.admission.conforms,
+	)
 
 	if (existential !== null) {
 		return convert.box(value, existential)
@@ -506,7 +516,7 @@ function widenedValue(
 		value.nodeType === "DictionaryValue" ||
 		value.nodeType === "Define"
 			? null
-			: boxedItemsOf(expected, value.type)
+			: boxedItemsOf(expected, value.type, convert.admission.conforms)
 
 	if (items !== null) {
 		return convert.boxEach(value, items, expected)
@@ -630,6 +640,7 @@ function widenedValue(
 function refinedRational(
 	expected: common.Type,
 	value: common.typed.ExpressionNode,
+	admission: Admission,
 ): common.RefinementType | null {
 	if (expected.kind !== "Refinement" || !isIntegerKind(value.type)) {
 		return null
@@ -641,7 +652,7 @@ function refinedRational(
 		base = base.base
 	}
 
-	return base.kind === "Rational" && fitsWritten(expected, value, "all")
+	return base.kind === "Rational" && fitsWritten(expected, value, admission)
 		? expected
 		: null
 }

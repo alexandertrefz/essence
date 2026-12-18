@@ -10,6 +10,7 @@ import {
 } from "../types/walks"
 import { needsContext } from "./contextualParameters"
 import { type Enrichment } from "./enrichment"
+import { admissionIn } from "./existentials"
 import type { ArgumentTyper } from "./invocations"
 
 // The typer with each Function refused as a value read as a hole, or null where
@@ -55,7 +56,7 @@ export function typerAroundRefusedFunctions(
 				admittedTypeOf(
 					position.expectedType,
 					measured,
-					enrichment.widening,
+					admissionIn(enrichment),
 				) ?? refusedFunctionsAsHoles(type)
 			)
 		},

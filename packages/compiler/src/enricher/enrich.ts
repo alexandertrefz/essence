@@ -8,7 +8,6 @@ import { exampleSuite, exampleTestsOf } from "../parser/examples"
 import { withJavaScriptFunctions } from "../parser/javascriptFunctions"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
-import { underConformanceOracle } from "../types/existentialAdmission"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import { Annotations } from "./annotations"
 import {
@@ -31,7 +30,6 @@ import {
 	type HoistedTypes,
 } from "./enrichers"
 import { Enrichment } from "./enrichment"
-import { conformanceOracle } from "./existentials"
 import { hoistDeclarations, type HoistPass } from "./hoist"
 import { bindJavaScriptImports, javascriptImportsOf } from "./javascriptImports"
 import { handsTerminal, printedRefusal, printingScope } from "./printed"
@@ -195,41 +193,33 @@ export const enrich = (
 	bindLibraryImports(program, enrichment)
 	bindHostImports(program, enrichment)
 
-	// Conformances are asked of the Program's own Scope.
-	let enriched = underConformanceOracle(
-		conformanceOracle(enrichment),
-		(): common.typed.Program => {
-			let typed: common.typed.Program = {
-				nodeType: "Program",
-				imports: null,
-				implementation: enrichImplementation(
-					program.implementation,
-					enrichment,
-					hoistWithDefinedCapabilities(program, enrichment),
-				),
-				// After the implementation, in the Scope it filled: a test names
-				// what the file declares.
-				tests: testsSectionOf(
-					program,
-					enrichment,
-					options,
-					options.source,
-					options.testsPath,
-				),
-				exports: null,
-				...definedCapabilitiesOf(scope),
-				...javascriptImportsOf(scope),
-				position: program.position,
-			}
+	let typed: common.typed.Program = {
+		nodeType: "Program",
+		imports: null,
+		implementation: enrichImplementation(
+			program.implementation,
+			enrichment,
+			hoistWithDefinedCapabilities(program, enrichment),
+		),
+		// After the implementation, in the Scope it filled: a test names
+		// what the file declares.
+		tests: testsSectionOf(
+			program,
+			enrichment,
+			options,
+			options.source,
+			options.testsPath,
+		),
+		exports: null,
+		...definedCapabilitiesOf(scope),
+		...javascriptImportsOf(scope),
+		position: program.position,
+	}
 
-			convertAdmittedValues(typed, enrichment)
-
-			return typed
-		},
-	)
+	convertAdmittedValues(typed, enrichment)
 
 	return {
-		program: enriched,
+		program: typed,
 		diagnostics: [...enrichment.diagnostics.reported],
 		annotations: enrichment.annotations?.collected() ?? [],
 	}
@@ -450,9 +440,6 @@ const enrichProgramsInner = (
 
 	let enriched = inputs.map((input, index) => {
 		let enrichment = enrichments[index]!
-		// Each turn asks its conformances of the Module's own Scope.
-		let within = <Result>(work: () => Result): Result =>
-			underConformanceOracle(conformanceOracle(enrichment), work)
 
 		for (let node of input.program.implementation.nodes) {
 			for (let held of hoistDiagnostics.get(node) ?? []) {
@@ -460,15 +447,12 @@ const enrichProgramsInner = (
 			}
 		}
 
-		within(() => {
-			bindDefinedCapabilities(input.program, enrichment)
-			bindJavaScriptImports(input.program, enrichment)
-		})
+		bindDefinedCapabilities(input.program, enrichment)
+		bindJavaScriptImports(input.program, enrichment)
 
 		return {
 			...input,
 			enrichment,
-			within,
 			nodes: [] as Array<common.typed.ImplementationNode>,
 			tests: null as common.typed.TestsSectionNode | null,
 		}
@@ -479,23 +463,15 @@ const enrichProgramsInner = (
 			nodes: entry.program.implementation.nodes,
 			step: (node) => {
 				entry.nodes.push(
-					...entry.within(() =>
-						enrichTopLevelNode(
-							node,
-							entry.enrichment,
-							hoistedTypes,
-						),
-					),
+					...enrichTopLevelNode(node, entry.enrichment, hoistedTypes),
 				)
 			},
 			finish: () => {
-				entry.tests = entry.within(() =>
-					testsSectionOf(
-						entry.program,
-						entry.enrichment,
-						options,
-						entry.source,
-					),
+				entry.tests = testsSectionOf(
+					entry.program,
+					entry.enrichment,
+					options,
+					entry.source,
 				)
 			},
 		})),
@@ -518,7 +494,7 @@ const enrichProgramsInner = (
 			position: entry.program.position,
 		}
 
-		entry.within(() => convertAdmittedValues(program, entry.enrichment))
+		convertAdmittedValues(program, entry.enrichment)
 
 		return {
 			program,

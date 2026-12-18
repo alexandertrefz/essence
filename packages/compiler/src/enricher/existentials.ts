@@ -4,8 +4,10 @@ import { type Diagnostics, primary } from "../diagnostics/index"
 import { protocolSelfBindings } from "../helpers/conformance"
 import { describeType } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
+import type { Admission, Conforms } from "../types/existentialAdmission"
 import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned } from "../types/walks"
+import { Widening } from "../types/widening"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import type { Enrichment } from "./enrichment"
@@ -52,7 +54,17 @@ export function resolveExistentialTypeDeclarationType(
 		}
 	}
 
-	return refused ? { kind: "Error" } : { kind: "Existential", constraint }
+	return refused
+		? { kind: "Error" }
+		: {
+				kind: "Existential",
+				constraint,
+				grants: [
+					constraint,
+					...(protocolOf(constraint, enrichment.scope).conformsTo ??
+						[]),
+				],
+			}
 }
 
 // A box hides its value's Type. So no Method may take a `Self`, none may be
@@ -269,14 +281,21 @@ export function existentialSource(
 	}
 }
 
-// Whether a Type conforms to a Protocol in this Scope, asked silently. The
-// enrichment of a Module hands it to the Type algebra, so an `any P` admits
-// a conforming value. See "Existentials" in DEVELOPMENT.md.
-export function conformanceOracle(
-	enrichment: Enrichment,
-): (type: common.Type, protocol: string) => boolean {
+// Whether a Type conforms to a Protocol in this Scope, asked silently. An
+// admission is handed it, so an `any P` admits a conforming value. See
+// "Existentials" in DEVELOPMENT.md.
+function conformsIn(enrichment: Enrichment): Conforms {
 	return (type, protocol) =>
 		solveConformance(type, protocol, enrichment.trial(), nowhere).ok
+}
+
+// How a position in this Scope admits a value: under the Enrichment's own
+// widening, or the one given.
+export function admissionIn(
+	enrichment: Enrichment,
+	widening: Widening = enrichment.widening,
+): Admission {
+	return { widening, conforms: conformsIn(enrichment) }
 }
 
 const nowhere: common.Position = {

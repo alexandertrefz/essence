@@ -16,6 +16,7 @@ import {
 	isOpaque,
 	opaqueOwnerOf,
 } from "../types/distinct"
+import { unboxedAdmission } from "../types/existentialAdmission"
 import { type ArgumentMismatch } from "../types/inference"
 import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned } from "../types/walks"
@@ -37,7 +38,7 @@ export function refinementEvidence(
 	bindable: ReadonlySet<common.GenericName> = new Set(),
 ): Evidence {
 	if (expected !== undefined && value !== undefined) {
-		let refused = unadmittedWrittenItem(expected, value, "all")
+		let refused = unadmittedWrittenItem(expected, value, unboxedAdmission)
 
 		if (refused !== null && isDistinct(refused.refinement)) {
 			return distinctPartEvidence(refused)
@@ -94,7 +95,7 @@ export function refinementEvidence(
 	// it.
 	if (
 		value !== undefined &&
-		!fitsRefinementBase(expected, value, bindable, "all")
+		!fitsRefinementBase(expected, value, bindable, unboxedAdmission)
 	) {
 		let base = describeType(expected.base)
 
@@ -145,7 +146,7 @@ function distinctEvidence(
 	let spelling = describeType(expected)
 	let builds =
 		value === undefined ||
-		fitsWritten(constructedFrom(expected), value, "all")
+		fitsWritten(constructedFrom(expected), value, unboxedAdmission)
 
 	return {
 		labels: [],
@@ -257,7 +258,7 @@ function checkCouldHelp(
 	bindable: ReadonlySet<common.GenericName>,
 ): boolean {
 	return (
-		fitsRefinementBase(refinement, value, bindable, "all") &&
+		fitsRefinementBase(refinement, value, bindable, unboxedAdmission) &&
 		!fitsBinding(refinement, value.type, bindable)
 	)
 }

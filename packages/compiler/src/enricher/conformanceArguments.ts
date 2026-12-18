@@ -5,7 +5,7 @@ import {
 	substituteProtocolIdentity,
 	unappliedIdentity,
 } from "../helpers/appliedProtocols"
-import { composedParts } from "../helpers/describe"
+import { composedParts } from "../helpers/composedIdentity"
 import {
 	createInferenceContext,
 	matchesTypeWithBindings,

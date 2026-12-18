@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import type { common } from "@essence-lang/interfaces"
+
 import { analyseSource } from "../analysis"
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
@@ -10,6 +12,7 @@ import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
 import { simplify } from "../simplifier/index"
 import { rewrite } from "../stdlib/rewrite"
+import { matchesType } from "../types/algebra"
 import { validate } from "../validator/index"
 
 // `any P`, a value of any Type that conforms to `P`, held in a box with its
@@ -761,6 +764,20 @@ describe("What an `any P` takes", () => {
 				constant labelled: any Labelled = grower
 			`),
 		).toEqual(["assignment-type-mismatch"])
+	})
+
+	// A box lists what its own witness answers for, so the Type algebra needs
+	// no Scope to tell which `any P` takes it.
+	it("should take a box whose Protocol extends the one asked for, with no Scope", () => {
+		let box = (constraint: string, ...extended: Array<string>) =>
+			({
+				kind: "Existential",
+				constraint,
+				grants: [constraint, ...extended],
+			}) satisfies common.ExistentialType
+
+		expect(matchesType(box("Shape"), box("Solid", "Shape"))).toBe(true)
+		expect(matchesType(box("Shape"), box("Labelled"))).toBe(false)
 	})
 
 	it("should refuse an associated Type fixed to another Type", () => {

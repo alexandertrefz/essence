@@ -9,6 +9,7 @@ import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { typeContainsError } from "../types/walks"
 import { declareVariableInScope, enrichExpression } from "./enrichers"
 import { type Enrichment } from "./enrichment"
+import { admissionIn } from "./existentials"
 import { declarePatternBindings } from "./patternBindings"
 import { listItemTypeOf, resolveType } from "./resolvers"
 import { reportRowTypeMismatch } from "./tests"
@@ -219,7 +220,7 @@ function enrichTableRows(
 				declaredType !== null &&
 				!typeContainsError(declaredType) &&
 				!typeContainsError(row.type) &&
-				(!fitsWritten(declaredType, row, enrichment.widening) ||
+				(!fitsWritten(declaredType, row, admissionIn(enrichment)) ||
 					undeclaredMembers(declaredType, row).length > 0)
 			) {
 				reportRowTypeMismatch(

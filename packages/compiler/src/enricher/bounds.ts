@@ -1,11 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, type Reporting, secondary } from "../diagnostics/index"
-import {
-	composedIdentity,
-	composedParts,
-	composeProtocolTypes,
-} from "../helpers/describe"
+import { composedParts } from "../helpers/composedIdentity"
+import { composedIdentity } from "../helpers/composedIdentity"
+import { composeProtocolTypes } from "../helpers/describe"
 import { type Enrichment } from "./enrichment"
 import { resolveAppliedProtocol } from "./protocolArguments"
 import { describeProtocol, knownProtocol, protocolOf } from "./resolvers"

@@ -7,6 +7,7 @@ import {
 	describePredicate,
 } from "../helpers/predicateEval"
 import { matchesType, matchesTypeWithBindings } from "../types/algebra"
+import { noAdmission } from "../types/existentialAdmission"
 import { refinementWithTypeArguments } from "../types/pendingRefinements"
 import {
 	canonicalPredicateConjuncts,
@@ -723,8 +724,8 @@ function provenLiteralReceiverType(
 	scope: enricher.Scope,
 ): common.RefinementType | null {
 	// A receiver is no admission, so a written Integer proves no refinement of
-	// Rational about itself.
-	let admits = admissionOfWrittenValue(base, "none")
+	// Rational about itself, and nothing in it is boxed.
+	let admits = admissionOfWrittenValue(base, noAdmission)
 
 	if (admits === null) {
 		return null

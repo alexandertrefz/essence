@@ -5,6 +5,8 @@ import {
 	protocolMentionsGeneric,
 	substituteProtocolIdentity,
 } from "../helpers/appliedProtocols"
+import { composedParts } from "../helpers/composedIdentity"
+import { composedIdentity } from "../helpers/composedIdentity"
 import {
 	computeConformanceMethodMap,
 	enumerableProtocolName,
@@ -14,8 +16,6 @@ import {
 	writtenRequirementFulfils,
 } from "../helpers/conformance"
 import {
-	composedIdentity,
-	composedParts,
 	describeType,
 	displayGenericName,
 	displayProtocolName,

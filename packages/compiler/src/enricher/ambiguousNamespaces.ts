@@ -1,9 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, secondary } from "../diagnostics/index"
+import { composedParts } from "../helpers/composedIdentity"
 import { providedMethodProtocol } from "../helpers/conformance"
 import {
-	composedParts,
 	describeType,
 	shownNamespaceName,
 	withArticle,

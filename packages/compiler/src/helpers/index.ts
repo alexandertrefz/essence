@@ -26,11 +26,10 @@ export {
 	recordDefaultMembers,
 	recordDefaultNesting,
 } from "./defaults"
+export { composedIdentity, composedParts } from "./composedIdentity"
 export {
 	choiceIdentity,
 	applyProtocolType,
-	composedIdentity,
-	composedParts,
 	composeProtocolTypes,
 	countOf,
 	describeArgumentCount,

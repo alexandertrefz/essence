@@ -2,9 +2,9 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, secondary } from "../diagnostics/index"
 import { unappliedIdentity } from "../helpers/appliedProtocols"
+import { composedParts } from "../helpers/composedIdentity"
 import {
 	choiceCarried,
-	composedParts,
 	describeType,
 	displayProtocolName,
 	namespaceHead,
