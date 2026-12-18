@@ -258,9 +258,9 @@ export function composedConformance(
 	return witness
 }
 
-// A value of `any P`, held with the witness of its own Type. A box is never
-// boxed again: the witness inside already answers every Protocol the outer
-// one would. See "Existentials" in
+// A value of `any P`, held with the witness of its own Type. A box may hold
+// another: a Namespace `for any Q` answers `P` for the `any Q` box itself,
+// so its witness is called on that box. See "Existentials" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export class Existential {
 	constructor(
@@ -273,9 +273,18 @@ export function existential(
 	value: unknown,
 	witness: Record<string, WitnessEntry>,
 ): Existential {
-	return value instanceof Existential
-		? value
-		: new Existential(value, witness)
+	return new Existential(value, witness)
+}
+
+// The value inside every box around it.
+export function unboxed(value: unknown): unknown {
+	let held = value
+
+	while (held instanceof Existential) {
+		held = held.value
+	}
+
+	return held
 }
 
 // A call on a box: its witness, on the value in it. A `Self` answer goes

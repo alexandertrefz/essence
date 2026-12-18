@@ -11,7 +11,7 @@ import { createEmpty, createValue } from "./Optional"
 import type { OrderingType } from "./Ordering"
 import { equal, greater, less } from "./Ordering"
 import type { SideType } from "./Side"
-import { type AnyType, Existential, typeKeySymbol } from "./type"
+import { type AnyType, typeKeySymbol, unboxed } from "./type"
 
 export type StringType = { [typeKeySymbol]: "String"; value: string }
 
@@ -152,10 +152,7 @@ export function itemText<ItemType extends AnyType>(
 	},
 ): string {
 	// A String in an `any P` box is quoted as a bare one is.
-	let held: unknown =
-		(value as unknown) instanceof Existential
-			? (value as unknown as Existential).value
-			: value
+	let held = unboxed(value)
 
 	return (held as AnyType)[typeKeySymbol] === "String"
 		? quotedText((held as StringType).value)

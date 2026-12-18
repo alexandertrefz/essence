@@ -1020,14 +1020,15 @@ associated Type left unfixed. Each is `unboxable-protocol`, and its Help points 
 answer of bare `Self` is fine: it goes back in a box with the same witness.
 
 **Admission.** `boxedExistentialType` in `types/existentialAdmission.ts` answers the `any P` a value is boxed as. That
-is a declared `any P`, or the `any P` member of a Union where no other member takes the value as it is. A box whose
-Protocol is the same is never boxed again. A box of a sub-Protocol is, and the runtime keeps the inner box.
-`admittedTypeOf` asks it after a widening, and `asksAdmission` opens the written-container walks to it through
-`existentialInside`. So a written List of Shapes fits `List<any Shape>`, each item boxed on its own. A `List<Square>`
-that is not written out fits too, through `boxedItemsOf`: a List's items or a Dictionary's values are boxed one level
-at a time, as deep as the containers go. A refined List boxes as its base. Every part goes in the same box, so a
-`List<Square | Circle>` fits only where the Union itself conforms. `matchTypes` lets an `any P` take only a box whose
-Protocol grants `P`.
+is a declared `any P`, or the `any P` member of a Union where no other member takes the value as it is. A box whose own
+Protocol grants `P` is taken as it is. One that conforms to `P` only through a Namespace `for any Q` goes inside another
+box, since that Namespace's witness is called on the `any Q` box itself. The runtime's `unboxed` reads through every
+box, where a value is printed or quoted. `admittedTypeOf` asks it after a widening, and `asksAdmission` opens the
+written-container walks to it through `existentialInside`. So a written List of Shapes fits `List<any Shape>`, each item
+boxed on its own. A `List<Square>` that is not written out fits too, through `boxedItemsOf`: a List's items or a
+Dictionary's values are boxed one level at a time, as deep as the containers go. A refined List boxes as its base. Every
+part goes in the same box, so a `List<Square | Circle>` fits only where the Union itself conforms. `matchTypes` lets an
+`any P` take only a box whose Protocol grants `P`.
 
 A box of several Protocols, `any Shape, is Printable`, resolves through `resolveWrittenBounds`, as several bounds do.
 Its `constraint` is the composed identity, so every path that asks for a Protocol finds the composed one, and each

@@ -52,17 +52,13 @@ export function boxedExistentialType(
 					)
 				: []
 
-	// A box of the declared Protocol stays as it is, and so does a value
-	// another member takes. A box of a Protocol that extends it is boxed
-	// again, which the runtime folds into the box it already is.
+	// A box whose own Protocol grants the declared one stays as it is, and so
+	// does a value another member takes. A box that conforms only through a
+	// Namespace `for any Q` goes inside another box, with that witness.
 	if (
 		candidates.length === 0 ||
 		actual.kind === "Error" ||
-		(actual.kind === "Existential"
-			? candidates.some(
-					(candidate) => candidate.constraint === actual.constraint,
-				)
-			: matchesType(expected, actual))
+		matchesType(expected, actual)
 	) {
 		return null
 	}

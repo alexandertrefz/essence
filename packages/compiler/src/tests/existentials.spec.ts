@@ -532,6 +532,27 @@ describe("A Namespace for a box", () => {
 		])
 	})
 
+	// `ShapeBoxes` makes an `any Shape` box Printable, and its witness reads
+	// the box. So that box goes inside another, with that witness.
+	it("should box a box again where a Namespace for it conforms", async () => {
+		expect(
+			await run(`
+				${boxes}
+
+				function shown(_ value: any Printable) -> String {
+					<- value::toString()
+				}
+
+				constant shape: any Shape = { side = 3 }
+				constant shapes: List<any Shape> = [shape]
+				constant printables: List<any Printable> = shapes
+
+				terminal::print(shown(shape))
+				terminal::print(printables)
+			`),
+		).toEqual(["a shape of area 9", "[a shape of area 9]"])
+	})
+
 	it("should reach a box of a Protocol that extends it, or of a composition", async () => {
 		expect(
 			await run(`
