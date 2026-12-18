@@ -37,7 +37,11 @@ export type OptionSpec = {
 	short?: string
 	type: OptionType
 	multiple?: boolean
+	// What stands for the value in the help. A shell completes `a|b` as those words,
+	// `path` and `file` as files, and `directory` as folders.
 	placeholder?: string
+	// What a shell offers for the value where the placeholder does not say it.
+	completes?: "tests" | "tags" | "passes" | ReadonlyArray<string>
 	summary: string
 	details?: string
 	defaultDescription?: string
@@ -82,6 +86,8 @@ export type CommandSpec = {
 		choices: ReadonlyArray<string>
 		multiple?: true
 	}>
+	// What a shell completes its arguments as, where they are not `words`.
+	takes?: { kind: "sources" | "codes" | "commands"; many?: true }
 	examples: Array<Example>
 	acceptsProgramArguments?: boolean
 	// Whether what follows `--` names files, so that one may start with `-`.
@@ -270,6 +276,7 @@ const withoutOptimisationOption: OptionSpec = {
 	rare: true,
 	multiple: true,
 	placeholder: "pass",
+	completes: "passes",
 	summary: "Turn one optimisation pass off, by name",
 	details:
 		"Repeatable, and the name is the one the pass is documented under at " +
@@ -316,6 +323,11 @@ const jobsOption: OptionSpec = {
 	defaultDescription: "one per available CPU core, up to 4",
 }
 
+// The shells that `completions` writes a script for.
+export const shells = ["zsh", "bash", "fish"] as const
+
+export type Shell = (typeof shells)[number]
+
 // What `essence dump` can print, in pipeline order.
 export const dumpStages = [
 	"parsed",
@@ -332,6 +344,7 @@ const stageOption: OptionSpec = {
 	type: "string",
 	group: "Output",
 	placeholder: "name",
+	completes: dumpStages,
 	summary: "The stage to print",
 	details:
 		"`parsed` is the syntax tree, `typed` is the tree with every Type " +
@@ -358,6 +371,7 @@ export const commands: Array<CommandSpec> = [
 		name: "build",
 		aliases: ["b"],
 		group: "Build",
+		takes: { kind: "sources", many: true },
 		summary: "Compile Essence sources to JavaScript",
 		description: [
 			"Runs the full Compiler pipeline over every given source file and " +
@@ -437,6 +451,7 @@ export const commands: Array<CommandSpec> = [
 		name: "run",
 		aliases: [],
 		group: "Build",
+		takes: { kind: "sources" },
 		summary: "Compile a source file and execute it immediately",
 		description: [
 			"Compiles a single source file and runs it, without leaving a " +
@@ -489,6 +504,7 @@ export const commands: Array<CommandSpec> = [
 		name: "check",
 		aliases: [],
 		group: "Build",
+		takes: { kind: "sources", many: true },
 		summary: "Type-check sources without writing any output",
 		description: [
 			"Runs the Parser, Enricher and Validator and reports every " +
@@ -526,6 +542,7 @@ export const commands: Array<CommandSpec> = [
 		name: "explain",
 		aliases: [],
 		group: "Build",
+		takes: { kind: "codes" },
 		summary: "Explain the code of a Diagnostic",
 		description: [
 			"Prints the entry for a code: what it means, a report that shows " +
@@ -550,6 +567,7 @@ export const commands: Array<CommandSpec> = [
 		name: "watch",
 		aliases: ["w"],
 		group: "Build",
+		takes: { kind: "sources", many: true },
 		summary: "Recompile automatically whenever a source changes",
 		description: [
 			"Compiles the given sources, then stays running and recompiles " +
@@ -615,6 +633,7 @@ export const commands: Array<CommandSpec> = [
 		name: "dump",
 		aliases: [],
 		group: "Build",
+		takes: { kind: "sources" },
 		summary: "Print what one Compiler stage makes of a source",
 		description: [
 			"Compiles one source in this process and prints one stage's " +
@@ -651,6 +670,7 @@ export const commands: Array<CommandSpec> = [
 		name: "test",
 		aliases: ["t"],
 		group: "Test",
+		takes: { kind: "sources", many: true },
 		summary: "Compile the tests and run them",
 		description: [
 			"Compiles every module that writes a `tests { … }` section — and " +
@@ -775,6 +795,7 @@ export const commands: Array<CommandSpec> = [
 				type: "string",
 				group: "Select",
 				placeholder: "text",
+				completes: "tests",
 				summary: "Run only the tests whose name contains this",
 				details:
 					"Matched against the enclosing suites and the name joined " +
@@ -810,6 +831,7 @@ export const commands: Array<CommandSpec> = [
 				group: "Select",
 				multiple: true,
 				placeholder: "tag",
+				completes: "tags",
 				summary: "Run only the tests carrying this tag",
 				details:
 					"Repeatable, and repeats are a union: `--tag network --tag " +
@@ -822,6 +844,7 @@ export const commands: Array<CommandSpec> = [
 				group: "Select",
 				multiple: true,
 				placeholder: "tag",
+				completes: "tags",
 				summary: "Leave out the tests carrying this tag",
 				details:
 					"Repeatable, and it wins over --tag. Tests left out are " +
@@ -1120,6 +1143,7 @@ export const commands: Array<CommandSpec> = [
 		name: "format",
 		aliases: ["fmt"],
 		group: "Project",
+		takes: { kind: "sources", many: true },
 		summary: "Format Essence sources in place",
 		description: [
 			"Rewrites every given source into Essence's one canonical layout: " +
@@ -1280,6 +1304,44 @@ export const commands: Array<CommandSpec> = [
 		],
 	},
 	{
+		name: "completions",
+		aliases: [],
+		group: "Setup",
+		rare: true,
+		summary: "Print the completion script for a shell",
+		description: [
+			"The script makes the Tab key complete commands, options, files, the " +
+				"codes of Diagnostics, and the names of tests after --filter. " +
+				"The command prints it and does nothing else. What turns it on " +
+				"is a line in the file that the shell reads at its start, as in " +
+				"the examples. In ~/.zshrc it goes below compinit, where that " +
+				"is called.",
+			"The names and tags of tests are those that the last runs of " +
+				`\`${PROGRAM} test\` saw in the project. Completing never ` +
+				"compiles or runs anything.",
+		],
+		usage: [`${PROGRAM} completions <${shells.join("|")}>`],
+		options: [],
+		words: [{ after: [], choices: shells }],
+		examples: [
+			{
+				command: `eval "$(${PROGRAM} completions zsh)"`,
+				description: "Complete in zsh, as a line of ~/.zshrc",
+			},
+			{
+				command: `eval "$(${PROGRAM} completions bash)"`,
+				description:
+					"Complete in bash, as a line of ~/.bashrc, or of " +
+					"~/.bash_profile on macOS",
+			},
+			{
+				command: `${PROGRAM} completions fish | source`,
+				description:
+					"Complete in fish, as a line of ~/.config/fish/config.fish",
+			},
+		],
+	},
+	{
 		name: "lsp",
 		aliases: [],
 		group: "Editors",
@@ -1325,6 +1387,7 @@ export const commands: Array<CommandSpec> = [
 		name: "help",
 		aliases: [],
 		group: "Project",
+		takes: { kind: "commands" },
 		summary: `Show help for ${PROGRAM} or for a single command`,
 		description: [
 			"Prints the manual of a command: every option in full, and worked " +

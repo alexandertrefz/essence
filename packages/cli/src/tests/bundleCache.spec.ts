@@ -123,7 +123,10 @@ describe("a bundle evicted while its run goes on", () => {
 			expect(code).toBe(EXIT_SUCCESS)
 			// Writes at the same time may evict each other's bundle.
 			expect(ownBundles().length).toBeLessThan(2)
-			expect(readdirSync(results)).toHaveLength(2)
+			// The names of the tests are in a folder beside the records.
+			expect(
+				readdirSync(results).filter((name) => name.endsWith(".json")),
+			).toHaveLength(2)
 		})
 	})
 

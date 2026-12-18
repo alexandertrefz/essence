@@ -169,6 +169,13 @@ async function dispatch(
 			return runExplain(context, command, files)
 		}
 
+		case "completions": {
+			// Imported where used, so no other command loads the generators.
+			let { runCompletions } = await import("./completions")
+
+			return runCompletions(context, command, files)
+		}
+
 		case "dump": {
 			// Imported where used, so no other command loads the emitter for it.
 			let { runDump } = await import("./dump")
@@ -316,7 +323,7 @@ export async function run(
 	}
 }
 
-// The whole process of an executable in `bin/`.
+// The whole process of an executable in `bin/`, unless a shell asks. See `start`.
 export async function main(programName: string): Promise<void> {
 	catchEverything()
 

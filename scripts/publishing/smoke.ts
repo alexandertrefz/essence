@@ -199,6 +199,19 @@ try {
 	)
 	console.log("smoke: essence doctor works, and ends beside a stuck file")
 
+	let completions = run("node", [essence, "completions", "zsh"], root)
+
+	assert(
+		completions.startsWith("#compdef essence") &&
+			completions.includes("missing-return"),
+		`essence completions printed: ${completions.slice(0, 200)}`,
+	)
+	assert(
+		run("node", [essence, "__complete", "tests"], root) === "",
+		"essence __complete answers nothing in a project without a run",
+	)
+	console.log("smoke: essence completions works")
+
 	let esfmt = path.join(root, "packages", "formatter", "bin", "esfmt.js")
 	let formatted = spawnSync("node", [esfmt, "--stdin"], {
 		cwd: root,

@@ -158,6 +158,22 @@ The extension is not on Open VSX, the registry VS Code's forks install from. For
 
 A second package, `@essence-lang/client`, is on npm for JavaScript code that loads Essence modules and calls them. [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) is its guide.
 
+## Complete commands with Tab
+
+In zsh, bash and fish, the Tab key can complete `essence` commands. Add the line for your shell to the file it reads at its start, and open a new terminal:
+
+<div class="table-scroll">
+
+| Shell | File | Line |
+| --- | --- | --- |
+| zsh | `~/.zshrc` | `eval "$(essence completions zsh)"` |
+| bash | `~/.bash_profile` on macOS, `~/.bashrc` elsewhere | `eval "$(essence completions bash)"` |
+| fish | `~/.config/fish/config.fish` | `essence completions fish \| source` |
+
+</div>
+
+zsh is the default shell of macOS. The line needs an `essence` on your path, so it suits a global install. `essence te`, Tab completes the command `test`, and `essence build --`, Tab lists every option with what it does. [`completions`](/docs/reference/cli#completions) says what else is completed.
+
 ## What a build writes
 
 `essence build` turns each file you name into one self-contained ES module. The parts of the Essence runtime the program uses are bundled into it, and it imports no package. It runs with no `node_modules` beside it:

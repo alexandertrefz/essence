@@ -447,6 +447,35 @@ The renderer knows the Markdown the entries use: paragraphs, flat lists, tables 
 emphasis inside them. `src/tests/explain.spec.ts` renders every entry and fails on markup that comes out as text. A
 page is read only when `explain` runs, so no other command pays for it.
 
+## Completing in a shell
+
+`essence completions` prints a script made from the command table. `src/completions.ts` turns the table into a
+description of what can stand at each place, and `completionsForZsh.ts`, `completionsForBash.ts` and
+`completionsForFish.ts` write that down for their shell. So a new command or option is completed without a change to
+them. What an option's value is follows from its `placeholder`: `a|b` are words, `path` and `file` are files, and
+`directory` is a folder. `completes` says it where the placeholder does not. A command says what its arguments are with `takes`, or
+with `words` where they are fixed. The spec fails for an option or an argument that says neither.
+
+Everything that is fixed is in the script, so most presses of Tab start no process. Only the names and tags of tests
+are asked for, with the hidden `essence __complete`. `src/start.ts` answers it before it loads a command, which takes
+about 25 ms in place of 75. It reads one small file, compiles and runs nothing, and prints nothing where anything goes
+wrong. The script asks the program that printed it, by its whole path, and falls back to an `essence` on the path.
+
+`src/testNames.ts` keeps that file, one for each project, in `names/` inside the results cache. The result records
+themselves can not answer: there is none for a file with a failed test or a property test, and finding those of one
+project means opening every record. `essence test` and a watch session write the file after a run, also when they were
+narrowed, since a test that is left out still has an event with its name. A file that does not compile keeps the names
+it had.
+
+A test's name can hold anything, and a shell must never run a part of it. An answer is a whole line and is never
+evaluated. zsh and fish quote what they insert. bash 3.2 does not, so its script does, for the quote that is open at
+the cursor. A name with a character that acts on a terminal is not offered at all. `completions.spec.ts` types into the
+real shells with such names, and skips a shell that is not installed.
+
+bash also splits the line by `COMP_WORDBREAKS`, and replaces only what follows the last break. So the script reads
+`COMP_LINE` itself, and cuts off each candidate what bash keeps. It has no descriptions either: the script puts them
+behind the candidates, which works since bash inserts only what they have in common.
+
 ## The benchmark report
 
 `src/benchmarkReport.ts` shows what `essence test --bench` measured. The runner judges each time against its baseline, and

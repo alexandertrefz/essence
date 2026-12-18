@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
 
-import { main } from "../src/index"
+import { start } from "../src/start"
 
-await main("essence")
+await start("essence")

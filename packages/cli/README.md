@@ -22,21 +22,22 @@ essence <command> [file...] [options]
 essence <file.es>              same as: essence build <file.es>
 ```
 
-| Command   |                                                        |
-| --------- | ------------------------------------------------------ |
-| `build`   | Compile Essence sources to JavaScript (the default)    |
-| `run`     | Compile a source file and execute it immediately       |
-| `check`   | Type-check sources without writing any output          |
-| `explain` | Explain the code of a Diagnostic                       |
-| `watch`   | Recompile automatically whenever a source changes      |
-| `test`    | Compile the tests a project writes and run them        |
-| `init`    | Write the file a project's settings live in            |
-| `format`  | Format Essence sources in place                        |
-| `doctor`  | Check that everything is ready to build                |
-| `cache`   | Show what the caches hold, or empty them               |
-| `lsp`     | Start the Essence Language Server over stdio           |
-| `dap`     | Start the Essence Debug Adapter over stdio             |
-| `help`    | Show help for `essence` or for a single command        |
+| Command       |                                                        |
+| ------------- | ------------------------------------------------------ |
+| `build`       | Compile Essence sources to JavaScript (the default)    |
+| `run`         | Compile a source file and execute it immediately       |
+| `check`       | Type-check sources without writing any output          |
+| `explain`     | Explain the code of a Diagnostic                       |
+| `watch`       | Recompile automatically whenever a source changes      |
+| `test`        | Compile the tests a project writes and run them        |
+| `init`        | Write the file a project's settings live in            |
+| `format`      | Format Essence sources in place                        |
+| `doctor`      | Check that everything is ready to build                |
+| `cache`       | Show what the caches hold, or empty them               |
+| `completions` | Print the completion script for a shell                |
+| `lsp`         | Start the Essence Language Server over stdio           |
+| `dap`         | Start the Essence Debug Adapter over stdio             |
+| `help`        | Show help for `essence` or for a single command        |
 
 `essence HelloWorld.es` compiles one file to `HelloWorld.js` beside it. The
 emitted bundle is a self-contained ES module — the runtime is inlined and
@@ -170,6 +171,12 @@ line. `--diagnostics short` writes one line for each Error and warning. On
 GitHub Actions, errors and failed tests become annotations on the pull request,
 and `essence test` adds a summary to the page of the run. For other CI hosts,
 `essence test --reporter junit` writes the XML that their test tabs read.
+
+`essence completions <zsh|bash|fish>` prints a script that lets Tab complete
+commands, options, `.es` files, the codes of Diagnostics and the names of tests.
+One line in the file that the shell reads at its start turns it on, such as
+`eval "$(essence completions zsh)"` in `~/.zshrc`. `essence completions` prints
+the line for each shell.
 
 The first run on a machine writes a snapshot of the enriched standard library
 to the platform's cache directory; every run after it starts about sixty

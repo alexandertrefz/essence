@@ -49,6 +49,7 @@ import {
 	type TestFilters,
 	writeCoverageReport,
 } from "./test"
+import { rememberTestNames } from "./testNames"
 import { type PlannedTest, TestProgress, testsIn } from "./testProgress"
 import {
 	collectBenchmarks,
@@ -998,6 +999,18 @@ async function testAndReport(
 						session.eventsByEntry.get(fileName) ?? [],
 						events,
 					),
+		)
+	}
+
+	if (only === null) {
+		await rememberTestNames(
+			context.configuration.root,
+			toRun.map(({ inputFileName, registry }) => ({
+				entry: inputFileName,
+				events: said.get(inputFileName) ?? [],
+				tags: registry.tests.flatMap((test) => test.entry.tags),
+			})),
+			{ isWhole: false, broken: [] },
 		)
 	}
 

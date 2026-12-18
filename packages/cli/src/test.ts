@@ -95,6 +95,7 @@ import {
 import { noteProjectCode, redirectOutput, redirectStdout } from "./running"
 import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
+import { type RanEntry, rememberTestNames } from "./testNames"
 import { type PlannedTest, TestProgress, testsIn } from "./testProgress"
 import {
 	chooseReporter,
@@ -1084,6 +1085,26 @@ async function writeRecords(
 	}
 }
 
+// What each entry said, live or replayed, for the names that a shell completes.
+function ranEntries(
+	suites: Array<LoadedSuite>,
+	byEntry: Map<string, Array<TestEvent>>,
+	hits: Map<string, ResultRecord>,
+): Array<RanEntry> {
+	return [
+		...suites.map(({ inputFileName, registry }) => ({
+			entry: inputFileName,
+			events: byEntry.get(inputFileName) ?? [],
+			tags: registry.tests.flatMap((test) => test.entry.tags),
+		})),
+		...[...hits].map(([entry, { events, tags }]) => ({
+			entry,
+			events,
+			tags,
+		})),
+	]
+}
+
 export function runEndEvent(
 	{ counts, duration, focused }: TestRun,
 	notCompiled: number,
@@ -1233,6 +1254,52 @@ async function reportNoTests(
 	})
 
 	return EXIT_SUCCESS
+}
+
+// The remembered result of each entry, and the key that a new one is stored under.
+async function readHits(
+	loadable: Array<
+		Pick<CompileOutcome, "inputFileName" | "modules" | "ok"> & {
+			outputFileName: string
+		}
+	>,
+	resultStore: string | null,
+	filters: TestFilters,
+): Promise<{ keys: Map<string, string>; hits: Map<string, ResultRecord> }> {
+	let keys = new Map<string, string>()
+	let hits = new Map<string, ResultRecord>()
+
+	if (resultStore !== null) {
+		let readStores = createStoreReader()
+		let host = hostKey()
+
+		for (let outcome of loadable) {
+			// An entry that did not compile neither reads nor writes the store:
+			// its bundle may be an older run's.
+			if (!outcome.ok) {
+				continue
+			}
+
+			let key = resultKey({
+				bundleHash: bundleHashOf(outcome.outputFileName),
+				stores: await readStores(
+					outcome.modules.map((module) => module.fileName),
+				),
+				filters,
+				host,
+			})
+
+			keys.set(outcome.inputFileName, key)
+
+			let held = await readResult(resultStore, key)
+
+			if (held !== null) {
+				hits.set(outcome.inputFileName, held)
+			}
+		}
+	}
+
+	return { keys, hits }
 }
 
 async function testFiles(
@@ -1407,39 +1474,7 @@ async function testFiles(
 			outcome.heldFileName,
 		]),
 	)
-	let keys = new Map<string, string>()
-	let hits = new Map<string, ResultRecord>()
-
-	if (resultStore !== null) {
-		let readStores = createStoreReader()
-		let host = hostKey()
-
-		for (let outcome of loadable) {
-			// An entry that did not compile neither reads nor writes the store:
-			// its bundle may be an older run's.
-			if (!outcome.ok) {
-				continue
-			}
-
-			let key = resultKey({
-				bundleHash: bundleHashOf(outcome.outputFileName),
-				stores: await readStores(
-					outcome.modules.map((module) => module.fileName),
-				),
-				filters,
-				host,
-			})
-
-			keys.set(outcome.inputFileName, key)
-
-			let held = await readResult(resultStore, key)
-
-			if (held !== null) {
-				hits.set(outcome.inputFileName, held)
-			}
-		}
-	}
-
+	let { keys, hits } = await readHits(loadable, resultStore, filters)
 	let restore = isLive
 		? redirectOutput((text) => context.terminal.err(text))
 		: redirectStdout()
@@ -1645,6 +1680,15 @@ async function testFiles(
 			bundleOf,
 		})
 	}
+
+	await rememberTestNames(
+		configuration.root,
+		ranEntries(suites, byEntry, hits),
+		{
+			isWhole: files.length === 0,
+			broken: broken.map((outcome) => outcome.inputFileName),
+		},
+	)
 
 	let { exitCode, isLeftFocused, isUncovered, verdict } = endingOf(run, {
 		hasBroken: hasFailures(compilation),
