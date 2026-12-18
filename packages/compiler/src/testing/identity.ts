@@ -57,6 +57,21 @@ function identitySteps(
 	]
 }
 
+// The same key read out of an identity, for a runner that holds only events.
+export function relativeKeyOf(id: string): string {
+	return id.replace(MODULE_STEP, "")
+}
+
+// The first step and the `/` that ends it, past every escaped one.
+const MODULE_STEP = /^(?:\\.|[^\\/])*\//s
+
+// The name a key ends in, as written in the source. A row's number is no name.
+export function nameOfKey(key: string, row: number | null): string {
+	let steps = key.split(/(?<=^(?:\\.|[^\\])*)\//s)
+
+	return (steps.at(row === null ? -1 : -2) ?? "").replace(/\\(.)/gs, "$1")
+}
+
 function identityKey(steps: Array<string>): string {
 	return steps
 		.map((step) => step.replaceAll("\\", "\\\\").replaceAll("/", "\\/"))

@@ -204,7 +204,7 @@ $ essence test -f "2–2"
   TESTS PASSED  1 passed · 6 deselected · 0.71 ms · compile cache warm
 ```
 
-The filter matches the name as the report prints it, and also its template. So `-f "2–2"` picks one row of the table test, and `-f "is worth"` picks all three rows. The names of the suites around a test are matched too, joined to its name by `/`: `-f outcomes` picks both tests of the `outcomes` suite, and `-f "outcomes/calls a level"` picks one of them. That spelling is how to pick a test whose name another suite also uses. The text is matched as written, case included, and is not a regular expression: `-f "win|draw"` selects nothing. Vitest's `-t` takes a pattern instead. A filter that matches no test prints `⚠ no test matches "draws"`, and the run exits with `0`.
+The filter matches the name as the report prints it, and also its template. So `-f "2–2"` picks one row of the table test, and `-f "is worth"` picks all three rows. The names of the suites around a test are matched too, joined to its name by `/`: `-f outcomes` picks both tests of the `outcomes` suite, and `-f "outcomes/calls a level"` picks one of them. That spelling is how to pick a test whose name another suite also uses. A failed test prints the command that runs it alone, so you rarely write one yourself. [`--exact`](/docs/reference/cli#test--exact) picks a test whose name is a part of another's. The text is matched as written, case included, and is not a regular expression: `-f "win|draw"` selects nothing. Vitest's `-t` takes a pattern instead. A filter that matches no test prints `⚠ no test matches "draws"`, and the run exits with `0`.
 
 A tag is a name a test carries, written after the test's name with the [`tagged`](/docs/reference/syntax-glossary#modifiers) modifier. The property test in `Season.tests.es` is `tagged slow`. A test carries its own tags and the tags of every suite around it. [`--tag slow`](/docs/reference/cli#test--tag) runs only the tests that carry `slow`, and [`--skip-tag slow`](/docs/reference/cli#test--skip-tag) leaves them out. `essence test --skip-tag slow` reports `6 passed · 1 deselected`.
 
@@ -316,14 +316,15 @@ It holds a mistake: it compares `scored` with `0`, not with `conceded`. Run `ess
   Winners.tests.es
     ✗ a winner outscored the other side  4 cases
 
+  FAIL a winner outscored the other side
+  essence test Winners.tests.es --seed 50d97820 -f "a winner outscored the other side"
+
 error[test-failed]: 'a winner outscored the other side' failed
     ╭─┤ Winners.tests.es:14:11 │
     │
  14 │          expect scored::isGreaterThan(0)
     │                 ────────────┬───────────  
     │                             ╰───────────── this expect failed
-    │ 
-    │ Help: Run it again: essence test --seed 50d97820 -f "a winner outscored the other side"
     │ 
     │ Note: after 4 cases, shrunk to: scored = 0  conceded = -1
 ────╯
@@ -337,7 +338,7 @@ The tests of `Points.es` ran too, because `Winners.tests.es` imports it. The pro
 
 The run stored the failing values in `__counterexamples__/Winners.tests.es.json`, beside the file. Every later run tries the stored values before it draws new ones. Run the file again, and the report says `0 cases · 1 replayed`, with the Note `failed on a stored counterexample (1 re-run): scored = 0  conceded = -1`. Commit the directory with the source. It is not a cache: a stored counterexample keeps a fixed bug fixed.
 
-The Help line holds the run's seed. Each run picks a random seed and draws every property test's values from it, so your run prints its own seed and can fail after a different count. [`--seed`](/docs/reference/cli#test--seed) with that seed draws the same values again. The Help's command also tries the stored value first. It draws the search again only once `Winners.tests.es.json` is deleted, and then it fails after as many cases as the first run did. Each test folds its own identity into the seed. So `--seed` with a `-f` that names one test draws exactly what the whole run drew for it.
+The line under `FAIL` is the command that runs the failed test alone. For a property test it holds the run's seed. Each run picks a random seed and draws every property test's values from it, so your run prints its own seed and can fail after a different count. [`--seed`](/docs/reference/cli#test--seed) with that seed draws the same values again. The command also tries the stored value first. It draws the search again only once `Winners.tests.es.json` is deleted, and then it fails after as many cases as the first run did. Each test folds its own identity into the seed. So `--seed` with a `-f` that names one test draws exactly what the whole run drew for it.
 
 **Compared with JavaScript.** fast-check replays a seed you pass in code:
 
@@ -378,6 +379,9 @@ The snapshot test fails, and its Notes show the difference:
 <div class="error-output">
 
 ```
+  FAIL sums up two wins
+  essence test Points.es -f "sums up two wins"
+
 error[test-failed]: 'sums up two wins' failed
     ╭─┤ Points.es:62:10 │
     │

@@ -2395,6 +2395,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		withoutOptimisation: [],
 		jobs: 1,
 		filter: undefined,
+		exact: false,
 		tag: [],
 		skipTag: [],
 		coverage: false,
@@ -3883,6 +3884,15 @@ describe("the project's settings against the flags", () => {
 			minify: false,
 			embed: false,
 		})
+	})
+
+	it("refuses `--exact` without a name to be exact about", () => {
+		expect(() => parseArguments(["test", "--exact"])).toThrow(
+			"--exact needs --filter",
+		)
+		expect(
+			parseArguments(["test", "--exact", "-f", "adds"]).options,
+		).toMatchObject({ exact: true, filter: "adds" })
 	})
 
 	it("refuses `--notify` for a run that does not stay up", () => {

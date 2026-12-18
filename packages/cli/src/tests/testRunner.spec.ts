@@ -567,6 +567,7 @@ describe("essence test — project configuration", () => {
 			]),
 		).toEqual({
 			filter: null,
+			exact: false,
 			tags: ["slow"],
 			skipTags: [],
 			bench: false,
@@ -578,6 +579,7 @@ describe("essence test — project configuration", () => {
 			]),
 		).toEqual({
 			filter: null,
+			exact: false,
 			tags: [],
 			skipTags: ["slow"],
 			bench: false,
@@ -2886,7 +2888,7 @@ describe("essence test — property tests", () => {
 			expect(err).toContain("✗ stays short")
 			expect(err).toContain("shrunk to: numbers = [ 0, 0, 0, 0, 0 ]")
 			expect(err).toContain(
-				'essence test --seed deadbeef -f "stays short"',
+				'Properties.es --seed deadbeef -f "stays short"',
 			)
 		})
 	})

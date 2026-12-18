@@ -16,6 +16,7 @@ import { DEFAULT_CASES } from "@essence-lang/runtime/Testing"
 import { primary, secondary } from "../diagnostics/index"
 import { samePosition } from "../helpers/positions"
 import { printableText } from "../helpers/terminalText"
+import { shellWord } from "./shell"
 
 // A test run read back out of its event stream, and its Diagnostics. Both
 // `essence test` and the language server use it, so they report alike. It reads
@@ -470,6 +471,25 @@ export function testDisplayPath(steps: Array<string>): string {
 	return steps.map(printableText).join(" › ")
 }
 
+// A test by its full path, which leaves out the template step a table test's rows
+// share.
+export function testTitle(
+	test: Pick<TestRecord, "name" | "suitePath" | "row">,
+): string {
+	return titleAround(test, (path) => path)
+}
+
+function titleAround(
+	test: Pick<TestRecord, "name" | "suitePath" | "row">,
+	around: (path: string) => string,
+): string {
+	let row = rowLabel(test)
+	let suites = row === null ? test.suitePath : test.suitePath.slice(0, -1)
+	let path = around(testDisplayPath([...suites, test.name]))
+
+	return row === null ? path : `${path} (${row})`
+}
+
 // One failed assertion as an ordinary Diagnostic, rendered like any other: the
 // assertion is the primary Label, each recorded sub-expression a secondary one.
 export function testFailureDiagnostic(
@@ -499,15 +519,9 @@ export function testFailureDiagnostic(
 		labels.push(secondary(value.span, value.value))
 	}
 
-	// The path without the template step a table test's rows share.
-	let row = rowLabel(test)
-	let path = row === null ? test.suitePath : test.suitePath.slice(0, -1)
-
 	return {
 		severity: "error",
-		message: `'${testDisplayPath([...path, test.name])}'${
-			row === null ? "" : ` (${row})`
-		} failed`,
+		message: `${titleAround(test, (path) => `'${path}'`)} failed`,
 		position: span,
 		code: "test-failed",
 		labels: labels as [
@@ -519,11 +533,7 @@ export function testFailureDiagnostic(
 			...benchmarkNotes(test),
 			...comparisonNotes(failure),
 		],
-		helps: [
-			...propertyHelps(test),
-			...benchmarkHelps(test),
-			...comparisonHelps(failure),
-		],
+		helps: [...benchmarkHelps(test), ...comparisonHelps(failure)],
 	}
 }
 
@@ -606,8 +616,9 @@ export function propertyNotes(test: TestRecord): Array<string> {
 	]
 }
 
-// The command that draws these values again: each property test folds its own
-// identity into the run's seed, so the filter keeps its draws.
+// The command that draws these values again, for a reader who did not run one: the
+// CLI prints its own. Each property test folds its own identity into the run's
+// seed, so the filter keeps its draws.
 export function propertyHelps(test: TestRecord): Array<string> {
 	let property = test.property
 
@@ -622,7 +633,7 @@ export function propertyHelps(test: TestRecord): Array<string> {
 			: ` --cases ${property.requested}`
 
 	return [
-		`Run it again: essence test --seed ${property.seed}${cases} -f ${JSON.stringify(test.name)}`,
+		`Run it again: essence test --seed ${property.seed}${cases} -f ${shellWord(test.name)}`,
 	]
 }
 
@@ -754,6 +765,8 @@ export {
 	type SourceRewrite,
 	writeSnapshots,
 } from "./snapshots"
+export { nameOfKey, relativeKeyOf } from "./identity"
+export { shellWord } from "./shell"
 // Staging, shared by the CLI and the language server.
 export {
 	removeStagingDirectory,

@@ -1728,6 +1728,10 @@ export type Filters = {
 	// Matched against the suites and name joined by `/`, the written or
 	// rendered name, or the whole key.
 	filter?: string | null
+	// Whether the filter is a test's whole key rather than a part of its name,
+	// and then whose tests it may name. Every Module's without `modules`.
+	exact?: boolean
+	modules?: Array<string>
 	tags?: Array<string>
 	skipTags?: Array<string>
 	// Where any ids are named, only those tests run.
@@ -1743,6 +1747,48 @@ export type Selection =
 	| { test: RegisteredTest; state: "run" }
 	| { test: RegisteredTest; state: "skip"; reason: string }
 	| { test: RegisteredTest; state: "deselected"; reason: DeselectionReason }
+
+// Whether a filter names a test. A runner asks the same of the tests it reports,
+// to print a filter that names one of them alone.
+export function matchesFilter(
+	{
+		entry,
+		module,
+		rendered,
+	}: {
+		entry: Pick<TestManifestEntry, "key" | "name" | "suitePath">
+		module: string | null
+		// The name as a run shows it, where its holes are filled.
+		rendered: string | undefined
+	},
+	{
+		filter = null,
+		exact = false,
+		modules,
+	}: Pick<Filters, "filter" | "exact" | "modules">,
+): boolean {
+	if (filter === null) {
+		return true
+	}
+
+	// The key is compared whole, since row 1's key starts row 10's.
+	if (exact) {
+		return (
+			entry.key === filter &&
+			(modules === undefined ||
+				(module !== null && modules.includes(module)))
+		)
+	}
+
+	return (
+		entry.key === filter ||
+		[entry.name, rendered].some(
+			(name) =>
+				name !== undefined &&
+				[...entry.suitePath, name].join("/").includes(filter),
+		)
+	)
+}
 
 // What runs, is skipped or is deselected, the same for every runner. `focused`
 // says whether the registry holds a focused test. Asynchronous, since rendering
@@ -1774,17 +1820,13 @@ export async function selectTests(
 	let filter = filters.filter ?? null
 	let ids = filters.ids ?? []
 	let names =
-		filter === null
+		filter === null || filters.exact === true
 			? new Map<string, string>()
 			: (rendered ?? (await renderedNames(registry)))
-	// The key is compared whole, since row 1's key starts row 10's.
-	let matches = (entry: TestManifestEntry): boolean =>
-		filter === null ||
-		entry.key === filter ||
-		[entry.name, names.get(entry.id)].some(
-			(name) =>
-				name !== undefined &&
-				[...entry.suitePath, name].join("/").includes(filter),
+	let matches = ({ entry, module }: RegisteredTest): boolean =>
+		matchesFilter(
+			{ entry, module: module.module, rendered: names.get(entry.id) },
+			filters,
 		)
 
 	let selections = registry.tests.map((test): Selection => {
@@ -1820,7 +1862,7 @@ export async function selectTests(
 			return { test, state: "deselected", reason: "tag" }
 		}
 
-		if (!matches(entry)) {
+		if (!matches(test)) {
 			return { test, state: "deselected", reason: "filter" }
 		}
 
@@ -1833,7 +1875,7 @@ export async function selectTests(
 		matched:
 			filter === null
 				? registry.tests.length
-				: registry.tests.filter((test) => matches(test.entry)).length,
+				: registry.tests.filter(matches).length,
 	}
 }
 

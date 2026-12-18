@@ -11,6 +11,7 @@ import {
 	mergeCoverage,
 	removeStagingDirectory,
 	type SourceRewrite,
+	propertyHelps,
 	stagingDirectoryIn,
 	sweepStagingDirectories,
 	type TestRecord,
@@ -292,7 +293,13 @@ export function createTestSession(options: TestSessionOptions): TestSession {
 					let diagnostic = testFailureDiagnostic(record, failure)
 
 					if (diagnostic !== null) {
-						diagnostics.push(diagnostic)
+						diagnostics.push({
+							...diagnostic,
+							helps: [
+								...propertyHelps(record),
+								...diagnostic.helps,
+							],
+						})
 					}
 				}
 			}

@@ -707,6 +707,15 @@ essence test [file...] [options]
 
 With no file arguments, `test` searches the project. The project is the directory that holds the nearest `essence.json` at or above the working directory, or the working directory when there is none. The search skips `.git`, `node_modules`, `dist`, `build` and `.claude`, and the directories that `exclude` names. Run from a subdirectory, it runs the same tests. With arguments, it runs those files, or every source under a directory you name. A file you name is compiled even inside an excluded directory.
 
+Each failed test opens with a red `FAIL`, its suites and its name. The line below it is the command that runs that test and no other, ready to paste into a shell:
+
+```
+  FAIL outcomes › calls a level score a draw
+  essence test Points.es -f "calls a level score a draw"
+```
+
+The command names a property test's seed, and repeats a flag such as `--tag` where the test would not run without it. It uses [`--exact`](/docs/reference/cli#test--exact) where the name alone would pick another test too. A name with a line break or another invisible character is written as `$'…'`, which `bash` and `zsh` read.
+
 A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted}  13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, when `--bench` measures them, and under `--verbose`.
 
 A test shows its time when it is slow, which is from 100 ms on, and under `--verbose`. Times, cases, rows and reasons for a skip line up on the right of the names.
@@ -721,7 +730,7 @@ The report of a run that passed goes to stdout. The report of a run that failed 
 
 `test` exits with 0 when everything that ran passed, including a run whose filter matched no test. It exits with 1 when a test failed, or when a file did not compile or was not found. A `focused` test is Essence's `test.only`. `test` exits with 2 when a run still holds one and nothing narrowed the run with `--filter`, `--tag` or `--skip-tag`. That Error is [`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain), and it fails every run nobody narrowed, on your machine as well as in CI.
 
-Each file the run compiles is an entry, with a bundle of its own. An entry whose code and settings have not changed since its last run does not run again. Its results are replayed, and the summary says so with `1 of 1 entry cached`. A replayed entry does not load its module, so its top-level statements print nothing. An entry always runs again when it holds a failed test or a property test, a test written with `for any` that draws new values on every run. It also runs again when it wrote a snapshot, or when a `focused` test narrowed the run. An entry that uses `Http` runs every time, and so does one whose module statements read the run's input or draw from `random`, because what those answer is not part of its code. A test's own `random` is seeded by the test, so drawing from it in a test does not. `--coverage`, `--update`, `--seed` and a `--cases` other than `test.cases` run every entry. `ESSENCE_RESULTS_CACHE=off` turns the replay off.
+Each file the run compiles is an entry, with a bundle of its own. An entry whose code and settings have not changed since its last run does not run again. Its results are replayed, and the summary says so with `1 of 1 entry cached`. A replayed entry does not load its module, so its top-level statements print nothing. An entry always runs again when it holds a failed test or a property test, a test written with `for any` that draws new values on every run. It also runs again when it wrote a snapshot, or when a `focused` test narrowed the run. An entry that uses `Http` runs every time, and so does one whose module statements read the run's input or draw from `random`, because what those answer is not part of its code. A test's own `random` is seeded by the test, so drawing from it in a test does not. `--coverage`, `--update`, `--exact`, `--seed` and a `--cases` other than `test.cases` run every entry. `ESSENCE_RESULTS_CACHE=off` turns the replay off.
 
 ### <span id="test--watch">`-w`, `--watch`</span>
 
@@ -742,6 +751,10 @@ With `--watch`, sends a desktop notification when the tests start to fail, and a
 ### <span id="test--filter">`-f`, `--filter <text>`</span>
 
 Runs only the tests whose suites and name contain the text, and counts the rest as deselected. The text is matched as written, case included, and is not a pattern. It is matched against the names of the suites around a test and the test's own name, joined by `/`. So `-f totals` picks every test in the suite `totals`, and `-f "totals/is zero"` picks the test `is zero` in that suite rather than every test of that name. Jest's `-t` joins the `describe` text with a space instead. The test's name is matched as the report prints it and as written, so `-f "3–1"` picks one row of a table test. A filter that matches no test prints `⚠ no test matches "zebra"` and exits with 0.
+
+### <span id="test--exact">`--exact`</span>
+
+With `--filter`, runs only the one test whose whole name is the text, as `cargo test -- --exact` does. `-f adds` picks the tests `adds` and `adds more`, and `--exact -f adds` picks only the first. Write the names of the suites around the test before its own, joined by `/`. Write a name as the source has it, with the holes of a template. A `/` or a `\` inside a name has a `\` before it. A row of a table test ends in its number, counted from 0, so `--exact -f "{scored}–{conceded} is worth {points}/1"` picks the second row. Only tests in the files the run was given count, not those in a file that one of them imports. Without `--filter`, it is refused with exit code 2.
 
 ### <span id="test--tag">`--tag <tag>`</span>
 
@@ -824,7 +837,7 @@ Records every snapshot the run produced, as `jest -u` does, replacing any that d
 
 ### <span id="test--seed">`--seed <hex>`</span>
 
-Draws every property test's values from this seed. A run picks a seed itself, and a property that fails prints the command that replays it, such as `essence test --seed 5358a699 -f "stays below a hundred"`. Each test folds its own identity into the seed, so `--seed` with `--filter` replays the values the whole run drew for that test. The smallest failing value is also stored in `__counterexamples__` beside the source, and later runs try it first.
+Draws every property test's values from this seed. A run picks a seed itself, and a property that fails prints the command that replays it, such as `essence test Scores.es --seed 5358a699 -f "stays below a hundred"`. Each test folds its own identity into the seed, so `--seed` with `--filter` replays the values the whole run drew for that test. The smallest failing value is also stored in `__counterexamples__` beside the source, and later runs try it first.
 
 ### <span id="test--cases">`--cases <count>`</span>
 

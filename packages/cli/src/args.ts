@@ -85,6 +85,8 @@ export type OptionValues = {
 	// How `essence test` narrows a run. `filter` is a substring of a test's
 	// suites and name joined by `/`.
 	filter: string | undefined
+	// Whether `filter` names one test whole, rather than a part of it.
+	exact: boolean
 	tag: Array<string>
 	skipTag: Array<string>
 	// Null where the run picks one itself.
@@ -157,6 +159,7 @@ export const emptyOptions: OptionValues = {
 	withoutOptimisation: [],
 	jobs: undefined,
 	filter: undefined,
+	exact: false,
 	tag: [],
 	skipTag: [],
 	reporter: null,
@@ -425,6 +428,22 @@ function readNotify(
 	return notify === true
 }
 
+// On its own there is no name to be exact about.
+function readExact(
+	{ exact, filter }: { exact?: unknown; filter?: unknown },
+	command: CommandSpec,
+): boolean {
+	if (exact === true && filter === undefined) {
+		throw new UsageError(
+			"--exact needs --filter, since it says how the filter names a test.",
+			command,
+			'Try --exact --filter "suite/name".',
+		)
+	}
+
+	return exact === true
+}
+
 function readJobs(
 	raw: string | undefined,
 	command: CommandSpec,
@@ -678,6 +697,7 @@ export function parseArguments(
 			),
 			jobs: readJobs(values.jobs as string | undefined, command),
 			filter: values.filter as string | undefined,
+			exact: readExact(values, command),
 			tag: readTags(
 				values.tag as Array<string> | undefined,
 				"--tag",

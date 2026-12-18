@@ -16,13 +16,13 @@ import {
 	isReported,
 	percentageOf,
 	type PropertyRecord,
-	propertyHelps,
 	propertyNotes,
 	rowLabel,
 	type TestRecord,
 	type TestRun,
 	testDisplayPath,
 	testFailureDiagnostic,
+	testTitle,
 } from "@essence-lang/compiler/testing"
 import type { common } from "@essence-lang/interfaces"
 
@@ -37,6 +37,7 @@ import {
 	renderBatchHeading,
 	verdicts,
 } from "./report"
+import { createRerun, type RerunOptions } from "./rerun"
 import type { Verdict } from "./theme"
 
 // Everything a person reads about a test run, rendered as strings so specs can
@@ -762,7 +763,6 @@ function renderOutput(test: TestRecord, context: ReportContext): Array<string> {
 		...indented(text, `${INDENT}${INDENT}`).map((line) =>
 			palette.chrome(line),
 		),
-		"",
 	]
 }
 
@@ -777,95 +777,84 @@ function withoutFrames(error: string): string {
 
 type SourceLookup = (module: string | null) => string | null
 
+// What opens a failed test: which one it is, and the command that runs it alone.
+function renderFailureHeading(
+	test: TestRecord,
+	{ palette }: ReportContext,
+	command: string | null,
+): Array<string> {
+	return [
+		`${INDENT}${palette.badge.failed("FAIL")} ${palette.strong(testTitle(test))}`,
+		...(command === null ? [] : [`${INDENT}${palette.typeable(command)}`]),
+	]
+}
+
 // Every failure of a run. Without its Module's source, a failure is reported
 // without the excerpt.
 export function renderTestFailures(
 	run: TestRun,
 	context: ReportContext,
 	sourceOf: SourceLookup,
+	// What the rerun commands repeat of the run. Without it there are none.
+	rerun: RerunOptions | null = null,
 ): Array<string> {
-	let { palette, theme } = context
-	let lines: Array<string> = []
+	let commandOf = rerun === null ? () => null : createRerun(run.tests, rerun)
 
-	for (let test of run.tests) {
-		if (test.state !== "failed") {
-			continue
-		}
+	return run.tests
+		.filter((test) => test.state === "failed")
+		.flatMap((test) => [
+			renderFailureHeading(test, context, commandOf(test)),
+			...renderFailedTest(test, context, sourceOf(test.module)),
+		])
+		.flatMap((block, index) => (index === 0 ? block : ["", ...block]))
+}
 
-		let sourceText = sourceOf(test.module)
+// What is known of one failed test, as blocks that stand apart.
+function renderFailedTest(
+	test: TestRecord,
+	context: ReportContext,
+	sourceText: string | null,
+): Array<Array<string>> {
+	let { palette } = context
+	let quiet = (text: string): string => `${INDENT}${palette.context(text)}`
+	let blocks = test.failures.map((failure) => {
+		let diagnostic = testFailureDiagnostic(test, failure)
 
-		for (let failure of test.failures) {
-			let diagnostic = testFailureDiagnostic(test, failure)
+		return diagnostic === null || sourceText === null
+			? [quiet(`this ${failure.form} failed`)]
+			: [
+					renderDiagnostic(
+						diagnostic,
+						new Source(sourceText),
+						moduleLabel(test.module),
+						diagnosticOptions(context, test.module),
+					).replace(/\n$/, ""),
+				]
+	})
 
-			if (diagnostic === null || sourceText === null) {
-				lines.push(
-					`${INDENT}${palette.failed(theme.symbols.fail)} ${testDisplayPath(
-						[...test.suitePath, test.name],
-					)}`,
-				)
-
-				continue
-			}
-
-			lines.push(
-				renderDiagnostic(
-					diagnostic,
-					new Source(sourceText),
-					moduleLabel(test.module),
-					diagnosticOptions(context, test.module),
-				).replace(/\n$/, ""),
-			)
-		}
-
-		// A regressed benchmark failed no assertion, so it has no Diagnostic. Its
-		// notes and helps come from the Functions the Diagnostic uses.
-		if (test.benchmark?.status === "regressed") {
-			lines.push(
-				`${INDENT}${palette.failed(theme.symbols.fail)} ${palette.failed(
-					testDisplayPath([...test.suitePath, test.name]),
-				)} ${palette.context("is slower than it was")}`,
-			)
-			lines.push(
-				...benchmarkNotes(test).map(
-					(note) => `${INDENT}${INDENT}${palette.context(note)}`,
-				),
-				...benchmarkHelps(test).map(
-					(help) => `${INDENT}${INDENT}${palette.context(help)}`,
-				),
-				"",
-			)
-		}
-
-		// A regression's `error` repeats what its own block wrote.
-		if (test.error !== null && test.benchmark?.status !== "regressed") {
-			lines.push(
-				`${INDENT}${palette.failed(theme.symbols.fail)} ${palette.failed(
-					testDisplayPath([...test.suitePath, test.name]),
-				)} ${palette.context("stopped with an error")}`,
-			)
-			// A property test that stopped with an error still names the values
-			// it stopped on, which a Diagnostic would otherwise carry.
-			lines.push(
-				...propertyNotes(test).map(
-					(note) => `${INDENT}${INDENT}${palette.context(note)}`,
-				),
-				...propertyHelps(test).map(
-					(help) => `${INDENT}${INDENT}${palette.context(help)}`,
-				),
-			)
-			lines.push(
-				...indented(
-					context.verbose ? test.error : withoutFrames(test.error),
-					`${INDENT}${INDENT}`,
-				).map((line) => palette.chrome(line)),
-			)
-			lines.push("")
-		}
-
-		lines.push(...renderOutput(test, context))
+	// A regressed benchmark failed no assertion, so it has no Diagnostic. Its
+	// notes and helps come from the Functions the Diagnostic uses, and its `error`
+	// repeats what they say.
+	if (test.benchmark?.status === "regressed") {
+		blocks.push(
+			[...benchmarkNotes(test), ...benchmarkHelps(test)].map(quiet),
+		)
+	} else if (test.error !== null) {
+		// A property test that stopped with an error still names the values it
+		// stopped on, which a Diagnostic would otherwise carry.
+		blocks.push([
+			quiet("stopped with an error"),
+			...propertyNotes(test).map(quiet),
+			...indented(
+				context.verbose ? test.error : withoutFrames(test.error),
+				`${INDENT}${INDENT}`,
+			).map((line) => palette.chrome(line)),
+		])
 	}
 
-	return lines
+	let output = renderOutput(test, context)
+
+	return output.length === 0 ? blocks : [...blocks, output]
 }
 
 // #endregion
@@ -925,16 +914,21 @@ export function renderFocusedTests(
 
 // #endregion
 
+type ReportDetails = SummaryDetails & {
+	// What the rerun commands repeat of the run. See `renderTestFailures`.
+	rerun?: RerunOptions | null
+}
+
 // The whole human-facing report, in the order it is printed.
 export function renderTestReport(
 	run: TestRun,
 	context: ReportContext,
 	sourceOf: SourceLookup,
-	details: SummaryDetails = {},
+	{ rerun = null, ...details }: ReportDetails = {},
 ): { tree: Array<string>; failures: string; summary: string } {
 	return {
 		tree: renderTestTree(run, context),
-		failures: renderTestFailures(run, context, sourceOf).join("\n"),
+		failures: renderTestFailures(run, context, sourceOf, rerun).join("\n"),
 		summary: renderTestSummary(run, context, details),
 	}
 }

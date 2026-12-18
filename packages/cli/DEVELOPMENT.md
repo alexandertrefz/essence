@@ -11,10 +11,11 @@ that its tests passed, were skipped or were deselected. Each rule here keeps tha
 `remembersResults` decides whether a run reads or writes the cache at all. It refuses a run made for the file it
 leaves behind (`--update`, `--coverage`) and one that measures the machine (`--bench`). It refuses a run that chooses
 which values property tests draw: `--seed`, or a `--cases` that differs from the project's setting. It also refuses
-`--mutate`: a mutant is compiled from changed sources, and a record keyed by the real bundle would claim the real
-code passed. `--json` is allowed, since a replay writes the same events. The filters are part of the key, so a
-narrowed run is an answer of its own. A watch session and the Language Server never use the cache: they rerun only
-what a change reached, from bundles they already hold.
+`--mutate`: a mutant is compiled from changed sources, and a record keyed by the real bundle would claim the real code
+passed. `--json` is allowed, since a replay writes the same events. The filters are part of the key, so a narrowed run
+is an answer of its own. Only `--exact` is refused, since which files the run was given decides its answer too. A
+watch session and the Language Server never use the cache: they rerun only what a change reached, from bundles they
+already hold.
 
 `isRemembered` decides whether one entry's events may be recorded:
 
@@ -99,6 +100,17 @@ Each file is replaced as a whole, so builds that run at once never share a half-
 output, the last to finish counts. A size that is missing, damaged or can not be written is no size, and the report then
 says nothing about a change. Sizes are forgotten with the cache, and beyond `KEPT_SIZES` outputs the one built longest
 ago goes first.
+
+## The rerun command
+
+`src/rerun.ts` writes the command under a failed test's `FAIL`. It has to run that test and no other, so it picks the
+shortest filter that names it alone: its name, then its suites and name, then its whole key under `--exact`. Whether a
+filter names another test is asked of the runtime's `matchesFilter`, over every test of the run. That holds all the
+command can reach, since a run compiles whatever the test's own file imports.
+
+The command repeats the flags that decide whether the test runs at all, such as a `--tag` the project skips. It repeats
+`--seed` only for a property test that found a counterexample. `shellWord` quotes for `sh`, `bash` and `zsh`, and
+`rerun.spec.ts` hands the printed commands to each of them.
 
 ## Mutation runs
 

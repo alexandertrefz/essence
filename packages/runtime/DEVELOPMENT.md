@@ -1447,9 +1447,10 @@ add up to less, and the rest is what the limit left unjudged.
 ### Selecting tests
 
 `selectTests` decides what runs, what is skipped and what is deselected, once for every runner. A filter matches the
-suites and name joined by `/`, the name as written or as rendered, or the whole key. Rendering an interpolated name
-evaluates its Module's setup, which may have to wait, so selection is asynchronous. It renders only under a filter,
-and only once.
+suites and name joined by `/`, the name as written or as rendered, or the whole key. An exact filter matches the whole
+key alone, in the Modules the runner names. `matchesFilter` is that rule, and the CLI asks it which filter would run
+one failed test and no other. Rendering an interpolated name evaluates its Module's setup, which may have to wait, so
+selection is asynchronous. It renders only under a filter, and only once.
 
 Named ids select those tests alone. That is what an editor's "run this test" asks, and two tests may render one
 name. A benchmark is deselected as `bench` unless the run measures, and a measuring run still judges everything

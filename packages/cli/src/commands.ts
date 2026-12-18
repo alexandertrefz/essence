@@ -697,6 +697,20 @@ export const commands: Array<CommandSpec> = [
 					"table included. A filter that names no test says so.",
 			},
 			{
+				name: "exact",
+				type: "boolean",
+				summary:
+					"With --filter, run only the one test of that whole name",
+				details:
+					"The text is then a test's suites and name as the source " +
+					"writes them, joined by /, and a row of a table test ends " +
+					'in its number, counted from 0: "totals/sums a column/2". ' +
+					"A / or a \\ inside a name has a \\ before it. Only the " +
+					"files of the run count, not the ones they import. A " +
+					"failed test prints such a command where its name alone " +
+					"would run other tests too. It needs --filter.",
+			},
+			{
 				name: "tag",
 				type: "string",
 				multiple: true,

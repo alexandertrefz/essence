@@ -125,4 +125,6 @@ names its own further files the same way.
 `test-failed` and `focused-tests-remain` come from a run of `essence test`, with the seed the quote shows. The draw
 also depends on the file's path, so the count of cases is not compared. Spaces that end a line are not compared either.
 
+A quote of a failed test may hold the `FAIL` heading above the report, or leave it out.
+
 A report quoted without its frame, such as `file-not-found`, is not checked, and neither is a `CHECK FAILED` line.

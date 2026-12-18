@@ -13,7 +13,7 @@ import { hasDocumentationExamples } from "@essence-lang/compiler/parser/examples
 
 import { UsageError } from "./args"
 import { type CommandSpec, DEFAULT_PROGRAM_NAME } from "./commands"
-import { looksLikeGlob } from "./inputs"
+import { isGlob } from "./inputs"
 
 // `esc build` compiles the files it is given. `essence test` walks a project with
 // the Compiler's `essenceFilesUnder`, the walk the Formatter shares.
@@ -148,7 +148,7 @@ export async function discoverTestFiles(
 	for (let pattern of patterns) {
 		let matches: Array<string> = [against(pattern)]
 
-		if (looksLikeGlob(pattern)) {
+		if (await isGlob(pattern, workingDirectory)) {
 			matches = []
 
 			for await (let match of glob(pattern, { cwd: workingDirectory })) {

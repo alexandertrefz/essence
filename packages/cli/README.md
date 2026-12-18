@@ -101,7 +101,7 @@ reporting it.
 A test written `for any (…)` runs for values the runner derives from its
 Parameters' Types — a hundred of them, `--cases` or `test.cases` for another
 number. A failure is shrunk to the smallest values that still fail and reported
-with the seed it drew them from; `--seed` draws them again. The shrunk value is
+with the command that draws them again from the same seed. The shrunk value is
 kept in `__counterexamples__/<File>.es.json` beside the source and re-run
 before any case is drawn on every later run, so a value that broke a property
 once goes on being asked about. A stored value the Types no longer fit is

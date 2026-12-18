@@ -697,6 +697,44 @@ describe("Selection", () => {
 		expect(await states("speeds/per km\\/h")).toEqual(["run", "deselected"])
 		expect(await states("speeds/per km/h")).toEqual(["run", "deselected"])
 	})
+
+	// A name is often a part of another, and an import may hold it too.
+	test("names one test of the given Modules when it is exact", async () => {
+		let tests = () => [
+			manifest("/adds", { name: "adds", key: "adds" }),
+			manifest("/adds more", { name: "adds more", key: "adds more" }),
+		]
+		let registry = registryOf([
+			{ ...module(tests(), () => {}), module: "/A.es" },
+			{ ...module(tests(), () => {}), module: "/B.es" },
+		])
+		let states = async (filters: Parameters<typeof selectTests>[1]) =>
+			(await selectTests(registry, filters)).selections.map(
+				(selection) => selection.state === "run",
+			)
+
+		expect(await states({ filter: "adds" })).toEqual([
+			true,
+			true,
+			true,
+			true,
+		])
+		expect(await states({ filter: "adds", exact: true })).toEqual([
+			true,
+			false,
+			true,
+			false,
+		])
+		expect(
+			await states({ filter: "adds", exact: true, modules: ["/B.es"] }),
+		).toEqual([false, false, true, false])
+		expect(await states({ filter: "dds", exact: true })).toEqual([
+			false,
+			false,
+			false,
+			false,
+		])
+	})
 })
 
 describe("The event stream", () => {

@@ -187,7 +187,8 @@ export const namedColorTable: TokenTable = {
 
 export type Palette = Record<Token, (text: string) => string> & {
 	// The overall result of a run, such as `TESTS PASSED`. A run prints one, on the
-	// line that says whether it worked.
+	// line that says whether it worked. Besides it, each failed test opens with a
+	// `FAIL` of its own.
 	badge: Record<Verdict, (text: string) => string>
 	// A path takes no colour, since none of the meanings is a place.
 	path: (fileName: string) => string

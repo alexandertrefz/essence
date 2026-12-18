@@ -12,6 +12,25 @@ export function looksLikeGlob(value: string): boolean {
 	return GLOB_PATTERN.test(value)
 }
 
+// Whether a pattern stands for other files. A file may itself be named with what
+// makes a glob, as `[slug].es` is.
+export async function isGlob(
+	pattern: string,
+	workingDirectory: string = process.cwd(),
+): Promise<boolean> {
+	if (!looksLikeGlob(pattern)) {
+		return false
+	}
+
+	try {
+		await stat(path.resolve(workingDirectory, pattern))
+
+		return false
+	} catch {
+		return true
+	}
+}
+
 export async function resolveInputFiles(
 	patterns: Array<string>,
 	command: CommandSpec,
@@ -31,7 +50,7 @@ export async function resolveInputFiles(
 	let found: Array<string> = []
 
 	for (let pattern of patterns) {
-		if (!looksLikeGlob(pattern)) {
+		if (!(await isGlob(pattern))) {
 			found.push(pattern)
 
 			continue

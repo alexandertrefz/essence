@@ -433,6 +433,9 @@ tests {
 <div class="error-output">
 
 ```
+  FAIL the lions lead by two points
+  essence test Assertions.es -f "the lions lead by two points"
+
 error[test-failed]: 'the lions lead by two points' failed
     ╭─┤ Assertions.es:14:10 │
     │
@@ -448,6 +451,7 @@ error[test-failed]: 'the lions lead by two points' failed
     │
     │ Note: `is` compared 3 with 2
 ────╯
+
 error[test-failed]: 'the lions lead by two points' failed
     ╭─┤ Assertions.es:15:10 │
     │
@@ -459,6 +463,7 @@ error[test-failed]: 'the lions lead by two points' failed
     │                     │
     │                     ╰───────────────────────────────────── 1
 ────╯
+
   output
     comparing Lions with Tigers
 ```
@@ -651,14 +656,15 @@ tests {
     ✓ refinements hold                        100 cases
     ✗ a season has fewer than ten wins          9 cases
 
+  FAIL a season has fewer than ten wins
+  essence test Properties.es --seed 42947085 -f "a season has fewer than ten wins"
+
 error[test-failed]: 'a season has fewer than ten wins' failed
     ╭─┤ Properties.es:32:10 │
     │
  32 │        expect wins::isLessThan(10)
     │               ──────────┬─────────
     │                         ╰─────────── this expect failed
-    │
-    │ Help: Run it again: essence test --seed 42947085 -f "a season has fewer than ten wins"
     │
     │ Note: after 9 cases, shrunk to: wins = 10
 ────╯
@@ -672,7 +678,7 @@ A property test states something that holds for every value, and the runner chec
 
 Every parameter writes its type, because the type is what the values are generated from. Values of a record, a choice, a list, an `Optional` or a [`Dictionary`](/docs/library/dictionary) can be generated. So can the `Boolean`, `Integer`, [`Rational`](/docs/library/rational) and [`String`](/docs/library/string) values inside them. A [checked refinement](/docs/language/checked-refinements) is honoured: `teams` is a [`NonEmptyList`](/docs/library/list#NonEmptyList) and never empty, and `seats` is a [`NonZeroInteger`](/docs/library/integer#NonZeroInteger) and never zero. A [type that names itself](/docs/language/choices-and-match#a-choice-can-name-itself), such as a tree, is generated too. Its values nest deeper as the cases grow, up to five levels.
 
-When a case fails, the runner shrinks it: it tries smaller values and reports the smallest one that still fails. `wins = 10` is the smallest `Integer` that is not less than 10. A tree shrinks to one of its own branches first. The Help line is the command that runs the same search again from the same seed.
+When a case fails, the runner shrinks it: it tries smaller values and reports the smallest one that still fails. `wins = 10` is the smallest `Integer` that is not less than 10. A tree shrinks to one of its own branches first. The line under `FAIL` is the command that runs the same search again from the same seed.
 
 - A parameter with no type, `for any (n)`, and a pattern, `for any ({ team }: Standing)`, are both [`property-parameters`](/docs/reference/diagnostics#property-parameters).
 - A type nothing can generate, such as a function type, is [`ungeneratable-type`](/docs/reference/diagnostics#ungeneratable-type).
@@ -728,6 +734,9 @@ tests {
 <div class="error-output">
 
 ```
+  FAIL nobody scores more than seven
+  essence test Generators.es --seed f214becd -f "nobody scores more than seven"
+
 error[test-failed]: 'nobody scores more than seven' failed
     ╭─┤ Generators.es:32:10 │
     │
@@ -736,8 +745,6 @@ error[test-failed]: 'nobody scores more than seven' failed
     │                    │           ╰─────────────────── this expect failed
     │                    │
     │                    ╰─────────────────────────────── 8
-    │
-    │ Help: Run it again: essence test --seed f214becd -f "nobody scores more than seven"
     │
     │ Note: after 1 case, shrunk to: score = { goals = 8 }
 ────╯
@@ -842,6 +849,9 @@ Once recorded, a snapshot is compared on every run, and a changed value fails th
 <div class="error-output">
 
 ```
+  FAIL renders the whole table
+  essence test Snapshots.es -f "renders the whole table"
+
 error[test-failed]: 'renders the whole table' failed
     ╭─┤ Snapshots.es:25:10 │
     │

@@ -123,6 +123,9 @@ bump keeps the patch:
 ```
 $ essence test broken/Bump.es
 
+  FAIL a minor bump keeps the patch
+  essence test broken/Bump.es -f "a minor bump keeps the patch"
+
 error[test-failed]: 'a minor bump keeps the patch' failed
     ╭─┤ broken/Bump.es:18:10 │
     │
@@ -248,7 +251,8 @@ three, and the report says which:
       ✗ ^0.2.3 takes 0.3.0
 ```
 
-`essence test broken/Caret.es -f "^0.2.3 takes 0.3.0"` runs that one row.
+The failure's report prints the command that runs that one row:
+`essence test broken/Caret.es -f "^0.2.3 takes 0.3.0"`.
 
 ## 6. Properties, generated from Types
 
@@ -298,6 +302,9 @@ $ essence test broken/Sorting.es
 
     ✗ versions rank the way their text does  7 cases
 
+  FAIL versions rank the way their text does
+  essence test broken/Sorting.es --seed 5e37e2 -f "versions rank the way their text does"
+
 error[test-failed]: 'versions rank the way their text does' failed
     ╭─┤ broken/Sorting.es:30:10 │
     │
@@ -314,8 +321,6 @@ error[test-failed]: 'versions rank the way their text does' failed
     │ │
     │ ╰──────────────────────────────────────────────────────────────────── this expect failed
     │
-    │ Help: Run it again: essence test --seed 5e37e2 -f "versions rank the way their text does"
-    │
     │ Note 1: after 7 cases, shrunk to: a = 10  b = 2
     │ Note 2: `is` compared Ordering#Greater with Ordering#Less
 ────╯
@@ -324,8 +329,7 @@ error[test-failed]: 'versions rank the way their text does' failed
 The runner found a pair, then shrank it: it tried smaller values and kept the
 smallest that still fail. `10` against `2` is the textbook case, and nobody
 typed it. A run picks its own seed, so yours prints its own and may land on
-`2` against `10`; the `Help` line is the command that draws the same values
-again.
+`2` against `10`; the command under `FAIL` draws the same values again.
 
 ### A failure is remembered
 

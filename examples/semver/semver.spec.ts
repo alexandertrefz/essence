@@ -232,7 +232,9 @@ describe("examples/semver/broken", () => {
 				first.err,
 			)
 
-		expect(first.err).toContain("Help: Run it again: essence test --seed")
+		expect(first.err).toMatch(
+			/^ {2}essence test broken\/Sorting\.es --seed \w+ -f "versions rank/m,
+		)
 		expect(shrunk).not.toBeNull()
 		expect(first.code).toBe(1)
 

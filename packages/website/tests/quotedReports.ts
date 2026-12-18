@@ -36,9 +36,13 @@ export interface Quote {
 	line: number
 }
 
-const REPORT = /^\w+\[[a-z-]+\]: .*\n *╭─┤[\s\S]*?^─+╯/gm
+const REPORT =
+	/(?:^ {2}FAIL .*\n(?: {2}essence test .*\n)?\n)?^\w+\[[a-z-]+\]: .*\n *╭─┤[\s\S]*?^─+╯/gm
 
-const HEADING = /^\w+\[([a-z-]+)\].*\n *╭─┤ (\S+?):(\d+:\d+) │/
+// What `essence test` writes above the first report of a failed test.
+const TEST_HEADING = /^ {2}FAIL .*\n(?: {2}essence test .*\n)?\n/
+
+const HEADING = /^\w+\[([a-z-]+)\].*\n *╭─┤ (\S+?):(\d+:\d+) │/m
 
 const CLI = path.resolve(import.meta.dirname, "../../cli/bin/essence")
 
@@ -77,7 +81,7 @@ export function quotesOf(page: string): Array<Quote> {
 // The source then starts behind the arrow's head.
 function quotedLines(report: string): Map<number, string> {
 	let [excerpt] = report.split(/^ *│ (?:Help|Note)(?: \d+)?: /m)
-	let rows = excerpt!.split("\n").slice(2)
+	let rows = excerpt!.replace(TEST_HEADING, "").split("\n").slice(2)
 	let arrow = rows
 		.map((row) => row.indexOf("▶"))
 		.find((column) => column !== -1)
@@ -292,7 +296,11 @@ async function testReports(
 		{ cwd: directory },
 	)
 
-	return [...stderr.matchAll(REPORT)].map((match) => match[0])
+	// A page may quote a report with what stands above it, or alone.
+	return [...stderr.matchAll(REPORT)].flatMap(([report]) => [
+		report,
+		report.replace(TEST_HEADING, ""),
+	])
 }
 
 function projectFileReports(source: string): Array<string> {

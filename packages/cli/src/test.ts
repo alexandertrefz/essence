@@ -55,6 +55,7 @@ import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
 import { shownPath } from "./paths"
 import { renderNotCompiled, testVerdict } from "./report"
+import { rerunOptionsOf } from "./rerun"
 import {
 	bundleHashOf,
 	createStoreReader,
@@ -174,6 +175,8 @@ type CoverageOptions = {
 
 export type TestFilters = {
 	filter: string | null
+	// Whether the filter names one test whole. See `--exact`.
+	exact: boolean
 	tags: Array<string>
 	skipTags: Array<string>
 	// Whether benchmarks are measured. An unmeasured benchmark is deselected like
@@ -354,7 +357,7 @@ function plannedIn(event: TestEvent): Array<PlannedTest> {
 export async function runSuites(
 	all: Array<LoadedSuite>,
 	running: Array<LoadedSuite>,
-	filters: TestFilters,
+	chosen: TestFilters,
 	// The suite an event came from, so a session holding one stream per entry
 	// replaces the right one. Null for the run's own bookends.
 	emit: (event: TestEvent, suite: LoadedSuite | null) => void,
@@ -391,6 +394,10 @@ export async function runSuites(
 }> {
 	let counters = coverage === true || coverage !== false
 	let byTest = coverage !== true && coverage !== false && coverage.byTest
+	// An exact name may also stand in a file that one of these imports.
+	let filters: TestFilters & { modules?: Array<string> } = chosen.exact
+		? { ...chosen, modules: all.map((suite) => suite.inputFileName) }
+		: chosen
 	// One bundle at a time: selecting runs each interpolating Module's setup to
 	// render names, and a setup that completes something is waited for.
 	let selected: Array<Awaited<ReturnType<LoadedSuite["tests"]["select"]>>> =
@@ -400,7 +407,7 @@ export async function runSuites(
 		selected.push(await suite.tests.select(suite.registry, filters))
 	}
 	let focused = selected.some((selection) => selection.focused)
-	let runFilters: TestFilters & { focusedElsewhere?: boolean } = focused
+	let runFilters: typeof filters & { focusedElsewhere?: boolean } = focused
 		? { ...filters, focusedElsewhere: true }
 		: filters
 	// Counted from the first selection: a bundle with a focused test selected
@@ -526,6 +533,7 @@ export async function runSuites(
 export function resolveFilters(
 	options: {
 		filter: string | undefined
+		exact?: boolean
 		tag: Array<string>
 		skipTag: Array<string>
 		bench?: boolean
@@ -542,6 +550,7 @@ export function resolveFilters(
 
 	return {
 		filter: options.filter ?? null,
+		exact: options.exact === true,
 		tags,
 		skipTags,
 		bench: options.bench === true,
@@ -567,6 +576,8 @@ export function remembersResults(
 		coverage: boolean
 		bench: boolean
 		mutate: boolean
+		// An exact run also depends on which files it was given.
+		exact?: boolean
 		seed: string | undefined
 		cases: number | null
 	},
@@ -579,6 +590,7 @@ export function remembersResults(
 		!options.coverage &&
 		!options.bench &&
 		!options.mutate &&
+		options.exact !== true &&
 		options.seed === undefined &&
 		(options.cases === null || options.cases === configuredCases)
 	)
@@ -805,6 +817,7 @@ export function printReport(
 			notCompiled: notCompiled.length,
 			earlier,
 			verdict,
+			rerun: rerunOptionsOf(context),
 		},
 	)
 	let table = quiet ? [] : renderCoverage(coverage, context.report)
