@@ -51,7 +51,7 @@ Hello, world!
 
 `essence greeting.es` names no command, so it runs `build`, which writes `greeting.js` beside the source. [`--quiet`](/docs/reference/cli#global--quiet) leaves the sizes and the time out of the report. `essence test` compiles the file's [`tests { … }`](/docs/language/tests) block and runs it. Its first line of output comes from the module's top-level statement, which runs when the module loads.
 
-Every flag below appears in its command's `essence help <command>` screen.
+Every flag below appears in its command's manual, `essence help <command>`.
 
 ## The shape of an invocation
 
@@ -100,7 +100,7 @@ Both refusals exit with code 2. `Run:` is the whole corrected command, quoted fo
 
 A long command is cut around the wrong word, and `…` stands for what is left out. Usage errors end up in CI logs, so `…` also takes the place of anything that could be a secret: what follows `--`, the value of an option that the command does not know, and a word that is neither a `.es` file nor the name of something that exists.
 
-`essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. `-h` or `--help` after a command prints that command's screen: `essence build --help` and `essence help build` print the same thing.
+`essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. After a command, `-h` prints its options on one screen, and `--help` prints its manual, as `essence help build` does.
 
 Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init` and `help` refuse it with exit code 2:
 
@@ -125,11 +125,29 @@ A `--` with nothing after it is ignored, so `essence help --` prints the overvie
 
 ## Global options
 
-`build`, `run`, `check`, `explain`, `watch`, `test`, `init`, `format` and `help` take the global options, and every one of their screens lists them under GLOBAL OPTIONS. `lsp` and `dap` do not take them, because they hand their arguments to another tool. `-h` and `--help` are the exception: `essence` handles them itself for every command, so `essence lsp --help` prints a screen instead of starting a server.
+`build`, `run`, `check`, `explain`, `watch`, `test`, `init`, `format` and `help` take the global options, and the manual of each describes them under GLOBAL OPTIONS. `lsp` and `dap` do not take them, because they hand their arguments to another tool. `-h` and `--help` are the exception: `essence` handles them itself for every command, so `essence lsp --help` prints the manual instead of starting a server.
 
 ### <span id="global--help">`-h`, `--help`</span>
 
-Prints the screen of the command it follows, or the overview when there is no command, and exits with 0. Nothing else runs: `essence build greeting.es --help` writes no file.
+Prints help for the command it follows, or the overview when there is no command, and exits with 0. Nothing else runs: `essence build greeting.es --help` writes no file. The two differ in how much they print, as in `git` and `cargo`:
+
+- `-h` prints how to call the command and a line for each option that is used often. The other options are only named, so the screen fits a terminal of 80 columns and 24 rows. It never opens the pager.
+- `--help` prints the manual: what `-h` prints, then the description, every option in full, and the examples. [`essence help`](/docs/reference/cli#help) prints the same.
+
+This is `essence check -h`:
+
+```
+  essence check — Type-check sources without writing any output
+
+  USAGE     essence check <file...> [options]
+
+  OPTIONS   -j, --jobs <count>    How many files to compile in parallel
+                --deny-warnings   Count every warning as an Error
+  GLOBAL    -h, --help  -v, --version  --verbose  -q, --quiet  --json  --color
+            --diagnostics  --no-pager
+
+  Run essence help check for the manual.
+```
 
 ### <span id="global--version">`-v`, `--version`</span>
 
@@ -190,7 +208,7 @@ The warnings about `essence.json` follow the option too. The report of a failed 
 
 ### <span id="global--no-pager">`--no-pager`</span>
 
-Prints long text straight to the terminal. Without it, help, an [`explain`](/docs/reference/cli#explain) entry or a [`format --diff`](/docs/reference/cli#format--diff) that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
+Prints long text straight to the terminal. Without it, a manual, an [`explain`](/docs/reference/cli#explain) entry or a [`format --diff`](/docs/reference/cli#format--diff) that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
 
 The pager is the one `ESSENCE_PAGER` names, then the one `PAGER` names, then `less`. The value may hold arguments, with quotes around a path that has spaces. `essence` starts the pager without a shell, so variables and pipes in the value are not expanded. An empty value turns paging off for every run. A pager that does not start costs nothing but the paging: the text is printed instead.
 
@@ -1087,7 +1105,7 @@ Show help for `essence` or for one command.
 essence help [command]
 ```
 
-With no command, `help` prints the overview: every command in its group, with its alias and a one-line summary, and the options that the commands share. With a command's name or alias, it prints that command's screen: a description, and the command's options and examples where it has them. An unknown name is refused with exit code 2:
+With no command, `help` prints the overview: every command in its group, with its alias and a one-line summary, and the options that the commands share. With a command's name or alias, it prints that command's manual: how to call it, its options on a line each, a description, every option in full, and examples. [`-h`](/docs/reference/cli#global--help) after a command prints only the first part. An unknown name is refused with exit code 2:
 
 <div class="error-output">
 

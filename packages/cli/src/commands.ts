@@ -20,6 +20,18 @@ export function withProgramName(text: string, programName: string): string {
 
 type OptionType = "string" | "boolean"
 
+// The groups of a command's options, in the order the help shows them.
+export const optionGroups = [
+	"Select",
+	"Output",
+	"Run",
+	"Report",
+	"Extras",
+	"Compile",
+] as const
+
+export type OptionGroup = (typeof optionGroups)[number]
+
 export type OptionSpec = {
 	name: string
 	short?: string
@@ -29,6 +41,10 @@ export type OptionSpec = {
 	summary: string
 	details?: string
 	defaultDescription?: string
+	group?: OptionGroup
+	// Whether `-h` only names the option, so that its screen stays short. The
+	// manual says as much about it as about any other.
+	rare?: boolean
 	hidden?: boolean
 }
 
@@ -67,6 +83,9 @@ export const globalOptions: Array<OptionSpec> = [
 		short: "h",
 		type: "boolean",
 		summary: "Show help for a command and exit",
+		details:
+			"-h prints one screen: how to call the command, and its options. " +
+			`--help prints the manual, as ${PROGRAM} help <command> does.`,
 	},
 	{
 		name: "version",
@@ -133,6 +152,7 @@ const outputOption: OptionSpec = {
 	name: "out",
 	short: "o",
 	type: "string",
+	group: "Output",
 	placeholder: "path",
 	summary: "Where to write the compiled JavaScript",
 	details:
@@ -146,6 +166,7 @@ const outputOption: OptionSpec = {
 const sourcemapOption: OptionSpec = {
 	name: "sourcemap",
 	type: "boolean",
+	group: "Output",
 	summary: "Emit a source map next to the output",
 }
 
@@ -155,18 +176,21 @@ const sourcemapOption: OptionSpec = {
 const noSourcemapOption: OptionSpec = {
 	name: "no-sourcemap",
 	type: "boolean",
+	group: "Output",
 	summary: "Emit no source map, whatever the project configured",
 }
 
 const minifyOption: OptionSpec = {
 	name: "minify",
 	type: "boolean",
+	group: "Output",
 	summary: "Minify the emitted JavaScript",
 }
 
 const noMinifyOption: OptionSpec = {
 	name: "no-minify",
 	type: "boolean",
+	group: "Output",
 	summary: "Emit unminified JavaScript, whatever the project configured",
 }
 
@@ -175,6 +199,8 @@ const noMinifyOption: OptionSpec = {
 const testsOption: OptionSpec = {
 	name: "tests",
 	type: "boolean",
+	group: "Output",
+	rare: true,
 	summary: "Compile the tests section into the bundle",
 	details:
 		"The bundle exports its test registry as `$tests` and runs nothing on " +
@@ -188,7 +214,8 @@ const testsOption: OptionSpec = {
 const noOptimiseOption: OptionSpec = {
 	name: "no-optimise",
 	type: "boolean",
-	summary: "Emit the Program as written, running no optimisation pass",
+	group: "Compile",
+	summary: "Turn every optimisation pass off",
 	details:
 		"Every pass is on by default. This turns the whole phase off, for the " +
 		"user Program and the standard library alike — the shape to compare " +
@@ -199,6 +226,7 @@ const noOptimiseOption: OptionSpec = {
 const notifyOption = {
 	name: "notify",
 	type: "boolean",
+	group: "Run",
 	details:
 		"A run that repeats the last result never notifies, and neither " +
 		"does the first one. iTerm2, WezTerm, Ghostty, foot and " +
@@ -210,6 +238,7 @@ const notifyOption = {
 const denyWarningsOption: OptionSpec = {
 	name: "deny-warnings",
 	type: "boolean",
+	group: "Compile",
 	summary: "Count every warning as an Error",
 	details:
 		"A Program with a warning is then refused: nothing is written and " +
@@ -222,6 +251,8 @@ const denyWarningsOption: OptionSpec = {
 const withoutOptimisationOption: OptionSpec = {
 	name: "without-optimisation",
 	type: "string",
+	group: "Compile",
+	rare: true,
 	multiple: true,
 	placeholder: "pass",
 	summary: "Turn one optimisation pass off, by name",
@@ -237,7 +268,8 @@ const withoutOptimisationOption: OptionSpec = {
 const embedOption: OptionSpec = {
 	name: "embed",
 	type: "boolean",
-	summary: "Build a bundle a JavaScript host can load and call",
+	group: "Output",
+	summary: "Build a bundle JavaScript can load and call",
 	details:
 		"The bundle exports the runtime's own Type key and value constructors " +
 		"beside the Module, and a <name>.descriptor.json is written next to " +
@@ -251,6 +283,7 @@ const embedOption: OptionSpec = {
 const noEmbedOption: OptionSpec = {
 	name: "no-embed",
 	type: "boolean",
+	group: "Output",
 	summary: "Build a program to run, whatever the project configured",
 }
 
@@ -258,6 +291,7 @@ const jobsOption: OptionSpec = {
 	name: "jobs",
 	short: "j",
 	type: "string",
+	group: "Compile",
 	placeholder: "count",
 	summary: "How many files to compile in parallel",
 	details:
@@ -281,6 +315,7 @@ export type DumpStage = (typeof dumpStages)[number]
 const stageOption: OptionSpec = {
 	name: "stage",
 	type: "string",
+	group: "Output",
 	placeholder: "name",
 	summary: "The stage to print",
 	details:
@@ -330,12 +365,14 @@ export const commands: Array<CommandSpec> = [
 				name: "watch",
 				short: "w",
 				type: "boolean",
+				group: "Run",
 				summary: "Rebuild whenever a source file changes",
 			},
 			{
 				name: "execute",
 				short: "e",
 				type: "boolean",
+				group: "Run",
 				summary: "Execute the output once the build succeeds",
 			},
 			sourcemapOption,
@@ -512,17 +549,18 @@ export const commands: Array<CommandSpec> = [
 				name: "execute",
 				short: "e",
 				type: "boolean",
-				summary: "Execute the output after every successful rebuild",
+				group: "Run",
+				summary: "Execute the output once a rebuild succeeds",
 			},
 			{
 				name: "clear",
 				type: "boolean",
+				group: "Run",
 				summary: "Clear the screen before each rebuild",
 			},
 			{
 				...notifyOption,
-				summary:
-					"Notify the desktop when the build breaks or works again",
+				summary: "Notify when the build breaks or works again",
 			},
 			sourcemapOption,
 			noSourcemapOption,
@@ -566,7 +604,11 @@ export const commands: Array<CommandSpec> = [
 				"Program without errors.",
 		],
 		usage: [`${PROGRAM} dump <file> [--stage <name>] [options]`],
-		options: [stageOption, noOptimiseOption, withoutOptimisationOption],
+		options: [
+			stageOption,
+			noOptimiseOption,
+			{ ...withoutOptimisationOption, rare: false },
+		],
 		examples: [
 			{
 				command: `${PROGRAM} dump app.es --stage typed`,
@@ -679,15 +721,13 @@ export const commands: Array<CommandSpec> = [
 				"--coverage run of the whole project is below " +
 				"`test.coverage.minimum`.",
 		],
-		usage: [
-			`${PROGRAM} test [file...] [options]`,
-			`${PROGRAM} test --tag slow`,
-		],
+		usage: [`${PROGRAM} test [file...] [options]`],
 		options: [
 			{
 				name: "watch",
 				short: "w",
 				type: "boolean",
+				group: "Run",
 				summary: "Stay up and re-run the tests a change reaches",
 				details:
 					"Only the entries whose module graph holds the file that " +
@@ -697,17 +737,18 @@ export const commands: Array<CommandSpec> = [
 			},
 			{
 				...notifyOption,
+				rare: true,
 				summary:
-					"With --watch, notify the desktop when the tests fail or pass again",
+					"With --watch, notify when the tests fail or pass again",
 				details: `It needs --watch. ${notifyOption.details}`,
 			},
 			{
 				name: "filter",
 				short: "f",
 				type: "string",
+				group: "Select",
 				placeholder: "text",
-				summary:
-					"Run only the tests whose suites and name contain this",
+				summary: "Run only the tests whose name contains this",
 				details:
 					"Matched against the enclosing suites and the name joined " +
 					'by /: -f "totals/sums a column" picks that test in the ' +
@@ -723,6 +764,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "exact",
 				type: "boolean",
+				group: "Select",
+				rare: true,
 				summary:
 					"With --filter, run only the one test of that whole name",
 				details:
@@ -737,6 +780,7 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "tag",
 				type: "string",
+				group: "Select",
 				multiple: true,
 				placeholder: "tag",
 				summary: "Run only the tests carrying this tag",
@@ -748,6 +792,7 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "skip-tag",
 				type: "string",
+				group: "Select",
 				multiple: true,
 				placeholder: "tag",
 				summary: "Leave out the tests carrying this tag",
@@ -758,6 +803,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "reporter",
 				type: "string",
+				group: "Report",
+				rare: true,
 				placeholder: "tree|files|dots",
 				summary: "How to list the tests",
 				details:
@@ -771,7 +818,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "bench",
 				type: "boolean",
-				summary: "Measure the benchmarks as well as running the tests",
+				group: "Extras",
+				summary: "Measure the benchmarks as well",
 				details:
 					'Every `benchmark "…" { … }` is timed: its body is run in ' +
 					"batches until one takes long enough to measure, several " +
@@ -784,7 +832,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "contracts",
 				type: "boolean",
-				summary: "Test what a Namespace's own declarations promise",
+				group: "Extras",
+				summary: "Test what a Namespace's declarations promise",
 				details:
 					"A checked refinement is a property, and a Method that " +
 					"writes one in its return Type has already stated the " +
@@ -801,6 +850,7 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "no-contracts",
 				type: "boolean",
+				group: "Extras",
 				summary: "Run without goals whatever the project configured",
 				details:
 					"The way out of `test.contracts` for one run: a " +
@@ -813,6 +863,7 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "mutate",
 				type: "boolean",
+				group: "Extras",
 				summary: "Report which deliberate bugs the tests catch",
 				details:
 					"Compiles the tests once, runs them once to learn which " +
@@ -828,6 +879,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "mutation-limit",
 				type: "string",
+				group: "Extras",
+				rare: true,
 				placeholder: "count",
 				summary: "How many mutants --mutate compiles at most",
 				details:
@@ -843,6 +896,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "strict",
 				type: "boolean",
+				group: "Extras",
+				rare: true,
 				summary: "Make a surviving mutant fail the run",
 				details:
 					"A mutation score is information, so --mutate exits 0 " +
@@ -853,6 +908,7 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "coverage",
 				type: "boolean",
+				group: "Report",
 				summary: "Report what the tests reached",
 				details:
 					"Compiles with an instrumentation pass on, so the run " +
@@ -865,6 +921,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "coverage-report",
 				type: "string",
+				group: "Report",
+				rare: true,
 				placeholder: "lcov|json",
 				summary: "Write the coverage as a file as well as a table",
 				details:
@@ -879,6 +937,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "coverage-out",
 				type: "string",
+				group: "Report",
+				rare: true,
 				placeholder: "directory",
 				summary: "Where --coverage-report writes",
 				details:
@@ -890,6 +950,7 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "update",
 				type: "boolean",
+				group: "Run",
 				summary: "Record every snapshot this run produced",
 				details:
 					"An inline `matches snapshot` is written back into the " +
@@ -902,6 +963,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "seed",
 				type: "string",
+				group: "Run",
+				rare: true,
 				placeholder: "hex",
 				summary: "Draw every property test's values from this seed",
 				details:
@@ -914,6 +977,8 @@ export const commands: Array<CommandSpec> = [
 			{
 				name: "cases",
 				type: "string",
+				group: "Run",
+				rare: true,
 				placeholder: "count",
 				summary: "How many values each property test runs for",
 				details:
@@ -924,10 +989,10 @@ export const commands: Array<CommandSpec> = [
 			},
 			// A test run compiles, so it can turn the Optimiser down too. Neither flag
 			// touches `--coverage`, whose instrumentation pass still runs.
-			noOptimiseOption,
+			{ ...noOptimiseOption, rare: true },
 			withoutOptimisationOption,
-			denyWarningsOption,
-			jobsOption,
+			{ ...denyWarningsOption, rare: true },
+			{ ...jobsOption, rare: true },
 		],
 		examples: [
 			{
@@ -1137,16 +1202,24 @@ export const commands: Array<CommandSpec> = [
 		group: "Project",
 		summary: `Show help for ${PROGRAM} or for a single command`,
 		description: [
-			"Without an argument this prints the command overview. With a " +
-				"command name it prints that command's full documentation, " +
-				"including every option and a set of worked examples.",
+			"Prints the manual of a command: every option in full, and worked " +
+				"examples. Without a name it prints the overview of all " +
+				"commands.",
+			"A manual is long, so on a terminal it opens in a pager. After a " +
+				"command, --help prints the same manual, and -h only its " +
+				"first screen: how to call the command, and a line for each " +
+				"option that is used often.",
 		],
 		usage: [`${PROGRAM} help [command]`],
 		options: [],
 		examples: [
 			{
 				command: `${PROGRAM} help build`,
-				description: "Everything the build command can do",
+				description: "Read the manual of the build command",
+			},
+			{
+				command: `${PROGRAM} build -h`,
+				description: "See its options on one screen",
 			},
 		],
 	},

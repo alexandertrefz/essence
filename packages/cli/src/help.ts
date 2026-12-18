@@ -4,6 +4,7 @@ import {
 	commands,
 	defaultCommand,
 	globalOptions,
+	optionGroups,
 	type OptionSpec,
 	PROGRAM,
 	visibleOptions,
@@ -88,27 +89,24 @@ function signature(
 type Row = { left: string; right: string }
 
 // The lines of each row: a name, with its wrapped explanation beside it. The
-// explanations of all rows line up.
+// explanations of all rows line up, and stand below the names where there is no
+// room beside them.
 function described(rows: Array<Row>, width: number): Array<Array<string>> {
 	let leftWidth = widest(rows.map((row) => row.left))
 	let rightWidth = width - leftWidth - DEFINITION_GAP
 
 	return rows.map((row) => {
-		let [first = "", ...continuations] =
-			rightWidth < 24 ? [row.right] : wrap(row.right, rightWidth)
+		if (rightWidth < 24) {
+			return [row.left, ...wrap(row.right, width, INDENT.repeat(3))]
+		}
+
+		let [first = "", ...continuations] = wrap(row.right, rightWidth)
 
 		return columns(
 			[[row.left, first], ...continuations.map((line) => ["", line])],
 			{ gap: DEFINITION_GAP, least: [leftWidth] },
 		)
 	})
-}
-
-// A list of names, each with its wrapped explanation beside it.
-function definitions(rows: Array<Row>, context: HelpContext): Array<string> {
-	return described(rows, proseMeasure(context) - INDENT.length * 2)
-		.flat()
-		.map((line) => `${INDENT}${INDENT}${line}`)
 }
 
 function section(context: HelpContext, title: string): Array<string> {
@@ -146,20 +144,6 @@ function renderExamples(
 	}
 
 	return lines
-}
-
-// The compact form, for reference lists: only the summary.
-function renderCompactOptions(
-	options: Array<OptionSpec>,
-	context: HelpContext,
-): Array<string> {
-	return definitions(
-		visibleOptions(options).map((option) => ({
-			left: signature(option, context.palette),
-			right: named(option.summary, context),
-		})),
-		context,
-	)
 }
 
 // The expanded form, for command help: summary, explanation and default.
@@ -203,7 +187,7 @@ function renderDetailedOptions(
 }
 
 // Where the text beside a label begins, and how wide it can be.
-const LABEL_WIDTH = widest([...commandGroups]) + DEFINITION_GAP
+const LABEL_WIDTH = widest([...commandGroups, ...optionGroups]) + DEFINITION_GAP
 
 function besideLabel(context: HelpContext): number {
 	return proseMeasure(context) - INDENT.length - LABEL_WIDTH
@@ -243,8 +227,173 @@ function wrapNames(names: Array<string>, width: number): Array<string> {
 	return lines
 }
 
+// The names of options alone, for the ones that get no line of their own.
+function namesOf(
+	options: Array<OptionSpec>,
+	context: HelpContext,
+): Array<string> {
+	return wrapNames(
+		options.map((option) =>
+			signature(
+				{ ...option, placeholder: undefined },
+				context.palette,
+				false,
+			),
+		),
+		besideLabel(context),
+	)
+}
+
+// `--minify` and `--no-minify` as the one `--[no-]minify`.
+function foldTwins(options: Array<OptionSpec>): Array<OptionSpec> {
+	let names = new Set(options.map((option) => option.name))
+
+	return options
+		.filter(
+			({ name }) =>
+				!(
+					name.startsWith("no-") &&
+					names.has(name.slice("no-".length))
+				),
+		)
+		.map((option) =>
+			names.has(`no-${option.name}`)
+				? { ...option, name: `[no-]${option.name}` }
+				: option,
+		)
+}
+
+// A command's options by group. An option without one comes last, and a single
+// group needs no name of its own.
+function groupedOptions(
+	command: CommandSpec,
+): Array<{ label: string; options: Array<OptionSpec> }> {
+	let options = visibleOptions(command.options)
+	let groups = [...optionGroups, undefined]
+		.map((group) => ({
+			label: group ?? "options",
+			options: options.filter((option) => option.group === group),
+		}))
+		.filter((group) => group.options.length > 0)
+
+	return groups.length === 1 ? [{ label: "options", options }] : groups
+}
+
+// How to call a command, and its options: a line for each, and the rare ones by
+// name.
+function callingLines(
+	command: CommandSpec,
+	context: HelpContext,
+): Array<string> {
+	let { palette } = context
+	let options = foldTwins(visibleOptions(command.options))
+	let groups = groupedOptions({
+		...command,
+		options: options.filter((option) => option.rare !== true),
+	})
+	let rows = described(
+		groups.flatMap((group) =>
+			group.options.map((option) => ({
+				left: signature(option, palette),
+				right: named(option.summary, context),
+			})),
+		),
+		besideLabel(context),
+	)
+	let lines = [
+		...labelled(
+			"usage",
+			command.usage.flatMap((usage) =>
+				wrap(named(usage, context), besideLabel(context)).map(
+					(line, index) =>
+						(index === 0 ? "" : INDENT) + palette.typeable(line),
+				),
+			),
+			context,
+		),
+		"",
+	]
+
+	for (let group of groups) {
+		lines.push(
+			...labelled(
+				group.label,
+				rows.splice(0, group.options.length).flat(),
+				context,
+			),
+		)
+	}
+
+	lines.push(
+		...labelled(
+			"also",
+			namesOf(
+				options.filter((option) => option.rare === true),
+				context,
+			),
+			context,
+		),
+	)
+
+	// A passthrough Command's delegate knows nothing of `--json` or `--quiet`, so
+	// the global Options are not listed.
+	if (command.passthrough !== true) {
+		lines.push(
+			...labelled(
+				"global",
+				namesOf(visibleOptions(globalOptions), context),
+				context,
+			),
+		)
+	}
+
+	return lines.at(-1) === "" ? lines.slice(0, -1) : lines
+}
+
+// The name and the summary, and the aliases where the line has room for them.
+function commandTitle(
+	command: CommandSpec,
+	context: HelpContext,
+): Array<string> {
+	let { palette } = context
+	let name = palette.strong(`${context.programName} ${command.name}`)
+	let summary = named(command.summary, context)
+	let lines = wrap(
+		`${name} ${palette.context("—")} ${summary}`,
+		proseMeasure(context),
+		INDENT,
+	)
+
+	if (command.aliases.length === 0) {
+		return lines
+	}
+
+	let aliases = palette.chrome(`alias: ${command.aliases.join(", ")}`)
+	let last = lines.at(-1) ?? ""
+
+	return visibleLength(last + aliases) + 2 > proseMeasure(context)
+		? [...lines, `${INDENT}${aliases}`]
+		: [...lines.slice(0, -1), `${last}  ${aliases}`]
+}
+
+// `help` and `--help` ask for everything, and `-h` for what fits one screen.
+export type HelpForm = "short" | "full"
+
+function pointer(
+	command: string,
+	purpose: string,
+	context: HelpContext,
+): string {
+	let { palette } = context
+
+	return `${INDENT}${palette.context("Run")} ${palette.typeable(
+		named(command, context),
+	)} ${palette.context(purpose)}`
+}
+
 export function renderOverview(
 	context: HelpContext,
+	form: HelpForm = "full",
 	nextSteps: Array<NextStep> = overviewSteps(false),
 ): string {
 	let { palette } = context
@@ -291,35 +440,43 @@ export function renderOverview(
 			context,
 		),
 	)
+	lines.push("")
 
 	for (let group of commandGroups) {
 		let rows = commandRows.filter(
 			(_, index) => commands[index].group === group,
 		)
 
-		lines.push("", ...labelled(group, rows.flat(), context))
+		lines.push(...labelled(group, rows.flat(), context))
+
+		if (form === "full") {
+			lines.push("")
+		}
 	}
 
-	lines.push("")
 	lines.push(
 		...labelled(
 			"options",
-			wrapNames(
-				visibleOptions(globalOptions).map((option) =>
-					signature(
-						{ ...option, placeholder: undefined },
-						palette,
-						false,
-					),
-				),
-				besideLabel(context),
-			),
+			namesOf(visibleOptions(globalOptions), context),
 			context,
 		),
 	)
-
-	lines.push("", ...renderNextSteps(nextSteps, context))
 	lines.push("")
+
+	if (form === "short") {
+		lines.push(
+			pointer(
+				`${PROGRAM} help <command>`,
+				"for the manual of one.",
+				context,
+			),
+			"",
+		)
+
+		return lines.join("\n")
+	}
+
+	lines.push(...renderNextSteps(nextSteps, context), "")
 	lines.push(
 		`${INDENT}${palette.context("Run")} ${palette.typeable(
 			named(`${PROGRAM} help <command>`, context),
@@ -333,30 +490,28 @@ export function renderOverview(
 export function renderCommandHelp(
 	command: CommandSpec,
 	context: HelpContext,
+	form: HelpForm = "full",
 ): string {
-	let { palette } = context
 	let width = proseMeasure(context) - INDENT.length * 2
-	let lines: Array<string> = []
+	let lines = [
+		"",
+		...commandTitle(command, context),
+		"",
+		...callingLines(command, context),
+	]
 
-	lines.push("")
-	lines.push(
-		`${INDENT}${palette.strong(
-			`${context.programName} ${command.name}`,
-		)} ${palette.context("—")} ${named(command.summary, context)}`,
-	)
-
-	if (command.aliases.length > 0) {
+	if (form === "short") {
 		lines.push(
-			`${INDENT}${palette.chrome(`alias: ${command.aliases.join(", ")}`)}`,
+			"",
+			pointer(
+				`${PROGRAM} help ${command.name}`,
+				"for the manual.",
+				context,
+			),
+			"",
 		)
-	}
 
-	lines.push(...section(context, "usage"))
-
-	for (let usage of command.usage) {
-		lines.push(
-			`${INDENT}${INDENT}${palette.typeable(named(usage, context))}`,
-		)
+		return lines.join("\n")
 	}
 
 	lines.push(...section(context, "description"))
@@ -374,18 +529,19 @@ export function renderCommandHelp(
 		}
 	}
 
-	let specificOptions = visibleOptions(command.options)
+	// In the order of the groups, as `-h` lists them.
+	let specificOptions = groupedOptions(command).flatMap(
+		(group) => group.options,
+	)
 
 	if (specificOptions.length > 0) {
 		lines.push(...section(context, "options"))
 		lines.push(...renderDetailedOptions(specificOptions, context))
 	}
 
-	// A passthrough Command's delegate knows nothing of `--json` or `--quiet`, so
-	// the global Options are not listed.
 	if (command.passthrough !== true) {
 		lines.push(...section(context, "global options"))
-		lines.push(...renderCompactOptions(globalOptions, context))
+		lines.push(...renderDetailedOptions(globalOptions, context))
 	}
 
 	if (command.examples.length > 0) {

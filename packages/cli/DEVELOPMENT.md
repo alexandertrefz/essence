@@ -334,6 +334,15 @@ crash on a mutant leaves it `invalid`, and the run names the report under its sc
 `crashing.ts` in the specs makes the toolchain throw. It is a preload that changes a source file as Bun loads it, so
 the shipped command has no switch for it.
 
+## The help screens
+
+Every screen is drawn from the command table in `commands.ts`, which the parser
+reads too. `-h` has to fit 80 columns and 24 rows, and a spec measures it for
+every command. An option stands in its `group` there, and one marked `rare` is
+only named. So an option that makes a screen too tall is either marked `rare`,
+where few readers look for it, or gets a shorter summary. The manual opens with
+the same screen and describes every option in full. `-h` never opens the pager.
+
 ## Explaining a code
 
 `essence explain` prints an entry of the website's Diagnostics page. `src/explain.ts` reads the page itself, so there

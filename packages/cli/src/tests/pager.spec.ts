@@ -145,6 +145,19 @@ describe("long help on a terminal", () => {
 		)
 	})
 
+	// Ten rows hold no command's options, and `-h` is printed all the same.
+	it("is never paged for -h", async () => {
+		await onTerminal(
+			[process.execPath, binary, "test", "-h"],
+			{ rows: 10, env: { PAGER: pager } },
+			async ({ exitCode, text, until }) => {
+				await until("for the manual.")
+				expect(await exitCode).toBe(EXIT_SUCCESS)
+				expect(text()).not.toContain("paged")
+			},
+		)
+	})
+
 	it("is printed straight when the pager does not start", async () => {
 		await onTerminal(
 			help,

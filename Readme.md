@@ -251,8 +251,8 @@ repository. The three original names are linked beside it and stay supported as 
 under its old name, `esfmt` is `essence format`, and `esls` is `essence lsp`. Whichever one is typed is the one
 the help screens and error messages say back.
 
-Run `essence help` for the command overview, and `essence help <command>` for everything a single command can
-do. `--json` turns any of them into a machine-readable report for editors and CI.
+Run `essence help` for the command overview, `essence <command> -h` for a command's options on one screen, and
+`essence help <command>` for its manual. `--json` turns any of them into a machine-readable report for editors and CI.
 
 # Repository layout
 

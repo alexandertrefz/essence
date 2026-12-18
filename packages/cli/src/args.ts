@@ -26,6 +26,7 @@ import {
 	visibleOptions,
 } from "./commands"
 import { type DiagnosticFormat, diagnosticFormats } from "./diagnosticFormats"
+import type { HelpForm } from "./help"
 
 // Where on the command line a mistake is. It is named by what it means, since most code
 // that finds one has no command line at hand. An option is named without its dashes.
@@ -141,7 +142,8 @@ export const testReporters = ["tree", "files", "dots"] as const
 export type TestReporter = (typeof testReporters)[number]
 
 export type OptionValues = {
-	help: boolean
+	// Which help was asked for, if any: `-h` is the short one.
+	help: HelpForm | null
 	version: boolean
 	verbose: boolean
 	quiet: boolean
@@ -230,7 +232,7 @@ export type Invocation = {
 // The Options before anything is read: what a passthrough Command leaves them at,
 // and what an unreadable command line is reported with.
 export const emptyOptions: OptionValues = {
-	help: false,
+	help: null,
 	version: false,
 	verbose: false,
 	quiet: false,
@@ -908,6 +910,15 @@ function refuseContradictions(
 	}
 }
 
+// The longer form wins where both are given.
+function readHelp(names: Array<string>): HelpForm | null {
+	return names.includes("--help")
+		? "full"
+		: names.includes("-h")
+			? "short"
+			: null
+}
+
 // A passthrough Command's arguments belong to its delegate, so they are not read.
 // Only `--help` is answered from esc's own Command table, so `essence lsp --help`
 // starts no Server.
@@ -916,16 +927,25 @@ function parsePassthrough(
 	command: CommandSpec,
 ): Invocation {
 	let rawArguments = argv.slice(1)
-	let help = rawArguments.includes("--help") || rawArguments.includes("-h")
-
 	return {
 		command,
 		commandWasExplicit: true,
-		options: { ...emptyOptions, help },
+		options: { ...emptyOptions, help: readHelp(rawArguments) },
 		files: [],
 		programArguments: [],
 		rawArguments,
 	}
+}
+
+// With tokens, since only they tell `-h` from `--help`.
+function readTokens(args: Array<string>, command: CommandSpec) {
+	return parseArgs({
+		args,
+		options: toParseArgsOptions(optionsFor(command)),
+		allowPositionals: true,
+		strict: true,
+		tokens: true,
+	})
 }
 
 export function parseArguments(
@@ -940,15 +960,10 @@ export function parseArguments(
 
 	let { own, program } = splitProgramArguments(argv)
 	let { command, explicit, rest } = resolveCommand(own)
-	let parsed: ReturnType<typeof parseArgs>
+	let parsed: ReturnType<typeof readTokens>
 
 	try {
-		parsed = parseArgs({
-			args: rest,
-			options: toParseArgsOptions(optionsFor(command)),
-			allowPositionals: true,
-			strict: true,
-		})
+		parsed = readTokens(rest, command)
 	} catch {
 		throw describeParseError(rest, explicit ? 1 : 0, command, programName)
 	}
@@ -979,7 +994,11 @@ export function parseArguments(
 		command,
 		commandWasExplicit: explicit,
 		options: {
-			help: values.help === true,
+			help: readHelp(
+				parsed.tokens.flatMap((token) =>
+					token.kind === "option" ? [token.rawName] : [],
+				),
+			),
 			version: values.version === true,
 			verbose: values.verbose === true,
 			quiet: values.quiet === true,

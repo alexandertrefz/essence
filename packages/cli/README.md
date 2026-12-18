@@ -161,11 +161,11 @@ mutants so far. The report of a file appears once its last mutant is judged.
 The exit code is 0 when everything that ran passed, 1 when a test failed, and 2
 when a run nobody narrowed still holds a `focused` test.
 
-`essence --help` documents every option; `essence help <command>` goes deeper
-on one. `--json` turns any build into a machine-readable report, and `essence
-test --json` into one JSON event per line. `--diagnostics short` writes one line
-for each Error and warning, and `--diagnostics github` writes annotations for
-GitHub Actions.
+`essence <command> -h` shows the options of a command on one screen, and
+`essence help <command>` is its manual. `--json` turns any build into a
+machine-readable report, and `essence test --json` into one JSON event per
+line. `--diagnostics short` writes one line for each Error and warning, and
+`--diagnostics github` writes annotations for GitHub Actions.
 
 The first run on a machine writes a snapshot of the enriched standard library
 to the platform's cache directory; every run after it starts about sixty

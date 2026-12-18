@@ -28,13 +28,16 @@ async function showHelp(
 	context: CLIContext,
 	invocation: Invocation,
 ): Promise<number> {
-	// `esc help build` and `esc build --help` both land here. The explicit command
-	// wins, else the argument to `help`.
+	// `esc help build`, `esc build --help` and `esc build -h` all land here.
+	let form = invocation.options.help ?? "full"
 	let command = invocation.commandWasExplicit ? invocation.command : undefined
+	let [requested] = invocation.files
 
-	if (command?.name === "help") {
-		let requested = invocation.files[0]
-
+	// `help` names another command, unless its own help was asked for.
+	if (
+		command?.name === "help" &&
+		(requested !== undefined || invocation.options.help === null)
+	) {
 		command = requested === undefined ? undefined : findCommand(requested)
 
 		if (requested !== undefined && command === undefined) {
@@ -52,22 +55,22 @@ async function showHelp(
 		}
 	}
 
-	let title = `${context.programName} help`
+	let text =
+		command === undefined
+			? renderOverview(
+					context.help,
+					form,
+					overviewSteps(findProjectFile(process.cwd()) !== null),
+				)
+			: renderCommandHelp(command, context.help, form)
 
-	if (command === undefined) {
-		let hasProject = findProjectFile(process.cwd()) !== null
-
-		await printLong(
-			context,
-			title,
-			renderOverview(context.help, overviewSteps(hasProject)),
-		)
+	// One screen is printed where it was asked for, and a manual can be paged.
+	if (form === "short") {
+		context.terminal.out(text)
 	} else {
-		await printLong(
-			context,
-			`${title} ${command.name}`,
-			renderCommandHelp(command, context.help),
-		)
+		let topic = command === undefined ? "" : ` ${command.name}`
+
+		await printLong(context, `${context.programName} help${topic}`, text)
 	}
 
 	return EXIT_SUCCESS
@@ -286,7 +289,7 @@ export async function run(
 
 	// A bare `esc` shows what it can do, since nothing is wrong, only missing.
 	if (
-		invocation.options.help ||
+		invocation.options.help !== null ||
 		(invocation.files.length === 0 && !invocation.commandWasExplicit)
 	) {
 		return showHelp(context, invocation)

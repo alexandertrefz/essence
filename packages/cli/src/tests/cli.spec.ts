@@ -52,6 +52,7 @@ import {
 	defaultCommand,
 	findCommand,
 	globalOptions,
+	optionsFor,
 	PROGRAM,
 	PROJECT_FILE,
 } from "../commands"
@@ -426,9 +427,16 @@ describe("CLI", () => {
 			).toBe(4)
 		})
 
-		it("accepts --help without any file", () => {
-			expect(parseArguments(["--help"]).options.help).toBe(true)
-			expect(parseArguments(["build", "--help"]).options.help).toBe(true)
+		it("tells -h from --help, and lets the longer one win", () => {
+			let asked = (...argv: Array<string>) =>
+				parseArguments(argv).options.help
+
+			expect(asked("--help")).toBe("full")
+			expect(asked("build", "--help")).toBe("full")
+			expect(asked("-h")).toBe("short")
+			expect(asked("b", "-qh")).toBe("short")
+			expect(asked("build", "-h", "--help")).toBe("full")
+			expect(asked("build", "a.es")).toBe(null)
 		})
 
 		it("names the invoked program in what it refuses", () => {
@@ -464,8 +472,9 @@ describe("CLI", () => {
 		// `--help` is answered from the Command table, so `essence lsp --help` starts no
 		// Server.
 		it("answers --help itself for a passthrough Command", () => {
-			expect(parseArguments(["lsp", "-h"]).options.help).toBe(true)
-			expect(parseArguments(["lsp", "--stdio"]).options.help).toBe(false)
+			expect(parseArguments(["lsp", "--help"]).options.help).toBe("full")
+			expect(parseArguments(["lsp", "-h"]).options.help).toBe("short")
+			expect(parseArguments(["lsp", "--stdio"]).options.help).toBeNull()
 		})
 
 		it("reads what follows -- as files for format", () => {
@@ -661,6 +670,75 @@ describe("CLI", () => {
 				)) {
 					expect(visibleLength(line)).toBeLessThanOrEqual(
 						Math.min(width, 88),
+					)
+				}
+			}
+		})
+
+		let shortScreens = (width: number): Array<[string, string]> => [
+			["", renderOverview({ ...context, width }, "short")],
+			...commands.map((command): [string, string] => [
+				command.name,
+				renderCommandHelp(command, { ...context, width }, "short"),
+			]),
+		]
+
+		// 24 rows, less the one for the next prompt. A new option that goes over is
+		// marked `rare` in the table, or gets a shorter summary.
+		it("fits every -h on a terminal of 80 columns and 24 rows", () => {
+			let tooTall = shortScreens(80)
+				.map(([name, screen]) => [name, screen.split("\n").length])
+				.filter(([, rows]) => Number(rows) > 23)
+
+			expect(tooTall).toEqual([])
+		})
+
+		it("keeps every -h inside the terminal", () => {
+			for (let width of [60, 80]) {
+				for (let [name, screen] of shortScreens(width)) {
+					let tooWide = screen
+						.split("\n")
+						.filter((line) => visibleLength(line) > width)
+
+					expect({ name, tooWide }).toEqual({ name, tooWide: [] })
+				}
+			}
+		})
+
+		it("names every Option a Command takes in its -h", () => {
+			for (let command of commands) {
+				let named = [
+					...renderCommandHelp(command, context, "short").matchAll(
+						/--(\[no-\])?([a-z-]+)/g,
+					),
+				].flatMap(([, negated, name = ""]) =>
+					negated === undefined ? [name] : [name, `no-${name}`],
+				)
+
+				for (let option of optionsFor(command)) {
+					expect(named).toContain(option.name)
+				}
+			}
+		})
+
+		it("opens the manual with the screen of -h", () => {
+			for (let command of commands) {
+				let short = renderCommandHelp(command, context, "short")
+				let full = renderCommandHelp(command, context)
+				let end = short.lastIndexOf("\n\n  Run esc help ")
+
+				expect(end).toBeGreaterThan(0)
+				expect(full).toStartWith(short.slice(0, end))
+				expect(full).toContain("  DESCRIPTION")
+				expect(short).not.toContain("  DESCRIPTION")
+
+				let unwrapped = full.replace(/\s+/g, " ")
+
+				for (let { summary, details = "" } of optionsFor(command)) {
+					expect(unwrapped).toContain(
+						`${summary} ${details}`
+							.trim()
+							.replaceAll(PROGRAM, "esc"),
 					)
 				}
 			}
@@ -2233,6 +2311,53 @@ describe("the colour of a usage error", () => {
 	})
 })
 
+describe("the two lengths of help", () => {
+	it("gives -h, --help and help a meaning of their own", async () => {
+		let ask = async (...argv: Array<string>): Promise<string> => {
+			let { code, out } = await capture(() => run(argv, "essence"))
+
+			expect(code).toBe(0)
+
+			return out
+		}
+
+		for (let [short, full, sameFull] of [
+			[["-h"], ["--help"], ["help"]],
+			[
+				["t", "-h"],
+				["test", "--help"],
+				["help", "t"],
+			],
+			[
+				["lsp", "-h"],
+				["lsp", "--help"],
+				["help", "lsp"],
+			],
+			[
+				["help", "-h"],
+				["help", "--help"],
+				["help", "help"],
+			],
+			[
+				["help", "dump", "-h"],
+				["dump", "--help"],
+				["help", "dump"],
+			],
+		] as Array<[Array<string>, Array<string>, Array<string>]>) {
+			let [brief, manual, sameManual] = [
+				await ask(...short),
+				await ask(...full),
+				await ask(...sameFull),
+			]
+
+			expect(manual).toBe(sameManual)
+			expect(brief.length).toBeLessThan(manual.length)
+		}
+
+		expect(await ask()).toBe(await ask("help"))
+	})
+})
+
 // No spec starts the Server, which holds stdio open until the other end closes.
 // This only checks that asking about it does not start it.
 describe("essence lsp", () => {
@@ -2370,7 +2495,7 @@ function captureTerminal(): {
 // One job, so a test compiles in this process without booting a worker.
 function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 	return {
-		help: false,
+		help: null,
 		version: false,
 		verbose: false,
 		quiet: false,
