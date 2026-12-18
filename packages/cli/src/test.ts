@@ -693,6 +693,8 @@ export function printReport(
 		focused = [],
 		cacheWarm,
 		entries,
+		notCompiled,
+		earlier,
 		verdict,
 		print = verdict === "failed"
 			? context.terminal.err
@@ -708,6 +710,9 @@ export function printReport(
 		// How many entries the run compiled, the total the replayed count is shown
 		// against. Zero leaves that note off, as a watch session does.
 		entries?: number
+		// How many files did not compile, and how many of the results are from before.
+		notCompiled?: number
+		earlier?: number
 		// The focused tests that fail the run.
 		focused?: Array<FocusedTest>
 	},
@@ -725,6 +730,8 @@ export function printReport(
 			cacheWarm,
 			baselines: baselines.recorded,
 			entries,
+			notCompiled,
+			earlier,
 			verdict,
 		},
 	)
@@ -1256,6 +1263,7 @@ export async function runTest(
 			cacheWarm,
 			baselines: recorded,
 			entries: ordered.length,
+			notCompiled: broken.length,
 			focused: isLeftFocused ? focusedTests(suites) : [],
 			verdict: testVerdict(run.counts, hasFailed || isLeftFocused),
 		})

@@ -211,9 +211,9 @@ export async function runCompilation(
 // output gets no Diagnostics. `essence test` prints these without the build report.
 export function printDiagnostics(
 	context: CLIContext,
-	result: CompilationResult,
+	{ outcomes }: Pick<CompilationResult, "outcomes">,
 ): void {
-	for (let outcome of result.outcomes) {
+	for (let outcome of outcomes) {
 		let rendered = renderDiagnosticsFor(outcome, context.report)
 
 		if (rendered !== null) {

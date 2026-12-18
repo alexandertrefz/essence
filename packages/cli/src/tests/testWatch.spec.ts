@@ -645,6 +645,37 @@ describe("essence test --watch", () => {
 		})
 	}, 60_000)
 
+	it("counts no test of a file that stopped compiling", async () => {
+		await withProject(
+			{ "Other.tests.es": other, "More.tests.es": reader2 },
+			async (directory) => {
+				let session = startSession(directory)
+
+				try {
+					await session.waitForRuns(1)
+
+					writeFileSync(
+						path.join(directory, "Other.tests.es"),
+						other.replace("2::add(2)", "missing"),
+					)
+
+					let runs = await session.waitForRuns(2)
+
+					expect(runs[0]!.at(-1)).toMatchObject({ passed: 2 })
+					// Neither run again from its last bundle, nor in the totals.
+					expect(namesOf(runs[1]!)).toEqual([])
+					expect(runs[1]!.at(-1)).toMatchObject({
+						kind: "run-end",
+						passed: 1,
+						failed: 0,
+					})
+				} finally {
+					await session.stop()
+				}
+			},
+		)
+	}, 60_000)
+
 	// A focus silences every test of the run, across files, so a change in focus
 	// reruns everything.
 	it("re-runs everything when a focus appears", async () => {

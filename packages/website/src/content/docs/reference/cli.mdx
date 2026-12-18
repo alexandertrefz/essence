@@ -714,7 +714,7 @@ A test shows its time when it is slow, which is from 100 ms on, and under `--ver
 The last line says how the run ended, such as `TESTS PASSED  47 passed · 1 skipped · 22 ms`:
 
 - `TESTS PASSED` when everything that ran passed.
-- `TESTS FAILED` when a test failed, a file did not compile, or a `focused` test was left behind. The run then exits with 1 or 2.
+- `TESTS FAILED` when a test failed, a file did not compile, or a `focused` test was left behind. The counts name files that did not compile, as in `5 passed · 1 file did not compile`. The run then exits with 1 or 2.
 - `NO TESTS RAN` when there was nothing to run, for example because the filter matches no test.
 
 The report of a run that passed goes to stdout. The report of a run that failed goes to stderr as a whole, like that of a failed [`check`](/docs/reference/cli#check). So `essence test > report.txt` still shows why it failed, and leaves `report.txt` empty.
@@ -725,7 +725,7 @@ Each file the run compiles is an entry, with a bundle of its own. An entry whose
 
 ### <span id="test--watch">`-w`, `--watch`</span>
 
-Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again. Each of those runs clears the screen first and prints the whole report. A line under its header names the saved file, such as `✎ Points.es changed → re-running Season.tests.es`. When a file does not compile, its Diagnostics stay above the report until a save fixes it. A `focused` test never fails a watching run.
+Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again. Each of those runs clears the screen first and prints the whole report. A line under its header names the saved file, such as `✎ Points.es changed → re-running Season.tests.es`. When a file does not compile, its Diagnostics stay above the report until a save fixes it. The report keeps the results of its last run, and the last line says so: `2 passed · 1 from an earlier run · 1 file did not compile · 8.1 ms`. A `focused` test never fails a watching run.
 
 In a terminal, one line stays at the bottom between two runs, as under [`watch`](/docs/reference/cli#watch):
 
@@ -1039,7 +1039,7 @@ Every command that takes the global options reports a refused command line in th
 
 ## The test event stream
 
-`essence test --json` writes one JSON object per line to stdout, and nothing else. Compile Diagnostics still go to stderr, and the exit codes stay the same. Under `--watch`, each run writes its own `run-start` to `run-end`. These are the first and last events for `greeting.es`:
+`essence test --json` writes one JSON object per line to stdout, and nothing else. Compile Diagnostics still go to stderr, and the exit codes stay the same. Under `--watch`, each run writes its own `run-start` to `run-end`. A file that does not compile adds nothing to the counts of `run-end`, and its Diagnostics are on stderr. These are the first and last events for `greeting.es`:
 
 ```json
 {"schema":1,"kind":"run-start","tests":1,"focused":false}

@@ -16,7 +16,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
-import type { CompileOutcome } from "./pipeline"
+import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
 import {
 	pluralise,
 	renderChangeLine,
@@ -541,7 +541,11 @@ async function testAndReport(
 	let cacheWarm = (compilation?.outcomes ?? []).every(
 		(outcome) => outcome.cached,
 	)
-	let broken = await loadCompiled(compilation, session)
+	await loadCompiled(compilation, session)
+
+	let broken = session.compiles.broken()
+	let isBroken = (inputFileName: string): boolean =>
+		broken.some((outcome) => outcome.inputFileName === inputFileName)
 	let suites = claimRegistries(
 		session.inputFileNames.flatMap((fileName) => {
 			let bundle = session.bundles.get(fileName)
@@ -549,7 +553,13 @@ async function testAndReport(
 			return bundle === undefined ? [] : [bundle]
 		}),
 	)
-	let toRun = await suitesToRun(suites, targets, session)
+	// The bundle of a file that no longer compiles is an old one, so its tests do
+	// not run again.
+	let toRun = await suitesToRun(
+		suites,
+		targets.filter((target) => !isBroken(target)),
+		session,
+	)
 
 	for (let suite of toRun) {
 		session.eventsByEntry.set(suite.inputFileName, [])
@@ -596,6 +606,19 @@ async function testAndReport(
 		...collectTestRun(events),
 		duration: performance.now() - started,
 	}
+	// What the sources say as they are now, without the results that are only kept
+	// for a file that does not compile.
+	let current = {
+		...collectTestRun(
+			eventsOf(
+				session.inputFileNames.filter(
+					(fileName) => !isBroken(fileName),
+				),
+				session,
+			),
+		),
+		duration: run.duration,
+	}
 	let coverage = context.options.coverage
 		? collectCoverage(events)
 		: emptyCoverage
@@ -610,22 +633,24 @@ async function testAndReport(
 		session,
 	)
 
-	let result = testResult(run.counts, session.compiles.state())
+	let result = testResult(current.counts, session.compiles.state())
 
-	printCompileProblems(compilation, broken, context)
+	printCompileProblems(compilation, broken, session)
 
 	// Before the cycle says it has ended, so that a signal sent
 	// on seeing that finds the handler there.
 	handleSignals(true, session)
 
 	if (context.options.json) {
-		writeRunEnd(run, session)
+		writeRunEnd(current, session)
 	} else {
 		printReport(context, run, session.sources, {
 			coverage,
 			snapshots: written,
 			cacheWarm,
 			baselines: recorded,
+			notCompiled: broken.length,
+			earlier: ranIn(run) - ranIn(current),
 			print: context.terminal.out,
 			// The badge of a session is in the status line under its log.
 			verdict: session.display.isLive ? null : result.verdict,
@@ -642,21 +667,20 @@ async function testAndReport(
 	await writeCoverageReport(context, coverage)
 }
 
-// Loads every entry that compiled into the cycle's own staging directory, and
-// returns the entries that did not compile.
+function ranIn({ counts }: TestRun): number {
+	return counts.passed + counts.failed
+}
+
+// Loads every entry that compiled into the cycle's own staging directory.
 async function loadCompiled(
 	compilation: CompilationResult | null,
 	session: WatchSession,
-): Promise<Array<CompileOutcome>> {
-	let broken: Array<CompileOutcome> = []
+): Promise<void> {
 	let toLoad: Array<{ inputFileName: string; bundle: string }> = []
 
 	for (let outcome of compilation?.outcomes ?? []) {
 		if (!outcome.ok || outcome.outputFileName === null) {
-			// An entry that would not compile keeps its last events, and
-			// its Diagnostics print above the tree.
-			broken.push(outcome)
-
+			// It keeps its last events, and its Diagnostics print above the tree.
 			continue
 		}
 
@@ -686,8 +710,6 @@ async function loadCompiled(
 
 		session.bundles.set(inputFileName, bundle)
 	}
-
-	return broken
 }
 
 // What the change reached and every suite whose claim moved, or
@@ -772,30 +794,48 @@ async function writeStores(
 	return { written, recorded }
 }
 
-// Compile Diagnostics go to stderr even under `--json`, since they
-// are not events.
+// Why files do not compile, for every file where that is so. A run clears the
+// screen, so it also repeats the errors of those that it did not compile again.
+// They go to stderr even under `--json`, since they are not events. A stream
+// keeps what it was given, so nothing is repeated there.
 function printCompileProblems(
 	compilation: CompilationResult | null,
 	broken: Array<CompileOutcome>,
-	context: CLIContext,
+	{ context, eventsByEntry }: WatchSession,
 ): void {
-	if (compilation !== null) {
-		let reported = compilation.outcomes.some(
-			(outcome) => outcome.diagnostics.length > 0,
-		)
+	let compiled = compilation?.outcomes ?? []
+	let shown = context.options.json
+		? compiled
+		: attributeDiagnostics([
+				...compiled,
+				...broken.filter((outcome) => !compiled.includes(outcome)),
+			])
 
-		// Apart from the header, which no event stream has.
-		if (reported && !context.options.json) {
-			context.terminal.err("")
-		}
-
-		printDiagnostics(context, compilation)
+	// Apart from the header, which no event stream has.
+	if (
+		!context.options.json &&
+		shown.some((outcome) => !outcome.ok || outcome.diagnostics.length > 0)
+	) {
+		context.terminal.err("")
 	}
 
-	for (let outcome of broken) {
-		context.terminal.err(
-			renderNotCompiled(outcome, "showing the last run", context.report),
-		)
+	printDiagnostics(context, { outcomes: shown })
+
+	for (let outcome of shown) {
+		if (!outcome.ok) {
+			let hasResults =
+				(eventsByEntry.get(outcome.inputFileName) ?? []).length > 0
+
+			context.terminal.err(
+				renderNotCompiled(
+					outcome,
+					hasResults
+						? "showing the last run"
+						: "its tests did not run",
+					context.report,
+				),
+			)
+		}
 	}
 }
 

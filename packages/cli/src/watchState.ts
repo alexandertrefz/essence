@@ -15,6 +15,8 @@ export type SessionRecord = {
 	record(outcomes: Array<CompileOutcome>): void
 	// For an entry that is gone.
 	forget(inputFileName: string): void
+	// The last outcome of every entry that did not compile then.
+	broken(): Array<CompileOutcome>
 	state(): SessionState
 }
 
@@ -29,6 +31,9 @@ export function createSessionRecord(): SessionRecord {
 		},
 		forget(inputFileName) {
 			latest.delete(inputFileName)
+		},
+		broken() {
+			return [...latest.values()].filter((outcome) => !outcome.ok)
 		},
 		state() {
 			// By file, since entries built at different times each carry the Diagnostics of

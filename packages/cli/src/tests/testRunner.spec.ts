@@ -862,7 +862,9 @@ describe("essence test — running", () => {
 				expect(err).toContain("expect-not-boolean")
 				expect(err).toContain("Broken.tests.es did not compile")
 				expect(err).toContain("doubles a positive number")
-				expect(err).toContain("TESTS FAILED  2 passed")
+				expect(err).toContain(
+					"TESTS FAILED  2 passed · 1 file did not compile · 1 skipped",
+				)
 				expect(code).toBe(EXIT_FAILURE)
 			},
 		)
@@ -1441,6 +1443,18 @@ describe("the test reporter", () => {
 				verdict: "lookHere",
 			}),
 		).toBe("  NO TESTS RAN  0.00 ms")
+	})
+
+	it("says which results are from before, and why", () => {
+		expect(
+			renderTestSummary(
+				collectTestRun([...ranFor("one", 1), ...ranFor("two", 1)]),
+				reportContext,
+				{ notCompiled: 2, earlier: 1, verdict: "failed" },
+			),
+		).toBe(
+			"  TESTS FAILED  2 passed · 1 from an earlier run · 2 files did not compile · 0.00 ms",
+		)
 	})
 
 	it("gives each run its verdict", () => {

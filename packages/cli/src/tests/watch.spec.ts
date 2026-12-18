@@ -1354,6 +1354,9 @@ describe("the status line", () => {
 
 					expect(countOf(broken, "'missing' is not declared")).toBe(1)
 					expect(broken).not.toContain("dependency-has-errors")
+					expect(broken).toMatch(
+						/^ {2}2 failed · 2 from an earlier run · 2 files did not compile · \d/m,
+					)
 					expect(broken).toContain(
 						"Main.tests.es did not compile, because of Table.es — showing the last run",
 					)
@@ -1377,7 +1380,8 @@ describe("the status line", () => {
 					).toEqual([
 						`✔ essence test · ${folder}`,
 						`✖ 2 failed · essence test · ${folder}`,
-						`✖ 2 failed, 1 error · essence test · ${folder}`,
+						// The two failures are from before, so only the error counts.
+						`✖ 1 error · essence test · ${folder}`,
 						`✔ essence test · ${folder}`,
 						"",
 					])
@@ -1846,7 +1850,13 @@ describe("the screen of `essence test --watch`", () => {
 
 		expect(broke).toContain("'missing' is not declared")
 		expect(broke).toContain("Main.tests.es did not compile")
+		expect(broke).toContain(
+			"Main.tests.es did not compile — showing the last run",
+		)
 		expect(broke).toContain("is untouched")
+		expect(broke).toMatch(
+			/ 2 passed · 1 from an earlier run · 1 file did not compile · \d/,
+		)
 		expect(countOf(broke!, "essence test")).toBe(1)
 
 		expect(fixed).toContain("is fixed")
@@ -1855,13 +1865,31 @@ describe("the screen of `essence test --watch`", () => {
 		expect(countOf(fixed!, "essence test")).toBe(1)
 	})
 
+	// Each run clears the screen, so a run that did not touch the file says it again.
+	it("keeps showing it while other files are saved", async () => {
+		let [, other] = await screens(
+			{ "Main.tests.es": broken, "Other.tests.es": holds("is first") },
+			[["Other.tests.es", holds("is second")]],
+		)
+
+		expect(other).toContain("is second")
+		expect(countOf(other!, "'missing' is not declared")).toBe(1)
+		expect(other).toContain(
+			"Main.tests.es did not compile — its tests did not run",
+		)
+		expect(other).toMatch(/ 1 passed · 1 file did not compile · \d/)
+	})
+
 	it("shows it from the first cycle when every file is broken", async () => {
 		let [first, fixed] = await screens({ "Main.tests.es": broken }, [
 			["Main.tests.es", holds("is fixed")],
 		])
 
 		expect(first).toContain("'missing' is not declared")
-		expect(first).toContain("Main.tests.es did not compile")
+		expect(first).toContain(
+			"Main.tests.es did not compile — its tests did not run",
+		)
+		expect(first).toMatch(/^ {2}1 file did not compile · \d/m)
 		expect(fixed).toContain("1 passed")
 		expect(fixed).not.toContain("did not compile")
 	})

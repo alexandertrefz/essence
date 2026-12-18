@@ -412,6 +412,11 @@ type SummaryDetails = {
 	// How many entries the run compiled, which the replayed count is shown
 	// against. Zero leaves that note off.
 	entries?: number
+	// How many files did not compile, so that the counts never read as a success.
+	notCompiled?: number
+	// How many of the counted results are those of an earlier run, which a watch
+	// session keeps for a file that does not compile.
+	earlier?: number
 	// What the badge says, which is more than the counts know: a file that does not
 	// compile fails a run too. Null where the badge stands elsewhere.
 	verdict?: Verdict | null
@@ -426,6 +431,8 @@ export function renderTestSummary(
 		cacheWarm = false,
 		baselines = 0,
 		entries = 0,
+		notCompiled = 0,
+		earlier = 0,
 		verdict = null,
 	}: SummaryDetails = {},
 ): string {
@@ -441,6 +448,12 @@ export function renderTestSummary(
 			counts.failed === 0
 				? ""
 				: palette.failed(`${counts.failed} failed`),
+			ifAny(earlier, `${earlier} from an earlier run`),
+			notCompiled === 0
+				? ""
+				: palette.failed(
+						`${pluralise(notCompiled, "file")} did not compile`,
+					),
 			ifAny(counts.skipped, `${counts.skipped} skipped`),
 			ifAny(counts.notFocused, `${counts.notFocused} not focused`),
 			ifAny(counts.deselected, `${counts.deselected} deselected`),
