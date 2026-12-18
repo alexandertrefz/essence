@@ -1194,7 +1194,8 @@ stands in no Argument. A literal with no Parameters is reported at its empty Par
 `makeArgumentTyper` enriches each Argument once per Invocation and reuses the typed Node for every overload probe
 and for the final Node. Some kinds of Argument read the position they stand in, which is the Parameter Type of
 whichever candidate wins. They are re-read against each candidate, silently. The enrichment of the committed call
-then reads each one at the winner's position and reports once (see "Argument positions").
+then reads each one at the winner's position and reports once (see "Argument positions"). What one call has read
+so far is an `ArgumentReadings` record, which the typer's functions take.
 
 A reading takes the `Enrichment` it reports into when it is read, not when the typer is made: `getType` and the
 typer's other readings take it as an Argument, since a probe reads in a trial of its own. `matchArguments` in

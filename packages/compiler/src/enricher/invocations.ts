@@ -330,370 +330,85 @@ function admittedArgumentType(
 	return admittedType ?? type
 }
 
-export function makeArgumentTyper(
-	scope: enricher.Scope,
-	expectedType: common.Type | null = null,
-): ArgumentTyper {
-	let cache = new Map<parser.ExpressionNode, common.typed.ExpressionNode>()
-	let payloads: SharedPayloads = new Map()
+// One call's readings of its Arguments, shared by every candidate's probe and
+// the committed candidate's final reading. See "Arguments that read their
+// position" in DEVELOPMENT.md.
+type ArgumentReadings = {
+	// The Scope the call stands in, which every Argument reads in.
+	scope: enricher.Scope
+	// Each Argument that reads no position, read once.
+	readOnce: Map<parser.ExpressionNode, common.typed.ExpressionNode>
+	payloads: SharedPayloads
 	// The Types every candidate offered each bare Case Argument; see
 	// `OfferedChoices`.
-	let offers = new Map<parser.CaseValueNode, OfferedChoices>()
-	let caseArgument = (
-		value: parser.CaseValueNode,
-		reading: Enrichment,
-	): CaseArgument => {
-		let offered = offers.get(value) ?? []
-
-		offers.set(value, offered)
-
-		return { payload: payloadOf(payloads, value, reading), offered }
-	}
-	let admissions: Admissions = new Map()
-	let sawErrorArgument = false
+	offers: Map<parser.CaseValueNode, OfferedChoices>
+	admissions: Admissions
 	// Each `::` call that two Namespaces answer when read alone, with that
 	// reading. A candidate reads it under its Parameter Type instead.
-	let pickers = new Map<parser.ExpressionNode, ProbedReading>()
+	pickers: Map<parser.ExpressionNode, ProbedReading>
 	// What a container or picker was read as at each position a match made,
 	// so the final reading of the committed candidate reuses it. Read again,
 	// a literal nested a dozen levels deep would be read once per path
 	// through the levels.
-	let readingsByPosition = new WeakMap<ArgumentPosition, ProbedReading>()
+	readingsByPosition: WeakMap<ArgumentPosition, ProbedReading>
 	// What a Function literal resolved to at each position a match read it
 	// at, so the final reading of the committed candidate reuses it.
-	let literalsByPosition = new WeakMap<
-		ArgumentPosition,
-		common.FunctionType
-	>()
+	literalsByPosition: WeakMap<ArgumentPosition, common.FunctionType>
+	// Whether an Argument read so far holds an Error. See `noteErrors`.
+	sawErrorArgument: boolean
+}
 
-	// A value holding an Error anywhere counts, as `Colr | Integer` does. A
-	// Function literal counts where its body was refused, which types its
-	// return as an Error. Only the return position counts, since an Error
-	// elsewhere was not reported about this Argument.
-	function noteErrors(type: common.Type): common.Type {
-		if (
-			type.kind === "Function"
-				? type.returnType.kind === "Error"
-				: typeContainsError(type)
-		) {
-			sawErrorArgument = true
-		}
-
-		return type
+export function makeArgumentTyper(
+	scope: enricher.Scope,
+	expectedType: common.Type | null = null,
+): ArgumentTyper {
+	let readings: ArgumentReadings = {
+		scope,
+		readOnce: new Map(),
+		payloads: new Map(),
+		offers: new Map(),
+		admissions: new Map(),
+		pickers: new Map(),
+		readingsByPosition: new WeakMap(),
+		literalsByPosition: new WeakMap(),
+		sawErrorArgument: false,
 	}
-
-	// A Record Literal Argument merges into the Parameter's default, so it may
-	// carry path keys. `enrichment` reads in the typer's Scope.
-	function enrichOnce(
-		value: parser.ExpressionNode,
-		enrichment: Enrichment,
-	): common.typed.ExpressionNode {
-		// An Argument that reads its position gets its Node from `finalReading`,
-		// at that position. Asked about before, it answers as a refused call's
-		// Argument. A Case construction, a written container and an unannotated
-		// literal answer silently. A refusal report may ask before the call is
-		// known to be refused.
-		if (value.nodeType === "MemberPath") {
-			return enrichMemberPathArgument(value, enrichment, null)
-		}
-
-		if (value.nodeType === "CaseValue") {
-			return enrichCaseValue(value, enrichment.trial().forRefusedCall())
-		}
-
-		if (
-			holdsPositionReader(value, scope) ||
-			(value.nodeType === "FunctionValue" && needsContext(value.value))
-		) {
-			return enrichedContainer(
-				value,
-				enrichment.trial().forRefusedCall(),
-				null,
-			)
-		}
-
-		let cached = cache.get(value)
-
-		if (cached !== undefined) {
-			return cached
-		}
-
-		if (value.nodeType === "MethodInvocation") {
-			return enrichedCall(value, enrichment, pickers, cache)
-		}
-
-		cached =
-			value.nodeType === "RecordValue"
-				? enrichRecordValue(value, enrichment, null, {
-						mergeable: true,
-					})
-				: enrichExpression(value, enrichment)
-		cache.set(value, cached)
-
-		return cached
-	}
-
-	// A written container holding a literal that reads its position, or a
-	// picker, read at one position. Read silently, since the final reading
-	// reports, and kept by the position. See "Arguments that read their
-	// position" in DEVELOPMENT.md.
-	function probedReading(
-		value: parser.ExpressionNode,
-		position: ArgumentPosition,
-		enrichment: Enrichment,
-	): ProbedReading {
-		let trial = enrichment.trial()
-		let reading = {
-			node: enrichedContainer(value, trial, containerContext(position)),
-			diagnostics: trial.diagnostics,
-		}
-
-		readingsByPosition.set(position, reading)
-
-		return reading
-	}
-
-	// The reading the committed candidate's match made at `position`, with
-	// its reports kept. Read afresh where no match read the Argument there.
-	function keptReadingAt(
-		value: parser.ExpressionNode,
-		position: ArgumentPosition,
-		enrichment: Enrichment,
-	): common.typed.ExpressionNode {
-		let reading =
-			readingsByPosition.get(position) ??
-			probedReading(value, position, enrichment)
-
-		enrichment.diagnostics.keep(reading.diagnostics)
-
-		return reading.node
-	}
-
-	// A `::` call Argument's final reading. One that two Namespaces answer
-	// alone reads its position where the call let it pick. Among several
-	// Overloads it keeps that alone reading, which reports the ambiguity. A
-	// refused call had no position to pick by. There the ambiguity is the
-	// refusal's, and only the rest of what the call reported stands.
-	function finalCallReading(
-		value: parser.MethodInvocationNode,
-		enrichment: Enrichment,
-		position: ArgumentPosition | null,
-	): common.typed.ExpressionNode {
-		let read = enrichOnce(value, enrichment)
-		let alone = pickers.get(value)
-
-		if (alone === undefined) {
-			return read
-		}
-
-		if (position === null) {
-			for (let diagnostic of alone.diagnostics.reported) {
-				if (!isAmbiguityOf(value, diagnostic)) {
-					enrichment.diagnostics.report(diagnostic)
-				}
-			}
-
-			return alone.node
-		}
-
-		if (position.amongOverloads === true) {
-			enrichment.diagnostics.keep(alone.diagnostics)
-
-			return alone.node
-		}
-
-		return keptReadingAt(value, position, enrichment)
-	}
-
-	// A Function literal read at the position its call read it at.
-	function literalAt(
-		literal: parser.FunctionValueNode,
-		enrichment: Enrichment,
-		position: ArgumentPosition,
-	): common.typed.FunctionValueNode {
-		return enrichFunctionValueWith(
-			literal,
-			enrichment,
-			literalSignatureAt(
-				literal.value,
-				enrichment,
-				position,
-				literalsByPosition.get(position),
-			),
-		)
-	}
-
-	// An Argument's final reading. One that reads its position is read at the
-	// position its call read it at, and a refused call's in a refused one.
-	function finalReading(
-		value: parser.ExpressionNode,
-		enrichment: Enrichment,
-		position: ArgumentPosition | null,
-	): common.typed.ExpressionNode {
-		switch (value.nodeType) {
-			case "MemberPath":
-				return enrichMemberPathArgument(value, enrichment, position)
-			case "CaseValue":
-				return enrichCaseValueArgument(
-					value,
-					enrichment,
-					position,
-					caseArgument(value, enrichment),
-				)
-			case "MethodInvocation":
-				return finalCallReading(value, enrichment, position)
-		}
-
-		// A Function literal, or a generic Function's name read as one.
-		if (position !== null) {
-			let literal = contextualLiteral(value, scope, position.expectedType)
-
-			if (literal !== null) {
-				return literalAt(literal, enrichment, position)
-			}
-		}
-
-		// An unannotated literal no position was handed reads as a refused
-		// call's Argument.
-		if (value.nodeType === "FunctionValue" && needsContext(value.value)) {
-			return enrichExpression(value, enrichment)
-		}
-
-		if (!holdsPositionReader(value, scope)) {
-			return decidedArgumentNode(enrichOnce(value, enrichment), position)
-		}
-
-		return position === null
-			? enrichedContainer(value, enrichment, null)
-			: keptReadingAt(value, position, enrichment)
-	}
-
 	let typer: ArgumentTyper = {
 		expectedType,
 		scope,
-		getType(value, position, enrichment) {
-			let { expectedType } = position
-			let reading = enrichment.within(scope)
-			// A Function literal without annotations is resolved fresh per
-			// probe, and kept by the position for the final reading.
-			let literal = contextualLiteral(value, scope, expectedType)
-
-			if (literal !== null) {
-				let probe = probeAt(position)
-				let literalReports =
-					probe === null ? reading.diagnostics : new Diagnostics()
-				let resolved = resolveFunctionDefinitionType(
-					literal.value,
-					reading,
-					expectedType,
-					literalReports,
-				)
-
-				if (probe !== null && needsContext(literal.value)) {
-					probe.literalReported(
-						literal.value,
-						literalReports.reported,
-					)
-				}
-
-				literalsByPosition.set(position, resolved)
-
-				return noteErrors(resolved)
-			}
-
-			// A Case construction reads its position too. See "Arguments that
-			// read their position" in DEVELOPMENT.md.
-			if (value.nodeType === "CaseValue") {
-				return noteErrors(
-					caseValueAt(
-						value,
-						expectedType,
-						reading,
-						caseArgument(value, reading),
-					).type,
-				)
-			}
-
-			// So does a container holding a literal that does, and a `::`
-			// call that two Namespaces answer alone.
-			if (
-				holdsPositionReader(value, scope) ||
-				isPicker(
-					value,
-					position,
-					(each) => enrichOnce(each, reading),
-					pickers,
-				)
-			) {
-				return noteErrors(
-					probedReading(value, position, reading).node.type,
-				)
-			}
-
-			// So does a member path. Asked silently; the enrichment reports
-			// under the committed candidate.
-			if (value.nodeType === "MemberPath") {
-				return noteErrors(
-					probedMemberPathType(value, expectedType, reading),
-				)
-			}
-
-			let type = noteErrors(enrichOnce(value, reading).type)
-
-			return admittedArgumentType(
-				value,
-				type,
-				position,
-				reading,
-				admissions,
-				(each) => enrichOnce(each, reading),
-			)
-		},
-		hasErrorArgument() {
-			return sawErrorArgument
-		},
+		getType: (value, position, enrichment) =>
+			argumentTypeAt(value, position, enrichment.within(scope), readings),
+		hasErrorArgument: () => readings.sawErrorArgument,
 		probeErrorArguments(probe) {
-			let outerSawErrorArgument = sawErrorArgument
+			let outerSawErrorArgument = readings.sawErrorArgument
 
-			sawErrorArgument = false
+			readings.sawErrorArgument = false
 
 			try {
-				return { result: probe(), sawErrorArgument }
+				return {
+					result: probe(),
+					sawErrorArgument: readings.sawErrorArgument,
+				}
 			} finally {
-				sawErrorArgument = outerSawErrorArgument
+				readings.sawErrorArgument = outerSawErrorArgument
 			}
 		},
 		noteErrorArgument() {
-			sawErrorArgument = true
+			readings.sawErrorArgument = true
 		},
-		enrichedArgumentValue(value, enrichment, position) {
-			let reading = enrichment.within(scope)
-
-			if (position === undefined) {
-				return enrichOnce(value, reading)
-			}
-
-			// Read silently, since the literal's final reading reports.
-			let literal = contextualLiteral(value, scope, position.expectedType)
-
-			if (literal !== null) {
-				return literalAt(literal, reading.trial(), position)
-			}
-
-			if (!holdsPositionReader(value, scope)) {
-				return enrichOnce(value, reading)
-			}
-
-			return (
-				readingsByPosition.get(position) ??
-				probedReading(value, position, reading)
-			).node
-		},
+		enrichedArgumentValue: (value, enrichment, position) =>
+			probedArgumentValue(
+				value,
+				enrichment.within(scope),
+				readings,
+				position,
+			),
 		enrichArgumentNode(argument, enrichment, position) {
 			let value = finalReading(
 				argument.value,
 				enrichment.within(scope),
 				position,
+				readings,
 			)
 
 			return {
@@ -706,6 +421,358 @@ export function makeArgumentTyper(
 	}
 
 	return typerRefusingErrorPlaces(typerReadingLiteralBodies(typer))
+}
+
+// A bare Case Argument's shared payload readings, and the Types candidates
+// offered it so far.
+function caseArgument(
+	value: parser.CaseValueNode,
+	reading: Enrichment,
+	readings: ArgumentReadings,
+): CaseArgument {
+	let offered = readings.offers.get(value) ?? []
+
+	readings.offers.set(value, offered)
+
+	return { payload: payloadOf(readings.payloads, value, reading), offered }
+}
+
+// A value holding an Error anywhere counts, as `Colr | Integer` does. A
+// Function literal counts where its body was refused, which types its
+// return as an Error. Only the return position counts, since an Error
+// elsewhere was not reported about this Argument.
+function noteErrors(
+	type: common.Type,
+	readings: ArgumentReadings,
+): common.Type {
+	if (
+		type.kind === "Function"
+			? type.returnType.kind === "Error"
+			: typeContainsError(type)
+	) {
+		readings.sawErrorArgument = true
+	}
+
+	return type
+}
+
+// A Record Literal Argument merges into the Parameter's default, so it may
+// carry path keys. `enrichment` reads in the call's Scope.
+function enrichOnce(
+	value: parser.ExpressionNode,
+	enrichment: Enrichment,
+	readings: ArgumentReadings,
+): common.typed.ExpressionNode {
+	// An Argument that reads its position gets its Node from `finalReading`,
+	// at that position. Asked about before, it answers as a refused call's
+	// Argument. A Case construction, a written container and an unannotated
+	// literal answer silently. A refusal report may ask before the call is
+	// known to be refused.
+	if (value.nodeType === "MemberPath") {
+		return enrichMemberPathArgument(value, enrichment, null)
+	}
+
+	if (value.nodeType === "CaseValue") {
+		return enrichCaseValue(value, enrichment.trial().forRefusedCall())
+	}
+
+	if (
+		holdsPositionReader(value, readings.scope) ||
+		(value.nodeType === "FunctionValue" && needsContext(value.value))
+	) {
+		return enrichedContainer(
+			value,
+			enrichment.trial().forRefusedCall(),
+			null,
+		)
+	}
+
+	let cached = readings.readOnce.get(value)
+
+	if (cached !== undefined) {
+		return cached
+	}
+
+	if (value.nodeType === "MethodInvocation") {
+		return enrichedCall(
+			value,
+			enrichment,
+			readings.pickers,
+			readings.readOnce,
+		)
+	}
+
+	cached =
+		value.nodeType === "RecordValue"
+			? enrichRecordValue(value, enrichment, null, { mergeable: true })
+			: enrichExpression(value, enrichment)
+	readings.readOnce.set(value, cached)
+
+	return cached
+}
+
+// A written container holding a literal that reads its position, or a
+// picker, read at one position. Read silently, since the final reading
+// reports, and kept by the position. See "Arguments that read their
+// position" in DEVELOPMENT.md.
+function probedReading(
+	value: parser.ExpressionNode,
+	position: ArgumentPosition,
+	enrichment: Enrichment,
+	readings: ArgumentReadings,
+): ProbedReading {
+	let trial = enrichment.trial()
+	let reading = {
+		node: enrichedContainer(value, trial, containerContext(position)),
+		diagnostics: trial.diagnostics,
+	}
+
+	readings.readingsByPosition.set(position, reading)
+
+	return reading
+}
+
+// The reading the committed candidate's match made at `position`, with its
+// reports kept. Read afresh where no match read the Argument there.
+function keptReadingAt(
+	value: parser.ExpressionNode,
+	position: ArgumentPosition,
+	enrichment: Enrichment,
+	readings: ArgumentReadings,
+): common.typed.ExpressionNode {
+	let reading =
+		readings.readingsByPosition.get(position) ??
+		probedReading(value, position, enrichment, readings)
+
+	enrichment.diagnostics.keep(reading.diagnostics)
+
+	return reading.node
+}
+
+// A `::` call Argument's final reading. One that two Namespaces answer
+// alone reads its position where the call let it pick. Among several
+// Overloads it keeps that alone reading, which reports the ambiguity. A
+// refused call had no position to pick by. There the ambiguity is the
+// refusal's, and only the rest of what the call reported stands.
+function finalCallReading(
+	value: parser.MethodInvocationNode,
+	enrichment: Enrichment,
+	position: ArgumentPosition | null,
+	readings: ArgumentReadings,
+): common.typed.ExpressionNode {
+	let read = enrichOnce(value, enrichment, readings)
+	let alone = readings.pickers.get(value)
+
+	if (alone === undefined) {
+		return read
+	}
+
+	if (position === null) {
+		for (let diagnostic of alone.diagnostics.reported) {
+			if (!isAmbiguityOf(value, diagnostic)) {
+				enrichment.diagnostics.report(diagnostic)
+			}
+		}
+
+		return alone.node
+	}
+
+	if (position.amongOverloads === true) {
+		enrichment.diagnostics.keep(alone.diagnostics)
+
+		return alone.node
+	}
+
+	return keptReadingAt(value, position, enrichment, readings)
+}
+
+// A Function literal read at the position its call read it at.
+function literalAt(
+	literal: parser.FunctionValueNode,
+	enrichment: Enrichment,
+	position: ArgumentPosition,
+	readings: ArgumentReadings,
+): common.typed.FunctionValueNode {
+	return enrichFunctionValueWith(
+		literal,
+		enrichment,
+		literalSignatureAt(
+			literal.value,
+			enrichment,
+			position,
+			readings.literalsByPosition.get(position),
+		),
+	)
+}
+
+// An Argument's final reading. One that reads its position is read at the
+// position its call read it at, and a refused call's in a refused one.
+function finalReading(
+	value: parser.ExpressionNode,
+	enrichment: Enrichment,
+	position: ArgumentPosition | null,
+	readings: ArgumentReadings,
+): common.typed.ExpressionNode {
+	switch (value.nodeType) {
+		case "MemberPath":
+			return enrichMemberPathArgument(value, enrichment, position)
+		case "CaseValue":
+			return enrichCaseValueArgument(
+				value,
+				enrichment,
+				position,
+				caseArgument(value, enrichment, readings),
+			)
+		case "MethodInvocation":
+			return finalCallReading(value, enrichment, position, readings)
+	}
+
+	// A Function literal, or a generic Function's name read as one.
+	if (position !== null) {
+		let literal = contextualLiteral(
+			value,
+			readings.scope,
+			position.expectedType,
+		)
+
+		if (literal !== null) {
+			return literalAt(literal, enrichment, position, readings)
+		}
+	}
+
+	// An unannotated literal no position was handed reads as a refused
+	// call's Argument.
+	if (value.nodeType === "FunctionValue" && needsContext(value.value)) {
+		return enrichExpression(value, enrichment)
+	}
+
+	if (!holdsPositionReader(value, readings.scope)) {
+		return decidedArgumentNode(
+			enrichOnce(value, enrichment, readings),
+			position,
+		)
+	}
+
+	return position === null
+		? enrichedContainer(value, enrichment, null)
+		: keptReadingAt(value, position, enrichment, readings)
+}
+
+// The Type an Argument offers one candidate's Parameter at `position`.
+// `reading` reads in the call's Scope.
+function argumentTypeAt(
+	value: parser.ExpressionNode,
+	position: ArgumentPosition,
+	reading: Enrichment,
+	readings: ArgumentReadings,
+): common.Type {
+	let { expectedType } = position
+	let { scope } = readings
+	// A Function literal without annotations is resolved fresh per probe,
+	// and kept by the position for the final reading.
+	let literal = contextualLiteral(value, scope, expectedType)
+
+	if (literal !== null) {
+		let probe = probeAt(position)
+		let literalReports =
+			probe === null ? reading.diagnostics : new Diagnostics()
+		let resolved = resolveFunctionDefinitionType(
+			literal.value,
+			reading,
+			expectedType,
+			literalReports,
+		)
+
+		if (probe !== null && needsContext(literal.value)) {
+			probe.literalReported(literal.value, literalReports.reported)
+		}
+
+		readings.literalsByPosition.set(position, resolved)
+
+		return noteErrors(resolved, readings)
+	}
+
+	// A Case construction reads its position too. See "Arguments that
+	// read their position" in DEVELOPMENT.md.
+	if (value.nodeType === "CaseValue") {
+		return noteErrors(
+			caseValueAt(
+				value,
+				expectedType,
+				reading,
+				caseArgument(value, reading, readings),
+			).type,
+			readings,
+		)
+	}
+
+	let readOnce = (each: parser.ExpressionNode) =>
+		enrichOnce(each, reading, readings)
+
+	// So does a container holding a literal that does, and a `::` call that
+	// two Namespaces answer alone.
+	if (
+		holdsPositionReader(value, scope) ||
+		isPicker(value, position, readOnce, readings.pickers)
+	) {
+		return noteErrors(
+			probedReading(value, position, reading, readings).node.type,
+			readings,
+		)
+	}
+
+	// So does a member path. Asked silently; the enrichment reports under
+	// the committed candidate.
+	if (value.nodeType === "MemberPath") {
+		return noteErrors(
+			probedMemberPathType(value, expectedType, reading),
+			readings,
+		)
+	}
+
+	let type = noteErrors(readOnce(value).type, readings)
+
+	return admittedArgumentType(
+		value,
+		type,
+		position,
+		reading,
+		readings.admissions,
+		readOnce,
+	)
+}
+
+// An Argument's value as a candidate's match reads it, at `position` when
+// it has one. A literal or container is read silently, since its final
+// reading reports.
+function probedArgumentValue(
+	value: parser.ExpressionNode,
+	reading: Enrichment,
+	readings: ArgumentReadings,
+	position?: ArgumentPosition,
+): common.typed.ExpressionNode {
+	if (position === undefined) {
+		return enrichOnce(value, reading, readings)
+	}
+
+	let literal = contextualLiteral(
+		value,
+		readings.scope,
+		position.expectedType,
+	)
+
+	if (literal !== null) {
+		return literalAt(literal, reading.trial(), position, readings)
+	}
+
+	if (!holdsPositionReader(value, readings.scope)) {
+		return enrichOnce(value, reading, readings)
+	}
+
+	return (
+		readings.readingsByPosition.get(position) ??
+		probedReading(value, position, reading, readings)
+	).node
 }
 
 // Each construction's payload readings in one call, with the Enrichment the
