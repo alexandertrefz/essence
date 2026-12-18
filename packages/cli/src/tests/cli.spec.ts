@@ -1114,6 +1114,24 @@ describe("CLI", () => {
 					},
 				]),
 			).toContain(`${opening(palette.value("text"))}3`)
+			// And what a Note quotes of it.
+			expect(
+				renderDiagnostics(
+					[
+						testDiagnostic({
+							severity: "error",
+							message: "m",
+							notes: ["held 3"],
+							noteMarks: [
+								{ note: 0, start: 5, end: 6, kind: "value" },
+							],
+						}),
+					],
+					"",
+					"Test.es",
+					{ color: true },
+				),
+			).toContain(`held ${opening(palette.value("text"))}3`)
 		})
 
 		it("falls back to ASCII symbols without Unicode", () => {

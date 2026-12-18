@@ -95,6 +95,8 @@ export type Diagnostic = {
 	code: DiagnosticCode
 	// Why the rule exists.
 	notes: Array<string>
+	// Where the notes quote what the Program held, for a report with styles.
+	noteMarks?: Array<NoteMark>
 	// What to write instead.
 	helps: Array<string>
 	tags?: Array<DiagnosticTag>
@@ -114,6 +116,16 @@ export type Diagnostic = {
 	// node to blame, is the only one without Labels.
 	| { position: null; labels: [] }
 )
+
+// A part of the Note at index `note`, counted in UTF-16 code units. `left` and
+// `right` are the lines of a difference, and `changed` is what one side has and the
+// other has not.
+export type NoteMark = {
+	note: number
+	start: number
+	end: number
+	kind: "value" | "left" | "right" | "changed"
+}
 
 // Keyed by `kind`, since several codes share a payload. `unhandled` holds
 // `spellMatcher` spellings in declaration order, and `_` for members no Matcher

@@ -12,6 +12,7 @@ export function testDiagnostic(partial: {
 	position?: common.Position | null
 	labels?: Array<common.DiagnosticLabel>
 	notes?: Array<string>
+	noteMarks?: Array<common.NoteMark>
 	helps?: Array<string>
 	code?: common.DiagnosticCode
 	tags?: Array<common.DiagnosticTag>

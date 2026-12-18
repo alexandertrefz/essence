@@ -1181,6 +1181,35 @@ describe("essence test --json", () => {
 		})
 	})
 
+	// The difference shows both sides, so the sentence that names them is for values
+	// without one.
+	it("shows two Records as a difference, and two numbers as a sentence", async () => {
+		let source = [
+			"tests {",
+			'\ttest "records" {',
+			'\t\texpect { wins = 1, name = "Lions" }::is({ wins = 2, name = "Lions" })',
+			"\t}",
+			"",
+			'\ttest "numbers" {',
+			"\t\texpect 2::add(2)::is(5)",
+			"\t}",
+			"}",
+			"",
+		].join("\n")
+
+		await withFiles({ "Both.es": source }, async (directory) => {
+			let { err } = await runTests(directory)
+
+			expect(err).toContain(
+				"Note: the difference `is` found, - what it held, + what it was compared with:",
+			)
+			expect(err).toContain("-     wins = 1,")
+			expect(err).toContain("+     wins = 2,")
+			expect(err).not.toContain("`is` compared {")
+			expect(err).toContain("Note: `is` compared 4 with 5")
+		})
+	})
+
 	// A Module's top-level output belongs to no test and goes to stderr, outside the
 	// event stream.
 	it("keeps a Module's own printing off stdout", async () => {

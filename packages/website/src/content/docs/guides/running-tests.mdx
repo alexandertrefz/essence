@@ -374,7 +374,7 @@ The test now passes as `✓ a winner outscored the other side  100 cases · 1 re
 <- "{results::length()} played, {total} pts"
 ```
 
-The snapshot test fails, and its Notes show the difference:
+The snapshot test fails, and its Note shows the difference:
 
 <div class="error-output">
 
@@ -391,10 +391,9 @@ error[test-failed]: 'sums up two wins' failed
     │ 
     │ Help: Accept this run with `essence test --update`
     │ 
-    │ Note 1: the recorded snapshot and this run differ
-    │ Note 2: the difference, - what it held, + what it was compared with:
-    │         - 2 played, 6 points
-    │         + 2 played, 6 pts
+    │ Note: the difference from the snapshot, - what was recorded, + what this run held:
+    │       - 2 played, 6 points
+    │       + 2 played, 6 pts
 ────╯
 ```
 

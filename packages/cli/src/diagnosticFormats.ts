@@ -75,6 +75,7 @@ export function diagnosticOptions(
 ): RenderOptions {
 	return {
 		color: context.theme.color,
+		inverse: context.theme.inverse,
 		link: (url, text) => link(context, url, text),
 		locationUrl: ({ line, column }) =>
 			filePath === null

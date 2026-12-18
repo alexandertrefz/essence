@@ -31,6 +31,9 @@ export interface HelpPreview {
 
 export interface RenderOptions {
 	color?: boolean
+	// Whether the terminal draws inverse video, as it may without color. It does
+	// by default where there is color.
+	inverse?: boolean
 	// Makes a text open `url` when clicked. Whoever prints the report knows
 	// whether its terminal draws links. Without this, every text is plain.
 	link?: (url: URL, text: string) => string
@@ -75,6 +78,10 @@ const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
 // What the Program held, as the CLI's palette draws a value and as a literal in
 // the excerpt is drawn. Values share it, since no arrow crosses another.
 const valueColor = Colors.magenta
+
+// The two sides of a difference. Readers know these colors from every other diff,
+// so here alone red and green are no verdict.
+const differenceColors = { left: Colors.red, right: Colors.green }
 
 // Compiler Positions are 1-based with exclusive end columns, counted in UTF-16
 // code units, so the report's Config reads offsets as "utf16".
@@ -201,6 +208,56 @@ function linkedLocation(
 	return link === undefined || url === null ? text : link(url, text)
 }
 
+// The notes with the values in them drawn as a value is. The lines of a difference
+// take the colors of its sides, and what changed is in inverse video.
+function drawnNotes(
+	{ notes, noteMarks = [] }: common.Diagnostic,
+	config: Config,
+	{ inverse = config.color }: RenderOptions,
+): Array<string> {
+	return notes.map((text, index) => {
+		let edges = noteMarks
+			.filter(({ note }) => note === index)
+			.flatMap(({ start, end, kind }) => [
+				{ at: start, kind, step: 1 },
+				{ at: end, kind, step: -1 },
+			])
+			.sort((left, right) => left.at - right.at)
+		let open = { value: 0, left: 0, right: 0, changed: 0 }
+		let drawn = ""
+		let position = 0
+
+		for (let { at, kind, step } of edges) {
+			let color = config.filterColor(
+				open.left > 0
+					? differenceColors.left
+					: open.right > 0
+						? differenceColors.right
+						: open.value > 0
+							? valueColor
+							: null,
+			)
+
+			drawn += paintLines(
+				text.slice(position, at),
+				open.changed > 0 && inverse ? Colors.inverse(color) : color,
+			)
+			position = at
+			open[kind] += step
+		}
+
+		return drawn + text.slice(position)
+	})
+}
+
+// By the line, so that no style runs into the margin.
+function paintLines(text: string, color: Color | null): string {
+	return text
+		.split("\n")
+		.map((line) => paint(line, color))
+		.join("\n")
+}
+
 function previewedHelps(
 	diagnostic: common.Diagnostic,
 	{ previews }: RenderOptions,
@@ -262,7 +319,7 @@ export function renderDiagnostic(
 		wrapLocation: (text) => linkedLocation(text, diagnostic, options),
 		message: diagnostic.message,
 		labels,
-		notes: diagnostic.notes,
+		notes: drawnNotes(diagnostic, config, options),
 		helps: previewedHelps(diagnostic, options),
 		config,
 	})

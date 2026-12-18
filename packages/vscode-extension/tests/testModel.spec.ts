@@ -579,7 +579,7 @@ describe("what a failure says", () => {
 		expect(message.expected).toBe("plain")
 		expect(message.actual).toBe("plainer")
 		expect(message.text).toContain(
-			"the recorded snapshot and this run differ",
+			"the difference from the snapshot, - what was recorded, + what this run held:",
 		)
 		expect(message.text).toContain("- plain")
 		expect(message.text).toContain("+ plainer")
@@ -607,7 +607,11 @@ describe("what a failure says", () => {
 			error: null,
 		})
 
-		expect(message.text).toContain("- {   width = 3".slice(0, 1))
+		expect(message.text).toContain(
+			"the difference `is` found, - what it held, + what it was compared with:",
+		)
+		// The difference shows both sides, so no sentence repeats them.
+		expect(message.text).not.toContain("`is` compared")
 		expect(message.text).toContain("-   width = 3")
 		expect(message.text).toContain("+   width = 4")
 	})

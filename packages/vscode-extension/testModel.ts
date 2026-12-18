@@ -714,17 +714,14 @@ export function messagesOf(
 		// A snapshot's difference from its recording is the whole
 		// explanation, however short, and VS Code draws it as a text diff.
 		if (comparison !== null && comparison.kind === "snapshot") {
-			lines.push(
-				"",
-				comparison.left === null
-					? "nothing was recorded for this snapshot"
-					: "the recorded snapshot and this run differ",
-			)
+			if (comparison.left === null) {
+				lines.push("", "nothing was recorded for this snapshot")
+			}
 
 			if (comparison.diff.length > 0) {
 				lines.push(
 					"",
-					"the difference, - what was recorded, + what this run held:",
+					"the difference from the snapshot, - what was recorded, + what this run held:",
 					...diffLines(comparison.diff),
 				)
 			}
@@ -732,17 +729,18 @@ export function messagesOf(
 			expected = comparison.left
 			actual = comparison.right
 		} else if (comparison !== null && comparison.left !== null) {
-			lines.push(
-				"",
-				`\`${comparison.kind}\` compared ${comparison.left} with ${comparison.right}`,
-			)
-
-			// Only a walk into a Record or List adds to the comparison line.
+			// A walk into a Record or List shows both sides, so no sentence repeats
+			// them.
 			if (comparison.diff.length > 2) {
 				lines.push(
 					"",
-					"the difference, - what it held, + what it was compared with:",
+					`the difference \`${comparison.kind}\` found, - what it held, + what it was compared with:`,
 					...diffLines(comparison.diff),
+				)
+			} else {
+				lines.push(
+					"",
+					`\`${comparison.kind}\` compared ${comparison.left} with ${comparison.right}`,
 				)
 			}
 

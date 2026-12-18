@@ -144,7 +144,8 @@ export function style(
 export type Verdict = "worked" | "failed" | "lookHere"
 
 // Renderers ask for what a piece of text means, never for a colour, so a colour
-// keeps one meaning across every report.
+// keeps one meaning across every report. The one exception is the diff of a failed
+// test, which the Compiler's `render.ts` draws: its sides are red and green.
 export type Token =
 	| Verdict
 	// Something the reader can type: a command, a flag.

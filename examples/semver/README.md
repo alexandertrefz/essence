@@ -423,14 +423,13 @@ of section 6 was live. `essence test broken/Ladder.es`:
 ```
     │ Help: Accept this run with `essence test --update`
     │
-    │ Note 1: the recorded snapshot and this run differ
-    │ Note 2: the difference, - what it held, + what it was compared with:
-    │           1.0.0-beta
-    │         - 1.0.0-beta.11
-    │         - 1.0.0-beta.2
-    │         + 1.0.0-beta.2
-    │         + 1.0.0-beta.11
-    │           1.0.0-rc.1
+    │ Note: the difference from the snapshot, - what was recorded, + what this run held:
+    │         1.0.0-beta
+    │       - 1.0.0-beta.11
+    │       - 1.0.0-beta.2
+    │       + 1.0.0-beta.2
+    │       + 1.0.0-beta.11
+    │         1.0.0-rc.1
 ```
 
 ## 9. Documentation that runs

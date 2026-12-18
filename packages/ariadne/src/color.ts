@@ -8,6 +8,7 @@ export type Color =
 	| { type: "dim" }
 	| { type: "italic" }
 	| { type: "bold"; color: Color | null }
+	| { type: "inverse"; color: Color | null }
 
 function named(code: number): Color {
 	return { type: "named", code }
@@ -34,6 +35,11 @@ export const Colors = {
 		return { type: "bold", color }
 	},
 
+	// The background in place of the text, in a color or in the terminal's own.
+	inverse(color: Color | null): Color {
+		return { type: "inverse", color }
+	},
+
 	fixed(index: number): Color {
 		return { type: "fixed", index }
 	},
@@ -57,6 +63,8 @@ function styleCode(color: Color): string {
 			return "3"
 		case "bold":
 			return color.color === null ? "1" : `1;${styleCode(color.color)}`
+		case "inverse":
+			return color.color === null ? "7" : `7;${styleCode(color.color)}`
 	}
 }
 

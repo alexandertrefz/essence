@@ -530,6 +530,57 @@ describe("diagnostic rendering", () => {
 		}
 	})
 
+	test("draws the sides of a difference in red and green, and inverts what changed", () => {
+		let position = {
+			start: { line: 1, column: 1 },
+			end: { line: 1, column: 2 },
+		}
+		let note = "the difference:\n- points = 7\n+ points = 8\n  wins = 1"
+		let lines = (options: RenderOptions) =>
+			renderDiagnostic(
+				testDiagnostic({
+					severity: "error",
+					message: "m",
+					position,
+					labels: [{ position, message: "l" }],
+					notes: ["Nothing held.", note],
+					noteMarks: [
+						{ note: 0, start: 8, end: 12, kind: "value" },
+						{ note: 1, start: 16, end: 28, kind: "left" },
+						{ note: 1, start: 27, end: 28, kind: "changed" },
+						{ note: 1, start: 29, end: 41, kind: "right" },
+						{ note: 1, start: 40, end: 41, kind: "changed" },
+					],
+				}),
+				new Source("a\n"),
+				"Test.es",
+				options,
+			)
+				.split("\n")
+				.filter((line) => /held|difference|points|wins/.test(line))
+				.map((line) => {
+					let reset = "\x1b[0m"
+					let text = line.slice(line.indexOf("│") + 1)
+
+					return text.slice(
+						text.startsWith(reset) ? reset.length + 1 : 1,
+					)
+				})
+
+		expect(lines({ color: true })).toEqual([
+			"Note 1: Nothing \x1b[35mheld\x1b[0m.",
+			"Note 2: the difference:",
+			"        \x1b[31m- points = \x1b[0m\x1b[7;31m7\x1b[0m",
+			"        \x1b[32m+ points = \x1b[0m\x1b[7;32m8\x1b[0m",
+			"          wins = 1",
+		])
+		// `NO_COLOR` on a terminal leaves the inverse video.
+		expect(lines({ color: false, inverse: true })[2]).toBe(
+			"        - points = \x1b[7m7\x1b[0m",
+		)
+		expect(lines({ color: false })[2]).toBe("        - points = 7")
+	})
+
 	test("shows a preview under the Help it belongs to", () => {
 		let position = {
 			start: { line: 1, column: 14 },

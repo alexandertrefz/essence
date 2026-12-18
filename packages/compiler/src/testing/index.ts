@@ -2,7 +2,6 @@ import type { common } from "@essence-lang/interfaces"
 import type { OutputStream } from "@essence-lang/runtime/Terminal"
 import type {
 	BenchmarkStatus,
-	DiffLine,
 	FailureEvent,
 	ProbedValue,
 	PropertyCounterexample,
@@ -16,6 +15,13 @@ import { DEFAULT_CASES } from "@essence-lang/runtime/Testing"
 import { primary, recordedValue, secondary } from "../diagnostics/index"
 import { samePosition } from "../helpers/positions"
 import { printableText } from "../helpers/terminalText"
+import {
+	comparedNote,
+	differenceHeading,
+	differenceNote,
+	type MarkedNote,
+	plainNote,
+} from "./difference"
 import { shellWord } from "./shell"
 
 // A test run read back out of its event stream, and its Diagnostics. Both
@@ -394,57 +400,32 @@ export function collectTestRun(events: Array<TestEvent>): TestRun {
 	return { tests, counts, duration, focused, cached }
 }
 
-// A comparison's difference as one multi-line note, which Ariadne indents as
-// one block.
-function diffNote(diff: Array<DiffLine>): string {
-	let lines = diff.map((line) => {
-		switch (line.kind) {
-			case "left":
-				return `- ${line.text}`
-			case "right":
-				return `+ ${line.text}`
-			default:
-				return `  ${line.text}`
-		}
-	})
-
-	return [
-		"the difference, - what it held, + what it was compared with:",
-		...lines,
-	].join("\n")
-}
-
-function comparisonNotes(failure: FailureEvent): Array<string> {
+function comparisonNotes(failure: FailureEvent): Array<MarkedNote> {
 	let comparison = failure.comparison
 
 	if (comparison === null) {
 		return []
 	}
 
-	let notes: Array<string> = []
-
-	// A snapshot's sides are text, so only the difference is shown.
 	if (comparison.kind === "snapshot") {
 		return [
-			comparison.left === null
-				? "nothing was recorded for this snapshot"
-				: "the recorded snapshot and this run differ",
-			diffNote(comparison.diff),
+			...(comparison.left === null
+				? [plainNote("nothing was recorded for this snapshot")]
+				: []),
+			differenceNote(differenceHeading(comparison.kind), comparison.diff),
 		]
 	}
 
-	if (comparison.left !== null && comparison.right !== null) {
-		notes.push(
-			`\`${comparison.kind}\` compared ${comparison.left} with ${comparison.right}`,
-		)
-	}
-
-	// Only a walk into a Record or a List adds to the note above it.
+	// A walk into a Record or a List shows both sides, so no sentence repeats them.
 	if (comparison.diff.length > 2) {
-		notes.push(diffNote(comparison.diff))
+		return [
+			differenceNote(differenceHeading(comparison.kind), comparison.diff),
+		]
 	}
 
-	return notes
+	return comparison.left === null || comparison.right === null
+		? []
+		: [comparedNote(comparison.kind, comparison.left, comparison.right)]
 }
 
 // A snapshot that differs is a bug or an intended change, and the Help gives
@@ -519,6 +500,11 @@ export function testFailureDiagnostic(
 		labels.push(recordedValue(value.span, value.value))
 	}
 
+	let notes = [
+		...[...propertyNotes(test), ...benchmarkNotes(test)].map(plainNote),
+		...comparisonNotes(failure),
+	]
+
 	return {
 		severity: "error",
 		message: `${titleAround(test, (path) => `'${path}'`)} failed`,
@@ -528,11 +514,10 @@ export function testFailureDiagnostic(
 			common.DiagnosticLabel,
 			...Array<common.DiagnosticLabel>,
 		],
-		notes: [
-			...propertyNotes(test),
-			...benchmarkNotes(test),
-			...comparisonNotes(failure),
-		],
+		notes: notes.map(({ text }) => text),
+		noteMarks: notes.flatMap(({ marks }, note) =>
+			marks.map((mark) => ({ note, ...mark })),
+		),
 		helps: [...benchmarkHelps(test), ...comparisonHelps(failure)],
 	}
 }
