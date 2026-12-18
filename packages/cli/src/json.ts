@@ -134,6 +134,7 @@ export type JSONFormatReport = Omit<JSONReport, "files"> & {
 		input: string
 		ok: boolean
 		changed: boolean
+		changes: Array<string>
 		written: boolean
 		diagnostics: Array<JSONDiagnostic>
 	}>
@@ -144,6 +145,7 @@ export function toJSONFormatReport(
 		fileName: string
 		ok: boolean
 		changed: boolean
+		changes: Array<string>
 		written: boolean
 		diagnostics: Array<common.Diagnostic>
 	}>,
@@ -159,14 +161,12 @@ export function toJSONFormatReport(
 		errors: errors.length,
 		warnings: diagnostics.length - errors.length,
 		durationMs: round(details.duration),
-		files: files.map(({ fileName, ok, changed, written, diagnostics }) => {
+		files: files.map(({ fileName, diagnostics, ...file }) => {
 			let input = displayPath(fileName)
 
 			return {
 				input,
-				ok,
-				changed,
-				written,
+				...file,
 				diagnostics: diagnostics.map((diagnostic) =>
 					toJSONDiagnostic(diagnostic, input),
 				),

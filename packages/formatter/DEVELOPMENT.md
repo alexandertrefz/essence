@@ -98,6 +98,29 @@ re-export names another file.
 compares both trees in one order. `sectionSpans` reads the Program as written, never a sorted copy. The anchor
 comparison pairs each entry with its Comments in the order the Lexer reads them.
 
+## Saying what changed
+
+`describeChanges` in `src/changes.ts` puts into words what formatting did. It has to know which line of the source became
+which line of the result, and `alignLines` in `src/alignment.ts` answers that without a general comparison. The safety
+gate has already shown that the two texts hold the same Tokens in the same order, but for whitespace, commas and the
+order inside the Module sections. So both texts are read side by side with whitespace and commas left out. Where both
+have read the same amount at the end of a line, a block ends: one line on each side is a line that stayed one, and any
+other block was broken up or joined.
+
+A section whose entries were sorted holds the same lines in another order. There the longest run of lines in a common
+order is kept, and each other line is looked up by its text.
+
+A count never claims more than it saw. A line counts as re-indented only for its indentation, and what else changed in it
+is counted on its own. The spec formats every fixture and every standard library source with its layout taken apart, and
+fails for a change that no word is found for.
+
+## Writing over a source
+
+`replaceFile` in `src/replaceFile.ts` writes the result beside the source and renames it into place, so the source is
+whole at every moment. It does not wait for anything in between. `stoppingBetweenFiles` takes SIGINT, SIGTERM and SIGHUP
+while a run writes, and a signal handler runs only once the process waits. So the run ends between two files, and leaves no
+temporary file.
+
 ## Writing snapshots into the source
 
 `writeInlineSnapshots` in `src/snapshots.ts` writes a recorded value back into a test file. The first run of an inline

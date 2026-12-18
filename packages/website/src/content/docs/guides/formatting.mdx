@@ -57,7 +57,7 @@ It compiles and runs as it stands. Being unformatted is not an error.
 
 ```sh
 $ essence format --check inventory.es
-  FORMAT CHECK FAILED  inventory.es would change · 7.1 ms
+  FORMAT CHECK FAILED  inventory.es would change · 13 lines re-indented · 4 lines broken up · 2 lines re-spaced · 80 ms
 ```
 
 Over several files it lists each one that would change or does not parse, and counts them all in its last line. A failed check goes to stderr. A script gets the same facts from [`--json`](/docs/reference/cli#global--json). `--check` is also Prettier's name for this flag.
@@ -81,10 +81,12 @@ Without `--check`, the formatter rewrites each file in place:
 
 ```sh
 $ essence format inventory.es
-  FORMAT SUCCESSFUL  inventory.es · 38 lines changed · 8.6 ms
+  FORMAT SUCCESSFUL  inventory.es · 13 lines re-indented · 4 lines broken up · 2 lines re-spaced · 67 ms
 ```
 
-That is what Prettier's `--write` does. There is no `--write` flag, and `essence format --write` exits with `2`. To see the formatted text without writing it, pipe the file through `--stdin`, below.
+Writing over the file is what Prettier's `--write` does. There is no `--write` flag, and `essence format --write` exits with `2`. To see the formatted text without writing it, pipe the file through `--stdin`, below.
+
+The line also says what changed, here and under `--check`. Those are the only things the formatter changes: the indentation, the spacing, where a line breaks, trailing commas, blank lines, and the order of the `import` and `export` blocks.
 
 `inventory.es` now reads:
 

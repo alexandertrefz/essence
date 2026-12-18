@@ -392,7 +392,7 @@ describe("cli", () => {
 			expect(code).toBe(EXIT_FAILURE)
 			expect(stdout).toBe("")
 			expect(stderr).toBe(
-				`  FORMAT CHECK FAILED  ${messy} would change\n`,
+				`  FORMAT CHECK FAILED  ${messy} would change · 1 line re-indented\n`,
 			)
 			expect(await readFile(messy, "utf8")).toBe(MESSY)
 		})
@@ -455,7 +455,7 @@ describe("cli", () => {
 			expect(code).toBe(EXIT_FAILURE)
 			expect(stdout).toBe("")
 			expect(stderr).toBe(
-				"  FORMAT CHECK FAILED  Ordinary.es would change\n",
+				"  FORMAT CHECK FAILED  Ordinary.es would change · 1 line re-indented\n",
 			)
 		})
 
@@ -468,7 +468,7 @@ describe("cli", () => {
 			expect(code).toBe(EXIT_FAILURE)
 			expect(stdout).toBe("")
 			expect(stderr).toBe(
-				"  FORMAT CHECK FAILED  Ordinary.es would change\n",
+				"  FORMAT CHECK FAILED  Ordinary.es would change · 1 line re-indented\n",
 			)
 		})
 

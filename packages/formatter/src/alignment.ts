@@ -5,20 +5,20 @@ import type { common } from "@essence-lang/interfaces"
 // whitespace and commas and sorts the Module sections, and changes nothing else. So
 // the two texts are walked side by side, and no general comparison is needed.
 
-// Counted from 0, in the order of both texts. A line that only one side has is null
-// on the other.
-export type LinePair = { before: number | null; after: number | null }
+// Lines `from` up to `to` of either text, counted from 0.
+export type Range = { from: number; to: number }
 
-export type Section = "imports" | "exports"
-
-export type Alignment = {
-	pairs: Array<LinePair>
-	// The sections whose entries were put into order.
-	sorted: Array<Section>
+// The lines of the source that became these lines of the result. One line on each
+// side is a line that stayed one. A blank line can stand alone.
+export type LineBlock = {
+	before: Range
+	after: Range
+	// The section it was sorted in, where the two sides do not hold the same. A line
+	// of one side may then stand in another block on the other.
+	sorted?: Section
 }
 
-// Lines `from` up to `to`, of either text.
-type Range = { from: number; to: number }
+export type Section = "imports" | "exports"
 
 // Comparing every line with every other is quadratic, so two long sections that were
 // sorted are told apart from their ends alone.
@@ -37,32 +37,27 @@ export function alignLines(
 	before: Array<string>,
 	after: Array<string>,
 	filePath?: string,
-): Alignment {
+): Array<LineBlock> {
 	let whole = {
 		before: { from: 0, to: before.length },
 		after: { from: 0, to: after.length },
 	}
 
 	if (holdsTheSame(before, whole.before, after, whole.after)) {
-		return {
-			pairs: walk(before, whole.before, after, whole.after),
-			sorted: [],
-		}
+		return walk(before, whole.before, after, whole.after)
 	}
 
-	let pairs: Array<LinePair> = []
-	let sorted: Array<Section> = []
+	let blocks: Array<LineBlock> = []
 	let last = { before: 0, after: 0 }
 	let add = (own: Range, other: Range, section?: Section): void => {
-		if (holdsTheSame(before, own, after, other)) {
-			pairs.push(...walk(before, own, after, other))
-		} else {
-			pairs.push(...compare(before, own, after, other))
-
-			if (section !== undefined) {
-				sorted.push(section)
-			}
-		}
+		blocks.push(
+			...(holdsTheSame(before, own, after, other)
+				? walk(before, own, after, other)
+				: compare(before, own, after, other).map((block) => ({
+						...block,
+						sorted: section,
+					}))),
+		)
 
 		last = { before: own.to, after: other.to }
 	}
@@ -80,7 +75,7 @@ export function alignLines(
 		{ from: last.after, to: after.length },
 	)
 
-	return { pairs, sorted }
+	return blocks
 }
 
 function holdsTheSame(
@@ -150,8 +145,8 @@ function walk(
 	own: Range,
 	after: Array<string>,
 	other: Range,
-): Array<LinePair> {
-	let pairs: Array<LinePair> = []
+): Array<LineBlock> {
+	let blocks: Array<LineBlock> = []
 	let left = own.from
 	let right = other.from
 
@@ -162,9 +157,9 @@ function walk(
 		}
 
 		for (let index = 0; index < Math.max(gap.left, gap.right); index += 1) {
-			pairs.push({
-				before: index < gap.left ? left + index : null,
-				after: index < gap.right ? right + index : null,
+			blocks.push({
+				before: upTo(left + index, left + gap.left),
+				after: upTo(right + index, right + gap.right),
 			})
 		}
 
@@ -200,17 +195,18 @@ function walk(
 			}
 		}
 
-		pairs.push(
-			...(left - start.left === 1 && right - start.right === 1
-				? [{ before: start.left, after: start.right }]
-				: apart(
-						{ from: start.left, to: left },
-						{ from: start.right, to: right },
-					)),
-		)
+		blocks.push({
+			before: { from: start.left, to: left },
+			after: { from: start.right, to: right },
+		})
 	}
 
-	return pairs
+	return blocks
+}
+
+// The line at `from`, or none where it is past the end.
+function upTo(from: number, end: number): Range {
+	return { from: Math.min(from, end), to: Math.min(from + 1, end) }
 }
 
 function blanksFrom(lines: Array<string>, from: number, to: number): number {
@@ -223,20 +219,6 @@ function blanksFrom(lines: Array<string>, from: number, to: number): number {
 	return end - from
 }
 
-// What went, and then what came.
-function apart(own: Range, other: Range): Array<LinePair> {
-	return [
-		...Array.from({ length: own.to - own.from }, (_, index) => ({
-			before: own.from + index,
-			after: null,
-		})),
-		...Array.from({ length: other.to - other.from }, (_, index) => ({
-			before: null,
-			after: other.from + index,
-		})),
-	]
-}
-
 // Two ranges whose lines changed places: the longest run of lines that both have in
 // one order, and the rest on its own.
 function compare(
@@ -244,11 +226,15 @@ function compare(
 	own: Range,
 	after: Array<string>,
 	other: Range,
-): Array<LinePair> {
+): Array<LineBlock> {
 	let left = before.slice(own.from, own.to).map(bare)
 	let right = after.slice(other.from, other.to).map(bare)
-	let head: Array<LinePair> = []
-	let tail: Array<LinePair> = []
+	let same = (row: number, column: number): LineBlock => ({
+		before: { from: own.from + row, to: own.from + row + 1 },
+		after: { from: other.from + column, to: other.from + column + 1 },
+	})
+	let head: Array<LineBlock> = []
+	let tail: Array<LineBlock> = []
 	let start = 0
 
 	while (
@@ -256,7 +242,7 @@ function compare(
 		start < right.length &&
 		left[start] === right[start]
 	) {
-		head.push({ before: own.from + start, after: other.from + start })
+		head.push(same(start, start))
 		start += 1
 	}
 
@@ -270,41 +256,40 @@ function compare(
 	) {
 		leftEnd -= 1
 		rightEnd -= 1
-		tail.unshift({
-			before: own.from + leftEnd,
-			after: other.from + rightEnd,
-		})
+		tail.unshift(same(leftEnd, rightEnd))
 	}
 
-	let rows = leftEnd - start
-	let columns = rightEnd - start
-	let middle: Array<LinePair> = []
-	let from = { left: start, right: start }
-	let until = (leftTo: number, rightTo: number): void => {
-		middle.push(
-			...apart(
-				{ from: own.from + from.left, to: own.from + leftTo },
-				{ from: other.from + from.right, to: other.from + rightTo },
-			),
-		)
-		from = { left: leftTo, right: rightTo }
-	}
+	let rows = left.slice(start, leftEnd)
+	let columns = right.slice(start, rightEnd)
+	let common =
+		rows.length * columns.length > MOST_COMPARISONS
+			? []
+			: commonLines(rows, columns)
+	let middle: Array<LineBlock> = []
+	let read = { left: start, right: start }
 
-	for (let [row, column] of rows * columns > MOST_COMPARISONS
-		? []
-		: commonLines(
-				left.slice(start, leftEnd),
-				right.slice(start, rightEnd),
-			)) {
-		until(start + row, start + column)
-		middle.push({
-			before: own.from + start + row,
-			after: other.from + start + column,
-		})
-		from = { left: start + row + 1, right: start + column + 1 }
-	}
+	for (let [row, column] of [
+		...common.map(
+			([row, column]) => [start + row, start + column] as const,
+		),
+		[leftEnd, rightEnd] as const,
+	]) {
+		if (row > read.left || column > read.right) {
+			middle.push({
+				before: { from: own.from + read.left, to: own.from + row },
+				after: {
+					from: other.from + read.right,
+					to: other.from + column,
+				},
+			})
+		}
 
-	until(leftEnd, rightEnd)
+		if (row < leftEnd && column < rightEnd) {
+			middle.push(same(row, column))
+		}
+
+		read = { left: row + 1, right: column + 1 }
+	}
 
 	return [...head, ...middle, ...tail]
 }

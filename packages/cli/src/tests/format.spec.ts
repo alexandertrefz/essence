@@ -8,7 +8,7 @@ import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 import { EXIT_FAILURE, EXIT_SUCCESS, EXIT_USAGE } from "../actions"
 import { run } from "../index"
 import { stripAnsi } from "../theme"
-import { capture, within, withFiles } from "./harness"
+import { capture, onTerminal, within, withFiles } from "./harness"
 
 const MESSY = 'implementation {\n  Terminal.inspect("hi")\n}\n'
 const FORMATTED = 'implementation {\n\tTerminal.inspect("hi")\n}\n'
@@ -245,7 +245,10 @@ describe("essence format --check", () => {
 	it("closes the check of one file with its name", async () => {
 		await withFiles(files, async (directory) => {
 			for (let [fileName, closing] of [
-				["src/App.es", "FORMAT CHECK FAILED  src/App.es would change"],
+				[
+					"src/App.es",
+					"FORMAT CHECK FAILED  src/App.es would change · 1 line re-indented",
+				],
 				[
 					"src/Broken.es",
 					"FORMAT CHECK FAILED  src/Broken.es does not parse",
@@ -326,6 +329,32 @@ describe("essence format without --check", () => {
 				"  FORMAT SUCCESSFUL  src/App.es already formatted\n",
 			)
 		})
+	})
+
+	it("goes on below a path where the window is narrow", async () => {
+		let messy =
+			"implementation {\n  constant a = 1\n  constant bcd=2\n\n\n  constant c = 3\n}\n"
+
+		await withFiles(
+			{ "A.es": messy, "B.es": FORMATTED },
+			async (directory) => {
+				await onTerminal(
+					[process.execPath, binary, "format", "."],
+					{ columns: 50, cwd: directory, env: { NO_COLOR: "1" } },
+					async (screen) => {
+						await screen.until("already was")
+
+						expect(screen.text()).toContain(
+							[
+								"    ✎ formatted  A.es · 3 lines re-indented",
+								"      2 lines re-spaced · 1 blank line removed",
+								"",
+							].join("\r\n"),
+						)
+					},
+				)
+			},
+		)
 	})
 
 	it("counts what it wrote beside a file that failed", async () => {
@@ -454,6 +483,7 @@ describe("essence format --json", () => {
 							input: "App.es",
 							ok: true,
 							changed: true,
+							changes: ["1 line re-indented"],
 							written: true,
 							diagnostics: [],
 						},

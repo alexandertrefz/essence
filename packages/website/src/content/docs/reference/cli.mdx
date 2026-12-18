@@ -979,14 +979,16 @@ A run says what it did to each file it wrote, and counts the rest:
 ```
   essence format · 3 files
 
-    ✎ formatted  src/Table.es · 125 lines re-indented
+    ✎ formatted  src/Table.es · 125 lines re-indented · 1 blank line removed
 
   FORMAT SUCCESSFUL  1 of 3 files formatted · 2 already were · 24 ms
 ```
 
+A line is *re-indented* when its indentation changed, and *re-spaced* when the spaces inside it did. A line that became several is *broken up*, and lines that became fewer are *joined*. The row also counts the commas and blank lines that came or went, and names a section that was sorted. The program means the same afterwards and keeps every comment.
+
 A file is replaced as a whole, so an interrupted run leaves no half-written source behind. A run without a file, or one whose globs and directories hold no `.es` file, is refused with exit code 2. [Formatting](/docs/guides/formatting) covers the layout.
 
-With [`--json`](/docs/reference/cli#global--json), each entry under `files` says in `changed` whether formatting changes the file, in `written` whether that was written, and in `diagnostics` why a file was refused.
+With [`--json`](/docs/reference/cli#global--json), each entry under `files` says in `changed` whether formatting changes the file, in `changes` what it changes, in `written` whether that was written, and in `diagnostics` why a file was refused.
 
 ### <span id="format--check">`--check`</span>
 

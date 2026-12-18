@@ -123,7 +123,7 @@ function refuseContradictions(
 }
 
 async function reportOf(
-	{ options, palette, programName, report, theme }: CLIContext,
+	{ options, palette, programName, report, terminal, theme }: CLIContext,
 	{ renderReport }: Formatter,
 	run: FormatRun,
 ): Promise<ReturnType<Formatter["renderReport"]>> {
@@ -155,6 +155,10 @@ async function reportOf(
 		shownPath,
 		renderDiagnostics: () => reports,
 		formatDuration,
+		width:
+			terminal.stdout.isTTY === true || terminal.stderr.isTTY === true
+				? terminal.width
+				: undefined,
 		quiet: options.quiet,
 		verbose: options.verbose,
 	})
@@ -207,10 +211,11 @@ function printJSON(
 ): number {
 	let { check, duration, files } = run
 	let report = toJSONFormatReport(
-		files.map(({ changed, fileName, refusal }) => ({
+		files.map(({ changed, changes, fileName, refusal }) => ({
 			fileName,
 			ok: refusal === null && !(check && changed),
 			changed,
+			changes,
 			written: changed && !check && refusal === null,
 			diagnostics: refusal?.diagnostics ?? [],
 		})),

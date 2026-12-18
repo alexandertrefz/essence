@@ -1,3 +1,5 @@
+import { stripVTControlCharacters } from "node:util"
+
 import {
 	displayPath,
 	renderDiagnostics,
@@ -63,6 +65,8 @@ export type ReportStyle = {
 	renderDiagnostics: (files: Array<FormattedFile>) => string
 	// Left out by a caller that shows no times.
 	formatDuration?: (milliseconds: number) => string
+	// How wide a line may be. Without it, as in a pipe, each file keeps one line.
+	width?: number
 	// Whether only what went wrong and the closing line are printed.
 	quiet: boolean
 	// Whether a formatted file has a row of its own.
@@ -166,22 +170,43 @@ function symbolOf(state: State, { symbols }: ReportStyle): string {
 			: symbols.error
 }
 
-// A path, and what was done to the file.
-function describe(
-	{ changes, fileName }: FormattedFile,
-	{ palette, shownPath, symbols }: ReportStyle,
+// The parts of a line with a bullet between them. A line that is wider than the
+// window goes on below its first part, rather than wrapping in the middle of one.
+function joinParts(
+	lead: string,
+	parts: Array<string>,
+	{ palette, symbols, width = Infinity }: ReportStyle,
 ): string {
-	return [
-		palette.path(shownPath(fileName)),
-		...changes.map((change) => palette.context(change)),
-	].join(` ${palette.chrome(symbols.bullet)} `)
+	let bullet = ` ${palette.chrome(symbols.bullet)} `
+	let indent = " ".repeat(INDENT.length * 3)
+	let lines = [lead]
+
+	for (let [index, part] of parts.entries()) {
+		let line = lines.at(-1)!
+		let longer = index === 0 ? `${line}${part}` : `${line}${bullet}${part}`
+
+		if (index > 0 && stripVTControlCharacters(longer).length > width) {
+			lines.push(`${indent}${part}`)
+		} else {
+			lines[lines.length - 1] = longer
+		}
+	}
+
+	return lines.join("\n")
+}
+
+function changesIn(
+	{ changes }: FormattedFile,
+	{ palette }: ReportStyle,
+): Array<string> {
+	return changes.map((change) => palette.context(change))
 }
 
 // The rows of a run over several files. Those that were formatted already are one row
 // of a check and none of a run that writes, whose closing line counts them.
 function fileRows(run: FormatRun, style: ReportStyle): Array<string> {
 	let { check, files } = run
-	let { palette, programName, symbols, verbose } = style
+	let { palette, programName, shownPath, symbols, verbose } = style
 	let isFormatted = (file: FormattedFile) =>
 		stateOf(file, run) === "formatted"
 	let formatted = files.filter(isFormatted)
@@ -195,15 +220,15 @@ function fileRows(run: FormatRun, style: ReportStyle): Array<string> {
 		verbose || !isFormatted(file) || (check && formatted.length === 1)
 	let rows = files
 		.filter(isNamed)
-		.map((file): [State, string] => [
+		.map((file): [State, Array<string>] => [
 			stateOf(file, run),
-			describe(file, style),
+			[palette.path(shownPath(file.fileName)), ...changesIn(file, style)],
 		])
 
 	if (check && !verbose && formatted.length > 1) {
 		rows.push([
 			"formatted",
-			palette.context(countOf(formatted.length, "file")),
+			[palette.context(countOf(formatted.length, "file"))],
 		])
 	}
 
@@ -218,14 +243,16 @@ function fileRows(run: FormatRun, style: ReportStyle): Array<string> {
 			countOf(files.length, "file"),
 		)}`,
 		"",
-		...rows.map(([state, what]) => {
+		...rows.map(([state, parts]) => {
 			let words = wordsFor(state, 1, run)
 			let gap = " ".repeat(width - words.length + INDENT.length)
 
-			return `${INDENT}${INDENT}${painterOf(
+			let verdict = painterOf(
 				state,
 				style,
-			)(`${symbolOf(state, style)} ${words}`)}${gap}${what}`
+			)(`${symbolOf(state, style)} ${words}`)
+
+			return joinParts(`${INDENT}${INDENT}${verdict}${gap}`, parts, style)
 		}),
 		"",
 	]
@@ -271,7 +298,7 @@ function countedStates(run: FormatRun, style: ReportStyle): Array<string> {
 // The line that answers whether it worked, and all that `--quiet` leaves.
 function closingLine(run: FormatRun, style: ReportStyle): string {
 	let { check, duration, files } = run
-	let { formatDuration, palette, shownPath, symbols } = style
+	let { formatDuration, palette, shownPath } = style
 	let name = check ? "FORMAT CHECK" : "FORMAT"
 	let badge = succeeded(run)
 		? palette.badge.worked(`${name} ${check ? "PASSED" : "SUCCESSFUL"}`)
@@ -285,13 +312,13 @@ function closingLine(run: FormatRun, style: ReportStyle): string {
 		let words = wordsFor(state, 1, run)
 
 		parts = [
-			state === "written"
-				? describe(only, style)
-				: state !== "formatted"
-					? `${path} ${painterOf(state, style)(words)}`
-					: check
-						? path
-						: `${path} ${words}`,
+			// The badge says it of a file that was formatted just now.
+			state === "written" || (state === "formatted" && check)
+				? path
+				: state === "formatted"
+					? `${path} ${words}`
+					: `${path} ${painterOf(state, style)(words)}`,
+			...changesIn(only, style),
 		]
 	} else if (check && succeeded(run)) {
 		parts = [countOf(files.length, "file")]
@@ -301,9 +328,7 @@ function closingLine(run: FormatRun, style: ReportStyle): string {
 		parts.push(palette.measure(formatDuration(duration)))
 	}
 
-	return `${INDENT}${badge}  ${parts.join(
-		` ${palette.chrome(symbols.bullet)} `,
-	)}`
+	return joinParts(`${INDENT}${badge}  `, parts, style)
 }
 
 // Whether every file is in the state that was asked for.
