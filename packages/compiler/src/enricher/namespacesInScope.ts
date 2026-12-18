@@ -1,6 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { bindNamespaceTarget } from "../types/inference"
+import { bindsName } from "./declarationDemand"
 import { type Enrichment } from "./enrichment"
 import {
 	noteNamespaceName,
@@ -43,7 +44,7 @@ export function getAllNamespacesInScope(
 		let searchScope: enricher.Scope | null = scope
 
 		while (searchScope !== null) {
-			if (Object.hasOwn(searchScope.members, name)) {
+			if (bindsName(searchScope, "value", name)) {
 				let value = searchScope.members[name]
 
 				if (value.kind === "Namespace") {

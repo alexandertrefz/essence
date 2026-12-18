@@ -2025,9 +2025,10 @@ hoisted (`isHoistable`). Its Type reaches Scope before the in-order enrichment, 
 each other in any order. Functions may call each other recursively. Any other Declaration is in scope inside its
 block, from its own position on.
 
-`hoistDeclarations` (`hoist.ts`) resolves the hoistable declarations in rounds. A round tries every declaration still pending, each
-in a collector of its own. A resolution without an Error enters Scope, unless the name is taken already. One with
-an Error, or one that throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. A round
+`hoistDeclarations` (`hoist.ts`) resolves the hoistable declarations in rounds. A round tries every declaration
+still pending, each in a collector of its own. A declaration it names hoists first, on demand (see "Declarations on
+demand"). A resolution without an Error enters Scope, unless the name is taken already. One with an Error, or one that
+throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. A round
 that makes no progress, where nothing hoisted, no import was seeded and no predicate filled, is followed by one that
 settles (see "Static Properties while hoisting"). The rounds stop when that one makes no progress either. A
 declaration that never hoists is left to the in-order enrichment, which reports it, apart from those of
@@ -2051,6 +2052,23 @@ resolves.
 A hoisted value is bound through `bindDeclaredValue`, which also records its name's Position in the Scope's
 `declarations`, as `declareVariableInScope` does for a Statement. A report labels a declaration from there, and a
 written read carries it as its `declaration`, which the language server checks its own Scope model against.
+
+### Declarations on demand
+
+A declaration names others, and the rounds alone would read it again in each round until those had hoisted. So while
+the rounds run, each unit Scope holds a demand (`withDeclarationDemands` in `declarationDemand.ts`). The lookups
+`findTypeInScope`, `protocolNamed`, `findVariableOrBarredName` and the named branch of `getAllNamespacesInScope` ask
+`bindsName`. When the Scope's own table misses the name, it asks the Scope's demand, then reads the table again. The
+demand hoists the Scope's pending declaration of the name there and then, inside the reading that missed it.
+
+A name the Scope declares nowhere may come from another Module of the group through an import. The demand then hoists
+every pending declaration of the name in the group. Once one has hoisted, it seeds the imports, so the import binds
+before the lookup reads the table again.
+
+A demand never enters a declaration being read already (`Hoist.reading`), so a cycle misses as it would without
+demands. A declaration kept back is not demanded again in the same round (`Hoist.demanded`). The rounds stay as the
+fallback, and the next round tries again whatever a demand could not hoist. In the standard library nearly every
+declaration hoists in the first round.
 
 ### Seeding imports between rounds
 

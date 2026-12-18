@@ -57,6 +57,7 @@ import {
 } from "./bounds"
 import { resolveConformances } from "./conformanceChecks"
 import { providedMethodNamespaces } from "./conformanceSolving"
+import { bindsName } from "./declarationDemand"
 import {
 	derivedEnumerableNamespaceForChoice,
 	derivedEquatableNamespace,
@@ -1081,7 +1082,7 @@ function findVariableOrBarredName(
 			}
 		}
 
-		if (Object.hasOwn(searchScope.members, name)) {
+		if (bindsName(searchScope, "value", name)) {
 			return { found: "variable", type: searchScope.members[name]! }
 		}
 
@@ -3082,38 +3083,34 @@ export function findTypeInScope(
 	name: string,
 	scope: enricher.Scope,
 ): common.Type | null {
-	let searchScope: enricher.Scope | null = scope
-
-	while (true) {
-		if (searchScope === null) {
-			return null
-		}
-
-		if (Object.hasOwn(searchScope.types, name)) {
+	for (
+		let searchScope: enricher.Scope | null = scope;
+		searchScope !== null;
+		searchScope = searchScope.parent
+	) {
+		if (bindsName(searchScope, "type", name)) {
 			return searchScope.types[name]
-		} else {
-			searchScope = searchScope.parent
 		}
 	}
+
+	return null
 }
 
 export function protocolNamed(
 	name: string,
 	scope: enricher.Scope,
 ): common.ProtocolType | null {
-	let searchScope: enricher.Scope | null = scope
-
-	while (true) {
-		if (searchScope === null) {
-			return null
-		}
-
-		if (Object.hasOwn(searchScope.protocols, name)) {
+	for (
+		let searchScope: enricher.Scope | null = scope;
+		searchScope !== null;
+		searchScope = searchScope.parent
+	) {
+		if (bindsName(searchScope, "protocol", name)) {
 			return searchScope.protocols[name]
-		} else {
-			searchScope = searchScope.parent
 		}
 	}
+
+	return null
 }
 
 // The Protocol a name written in this Scope refers to. Only a written
