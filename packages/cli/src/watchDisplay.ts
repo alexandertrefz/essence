@@ -110,7 +110,7 @@ export function createWatchDisplay(
 
 			status = renderWatchStatus(
 				{ verdict: result.verdict, ranAt: timestamp() },
-				{ words, again },
+				{ words: result.words ?? words, again },
 				report,
 				capabilities.keys,
 			)

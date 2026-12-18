@@ -270,6 +270,21 @@ say the same thing. `resolveContracts` and `resolveFilters` in `src/test.ts` do 
 directory are facts about the project. A configured format is what a `--coverage` run writes, and turns nothing on by
 itself.
 
+## The coverage minimum
+
+`src/coverageMinimum.ts` holds a `--coverage` run to `test.coverage.minimum`. Like the report's format, the minimum
+turns nothing on by itself.
+
+- A total is the sum over the files of the table, not an average of their percentages. It is compared in whole lines:
+  `missingFrom` answers how many more would be enough. No percentage is compared, so no rounding lets a total pass.
+- The minimum is about the project, so only a run of all of it is checked. `narrowsTheProject` reads the command line,
+  and a `focused` test narrows a run as well. `whyUnchecked` gives the reason that the table prints.
+- A coverage run never replays a result, so its counts are always those of this run. A watch session keeps the events
+  of every entry, so a cycle that reran one file still totals the whole project.
+- `EXIT_COVERAGE` is 3, since 1 and 2 already say something else about a test run. It comes last: a failed test, a file
+  that did not compile and a leftover focus each have more to say. The shortfall stays in the last line beside a
+  failed test.
+
 ## Live output
 
 A command that takes a while draws lines at the bottom of the screen and redraws them in place. They settle: when the

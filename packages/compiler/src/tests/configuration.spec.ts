@@ -66,7 +66,11 @@ describe("essence.json — reading values", () => {
 				"skipTags": ["slow", "network"],
 				"contracts": true,
 				"cases": 250,
-				"coverage": { "report": "lcov", "out": "reports/coverage" }
+				"coverage": {
+					"report": "lcov",
+					"out": "reports/coverage",
+					"minimum": { "lines": 90, "branches": 80 }
+				}
 			},
 			"build": {
 				"out": "dist",
@@ -94,6 +98,7 @@ describe("essence.json — reading values", () => {
 			coverage: {
 				report: "lcov",
 				out: path.resolve("/project/reports/coverage"),
+				minimum: { lines: 90, branches: 80 },
 			},
 		})
 		expect(configuration.build).toEqual({
@@ -321,6 +326,46 @@ describe("essence.json — mistakes are Warnings with a span", () => {
 		}
 
 		expect(parse(`{ "test": { "cases": 1 } }`).test.cases).toBe(1)
+	})
+
+	it("reads either half of the coverage minimum, and zero", () => {
+		let minimumIn = (written: string) =>
+			parse(`{ "test": { "coverage": { "minimum": ${written} } } }`).test
+				.coverage.minimum
+
+		expect(minimumIn('{ "lines": 100 }')).toEqual({
+			lines: 100,
+			branches: null,
+		})
+		expect(minimumIn('{ "branches": 0 }')).toEqual({
+			lines: null,
+			branches: 0,
+		})
+	})
+
+	it("refuses a coverage minimum that is no whole percentage", () => {
+		for (let written of ["101", "-1", "0.9", '"all"']) {
+			let configuration = parse(
+				`{ "test": { "coverage": { "minimum": { "lines": ${written} } } } }`,
+			)
+			let [diagnostic] = diagnosticsOf(configuration)
+
+			expect(configuration.test.coverage.minimum.lines).toBeNull()
+			expect(diagnostic).toMatchObject({
+				code: "setting-shape",
+				message:
+					'"test.coverage.minimum.lines" is not a whole number from 0 to 100',
+				notes: ["Lines are held to no minimum."],
+			})
+		}
+
+		let [misspelt] = diagnosticsOf(
+			parse(
+				`{ "test": { "coverage": { "minimum": { "branch": 80 } } } }`,
+			),
+		)
+
+		expect(misspelt.helps).toEqual(['Did you mean "branches"?'])
 	})
 
 	it("refuses a coverage report format nobody writes, with the nearest", () => {
@@ -1007,6 +1052,17 @@ describe("essence.json — the Schema", () => {
 			description: expect.any(String),
 			type: "integer",
 			minimum: 1,
+		})
+		expect(test.properties.coverage).toMatchObject({
+			properties: {
+				minimum: {
+					properties: {
+						lines: { type: "integer", minimum: 0, maximum: 100 },
+						branches: { type: "integer", minimum: 0, maximum: 100 },
+					},
+					additionalProperties: false,
+				},
+			},
 		})
 
 		let build = schema.properties.build as {

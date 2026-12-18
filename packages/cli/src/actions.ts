@@ -24,6 +24,10 @@ export const EXIT_USAGE = 2
 // answer what was asked. A failed test keeps its own code.
 export const EXIT_FOCUSED = 2
 
+// Every test passed, and the coverage does not reach `test.coverage.minimum`. A
+// failed test and a leftover `focused` one come first.
+export const EXIT_COVERAGE = 3
+
 function emitJSON(
 	context: CLIContext,
 	result: CompilationResult,

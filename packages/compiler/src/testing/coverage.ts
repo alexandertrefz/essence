@@ -63,6 +63,27 @@ export function isReported(file: FileCoverage): boolean {
 	)
 }
 
+export type CoverageTotals = {
+	lines: CoverageRatio
+	branches: CoverageRatio
+	cases: CoverageRatio
+}
+
+// Every file of a run taken together, so that a long file weighs more than a
+// short one.
+export function totalCoverage({ files }: CoverageSummary): CoverageTotals {
+	let total = (measure: keyof CoverageTotals): CoverageRatio => ({
+		covered: files.reduce((sum, file) => sum + file[measure].covered, 0),
+		total: files.reduce((sum, file) => sum + file[measure].total, 0),
+	})
+
+	return {
+		lines: total("lines"),
+		branches: total("branches"),
+		cases: total("cases"),
+	}
+}
+
 // The stream folded into one record per Module. Reports of one table add, and a
 // different table replaces the earlier whole. See "Coverage" in DEVELOPMENT.md.
 export function collectCoverage(events: Array<TestEvent>): CoverageSummary {

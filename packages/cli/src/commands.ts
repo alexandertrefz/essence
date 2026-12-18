@@ -653,7 +653,9 @@ export const commands: Array<CommandSpec> = [
 			"The exit code is 0 when everything that ran passed, 1 when a test " +
 				"failed, and 2 when a run nobody narrowed still holds a " +
 				"`focused` test — so a focus left behind while iterating can " +
-				"not land unnoticed.",
+				"not land unnoticed. It is 3 when every test passed and a " +
+				"--coverage run of the whole project is below " +
+				"`test.coverage.minimum`.",
 		],
 		usage: [
 			`${PROGRAM} test [file...] [options]`,

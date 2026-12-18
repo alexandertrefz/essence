@@ -421,8 +421,8 @@ $ essence test --coverage Points.es
       ✓ calls a level score a draw
     ✓ sums up two wins
 
-  File       Lines  Branches  Cases
-  Points.es  75%    75%       1/3
+  File       Lines          Branches       Cases
+  Points.es  ██████░░  75%  ██████░░  75%  1/3
     not run    21 outcomeOf
                29–30 Outcome::points
     not taken  21 outcomeOf › else
@@ -439,6 +439,7 @@ Read the table from left to right, and then the lists under the file:
 - `Cases` counts [`match`](/docs/language/choices-and-match) arms, not the cases of a choice: the arms that ran, out of all arms, here 1 of 3.
 - `not run` names the lines that never ran, with the function or method they stand in. Neighbouring lines of one function are a range, as `29–30 Outcome::points` is. Those lines are what `Lines` is missing.
 - `not taken` names every branch and arm no test reached, with its line. `21 outcomeOf › else` is the last `else` of `outcomeOf`, because no test passes a losing score. A branch can be listed here although its line ran: an `if` without an `else` that was always true.
+- With more than one file, `Total` counts all of them together.
 - The line under the table names each case of a choice that no test ever built. A choice has a fixed set of cases, so that list is complete. Nothing the tests ran builds a `#Loss`.
 
 In a wide terminal the two lists are columns of the table, beside the numbers. A list with more than eight entries is cut, and ends in what it leaves out, such as `… 38 more lines`. [`--verbose`](/docs/reference/cli#global--verbose) lists them all.
@@ -459,6 +460,30 @@ In `essence.json`, [`test.coverage.report`](/docs/reference/project-file#test-co
 ```
 
 The setting says what a coverage run writes. It never turns coverage on, so a plain `essence test` still writes nothing, and `essence test --coverage` writes `reports/coverage.json`. A flag wins over the setting.
+
+[`test.coverage.minimum`](/docs/reference/project-file#test-coverage-minimum-lines) holds the project to a share of its lines, its branches or both, like `coverage.thresholds` in Vitest:
+
+```jsonc
+{
+	"test": {
+		"coverage": {
+			"minimum": { "lines": 90, "branches": 80 }
+		}
+	}
+}
+```
+
+`essence test --coverage` then fails when a total is lower, with exit code `3`, so that a CI job can tell it from a failed test. The table gains a `Minimum` row. In colour, the bars are green where the minimum is reached, yellow for a file below it and red for a total below it. The last line says what is missing:
+
+<div class="error-output">
+
+```
+  COVERAGE TOO LOW  49 passed · lines 89.9%, 1 line short of 90% · 14 ms
+```
+
+</div>
+
+A run that leaves tests out, as `essence test --coverage Points.es` does, is not held to the minimum, and says so under the table.
 
 The lcov file is the tracefile coverage viewers read. For each source it writes `SF:` and the path, then one `DA:line,count` record per line with statements. `LF` and `LH` count the lines found and hit. Each branch is a `BRDA:line,block,label,count` record. `match` arms are written as branches too, labelled with their case: `BRDA:24,4,case #Win,3` says the `#Win` arm on line 24 ran three times. `BRF` and `BRH` total the branches found and hit. Here they are `7` and `4`, because the three arms count beside the four sides of the two `if`s.
 
@@ -533,6 +558,7 @@ With `--watch`, the stream holds one `run-start` to `run-end` pair for each run.
 | `property` | A property test finished: its `cases`, `seed`, `shrinks` and `counterexample`. |
 | `output` | Text a test printed. |
 | `coverage` | One module's coverage, in a `--coverage` run. |
+| `coverage-total` | The coverage of all modules together, and whether it reaches the project's minimum. |
 | `results-cached` | The events that follow were replayed from the result cache. |
 | `run-end` | The totals. |
 

@@ -127,7 +127,7 @@ Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
-Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The per-file table, the output sizes, `bundle reused` and the progress display are left out. One file leaves the line that names it, without its time: `BUILD SUCCESSFUL  greeting.es → greeting.js`. Several files leave the line with the result, `CHECK PASSED  2 files · 22 ms`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
+Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The per-file table, the output sizes, `bundle reused` and the progress display are left out. One file leaves the line that names it, without its time: `BUILD SUCCESSFUL  greeting.es → greeting.js`. Several files leave the line with the result, `CHECK PASSED  2 files · 22 ms`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line, unless nothing but the coverage failed the run.
 
 ### <span id="global--json">`--json`</span>
 
@@ -724,11 +724,12 @@ The last line says how the run ended, such as `TESTS PASSED  47 passed · 1 skip
 
 - `TESTS PASSED` when everything that ran passed.
 - `TESTS FAILED` when a test failed, a file did not compile, or a `focused` test was left behind. The counts name files that did not compile, as in `5 passed · 1 file did not compile`. The run then exits with 1 or 2.
+- `COVERAGE TOO LOW` when every test passed, and a [`--coverage`](/docs/reference/cli#test--coverage) run did not reach `test.coverage.minimum`. The run then exits with 3.
 - `NO TESTS RAN` when there was nothing to run, for example because the filter matches no test.
 
 The report of a run that passed goes to stdout. The report of a run that failed goes to stderr as a whole, like that of a failed [`check`](/docs/reference/cli#check). So `essence test > report.txt` still shows why it failed, and leaves `report.txt` empty.
 
-`test` exits with 0 when everything that ran passed, including a run whose filter matched no test. It exits with 1 when a test failed, or when a file did not compile or was not found. A `focused` test is Essence's `test.only`. `test` exits with 2 when a run still holds one and nothing narrowed the run with `--filter`, `--tag` or `--skip-tag`. That Error is [`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain), and it fails every run nobody narrowed, on your machine as well as in CI.
+`test` exits with 0 when everything that ran passed, including a run whose filter matched no test. It exits with 1 when a test failed, or when a file did not compile or was not found. A `focused` test is Essence's `test.only`. `test` exits with 2 when a run still holds one and nothing narrowed the run with `--filter`, `--tag` or `--skip-tag`. That Error is [`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain), and it fails every run nobody narrowed, on your machine as well as in CI. It exits with 3 when only the coverage was too low.
 
 Each file the run compiles is an entry, with a bundle of its own. An entry whose code and settings have not changed since its last run does not run again. Its results are replayed, and the summary says so with `1 of 1 entry cached`. A replayed entry does not load its module, so its top-level statements print nothing. An entry always runs again when it holds a failed test or a property test, a test written with `for any` that draws new values on every run. It also runs again when it wrote a snapshot, or when a `focused` test narrowed the run. An entry that uses `Http` runs every time, and so does one whose module statements read the run's input or draw from `random`, because what those answer is not part of its code. A test's own `random` is seeded by the test, so drawing from it in a test does not. `--coverage`, `--update`, `--exact`, `--seed` and a `--cases` other than `test.cases` run every entry. `ESSENCE_RESULTS_CACHE=off` turns the replay off.
 
@@ -807,13 +808,15 @@ Without the flag, a CI log gets `dots`. A terminal gets `tree` when it fits on t
 Compiles the tests with counters in them, and prints a table of what ran after the report. For a function `sign` whose `else` branch no test reaches:
 
 ```
-  File     Lines  Branches  Cases  Not run  Not taken
-  Sign.es  66%    50%       –      6 sign   6 sign › else (guarded)
+  File     Lines          Branches       Cases  Not run  Not taken
+  Sign.es  █████▎░░  66%  ████░░░░  50%  –      6 sign   6 sign › else (guarded)
 ```
 
-`Lines` and `Branches` are percentages. `Cases` gives the `match` arms that ran out of the total. `Not run` names the lines that never ran, with the function they are in, and neighbouring lines as a range such as `117–123 Standing::rank`. `Not taken` names each branch or arm that no test reached, with its line. `(guarded)` marks a branch whose condition narrows a type: in the `else` of `if value::isLessThan(0)`, `value` is a `NonNegativeInteger`. Under the table, a line such as `Choice Sign: #Negative never constructed by a test` names each case of a choice that no test built.
+`Lines` and `Branches` are percentages, rounded down. With more than one file, the `Total` row counts all of them together. `Cases` gives the `match` arms that ran out of the total. `Not run` names the lines that never ran, with the function they are in, and neighbouring lines as a range such as `117–123 Standing::rank`. `Not taken` names each branch or arm that no test reached, with its line. `(guarded)` marks a branch whose condition narrows a type: in the `else` of `if value::isLessThan(0)`, `value` is a `NonNegativeInteger`. Under the table, a line such as `Choice Sign: #Negative never constructed by a test` names each case of a choice that no test built.
 
-Where a row does not fit in the window, the two lists stand under their file instead, as `not run` and `not taken`. A list with more than eight entries is cut. Its last line says how much is left out, such as `… 38 more lines`, and [`--verbose`](/docs/reference/cli#global--verbose) lists everything. In a terminal that draws links, a click on a line opens it in the editor.
+Where a row does not fit in the window, the two lists stand under their file instead, as `not run` and `not taken`. A list with more than eight entries is cut. Its last line says how much is left out, such as `… 38 more lines`, and [`--verbose`](/docs/reference/cli#global--verbose) lists everything. In a terminal that draws links, a click on a line opens it in the editor. A window too narrow for the numbers has them without the bars.
+
+[`test.coverage.minimum`](/docs/reference/project-file#test-coverage-minimum-lines) in `essence.json` sets the lowest total the project accepts. A run of the whole project whose total is lower ends with `COVERAGE TOO LOW` and exit code 3. The last line says what is missing, such as `lines 89.9%, 1 line short of 90%`, and is printed under `--quiet` too. A failed test, a file that does not compile and a leftover `focused` test come first, with their own codes. In colour, a bar is green where its minimum is reached, yellow for a file below it and red for a total below it. Without a minimum, bars have no colour.
 
 ### <span id="test--coverage-report">`--coverage-report <lcov|json>`</span>
 
@@ -993,7 +996,7 @@ With no command, `help` prints the overview: every command with a one-line summa
 
 ## Exit codes
 
-Three codes mean the same thing under every command.
+The first three codes mean the same thing under every command.
 
 <div class="table-scroll">
 
@@ -1002,6 +1005,7 @@ Three codes mean the same thing under every command.
 | `0` | The command succeeded. |
 | `1` | The command ran and failed: an Error was reported, a file was not found, a test failed, or `format --check` found an unformatted file. |
 | `2` | The command line was refused: an unknown command or option, a bad value, a missing file argument, contradictory flags, or a glob that matched nothing. The same holds for `--` given to a command other than `run`, `--execute` with several files, and `init` over an existing `essence.json`. `test` also exits with 2 for a leftover `focused` test. |
+| `3` | Only under `test`: every test passed, and the coverage is below `test.coverage.minimum`. |
 
 </div>
 
@@ -1118,6 +1122,7 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 | `test-deselected` | A test was left out | `id`, `name`, `suitePath`, `module`, `reason` (`filter`, `tag` or `not-focused`), `row` |
 | `results-cached` | An entry's results are replayed from the result cache | `entry`, `tests` |
 | `coverage` | Under `--coverage`, once per module | `module`, `points`, `choices`, `loaded` |
+| `coverage-total` | Under `--coverage`, once before `run-end` | `lines`, `branches` and `cases`, each with `covered` and `total`; `minimum`; `result` (`met`, `short`, `not-checked`, or null without a minimum); `short`, what is below its minimum and how many are `missing` |
 | `run-end` | The run ends | `passed`, `failed`, `skipped`, `deselected`, `duration`, `focused` |
 
 </div>

@@ -39,7 +39,7 @@
 					"minimum": 1
 				},
 				"coverage": {
-					"description": "How and where a coverage report is written when a run asks for one.",
+					"description": "How a run that asks for coverage reports it, and what it has to reach.",
 					"type": "object",
 					"properties": {
 						"report": {
@@ -53,6 +53,25 @@
 						"out": {
 							"description": "Where a coverage report is written, relative to this file, as `--coverage-out` names it.",
 							"type": "string"
+						},
+						"minimum": {
+							"description": "What a `--coverage` run of the whole project has to reach. A total below it fails the run.",
+							"type": "object",
+							"properties": {
+								"lines": {
+									"description": "The percentage of all lines that the tests have to run.",
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 100
+								},
+								"branches": {
+									"description": "The percentage of all branches that the tests have to take.",
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 100
+								}
+							},
+							"additionalProperties": false
 						}
 					},
 					"additionalProperties": false

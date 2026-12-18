@@ -1018,6 +1018,66 @@ describe("essence test --watch", () => {
 		)
 	}, 60_000)
 
+	// The kept results count too, so a cycle that runs one file is of the whole project.
+	it("holds every cycle to the coverage minimum", async () => {
+		let source = (called: string): string =>
+			[
+				"implementation {",
+				"\tfunction half(_ value: Integer) -> Integer {",
+				"\t\tif value::is(0) {",
+				"\t\t\t<- 1",
+				"\t\t}",
+				"",
+				"\t\t<- value",
+				"\t}",
+				"}",
+				"",
+				"tests {",
+				'\ttest "halves" {',
+				`\t\texpect ${called}::is(1)`,
+				"\t}",
+				"}",
+				"",
+			].join("\n")
+
+		await withProject(
+			{
+				"essence.json": JSON.stringify({
+					test: { coverage: { minimum: { lines: 60 } } },
+				}),
+				"Half.es": source("half(0)"),
+				"Other.tests.es": other,
+			},
+			async (directory) => {
+				let session = startSession(directory, ["--coverage"])
+
+				try {
+					await session.waitForRuns(1)
+					writeFileSync(path.join(directory, "Half.es"), source("1"))
+					await session.waitForRuns(2)
+					writeFileSync(
+						path.join(directory, "Other.tests.es"),
+						other.replace('"adds"', '"adds it"'),
+					)
+
+					let runs = await session.waitForRuns(3)
+
+					expect(
+						runs.map((events) =>
+							events.flatMap((event) =>
+								event.kind === "coverage-total"
+									? [event.result]
+									: [],
+							),
+						),
+					).toEqual([["met"], ["short"], ["short"]])
+				} finally {
+					await session.stop()
+				}
+			},
+		)
+	}, 60_000)
+
 	it("picks up a tests file written while it watches", async () => {
 		await withProject({ "Other.tests.es": other }, async (directory) => {
 			let session = startSession(directory)

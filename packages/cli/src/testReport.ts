@@ -28,6 +28,7 @@ import {
 	pluralise,
 	renderBatchHeading,
 	verdicts,
+	type VerdictWords,
 } from "./report"
 import { createRerun, type RerunOptions } from "./rerun"
 import type { Verdict } from "./theme"
@@ -654,6 +655,10 @@ type SummaryDetails = {
 	// What the badge says, which is more than the counts know: a file that does not
 	// compile fails a run too. Null where the badge stands elsewhere.
 	verdict?: Verdict | null
+	// What does not reach `test.coverage.minimum`, and by how much it misses it.
+	shortfalls?: Array<string>
+	// The words of the badge, where a run failed for another reason than its tests.
+	words?: VerdictWords
 }
 
 // The line a run ends on.
@@ -668,6 +673,8 @@ export function renderTestSummary(
 		notCompiled = 0,
 		earlier = 0,
 		verdict = null,
+		shortfalls = [],
+		words = verdicts.test,
 	}: SummaryDetails = {},
 ): string {
 	let { palette } = context
@@ -688,6 +695,7 @@ export function renderTestSummary(
 				: palette.failed(
 						`${pluralise(notCompiled, "file")} did not compile`,
 					),
+			...shortfalls.map(palette.failed),
 			ifAny(counts.skipped, `${counts.skipped} skipped`),
 			ifAny(counts.notFocused, `${counts.notFocused} not focused`),
 			ifAny(counts.deselected, `${counts.deselected} deselected`),
@@ -703,13 +711,17 @@ export function renderTestSummary(
 		context,
 	)
 
-	return `${INDENT}${badgeFor(verdict, context)}${parts}`
+	return `${INDENT}${badgeFor(verdict, context, words)}${parts}`
 }
 
-function badgeFor(verdict: Verdict | null, { palette }: ReportContext): string {
+function badgeFor(
+	verdict: Verdict | null,
+	{ palette }: ReportContext,
+	words: VerdictWords = verdicts.test,
+): string {
 	return verdict === null
 		? ""
-		: `${palette.badge[verdict](verdicts.test[verdict])}${INDENT}`
+		: `${palette.badge[verdict](words[verdict] ?? words.worked)}${INDENT}`
 }
 
 // The line a run without tests ends on. It names what was searched, so a

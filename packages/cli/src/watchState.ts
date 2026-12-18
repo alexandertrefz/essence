@@ -1,5 +1,11 @@
 import { type CompileOutcome, ownDiagnostics } from "./pipeline"
-import { countDiagnostics, pluralise, testVerdict } from "./report"
+import {
+	countDiagnostics,
+	pluralise,
+	testVerdict,
+	verdicts,
+	type VerdictWords,
+} from "./report"
 import type { Verdict } from "./theme"
 
 // How every entry of a watch session stands, not only those the last save
@@ -81,6 +87,8 @@ export type WatchResult = {
 	count: string | null
 	// The text of a notification.
 	summary: string
+	// The words of the badge, where the session's own do not say what failed.
+	words?: VerdictWords
 }
 
 export function buildResult({
@@ -111,14 +119,26 @@ export function buildResult({
 }
 
 // The result of the tests. A file that does not compile fails it too, since its
-// tests did not run. A warning of the compiler does not change it.
+// tests did not run. A warning of the compiler does not change it. Coverage below the
+// project's minimum fails what else would have worked.
 export function testResult(
 	{ passed, failed }: { passed: number; failed: number },
 	{ verdict, errors }: SessionState,
+	isUncovered = false,
 ): WatchResult {
 	let compiles = verdict !== "failed"
+	let result = testVerdict({ passed, failed }, !compiles)
 
-	switch (testVerdict({ passed, failed }, !compiles)) {
+	if (isUncovered && result !== "failed") {
+		return {
+			verdict: "failed",
+			count: "coverage too low",
+			summary: "Coverage too low",
+			words: verdicts.coverage,
+		}
+	}
+
+	switch (result) {
 		case "worked":
 			return { verdict: "worked", count: null, summary: "Tests passed" }
 		case "lookHere":

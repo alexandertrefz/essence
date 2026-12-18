@@ -696,6 +696,7 @@ export {
 	collectCoverage,
 	type CoverageRatio,
 	type CoverageSummary,
+	type CoverageTotals,
 	type CoveredPointRecord,
 	emptyCoverage,
 	type FileCoverage,
@@ -706,6 +707,7 @@ export {
 	type MissedPoint,
 	neverConstructed,
 	percentageOf,
+	totalCoverage,
 	type UnrunLines,
 	unrunLines,
 } from "./coverage"

@@ -58,7 +58,15 @@ export type TestConfiguration = {
 		// Absolute, resolved against the project file. Null leaves the
 		// runner's `coverage/` under the working directory.
 		out: string | null
+		minimum: CoverageMinimum
 	}
+}
+
+// The percentage that the whole project's coverage has to reach, or null for
+// what is not held to one.
+export type CoverageMinimum = {
+	lines: number | null
+	branches: number | null
 }
 
 export type BuildConfiguration = {
@@ -108,7 +116,11 @@ export function defaultConfiguration(): ProjectConfiguration {
 			skipTags: [],
 			contracts: false,
 			cases: null,
-			coverage: { report: null, out: null },
+			coverage: {
+				report: null,
+				out: null,
+				minimum: { lines: null, branches: null },
+			},
 		},
 		build: {
 			out: null,
@@ -198,7 +210,7 @@ export type SettingShape =
 	| { kind: "string" }
 	| { kind: "boolean" }
 	| { kind: "path" }
-	| { kind: "integer"; atLeast: number }
+	| { kind: "integer"; atLeast: number; atMost?: number }
 	| { kind: "choice"; of: ReadonlyArray<string> }
 	| { kind: "list"; of: "path" | "tag" | "pass" }
 	| { kind: "table"; members: Record<string, Setting> }
@@ -285,10 +297,37 @@ export const projectSettings: Setting = table(
 							"Reports are written to `coverage/` under the working directory.",
 							'"coverage"',
 						),
+						minimum: table(
+							{
+								lines: setting(
+									{
+										kind: "integer",
+										atLeast: 0,
+										atMost: 100,
+									},
+									"The percentage of all lines that the tests have to run.",
+									"Lines are held to no minimum.",
+									"90",
+								),
+								branches: setting(
+									{
+										kind: "integer",
+										atLeast: 0,
+										atMost: 100,
+									},
+									"The percentage of all branches that the tests have to take.",
+									"Branches are held to no minimum.",
+									"80",
+								),
+							},
+							"What a `--coverage` run of the whole project has to reach. A total below it fails the run.",
+							"Coverage is held to no minimum.",
+							'{ "lines": 90, "branches": 80 }',
+						),
 					},
-					"How and where a coverage report is written when a run asks for one.",
-					"No coverage report is written, and none has a place to go.",
-					'{ "report": "lcov", "out": "coverage" }',
+					"How a run that asks for coverage reports it, and what it has to reach.",
+					"No coverage report is written, and coverage is held to no minimum.",
+					'{ "report": "lcov", "minimum": { "lines": 90 } }',
 				),
 			},
 			"How `essence test` runs this project.",
@@ -383,7 +422,9 @@ function describeShape(shape: SettingShape): string {
 		case "path":
 			return "a path"
 		case "integer":
-			return `a whole number of at least ${shape.atLeast}`
+			return shape.atMost === undefined
+				? `a whole number of at least ${shape.atLeast}`
+				: `a whole number from ${shape.atLeast} to ${shape.atMost}`
 		case "choice":
 			return shape.of.map((each) => `"${each}"`).join(" or ")
 		case "list":
@@ -415,7 +456,14 @@ function schemaOf(setting: Setting): JsonSchema {
 		case "boolean":
 			return { ...base, type: "boolean" }
 		case "integer":
-			return { ...base, type: "integer", minimum: shape.atLeast }
+			return {
+				...base,
+				type: "integer",
+				minimum: shape.atLeast,
+				...(shape.atMost === undefined
+					? {}
+					: { maximum: shape.atMost }),
+			}
 		case "choice":
 			return { ...base, type: "string", enum: [...shape.of] }
 		case "list":
@@ -664,7 +712,7 @@ function coercedSettingValue(
 			return null
 		}
 
-		return written >= shape.atLeast ? String(written) : null
+		return isWithin(written, shape) ? String(written) : null
 	}
 
 	// One String is a list of one, whose item the list reader checks later. An
@@ -676,6 +724,13 @@ function coercedSettingValue(
 	}
 
 	return null
+}
+
+function isWithin(
+	value: number,
+	{ atLeast, atMost = Infinity }: { atLeast: number; atMost?: number },
+): boolean {
+	return value >= atLeast && value <= atMost
 }
 
 // A `property` node's key and value. A property with no value parses with one
@@ -724,7 +779,7 @@ function readInteger(
 	reading: Reading,
 	keyPath: string,
 	setting: Setting,
-	atLeast: number,
+	bounds: { atLeast: number; atMost?: number },
 	node: JsonNode,
 ): number | null {
 	if (node.type !== "number" || typeof node.value !== "number") {
@@ -739,7 +794,7 @@ function readInteger(
 		return null
 	}
 
-	if (node.value < atLeast) {
+	if (!isWithin(node.value, bounds)) {
 		wrongShape(reading, keyPath, setting, node, `${node.value}`)
 
 		return null
@@ -988,7 +1043,7 @@ function readTable(
 					reading,
 					keyPath,
 					member,
-					shape.atLeast,
+					shape,
 					property.value,
 				)
 
@@ -1347,6 +1402,10 @@ export function parseProjectConfiguration(
 		coverage: {
 			report: read("test.coverage.report", null),
 			out: read("test.coverage.out", null),
+			minimum: {
+				lines: read("test.coverage.minimum.lines", null),
+				branches: read("test.coverage.minimum.branches", null),
+			},
 		},
 	}
 	configuration.build = {

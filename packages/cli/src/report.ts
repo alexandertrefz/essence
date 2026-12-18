@@ -51,6 +51,8 @@ export const verdicts = {
 		failed: "TESTS FAILED",
 		lookHere: "NO TESTS RAN",
 	},
+	// Of a run whose tests passed, where `test.coverage.minimum` was not reached.
+	coverage: { worked: "TESTS PASSED", failed: "COVERAGE TOO LOW" },
 } as const satisfies Record<string, VerdictWords>
 
 // The result of the tests. `hasFailed` is for what fails a run without a failed

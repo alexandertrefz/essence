@@ -1656,6 +1656,21 @@ export type TestEvent =
 			module: string | null
 			points: Array<number>
 	  }
+	// What a coverage run reached in all, and the minimum its project sets. The
+	// command line writes it, before `run-end`.
+	| {
+			schema: 1
+			kind: "coverage-total"
+			lines: { covered: number; total: number }
+			branches: { covered: number; total: number }
+			cases: { covered: number; total: number }
+			// Whole percentages, each null where the project sets none.
+			minimum: { lines: number | null; branches: number | null }
+			// Null without a minimum. A run of a part of the project is not checked.
+			result: "met" | "short" | "not-checked" | null
+			// What is below its minimum, and by how many lines or branches.
+			short: Array<{ measure: "lines" | "branches"; missing: number }>
+	  }
 	// That the events which follow were replayed from a cached run. The
 	// command line writes it, never the runtime.
 	| { schema: 1; kind: "results-cached"; entry: string; tests: number }

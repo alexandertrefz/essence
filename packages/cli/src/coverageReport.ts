@@ -2,6 +2,7 @@ import {
 	caseNameOf,
 	type CoverageRatio,
 	type CoverageSummary,
+	type CoverageTotals,
 	type FileCoverage,
 	hasCoverage,
 	isReported,
@@ -12,9 +13,15 @@ import {
 } from "@essence-lang/compiler/testing"
 import type { common } from "@essence-lang/interfaces"
 
-import { columns, link, widest } from "./layout"
+import {
+	type CoverageCheck,
+	type CoverageMeasure,
+	reaches,
+} from "./coverageMinimum"
+import { bar, columns, link, padStart, widest } from "./layout"
 import type { ReportContext } from "./report"
 import { moduleLabel } from "./testReport"
+import type { Verdict } from "./theme"
 
 // What `essence test --coverage` prints: how much of each file ran, and by name
 // what did not.
@@ -24,15 +31,22 @@ const INDENT = "  "
 // The most rows a list of one file takes, unless `--verbose` asks for all of it.
 const MOST_GAPS = 8
 
+const BAR_WIDTH = 8
+
 // What of a file did not run, as labels.
 type Gaps = { unrun: Array<string>; untaken: Array<string>; isCut: boolean }
 
-// A row per file, then a line per `choice` Case that no test built. The gaps of a
-// file are columns beside its numbers where the window is wide enough for every
-// row, and lines under them otherwise. A dash marks a ratio of nothing.
+// A row that is of no file has none.
+const noGaps: Gaps = { unrun: [], untaken: [], isCut: false }
+
+// A row per file and one for all of them, then a line per `choice` Case that no
+// test built. The gaps of a file are columns beside its numbers where the window is
+// wide enough for every row, and lines under them otherwise. A window that is too
+// narrow for the numbers alone has them without bars. A dash marks a ratio of nothing.
 export function renderCoverage(
 	summary: CoverageSummary,
 	context: ReportContext,
+	check: CoverageCheck,
 ): Array<string> {
 	if (!hasCoverage(summary)) {
 		return []
@@ -42,15 +56,15 @@ export function renderCoverage(
 	let files = summary.files.filter(isReported)
 	let gaps = files.map((file) => gapsOf(file, context))
 	let header = ["File", "Lines", "Branches", "Cases"]
-	let rows = files.map((file) => [
-		moduleLabel(file.module),
-		palette.measure(percentageLabel(file.lines, context)),
-		palette.measure(percentageLabel(file.branches, context)),
-		palette.measure(countLabel(file.cases, context)),
-	])
+	let fits = (table: Array<string>): boolean =>
+		widest(table) + INDENT.length <= terminal.width
+	let drawn = rowsOf(files, context, check, true)
+	let rows = fits(columns([header, ...drawn]))
+		? drawn
+		: rowsOf(files, context, check, false)
 	let table = besideTheirFile(header, rows, gaps)
 
-	if (widest(table) + INDENT.length > terminal.width) {
+	if (!fits(table)) {
 		table = underTheirFile(header, rows, gaps, context)
 	}
 
@@ -63,6 +77,12 @@ export function renderCoverage(
 			`${INDENT}${palette.typeable("--verbose")} ${palette.context(
 				"lists all that did not run",
 			)}`,
+		)
+	}
+
+	if (check.unchecked !== null) {
+		lines.push(
+			palette.context(`${INDENT}minimum not checked: ${check.unchecked}`),
 		)
 	}
 
@@ -85,6 +105,76 @@ export function renderCoverage(
 	return lines
 }
 
+// The numbers of each file, of all together, and the minimum they are held to.
+function rowsOf(
+	files: Array<FileCoverage>,
+	context: ReportContext,
+	check: CoverageCheck,
+	hasBars: boolean,
+): Array<Array<string>> {
+	let { palette } = context
+	let isChecked = check.result === "met" || check.result === "short"
+	let { minimum, totals } = check
+	let rowOf = (
+		name: string,
+		numbers: CoverageTotals,
+		// What a number below its minimum means. Only the total fails a run.
+		below: Verdict,
+	): Array<string> => {
+		let share = (measure: CoverageMeasure): string => {
+			let least = isChecked ? minimum[measure] : null
+
+			return shareLabel(numbers[measure], context, {
+				hasBars,
+				verdict:
+					least === null
+						? null
+						: reaches(numbers[measure], least)
+							? "worked"
+							: below,
+			})
+		}
+
+		return [
+			name,
+			share("lines"),
+			share("branches"),
+			palette.measure(countLabel(numbers.cases, context)),
+		]
+	}
+	let minimumOf = (measure: CoverageMeasure): string =>
+		minimum[measure] === null
+			? ""
+			: palette.context(
+					padStart(
+						`${minimum[measure]}%`,
+						hasBars ? BAR_WIDTH + " 100%".length : 0,
+					),
+				)
+
+	return [
+		...files.map((file) =>
+			rowOf(
+				moduleLabel(file.module),
+				file,
+				// A file on its own is the total.
+				files.length > 1 ? "lookHere" : "failed",
+			),
+		),
+		...(files.length > 1 ? [rowOf("Total", totals, "failed")] : []),
+		...(isChecked
+			? [
+					[
+						palette.context("Minimum"),
+						minimumOf("lines"),
+						minimumOf("branches"),
+						"",
+					],
+				]
+			: []),
+	]
+}
+
 // A list that is empty for every file takes no column.
 function besideTheirFile(
 	header: Array<string>,
@@ -100,7 +190,8 @@ function besideTheirFile(
 	return columns([
 		[...header, ...lists.map(({ name }) => name)],
 		...rows.flatMap((row, index) => {
-			let cells = lists.map(({ of }) => of(gaps[index]!))
+			let own = gaps[index] ?? noGaps
+			let cells = lists.map(({ of }) => of(own))
 			let height = Math.max(1, ...cells.map((list) => list.length))
 
 			return Array.from({ length: height }, (_, line) => [
@@ -127,7 +218,7 @@ function underTheirFile(
 	return [
 		first,
 		...table.flatMap((row, index) => {
-			let { unrun, untaken } = gaps[index]!
+			let { unrun, untaken } = gaps[index] ?? noGaps
 
 			return [
 				row,
@@ -238,10 +329,33 @@ function placed(
 	return what === "" ? place : `${place} ${context.palette.context(what)}`
 }
 
-function percentageLabel(ratio: CoverageRatio, context: ReportContext): string {
+// A percentage with its bar. Held to a minimum, both have the colour of how that
+// went, and quiet ones otherwise.
+function shareLabel(
+	ratio: CoverageRatio,
+	context: ReportContext,
+	{ hasBars, verdict }: { hasBars: boolean; verdict: Verdict | null },
+): string {
+	let { palette, theme } = context
 	let percentage = percentageOf(ratio)
 
-	return percentage === null ? dash(context) : `${percentage}%`
+	if (percentage === null) {
+		return dash(context)
+	}
+
+	let number = palette[verdict ?? "measure"](`${percentage}%`)
+
+	if (!hasBars) {
+		return number
+	}
+
+	let filled = bar(theme, percentage / 100, BAR_WIDTH)
+	let empty = theme.symbols.barEmpty.repeat(BAR_WIDTH - filled.length)
+
+	return `${palette[verdict ?? "bar"](filled)}${palette.chrome(empty)} ${padStart(
+		number,
+		"100%".length,
+	)}`
 }
 
 function countLabel(

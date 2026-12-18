@@ -15,6 +15,7 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
+import { coverageOfRun, coverageTotalEvent } from "./coverageMinimum"
 import { searchForTestFiles, type TestSearch } from "./discovery"
 import { attributeDiagnostics, type CompileOutcome } from "./pipeline"
 import {
@@ -43,10 +44,8 @@ import {
 import {
 	collectBenchmarks,
 	collectCorpusChanges,
-	collectCoverage,
 	collectSnapshots,
 	collectTestRun,
-	emptyCoverage,
 	readBenchmarks,
 	readCorpus,
 	readSnapshots,
@@ -659,9 +658,11 @@ async function testAndReport(
 		),
 		duration: run.duration,
 	}
-	let coverage = context.options.coverage
-		? collectCoverage(events)
-		: emptyCoverage
+	let coverage = coverageOfRun(events, context, {
+		files: session.files,
+		isFocused: session.focused,
+		hasBroken: broken.length > 0,
+	})
 	// Only this cycle's events are written to the stores.
 	let cycled = eventsOf(
 		toRun.map((suite) => suite.inputFileName),
@@ -673,7 +674,11 @@ async function testAndReport(
 		session,
 	)
 
-	let result = testResult(current.counts, session.compiles.state())
+	let result = testResult(
+		current.counts,
+		session.compiles.state(),
+		coverage?.check.result === "short",
+	)
 
 	let problems = (): void =>
 		printCompileProblems(compilation, broken, session)
@@ -687,12 +692,21 @@ async function testAndReport(
 	handleSignals(true, session)
 
 	if (context.options.json) {
+		if (coverage !== null) {
+			session.writeEvent(
+				`${JSON.stringify(coverageTotalEvent(coverage.check))}\n`,
+			)
+		}
+
 		writeRunEnd(current, session)
 	} else if (session.inputFileNames.length === 0) {
 		printNoTests(session)
 	} else {
 		printReport(context, run, session.sources, {
-			coverage,
+			coverage: coverage && {
+				...coverage,
+				isOnlyFault: result.words === verdicts.coverage,
+			},
 			snapshots: written,
 			cacheWarm,
 			baselines: recorded,
@@ -718,7 +732,7 @@ async function testAndReport(
 	}
 
 	// The coverage file is written under `--json` too.
-	await writeCoverageReport(context, coverage)
+	await writeCoverageReport(context, coverage?.summary ?? null)
 }
 
 function ranIn({ counts }: TestRun): number {

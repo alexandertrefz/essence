@@ -88,7 +88,10 @@ by default by naming them in its `essence.json`:
 `--coverage-report` and `--coverage-out` say for one run; `--tag` brings back a
 tag the list leaves out, and `--no-contracts` runs without the goals whatever
 the project configured. Collecting coverage stays `--coverage`: a configured
-format says how a coverage run reports, and never asks for one. `exclude`, at
+format says how a coverage run reports, and never asks for one. Nor does
+`test.coverage.minimum`, the percentage of lines and of branches that a
+`--coverage` run of the whole project has to reach, or it ends with exit code 3.
+`exclude`, at
 the top of the file, names the directories no walk descends into — a corpus
 kept broken on purpose, a vendored copy — and the editor reads the same list to
 decide what its Problems panel speaks for.

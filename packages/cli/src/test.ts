@@ -31,7 +31,13 @@ import {
 	type TestModule,
 } from "@essence-lang/runtime/Testing"
 
-import { EXIT_FAILURE, EXIT_FOCUSED, EXIT_SUCCESS, EXIT_USAGE } from "./actions"
+import {
+	EXIT_COVERAGE,
+	EXIT_FAILURE,
+	EXIT_FOCUSED,
+	EXIT_SUCCESS,
+	EXIT_USAGE,
+} from "./actions"
 import type { TestReporter } from "./args"
 import type { CommandSpec } from "./commands"
 import {
@@ -42,10 +48,16 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
+import {
+	coverageOfRun,
+	coverageTotalEvent,
+	type RunCoverage,
+	shortfallWords,
+} from "./coverageMinimum"
 import { renderCoverage } from "./coverageReport"
 import { discoverTestFiles } from "./discovery"
 import { shownPath } from "./paths"
-import { renderNotCompiled, testVerdict } from "./report"
+import { renderNotCompiled, testVerdict, verdicts } from "./report"
 import { rerunOptionsOf } from "./rerun"
 import {
 	bundleHashOf,
@@ -65,10 +77,8 @@ import { createOwnTerminal } from "./terminal"
 import { type PlannedTest, TestProgress } from "./testProgress"
 import {
 	chooseReporter,
-	collectCoverage,
 	collectTestRun,
 	type CoverageSummary,
-	emptyCoverage,
 	emptyRun,
 	type FocusedTest,
 	renderFocusedTests,
@@ -701,7 +711,7 @@ export function printReport(
 	run: TestRun,
 	sources: Map<string, string>,
 	{
-		coverage = emptyCoverage,
+		coverage = null,
 		snapshots = noWrites,
 		baselines = noBenchmarkWrites,
 		focused = [],
@@ -727,7 +737,9 @@ export function printReport(
 		files?: Array<string> | null
 		// How many lines of the list are on the screen already.
 		printed?: number
-		coverage?: CoverageSummary
+		// What a `--coverage` run reached. `isOnlyFault` is whether nothing but the
+		// minimum failed the run.
+		coverage?: (RunCoverage & { isOnlyFault: boolean }) | null
 		snapshots?: SnapshotWrites
 		// Whether every entry came from the bundle cache, noted in the summary.
 		cacheWarm?: boolean
@@ -765,9 +777,17 @@ export function printReport(
 			earlier,
 			verdict,
 			rerun: rerunOptionsOf(context),
+			shortfalls: coverage?.check.shortfalls.map(shortfallWords),
+			words:
+				coverage?.isOnlyFault === true
+					? verdicts.coverage
+					: verdicts.test,
 		},
 	)
-	let table = quiet ? [] : renderCoverage(coverage, context.report)
+	let table =
+		quiet || coverage === null
+			? []
+			: renderCoverage(coverage.summary, context.report, coverage.check)
 	let chosen = chooseReporter({
 		requested: reporter,
 		verbose: context.options.verbose,
@@ -818,8 +838,9 @@ export function printReport(
 		err(renderFocusedTests(focused, context.report, sourceOf).join("\n"))
 	}
 
-	// Last, since it says how the run ended.
-	if (!quiet) {
+	// Last, since it says how the run ended. Nothing else tells a quiet run that its
+	// coverage failed it.
+	if (!quiet || coverage?.isOnlyFault === true) {
 		print("")
 		print(summary)
 
@@ -833,11 +854,11 @@ export function printReport(
 // warning, not a failed run.
 export async function writeCoverageReport(
 	context: CLIContext,
-	coverage: CoverageSummary,
+	coverage: CoverageSummary | null,
 ): Promise<void> {
 	let format = context.options.coverageReport
 
-	if (format === null) {
+	if (format === null || coverage === null) {
 		return
 	}
 
@@ -993,6 +1014,56 @@ async function writeRecords(
 	}
 }
 
+function runEndEvent({ counts, duration, focused }: TestRun): TestEvent {
+	return {
+		schema: 1,
+		kind: "run-end",
+		passed: counts.passed,
+		failed: counts.failed,
+		skipped: counts.skipped,
+		deselected: counts.notFocused + counts.deselected,
+		duration,
+		focused,
+	}
+}
+
+// How a run ends. A failed test or a file that did not compile comes first. A `focused`
+// test left behind is next, and a coverage that is too low last.
+function endingOf(
+	run: TestRun,
+	{
+		hasBroken,
+		isPlain,
+		coverage,
+	}: { hasBroken: boolean; isPlain: boolean; coverage: RunCoverage | null },
+): {
+	exitCode: number
+	verdict: Verdict
+	isLeftFocused: boolean
+	isUncovered: boolean
+} {
+	let hasFailed = run.counts.failed > 0 || hasBroken
+	let isLeftFocused = !hasFailed && run.focused && isPlain
+	let isUncovered =
+		!hasFailed && !isLeftFocused && coverage?.check.result === "short"
+
+	return {
+		exitCode: hasFailed
+			? EXIT_FAILURE
+			: isLeftFocused
+				? EXIT_FOCUSED
+				: isUncovered
+					? EXIT_COVERAGE
+					: EXIT_SUCCESS,
+		verdict: testVerdict(
+			run.counts,
+			hasFailed || isLeftFocused || isUncovered,
+		),
+		isLeftFocused,
+		isUncovered,
+	}
+}
+
 export async function runTest(
 	context: CLIContext,
 	command: CommandSpec,
@@ -1113,16 +1184,7 @@ async function testFiles(
 
 	if (inputFileNames.length === 0) {
 		emit({ schema: 1, kind: "run-start", tests: 0, focused: false })
-		emit({
-			schema: 1,
-			kind: "run-end",
-			passed: 0,
-			failed: 0,
-			skipped: 0,
-			deselected: 0,
-			duration: 0,
-			focused: false,
-		})
+		emit(runEndEvent(emptyRun))
 
 		if (!context.options.json && !context.options.quiet) {
 			context.terminal.out("")
@@ -1282,6 +1344,7 @@ async function testFiles(
 	let run: TestRun = emptyRun
 	let matchedNames = 0
 	let selections: Array<EntrySelection> = []
+	let coverage: RunCoverage | null = null
 
 	try {
 		let live = new Map<string, LoadedBundle>()
@@ -1400,16 +1463,17 @@ async function testFiles(
 		selections = entries
 		run = { ...collectTestRun(events), duration }
 
-		emit({
-			schema: 1,
-			kind: "run-end",
-			passed: run.counts.passed,
-			failed: run.counts.failed,
-			skipped: run.counts.skipped,
-			deselected: run.counts.notFocused + run.counts.deselected,
-			duration,
-			focused,
+		coverage = coverageOfRun(events, context, {
+			files,
+			isFocused: focused,
+			hasBroken: hasFailures(compilation),
 		})
+
+		if (coverage !== null) {
+			emit(coverageTotalEvent(coverage.check))
+		}
+
+		emit(runEndEvent({ ...run, focused }))
 	} finally {
 		restore()
 	}
@@ -1423,9 +1487,6 @@ async function testFiles(
 	reportUnmatchedFilter(context, filters.filter, matchedNames)
 	reportBenchOnlyFilter(context, run, filters.filter, context.options.bench)
 
-	let coverage = context.options.coverage
-		? collectCoverage(events)
-		: emptyCoverage
 	// The stores are written before the report, so what it says was recorded
 	// is on disk.
 	let written = await writeSnapshots({
@@ -1473,16 +1534,16 @@ async function testFiles(
 		})
 	}
 
-	let hasFailed = run.counts.failed > 0 || hasFailures(compilation)
-	let isLeftFocused =
-		!hasFailed &&
-		run.focused &&
-		isPlainRun(filters, context.options.skipTag.length)
+	let { exitCode, isLeftFocused, isUncovered, verdict } = endingOf(run, {
+		hasBroken: hasFailures(compilation),
+		isPlain: isPlainRun(filters, context.options.skipTag.length),
+		coverage,
+	})
 
 	if (!json) {
 		progress.replace((printed) =>
 			printReport(context, run, sources, {
-				coverage,
+				coverage: coverage && { ...coverage, isOnlyFault: isUncovered },
 				snapshots: written,
 				cacheWarm,
 				baselines: recorded,
@@ -1495,16 +1556,12 @@ async function testFiles(
 				heading,
 				printed,
 				focused: isLeftFocused ? focusedTests(suites) : [],
-				verdict: testVerdict(run.counts, hasFailed || isLeftFocused),
+				verdict,
 			}),
 		)
 	}
 
-	await writeCoverageReport(context, coverage)
+	await writeCoverageReport(context, coverage?.summary ?? null)
 
-	return hasFailed
-		? EXIT_FAILURE
-		: isLeftFocused
-			? EXIT_FOCUSED
-			: EXIT_SUCCESS
+	return exitCode
 }

@@ -465,15 +465,16 @@ for it; `essence test --json` carries it as a `probe` event.
 ```
 $ essence test --coverage
 
-  File        Lines  Branches  Cases
-  Range.es    90%    88%       6/8
+  File        Lines          Branches       Cases
+  Range.es    ███████▎  90%  ███████░  88%  6/8
     not run    23 Range::parse
                39 Range::toString
                58 Range::admits
     not taken  23 Range::parse › if
                39 Range::toString › case #Any
                58 Range::admits › case #Any
-  Version.es  100%   100%      15/15
+  Version.es  ████████ 100%  ████████ 100%  15/15
+  Total       ███████▋  96%  ███████▋  95%  21/23
   Choice Range: #Any never constructed by a test
 ```
 
@@ -487,7 +488,9 @@ count:
 - **The last line** is about the Choice itself. A `Range` has four Cases and no
   others, so "no test ever built an `#Any`" is a complete statement.
 
-The gap is left in on purpose: nothing in `Range.es` asks about `*`.
+The gap is left in on purpose: nothing in `Range.es` asks about `*`. A project
+that wants no more of them sets `test.coverage.minimum` in its `essence.json`,
+and a `--coverage` run below it fails with exit code 3.
 
 ## 11. Mutation testing
 

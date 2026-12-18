@@ -1428,8 +1428,8 @@ runs once more, unguarded, and the report is built from that run.
 
 A run reports as one stream of newline-delimited JSON, and every event carries `schema` and `kind`. A consumer
 ignores a kind it does not know, so adding a kind breaks no reader. `TestEvent` is the stream's schema, so it also
-lists the kinds only the command line writes. Those are `results-cached` for replayed results, and `mutant` and
-`mutation-end` for a mutation run.
+lists the kinds only the command line writes. Those are `results-cached` for replayed results, `coverage-total`
+for the whole of a coverage run, and `mutant` and `mutation-end` for a mutation run.
 
 A `snapshot`, `property` or `benchmark` event is written whether its test held or not. A runner needs a new
 snapshot's text and span, and a new baseline's number, to write them down. A passing property's seed lets the run

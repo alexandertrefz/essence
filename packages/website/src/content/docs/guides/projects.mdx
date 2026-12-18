@@ -211,6 +211,7 @@ The walk is how `essence test` with no arguments, and the editor, find a project
 - [`test.cases`](/docs/reference/project-file#test-cases) sets how many generated values each property test runs its body against, 100 by default.
 - [`test.coverage.report`](/docs/reference/project-file#test-coverage-report) is `"lcov"` or `"json"`, the report a `--coverage` run writes, and never turns coverage on by itself.
 - [`test.coverage.out`](/docs/reference/project-file#test-coverage-out) is the directory that report goes to, relative to `essence.json`.
+- [`test.coverage.minimum.lines`](/docs/reference/project-file#test-coverage-minimum-lines) and [`test.coverage.minimum.branches`](/docs/reference/project-file#test-coverage-minimum-branches) are the percentages a `--coverage` run of the whole project has to reach, or it fails.
 - [`build.out`](/docs/reference/project-file#build-out) is the directory `build`, `watch` and `run` write to, where `run` otherwise keeps its output in a cache.
 - [`build.sourcemap`](/docs/reference/project-file#build-sourcemap) writes a source map beside each output.
 - [`build.minify`](/docs/reference/project-file#build-minify) minifies the output.

@@ -21,7 +21,12 @@ import { CORPUS_DIRECTORY } from "@essence-lang/compiler/testing"
 import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 
-import { EXIT_FAILURE, EXIT_FOCUSED, EXIT_SUCCESS } from "../actions"
+import {
+	EXIT_COVERAGE,
+	EXIT_FAILURE,
+	EXIT_FOCUSED,
+	EXIT_SUCCESS,
+} from "../actions"
 import { parseArguments, UsageError } from "../args"
 import { findCommand } from "../commands"
 import { createContext } from "../context"
@@ -2507,6 +2512,158 @@ describe("essence test --coverage", () => {
 				expect(existsSync(path.join(out, "lcov.info"))).toBe(false)
 			},
 		)
+	})
+
+	describe("held to a minimum", () => {
+		// Of the seven lines, branches and arms of the fixture, two lines did not run.
+		let project = (
+			minimum: { lines?: number; branches?: number },
+			source = covered,
+		): Record<string, string> => ({
+			"essence.json": JSON.stringify({
+				test: { coverage: { minimum } },
+			}),
+			"Fixture.es": source,
+		})
+
+		it("fails a run whose total is too low, with a code of its own", async () => {
+			await withFiles(project({ lines: 70 }), async (directory) => {
+				let { code, err, out } = await runTestsIn(directory, [
+					"--coverage",
+				])
+
+				expect(code).toBe(EXIT_COVERAGE)
+				expect(out).toBe("")
+				expect(err).toMatch(
+					/COVERAGE TOO LOW {2}2 passed · lines [\d.]+%, \d lines? short of 70%/,
+				)
+				expect(err).not.toContain("TESTS PASSED")
+			})
+		})
+
+		it("passes a run that reaches it", async () => {
+			await withFiles(project({ lines: 10 }), async (directory) => {
+				let { code, out } = await runTestsIn(directory, ["--coverage"])
+
+				expect(code).toBe(EXIT_SUCCESS)
+				expect(out).toContain("TESTS PASSED")
+				expect(out).toMatch(/Minimum +10%/)
+			})
+		})
+
+		it("does nothing without --coverage", async () => {
+			await withFiles(project({ lines: 100 }), async (directory) => {
+				let { code, out } = await runTestsIn(directory)
+
+				expect(code).toBe(EXIT_SUCCESS)
+				expect(out).not.toContain("inimum")
+			})
+		})
+
+		it("is not checked where a part of the project ran", async () => {
+			await withFiles(project({ lines: 100 }), async (directory) => {
+				for (let narrowed of [
+					["-f", "counts"],
+					["Fixture.es"],
+					["--skip-tag", "slow"],
+				]) {
+					let { code, out } = await runTestsIn(directory, [
+						"--coverage",
+						...narrowed,
+					])
+
+					expect(code).toBe(EXIT_SUCCESS)
+					expect(out).toContain(
+						"minimum not checked: only a part of the tests ran",
+					)
+				}
+			})
+		})
+
+		it("leaves the first word to a failed test", async () => {
+			await withFiles(
+				project({ lines: 100 }, covered.replace("is(3)", "is(4)")),
+				async (directory) => {
+					let { code, err } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(code).toBe(EXIT_FAILURE)
+					expect(err).toMatch(/TESTS FAILED .* short of 100%/)
+				},
+			)
+		})
+
+		it("leaves it to a focused test and to a file that does not compile", async () => {
+			await withFiles(
+				project(
+					{ lines: 100 },
+					covered.replace('games" {', 'games" focused {'),
+				),
+				async (directory) => {
+					let { code, err } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(code).toBe(EXIT_FOCUSED)
+					expect(err).toContain("minimum not checked")
+				},
+			)
+			await withFiles(
+				{
+					...project({ lines: 100 }),
+					"Broken.es": covered.replace("<- 3", "<- missing"),
+				},
+				async (directory) => {
+					let { code, err } = await runTestsIn(directory, [
+						"--coverage",
+					])
+
+					expect(code).toBe(EXIT_FAILURE)
+					expect(err).toContain(
+						"minimum not checked: not every file compiled",
+					)
+				},
+			)
+		})
+
+		it("says why a --quiet run failed", async () => {
+			await withFiles(project({ lines: 100 }), async (directory) => {
+				let { code, err } = await runTestsIn(directory, [
+					"--coverage",
+					"--quiet",
+				])
+
+				expect(code).toBe(EXIT_COVERAGE)
+				expect(err.trim()).toMatch(/^COVERAGE TOO LOW .* short of 100%/)
+			})
+		})
+
+		it("writes the total and its result before run-end under --json", async () => {
+			await withFiles(
+				project({ lines: 100, branches: 50 }),
+				async (directory) => {
+					let { code, out } = await runTestsIn(directory, [
+						"--coverage",
+						"--json",
+					])
+					let events = out
+						.trim()
+						.split("\n")
+						.map((line) => JSON.parse(line) as TestEvent)
+
+					expect(code).toBe(EXIT_COVERAGE)
+					expect(events.at(-1)?.kind).toBe("run-end")
+					expect(events.at(-2)).toMatchObject({
+						kind: "coverage-total",
+						branches: { covered: 1, total: 2 },
+						minimum: { lines: 100, branches: 50 },
+						result: "short",
+						short: [{ measure: "lines" }],
+					})
+				},
+			)
+		})
 	})
 
 	// `--coverage-out` without a format is refused, unless the project names a

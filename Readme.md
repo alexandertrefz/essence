@@ -181,7 +181,7 @@ comment to a build, a probe to a test run.
 `--coverage` compiles with an instrumentation pass on and reports what the run reached: lines and branches as
 percentages, the lines that never ran by the Method they stand in, `match` arms as taken out of total, and — because the language is exhaustive — every arm no value
 took and every Case of a `choice` no test ever built, named rather than counted. `--coverage-report lcov|json`
-writes a file beside the table.
+writes a file beside the table, and `test.coverage.minimum` in `essence.json` fails a run whose total is below it.
 
 `--mutate` asks the question coverage cannot: coverage says a line ran, mutation says a bug there would be
 caught. The compiler changes the code on purpose, one deliberate lie at a time — a comparison rotated a single

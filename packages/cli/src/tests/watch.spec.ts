@@ -1654,6 +1654,18 @@ describe("the status line", () => {
 				count: "no tests ran",
 				summary: "No tests ran",
 			})
+			expect(
+				testResult({ passed: 3, failed: 0 }, compiles, true),
+			).toEqual({
+				verdict: "failed",
+				count: "coverage too low",
+				summary: "Coverage too low",
+				words: verdicts.coverage,
+			})
+			// A failed test is what there is to look at first.
+			expect(
+				testResult({ passed: 3, failed: 1 }, compiles, true),
+			).toEqual(testResult({ passed: 3, failed: 1 }, compiles))
 		})
 	})
 })

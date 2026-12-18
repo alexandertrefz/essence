@@ -24,6 +24,7 @@ searchDepth: 3
 		"coverage": {
 			"report": "lcov",
 			"out": "reports/coverage",
+			"minimum": { "lines": 90, "branches": 80 },
 		},
 	},
 
@@ -57,6 +58,8 @@ A dotted name on this page is a path into the file: `test.coverage.report` is `r
 | [`test.cases`](/docs/reference/project-file#test-cases) | whole number, at least 1 | `100` | [`--cases`](/docs/reference/cli#test--cases) | `test` |
 | [`test.coverage.report`](/docs/reference/project-file#test-coverage-report) | `"lcov"` or `"json"` | none | [`--coverage-report`](/docs/reference/cli#test--coverage-report) | `test` |
 | [`test.coverage.out`](/docs/reference/project-file#test-coverage-out) | path | `coverage/` under the working directory | [`--coverage-out`](/docs/reference/cli#test--coverage-out) | `test` |
+| [`test.coverage.minimum.lines`](/docs/reference/project-file#test-coverage-minimum-lines) | whole number, 0 to 100 | none | none | `test` |
+| [`test.coverage.minimum.branches`](/docs/reference/project-file#test-coverage-minimum-branches) | whole number, 0 to 100 | none | none | `test` |
 | [`build.out`](/docs/reference/project-file#build-out) | path | beside each source | [`--out`](/docs/reference/cli#build--out), `-o` | `build`, [`watch`](/docs/reference/cli#watch), [`run`](/docs/reference/cli#run) |
 | [`build.sourcemap`](/docs/reference/project-file#build-sourcemap) | `true` or `false` | `false` | [`--sourcemap`](/docs/reference/cli#build--sourcemap), `--no-sourcemap` | `build`, `watch`, `run`, `test` |
 | [`build.minify`](/docs/reference/project-file#build-minify) | `true` or `false` | `false` | [`--minify`](/docs/reference/cli#build--minify), `--no-minify` | `build`, `watch`, `run`, `test` |
@@ -107,7 +110,7 @@ The Essence extension for VS Code checks every file named `essence.json` against
 
 ## `exclude` and the `test` settings
 
-`exclude` sits at the top of the file. The other four sit inside `"test"` and shape what `essence test` runs and writes.
+`exclude` sits at the top of the file. The others sit inside `"test"` and shape what `essence test` runs, writes and demands.
 
 ### `exclude`
 
@@ -230,6 +233,44 @@ With no report format, `out` has nothing to write, and a file that sets it anywa
 ```
 
 </div>
+
+### <span id="test-coverage-minimum-lines">`test.coverage.minimum.lines`</span>
+
+```jsonc
+{
+	"test": {
+		"coverage": {
+			"minimum": { "lines": 90, "branches": 80 }
+		}
+	}
+}
+```
+
+The percentage of lines that the tests have to run. A [`--coverage`](/docs/reference/cli#test--coverage) run whose total is lower fails with exit code `3`, even when every test passed.
+
+- **Type:** a whole number from 0 to 100
+- **Default:** none, so no total is too low
+- **Flag:** none
+- **Read by:** `essence test`
+
+The total counts the lines of all files in the table together: the lines that ran, out of all lines. So a long file weighs more than a short one, and one file can be below the minimum while the total reaches it. The table marks such a file in yellow. A file that no test reaches is not in the table, and does not count. Rounding never helps a total: 1,124 of 1,250 lines are 89.92%, and the run says `lines 89.9%, 1 line short of 90%`.
+
+The minimum is for the whole project, so only a run of the whole project is held to it. A run that leaves something out prints `minimum not checked: only a part of the tests ran` and does not fail for its coverage. That is a run with a file or a directory below the root, `--filter`, `--tag`, `--skip-tag`, or a `focused` test. It is also one with fewer `--cases` than the project sets, or with `--no-contracts` where `test.contracts` is on. Tests that `test.skipTags` leaves out do not count as left out, since a plain run never has them. A run in which a file did not compile is not checked either, and fails for that file.
+
+The setting never turns coverage on by itself. Without `--coverage`, `essence test` counts nothing and checks nothing. So let CI run `essence test --coverage`.
+
+A property test draws new values on every run, and can take a branch in one run that it misses in the next. Leave the minimum some room, or cover such a branch with a test of its own.
+
+### <span id="test-coverage-minimum-branches">`test.coverage.minimum.branches`</span>
+
+The percentage of branches that the tests have to take, by the same rules. It is the total of the `Branches` column, which counts the sides of each `if` and the arms of each `define`. The arms of a `match` are in the `Cases` column and have no minimum. A project without a branch has none that was missed.
+
+- **Type:** a whole number from 0 to 100
+- **Default:** none, so no total is too low
+- **Flag:** none
+- **Read by:** `essence test`
+
+Each of the two can stand alone.
 
 ## The `build` settings
 
