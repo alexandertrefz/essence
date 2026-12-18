@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import { Source } from "@essence-lang/ariadne"
+import { Source, stripAnsi } from "@essence-lang/ariadne"
 import type { common } from "@essence-lang/interfaces"
 
-import { primary } from "../diagnostics/index"
+import { primary, recordedValue } from "../diagnostics/index"
 import {
 	renderDiagnostic,
 	renderDiagnostics,
@@ -482,6 +482,52 @@ describe("diagnostic rendering", () => {
 		})
 
 		expect(arrowCodes).toEqual(["36", "35", "34", "36", "35", "33"])
+	})
+
+	test("draws every recorded value in one color, with no arrow crossing another", () => {
+		let source = "expect a.b::plus(c.d)::is(e.f)\n"
+		let position = (text: string) => ({
+			start: { line: 1, column: source.indexOf(text) + 1 },
+			end: { line: 1, column: source.indexOf(text) + 1 + text.length },
+		})
+		let output = renderDiagnostic(
+			testDiagnostic({
+				severity: "error",
+				message: "'adds' failed",
+				position: position("a.b::plus(c.d)::is(e.f)"),
+				labels: [
+					primary(
+						position("a.b::plus(c.d)::is(e.f)"),
+						"this expect failed",
+					),
+					recordedValue(position("a.b"), "1"),
+					recordedValue(position("c.d"), "2"),
+					recordedValue(position("a.b::plus(c.d)"), "3"),
+					recordedValue(position("e.f"), "4"),
+				],
+			}),
+			new Source(source),
+			"Test.es",
+		)
+		let arrows = output.split("\n").filter((line) => line.includes("╰"))
+
+		for (let value of ["1", "2", "3", "4"]) {
+			let arrow = arrows.find((line) =>
+				stripAnsi(line).trimEnd().endsWith(` ${value}`),
+			)
+
+			expect(arrow).toContain("\x1b[35m╰")
+			expect(arrow).toContain(`\x1b[35m${value}\x1b[0m`)
+		}
+
+		expect(
+			arrows.find((line) => line.includes("this expect failed")),
+		).toContain("\x1b[31m╰")
+		expect(arrows).toHaveLength(5)
+
+		for (let arrow of arrows) {
+			expect(stripAnsi(arrow)).toMatch(/╰─+ /)
+		}
 	})
 
 	test("shows a preview under the Help it belongs to", () => {

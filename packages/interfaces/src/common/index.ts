@@ -77,6 +77,9 @@ export type DiagnosticLabel = {
 	position: Position
 	message: string
 	kind?: "primary" | "secondary"
+	// Whether the message is what the span held while the Program ran, rather than
+	// words about it.
+	isValue?: boolean
 }
 
 // `code`, `notes` and `helps` are required, and a positioned Diagnostic

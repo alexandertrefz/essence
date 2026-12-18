@@ -72,6 +72,10 @@ const reportColors: ReportColors = {
 // dark themes draw it faintly.
 const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
 
+// What the Program held, as the CLI's palette draws a value and as a literal in
+// the excerpt is drawn. Values share it, since no arrow crosses another.
+const valueColor = Colors.magenta
+
 // Compiler Positions are 1-based with exclusive end columns, counted in UTF-16
 // code units, so the report's Config reads offsets as "utf16".
 //
@@ -144,7 +148,7 @@ function colorSecondaryLabels(
 	labels: Array<common.DiagnosticLabel>,
 ): Map<common.DiagnosticLabel, Color> {
 	let inSourceOrder = labels
-		.filter(isSecondary)
+		.filter((label) => isSecondary(label) && label.isValue !== true)
 		.sort(
 			({ position: { start: left } }, { position: { start: right } }) =>
 				left.line - right.line || left.column - right.column,
@@ -234,11 +238,16 @@ export function renderDiagnostic(
 	// A Diagnostic with a Position always has a Label, as its Type requires.
 	for (let label of diagnostic.labels) {
 		let isPrimary = !isSecondary(label)
+		let isValue = label.isValue === true
 
 		labels.push(
 			new Label(toSpan(source, label.position), {
-				message: label.message,
-				color: labelColors.get(label) ?? severityColor ?? undefined,
+				message: isValue
+					? paint(label.message, config.filterColor(valueColor))
+					: label.message,
+				color: isValue
+					? valueColor
+					: (labelColors.get(label) ?? severityColor ?? undefined),
 				// The primary Label wins where spans overlap.
 				priority: isPrimary ? 1 : 0,
 			}),

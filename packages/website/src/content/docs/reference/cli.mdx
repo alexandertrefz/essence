@@ -716,7 +716,7 @@ Each failed test opens with a red `FAIL`, its suites and its name. The line belo
 
 The command names a property test's seed, and repeats a flag such as `--tag` where the test would not run without it. It uses [`--exact`](/docs/reference/cli#test--exact) where the name alone would pick another test too. A name with a line break or another invisible character is written as `$'…'`, which `bash` and `zsh` read.
 
-A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted}  13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, when `--bench` measures them, and under `--verbose`.
+A failed `expect` is reported as a Diagnostic. The expression is underlined, and the value of each part is shown where it was written. In colour, the failure is red and the values are magenta. Whatever a failing test printed is shown under it. A [table test](/docs/language/tests#table-tests) whose rows all pass is one line, such as `✓ {range} on {version} is {admitted}  13 rows`. It opens into a line per row when one fails, when `--filter` picks some of them, when `--bench` measures them, and under `--verbose`.
 
 A test shows its time when it is slow, which is from 100 ms on, and under `--verbose`. Times, cases, rows and reasons for a skip line up on the right of the names.
 

@@ -17,6 +17,14 @@ export function secondary(
 	return { position, message, kind: "secondary" }
 }
 
+// What a span held while the Program ran.
+export function recordedValue(
+	position: common.Position,
+	value: string,
+): common.DiagnosticLabel {
+	return { ...secondary(position, value), isValue: true }
+}
+
 // `notes` and `helps` default to empty, since a site with nothing to add
 // would only write `[]` there.
 type DiagnosticDetails = {

@@ -13,7 +13,7 @@ import type {
 } from "@essence-lang/runtime/Testing"
 import { DEFAULT_CASES } from "@essence-lang/runtime/Testing"
 
-import { primary, secondary } from "../diagnostics/index"
+import { primary, recordedValue, secondary } from "../diagnostics/index"
 import { samePosition } from "../helpers/positions"
 import { printableText } from "../helpers/terminalText"
 import { shellWord } from "./shell"
@@ -516,7 +516,7 @@ export function testFailureDiagnostic(
 			continue
 		}
 
-		labels.push(secondary(value.span, value.value))
+		labels.push(recordedValue(value.span, value.value))
 	}
 
 	return {

@@ -5,6 +5,7 @@ export {
 	internalError,
 	placelessDiagnostic,
 	primary,
+	recordedValue,
 	secondary,
 } from "./build"
 export { Diagnostics } from "./collector"

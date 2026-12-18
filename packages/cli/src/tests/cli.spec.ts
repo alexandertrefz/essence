@@ -1026,7 +1026,7 @@ describe("CLI", () => {
 			expect(palette.measure("1.2 kB")).toBe("\x1b[1m1.2 kB\x1b[22m")
 		})
 
-		// Magenta is a value from the reader's program, which no report prints yet.
+		// Magenta is a value from the reader's program, and nothing else.
 		it("leaves magenta to the program's values", () => {
 			let magenta = Object.entries(namedColorTable)
 				.filter(([, styles]) => styles.includes("magenta"))
@@ -1072,14 +1072,17 @@ describe("CLI", () => {
 				start: { line: 1, column: 1 },
 				end: { line: 1, column: 2 },
 			}
-			let render = (severity: "error" | "warning") =>
+			let render = (
+				severity: "error" | "warning",
+				values: Array<common.DiagnosticLabel> = [],
+			) =>
 				renderDiagnostics(
 					[
 						testDiagnostic({
 							severity,
 							message: "m",
 							position,
-							labels: [{ position, message: "l" }],
+							labels: [{ position, message: "l" }, ...values],
 						}),
 					],
 					'a "b"\n',
@@ -1100,6 +1103,17 @@ describe("CLI", () => {
 			expect(render("error")).toContain(
 				`${opening(palette.value("text"))}"b"`,
 			)
+			// So is what a test recorded.
+			expect(
+				render("error", [
+					{
+						position,
+						message: "3",
+						kind: "secondary",
+						isValue: true,
+					},
+				]),
+			).toContain(`${opening(palette.value("text"))}3`)
 		})
 
 		it("falls back to ASCII symbols without Unicode", () => {
