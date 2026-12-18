@@ -1284,6 +1284,69 @@ describe("CLI", () => {
 		})
 	})
 
+	describe("the line a Help asks for", () => {
+		let misspelled = {
+			"Broken.es":
+				"implementation {\n\tconstant name = 1\n\tconstant other = nmae\n}\n",
+			"Fine.es": "implementation {\n\tconstant x = 1\n}\n",
+		}
+		let compile = (fileName: string, previewFixes?: boolean) =>
+			compileFile({
+				inputFileName: fileName,
+				outputFileName: null,
+				minify: false,
+				sourcemap: false,
+				previewFixes,
+			})
+
+		it("stands under the Help, also once a worker has sent the outcome", async () => {
+			await withModules(misspelled, async (directory) => {
+				let compiled = await compile(
+					path.join(directory, "Broken.es"),
+					true,
+				)
+
+				for (let each of [compiled, structuredClone(compiled)]) {
+					expect(renderDiagnosticsFor(each, plainReport())).toMatch(
+						/Help: Did you mean 'name'\?\n 3 │ +constant other = name\n +│ +\+{4}\n/,
+					)
+				}
+			})
+		})
+
+		it("is worked out only when asked for, and where there is a Diagnostic", async () => {
+			await withModules(misspelled, async (directory) => {
+				let previewsOf = async (name: string, asked?: boolean) =>
+					(
+						await compile(path.join(directory, name), asked)
+					).modules.map((module) => module.previews)
+
+				expect(await previewsOf("Broken.es")).toEqual([undefined])
+				expect(await previewsOf("Fine.es", true)).toEqual([undefined])
+				expect((await previewsOf("Broken.es", true))[0]?.size).toBe(1)
+			})
+		})
+
+		it("is left out of a JSON report", async () => {
+			await withModules(misspelled, async (directory) => {
+				let { terminal, lines, errors } = captureTerminal()
+
+				await runCheck(
+					createContext(
+						testOptions({ json: true }),
+						"essence",
+						terminal,
+					),
+					findCommand("check") as Command,
+					[path.join(directory, "Broken.es")],
+				)
+
+				expect(errors).toEqual([])
+				expect(lines.join("\n")).not.toContain("constant other = name")
+			})
+		})
+	})
+
 	// The count stands once, in the closing line. Where that line closes the reports
 	// of a failure, it goes to stderr with them.
 	it("counts the Diagnostics of one file once, on the stream of the reports", async () => {

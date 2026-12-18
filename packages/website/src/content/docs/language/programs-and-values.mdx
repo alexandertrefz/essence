@@ -230,6 +230,8 @@ error[constant-reassignment]: 'greeting' can not be reassigned
    │         ╰───── assigned to here
    │
    │ Help: Declare it with 'variable' instead of 'constant' if it needs to change.
+ 2 │     variable greeting = "Hello"
+   │     ++++++++
 ───╯
 ```
 
@@ -401,13 +403,15 @@ A [backslash](/docs/reference/syntax-glossary#backslash) escapes exactly eight t
 
 ```
 error[invalid-escape]: '\d' is not a valid escape
-   ╭─┤ Folder.es:2:20 │
+   ╭─┤ Folder.es:2:21 │
    │
  2 │     terminal::print("C:\data")
-   │                       ─┐  
-   │                        ╰── this escape is not known
+   │                        ─┐  
+   │                         ╰── this escape is not known
    │ 
    │ Help: Write '\\' for a literal backslash, or drop the backslash to keep the character as itself.
+ 2 │     terminal::print("C:\\data")
+   │                        +++
    │ 
    │ Note: A String understands '\"', '\\', '\n', '\r', '\t', '\{', '\}' and '\u{…}'; every other backslash is an error.
 ───╯

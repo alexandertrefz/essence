@@ -1,7 +1,7 @@
 // Port of ariadne's snapshot test suite (`src/report/tests.rs`). Expected
 // outputs are upstream's verbatim, which verifies the port. The port's own
-// tests cover its differences, such as the code's own line, and colour and
-// ANSI stripping.
+// tests cover its differences, such as the code's place, previews, colour
+// and ANSI stripping.
 
 import { describe, expect, test } from "bun:test"
 
@@ -11,6 +11,7 @@ import {
 	Config,
 	Label,
 	paint,
+	type Preview,
 	Report,
 	Source,
 	sources,
@@ -1512,6 +1513,91 @@ describe("ariadne report rendering", () => {
 			Note: code needs to exist
 			`,
 		)
+	})
+})
+
+describe("ariadne previews", () => {
+	let report = (options: {
+		color: boolean
+		indexType?: "char" | "utf16"
+		preview: Preview
+	}) =>
+		new Report({
+			kind: "error",
+			span: { start: 0, end: 0 },
+			message: "can't compare apples with oranges",
+			labels: [new Label({ start: 0, end: 5 }, { message: "an apple" })],
+			helps: [
+				{ message: "write 'peel'", preview: options.preview },
+				"or eat it",
+			],
+			notes: ["a note"],
+			config: new Config({
+				color: options.color,
+				indexType: options.indexType ?? "char",
+				colors: {
+					margin: null,
+					skippedMargin: null,
+					unimportant: null,
+				},
+			}),
+		}).render("apple == orange;")
+
+	test("stands under its help, with signs under the new text", () => {
+		expectOutput(
+			report({
+				color: false,
+				preview: {
+					line: 12,
+					text: "\tapple == peel(orange);",
+					added: [
+						{ start: 10, end: 15 },
+						{ start: 21, end: 22 },
+					],
+				},
+			}),
+			`
+			Error: can't compare apples with oranges
+			    ╭─┤ <unknown>:1:1 │
+			    │
+			  1 │ apple == orange;
+			    │ ──┬──
+			    │   ╰──── an apple
+			    │
+			    │ Help 1: write 'peel'
+			 12 │     apple == peel(orange);
+			    │              +++++      +
+			    │ Help 2: or eat it
+			    │
+			    │ Note: a note
+			────╯
+			`,
+		)
+	})
+
+	test("counts the new text as the spans are counted", () => {
+		let preview = { line: 1, text: "𝒳 == one", added: [] }
+		let signs = (indexType: "char" | "utf16", start: number) =>
+			report({
+				color: false,
+				indexType,
+				preview: { ...preview, added: [{ start, end: start + 3 }] },
+			})
+				.split("\n")
+				.find((row) => row.includes("+"))
+
+		expect(signs("char", 5)).toBe("   │      +++")
+		expect(signs("utf16", 6)).toBe("   │      +++")
+	})
+
+	test("paints the new text and its signs", () => {
+		let drawn = report({
+			color: true,
+			preview: { line: 1, text: "a new", added: [{ start: 2, end: 5 }] },
+		})
+
+		expect(drawn).toContain("a \x1b[32mnew\x1b[0m\n")
+		expect(drawn).toContain("\x1b[32m  +++\x1b[0m\n")
 	})
 })
 

@@ -76,6 +76,8 @@ new Config({ colors: { margin: Colors.dim, unimportant: null } })
 - `highlight` colors the source text that no label covers, for a syntax
   highlighter, and `boldLabels` draws the text a label covers in bold. A color
   can be italic or bold. Upstream has none of these.
+- A help can carry a `preview`: a line as the help would have it, under its
+  line number, with `+` signs under the new text. Upstream's helps are text.
 - A source's `displayLineOffset` shifts the line numbers in the gutter as well
   as the header location; upstream shifts only the header.
 - A multi-line label never elides a single middle line, since the `┆` row

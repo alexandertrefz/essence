@@ -104,6 +104,26 @@ working the rule out again. Working it out twice would let the two disagree, and
 has none. The Help's wording is then the contract between the two. Each such fix checks the Help's shape and offers
 nothing when it differs, so a reworded Help cannot make it write nonsense.
 
+## Previews
+
+`essence check` shows under a Help the line its Quick Fix would write. `helpPreviews` in `previews.ts` finds those
+lines, from the same fixes the editor offers and the analysis the compile already made.
+
+Nothing records which Help a fix answers, and their order does not tell. A `duplicate-import` has one Help, which
+keeps both entries under two names, and one fix, which removes an entry. So the Help's own words decide. A Help quotes
+the code it asks for, with `…` for what it leaves open. A fix answers it where the line it writes holds that code, in
+the place the fix wrote. Where the Help quotes the new text as part of something longer, the line must hold that too:
+`'Optional<…>#Value'` is not answered by a fix that writes only `Optional`.
+
+A wrong preview is worse than none, so a fix has no preview in these cases:
+
+- It answers two Helps, or shares its Help with another fix.
+- It only deletes. There is no new text to mark, and the Help names what goes.
+- It leaves a hole, writes a line break, or edits several lines or another file.
+- It needs a Workspace, as an import does. The compile has none.
+
+A reworded Help can lose its preview without a type error. The snapshot of `previews.spec.ts` shows each pair.
+
 ## One-member payloads
 
 A Case of exactly one member takes that member's value directly: `#Stopped(total)` and

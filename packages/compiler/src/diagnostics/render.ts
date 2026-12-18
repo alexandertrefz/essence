@@ -5,6 +5,7 @@ import {
 	type Color,
 	Colors,
 	Config,
+	type Help,
 	Label,
 	paint,
 	Report,
@@ -17,6 +18,17 @@ import { countOf } from "../helpers/describe"
 import { highlight } from "./highlight"
 import { referencePage } from "./reference"
 
+// The line a Help asks for, as its fix would write it.
+export interface HelpPreview {
+	// The Help's place among the Diagnostic's.
+	help: number
+	// Counted from 1.
+	line: number
+	text: string
+	// Where the new text stands in `text`, in UTF-16 code units.
+	added: Array<{ start: number; end: number }>
+}
+
 export interface RenderOptions {
 	color?: boolean
 	// Makes a text open `url` when clicked. Whoever prints the report knows
@@ -25,6 +37,9 @@ export interface RenderOptions {
 	// Where a click on the `file:line:column` of a report leads. `null` leaves
 	// it plain text.
 	locationUrl?: (start: common.Cursor) => URL | null
+	// The previews to show under a Diagnostic's Helps. The compiler has none of
+	// its own, since the fixes belong to the Language Server.
+	previews?: (diagnostic: common.Diagnostic) => Array<HelpPreview>
 	// Whether the source is Essence, whose syntax is highlighted where there is
 	// color. It is by default.
 	highlight?: boolean
@@ -47,6 +62,9 @@ const reportColors: ReportColors = {
 	skippedMargin: Colors.dim,
 	unimportant: null,
 	note: null,
+	// Not green, which says that something worked. The CLI's cyan is what can be
+	// typed, as this text can.
+	added: Colors.bold(Colors.cyan),
 }
 
 // Each secondary Label gets its own color, so an arrow can be followed from its
@@ -179,6 +197,19 @@ function linkedLocation(
 	return link === undefined || url === null ? text : link(url, text)
 }
 
+function previewedHelps(
+	diagnostic: common.Diagnostic,
+	{ previews }: RenderOptions,
+): Array<Help> {
+	let shown = previews?.(diagnostic) ?? []
+
+	return diagnostic.helps.map((message, index) => {
+		let preview = shown.find(({ help }) => help === index)
+
+		return preview === undefined ? message : { message, preview }
+	})
+}
+
 export function renderDiagnostic(
 	diagnostic: common.Diagnostic,
 	source: Source,
@@ -223,7 +254,7 @@ export function renderDiagnostic(
 		message: diagnostic.message,
 		labels,
 		notes: diagnostic.notes,
-		helps: diagnostic.helps,
+		helps: previewedHelps(diagnostic, options),
 		config,
 	})
 

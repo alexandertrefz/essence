@@ -18,6 +18,7 @@ import {
 	type DiagnosticPolicy,
 	underPolicy,
 } from "@essence-lang/compiler/diagnostics/policy"
+import type { HelpPreview } from "@essence-lang/compiler/diagnostics/render"
 import {
 	enrichDocument,
 	isStdlibDocument,
@@ -29,7 +30,10 @@ import {
 	missingCapabilities,
 } from "@essence-lang/compiler/embed/capabilities"
 import { closestMatch } from "@essence-lang/compiler/helpers"
-import type { ExportSurface } from "@essence-lang/compiler/modules"
+import type {
+	ExportSurface,
+	LinkedModule,
+} from "@essence-lang/compiler/modules"
 import type { MutationSite } from "@essence-lang/compiler/mutation"
 import {
 	defaultOptimiserOptions,
@@ -118,6 +122,9 @@ export type CompileRequest = CompileMode & {
 	// enumerated and applied after simplifying and before optimising, so an id
 	// names the same Node. A mutated compile bypasses the bundle cache.
 	mutation?: { module: string; site: number }
+	// Asks for what each Help's Quick Fix would write, for a report that shows it.
+	// See `CompiledModule.previews`.
+	previewFixes?: boolean
 	// How the run weighs its warnings. Absent leaves every one as reported.
 	diagnosticPolicy?: DiagnosticPolicy
 }
@@ -128,6 +135,9 @@ export type CompiledModule = {
 	fileName: string
 	sourceText: string
 	diagnostics: Array<common.Diagnostic>
+	// The lines the Helps of a Diagnostic ask for, when the request asks. A
+	// Diagnostic without one is absent.
+	previews?: ReadonlyMap<common.Diagnostic, Array<HelpPreview>>
 	// The JavaScript files its `from javascript` groups name, by path, which
 	// the bundle's key and a watcher read too.
 	javascript?: ReadonlyMap<string, string>
@@ -508,26 +518,31 @@ async function linkGraph(
 			)
 		: new Map<string, Array<common.Diagnostic>>()
 
+	let modules = linked.map<CompiledModule>((module) => ({
+		fileName: module.module.filePath,
+		sourceText: module.module.sourceText,
+		...(module.module.javascript === undefined ||
+		module.module.javascript.size === 0
+			? {}
+			: { javascript: module.module.javascript }),
+		diagnostics: underPolicy(
+			[
+				...(analyses?.get(module.module.filePath) ?? [
+					...module.diagnostics,
+				]),
+				...(missing.get(module.module.filePath) ?? []),
+			],
+			request.diagnosticPolicy ?? defaultPolicy,
+		),
+	}))
+
 	return {
 		entryPath: read.filePath,
 		sourceText: read.sourceText,
-		modules: linked.map<CompiledModule>((module) => ({
-			fileName: module.module.filePath,
-			sourceText: module.module.sourceText,
-			...(module.module.javascript === undefined ||
-			module.module.javascript.size === 0
-				? {}
-				: { javascript: module.module.javascript }),
-			diagnostics: underPolicy(
-				[
-					...(analyses?.get(module.module.filePath) ?? [
-						...module.diagnostics,
-					]),
-					...(missing.get(module.module.filePath) ?? []),
-				],
-				request.diagnosticPolicy ?? defaultPolicy,
-			),
-		})),
+		modules:
+			request.previewFixes === true
+				? await withPreviews(modules, linked)
+				: modules,
 		programs: linked.map((module) => module.program),
 		// Found by path rather than by position, so a Descriptor can never
 		// describe a dependency.
@@ -538,6 +553,51 @@ async function linkGraph(
 		diagnostics: [],
 		failedStage: null,
 	}
+}
+
+// The Modules with the previews of their Helps. The Quick Fixes are loaded only
+// once there is a Diagnostic to fix, so a clean compile does not pay for them.
+async function withPreviews(
+	modules: Array<CompiledModule>,
+	linked: Array<LinkedModule>,
+): Promise<Array<CompiledModule>> {
+	if (
+		modules.every((module) =>
+			module.diagnostics.every(({ helps }) => helps.length === 0),
+		)
+	) {
+		return modules
+	}
+
+	let { helpPreviews } =
+		await import("@essence-lang/language-server/codeActions/previews")
+
+	return modules.map((module, index) => {
+		if (module.diagnostics.length === 0) {
+			return module
+		}
+
+		let { module: parsed, program, imported } = linked[index]!
+		let analysis = {
+			program: parsed.program,
+			enrichedProgram: program,
+			imported,
+		}
+
+		// A throw in a Quick Fix costs the previews, never the reports.
+		try {
+			return {
+				...module,
+				previews: helpPreviews(
+					module.sourceText,
+					analysis,
+					module.diagnostics,
+				),
+			}
+		} catch {
+			return module
+		}
+	})
 }
 
 // A plain bundle runs on the standard host, which no capability a Module

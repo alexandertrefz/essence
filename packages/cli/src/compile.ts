@@ -144,6 +144,7 @@ export async function runCompilation(
 					optimisation: optimiserOptionsFor(context.options),
 					embed: context.options.embed,
 					enumerateMutations: plan.enumerateMutations,
+					previewFixes: !context.options.json,
 					diagnosticPolicy: diagnosticPolicyFor(
 						context.options,
 						context.configuration,

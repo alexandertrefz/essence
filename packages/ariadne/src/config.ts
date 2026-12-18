@@ -30,6 +30,8 @@ export interface ReportColors {
 	unimportant: Color | null
 	// The words `Note` and `Help`.
 	note: Color | null
+	// The text a help's preview adds, and the signs under it.
+	added: Color | null
 }
 
 // Upstream's colors. The greys are tuned for a dark background.
@@ -41,6 +43,7 @@ const defaultColors: ReportColors = {
 	skippedMargin: Colors.fixed(240),
 	unimportant: Colors.fixed(249),
 	note: Colors.fixed(115),
+	added: Colors.green,
 }
 
 export interface ConfigOptions {
@@ -136,6 +139,10 @@ export class Config implements ConfigOptions {
 
 	noteColor(): Color | null {
 		return this.filterColor(this.colors.note)
+	}
+
+	addedColor(): Color | null {
+		return this.filterColor(this.colors.added)
 	}
 
 	filterColor(color: Color | null): Color | null {

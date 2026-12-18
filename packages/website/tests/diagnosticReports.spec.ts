@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import * as path from "node:path"
 
-import { analyseSource } from "@essence-lang/compiler/analysis"
+import { compileFile } from "@essence-lang/cli/src/pipeline.ts"
 import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { fixturePath } from "@essence-lang/fixtures"
 
@@ -49,31 +49,36 @@ let pageWritten = headed.filter(
 
 let reportsByShowcase = new Map<string, Array<string>>()
 
-// With the tests, as `diagnosticShowcase.spec.ts` analyses a showcase, so
-// a report only `essence test` gives can be quoted too.
-function reportsOf(fileName: string): Array<string> {
-	let known = reportsByShowcase.get(fileName)
-
-	if (known !== undefined) {
-		return known
-	}
-
-	let source = readFileSync(path.join(SHOWCASE_DIRECTORY, fileName), "utf8")
-	let { diagnostics } = analyseSource(source, undefined, { tests: true })
-
-	let reports = diagnostics.map((diagnostic) => {
-		let rendered = renderDiagnostics([diagnostic], source, fileName, {
-			color: false,
-		})
-
-		// The page quotes a report without the tally that closes a
-		// rendering.
-		return rendered.slice(0, rendered.lastIndexOf("\n\n"))
+// As `essence check` prints them, with the tests and the line each Help asks
+// for, so a report only `essence test` gives can be quoted too.
+async function readReports(fileName: string): Promise<void> {
+	let outcome = await compileFile({
+		inputFileName: path.join(SHOWCASE_DIRECTORY, fileName),
+		outputFileName: null,
+		minify: false,
+		sourcemap: false,
+		tests: true,
+		previewFixes: true,
 	})
+	let { diagnostics, previews, sourceText } = outcome.modules.at(-1)!
 
-	reportsByShowcase.set(fileName, reports)
+	reportsByShowcase.set(
+		fileName,
+		diagnostics.map((diagnostic) =>
+			// The page quotes a report without the tally that closes a rendering.
+			renderDiagnostics([diagnostic], sourceText, fileName, {
+				color: false,
+				previews: (each) => previews?.get(each) ?? [],
+				tally: false,
+			}).replace(/\n$/, ""),
+		),
+	)
+}
 
-	return reports
+await Promise.all(showcaseNames.map(readReports))
+
+function reportsOf(fileName: string): Array<string> {
+	return reportsByShowcase.get(fileName) ?? []
 }
 
 // Without a match, compare with the report at the same place, else with the

@@ -272,13 +272,15 @@ Every argument a call writes carries its parameter's label, in declaration order
 
 ```
 error[argument-label-mismatch]: This Argument is not labelled 'of'
-   ╭─┤ letter.es:6:24 │
+   ╭─┤ letter.es:6:25 │
    │
  6 │     terminal::print(letter("Essence", at 0))
-   │                           ────┬────
-   │                               ╰────── this Argument carries no label
+   │                            ────┬────
+   │                                ╰────── this Argument carries no label
    │
    │ Help: Write 'of' before the value.
+ 6 │     terminal::print(letter(of "Essence", at 0))
+   │                            ++
    │
    │ Note: The signature takes 2 Arguments: Parameter 'of' is String, Parameter 'at' is Integer.
 ───╯

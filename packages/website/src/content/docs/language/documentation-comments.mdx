@@ -413,6 +413,8 @@ warning[missing-documentation-separator]: This '@param' tag is not separated fro
    │                              ╰───────────── an em-dash belongs here
    │ 
    │ Help: Write '@param _ —' before the text.
+ 4 │     /// @param _ — the price before the fee
+   │                  +
    │ 
    │ Note 1: A tag carrying its text on its own line separates the two with an em-dash — that is where the description begins, and how an Editor renders the tag back. A tag that leaves its text to the lines below it needs no separator.
    │ Note 2: The text is lifted into the Documentation either way; what is missing is the separator, not the description.
@@ -436,6 +438,8 @@ warning[misnamed-documentation-parameter]: This '@param' does not name the Param
     │                  ╰──── Parameter 1 is 'of'
     │ 
     │ Help: Write '@param of'.
+ 12 │     /// @param of — the price of one item
+    │                ++
     │ 
     │ Note 1: A '@param' line documents the Parameter at its own position — the first line the first Parameter — and names it the way the signature does: its label, or '_' where it carries none.
     │ Note 2: The Parameters are 'of', 'times', in that order.

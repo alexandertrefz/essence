@@ -4,7 +4,11 @@ import { Source } from "@essence-lang/ariadne"
 import type { common } from "@essence-lang/interfaces"
 
 import { primary } from "../diagnostics/index"
-import { renderDiagnostic, renderDiagnostics } from "../diagnostics/render"
+import {
+	renderDiagnostic,
+	renderDiagnostics,
+	type RenderOptions,
+} from "../diagnostics/render"
 import { testDiagnostic } from "./diagnosticFactory"
 
 function removeTrailing(text: string): string {
@@ -478,6 +482,49 @@ describe("diagnostic rendering", () => {
 		})
 
 		expect(arrowCodes).toEqual(["36", "35", "34", "36", "35", "33"])
+	})
+
+	test("shows a preview under the Help it belongs to", () => {
+		let position = {
+			start: { line: 1, column: 14 },
+			end: { line: 1, column: 18 },
+		}
+		let render = (options: RenderOptions) =>
+			renderDiagnostic(
+				testDiagnostic({
+					severity: "error",
+					message: "'nmae' is not declared",
+					code: "unknown-name",
+					position,
+					labels: [{ position, message: "no such name" }],
+					helps: ["First.", "Did you mean 'name'?"],
+				}),
+				new Source("constant a = nmae\n"),
+				"Test.es",
+				{
+					...options,
+					previews: () => [
+						{
+							help: 1,
+							line: 1,
+							text: "constant a = name",
+							added: [{ start: 13, end: 17 }],
+						},
+					],
+				},
+			)
+
+		expect(removeTrailing(render({ color: false }))).toContain(
+			[
+				"   │ Help 1: First.",
+				"   │ Help 2: Did you mean 'name'?",
+				" 1 │ constant a = name",
+				"   │              ++++",
+				"───╯",
+			].join("\n"),
+		)
+		// Cyan is what a reader can type, and no verdict.
+		expect(render({})).toContain("constant a = \x1b[1;36mname\x1b[0m\n")
 	})
 
 	test("uses only colors of the terminal's own theme", () => {

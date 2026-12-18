@@ -2,7 +2,7 @@ import type { Color } from "./color"
 import { Config } from "./config"
 import type { Label } from "./label"
 import { type Cache, Source, singleSource } from "./source"
-import type { Span } from "./span"
+import type { Range, Span } from "./span"
 import { writeReport } from "./write"
 
 // The kind of a report: one of the built-in kinds, or a custom name with a
@@ -42,6 +42,17 @@ export function reportKindColor(
 	}
 }
 
+// A line as a help would have it, with the new parts of it marked.
+export interface Preview {
+	// The number the margin shows, counted from 1.
+	line: number
+	text: string
+	// Counted from the start of `text`, as the spans are.
+	added: Array<Range>
+}
+
+export type Help = string | { message: string; preview: Preview }
+
 export interface ReportOptions<Id = unknown> {
 	kind: ReportKind
 	// The primary location at which the problem should be reported.
@@ -59,7 +70,7 @@ export interface ReportOptions<Id = unknown> {
 	highlight?: (offset: number, sourceId: Id | undefined) => Color | null
 	labels?: Array<Label<Id>>
 	notes?: Array<string>
-	helps?: Array<string>
+	helps?: Array<Help>
 	config?: Config
 }
 
@@ -73,7 +84,7 @@ export class Report<Id = unknown> {
 	readonly highlight: NonNullable<ReportOptions<Id>["highlight"]>
 	readonly labels: Array<Label<Id>>
 	readonly notes: Array<string>
-	readonly helps: Array<string>
+	readonly helps: Array<Help>
 	readonly config: Config
 
 	constructor(options: ReportOptions<Id>) {

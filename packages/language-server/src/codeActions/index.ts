@@ -239,7 +239,7 @@ export function findCodeActions(
 			continue
 		}
 
-		for (let entry of actionsFor({
+		for (let entry of quickFixesFor({
 			diagnostic,
 			program,
 			enrichedProgram,
@@ -692,7 +692,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		listed(updateBracketsAction(diagnostic, lines)),
 }
 
-function actionsFor(context: FixContext): Array<CodeActionEntry> {
+// The Quick Fixes for one Diagnostic, in the order they are offered.
+export function quickFixesFor(context: FixContext): Array<CodeActionEntry> {
 	return fixesByCode[context.diagnostic.code]?.(context) ?? []
 }
 

@@ -488,13 +488,15 @@ implementation {
 
 ```
 error[ambiguous-namespace]: 'described' is provided by more than one Namespace
-    ╭─┤ ambiguous.es:14:17 │
+    ╭─┤ ambiguous.es:14:18 │
     │
  14 │     terminal::print(1234::described())
-    │                          ────┬────  
-    │                              ╰────── these Arguments match all of them
+    │                           ────┬────  
+    │                               ╰────── these Arguments match all of them
     │ 
     │ Help: Name it at the call, e.g. '1234::<Money>described(…)'.
+ 14 │     terminal::print(1234::<Money>described())
+    │                           +++++++
     │ 
     │ Note 1: 'Money' declares 'described'.
     │ Note 2: 'Accounting' declares 'described'.

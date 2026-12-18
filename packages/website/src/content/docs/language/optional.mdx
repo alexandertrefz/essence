@@ -446,6 +446,8 @@ warning[ambiguous-nesting-level]: This Argument fits the receiver and what it ho
    │                               ╰───────── this takes an Optional<Integer> as well
    │
    │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
+ 4 │     Terminal.inspect(nested::is(#Value(#Empty)))
+   │                                 +++++++      +
    │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
    │
    │ Note: A call reaches the first entry its Arguments fit, and the entry taking the receiver's own Type is written first — so this asks whether the receiver IS the Argument, not whether it holds it.

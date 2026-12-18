@@ -45,7 +45,7 @@ A report has five parts:
 - `warning` is the severity.
 - `fallback-never-used`, in brackets after it, is the code. This page is keyed by it, and so are your editor's Quick Fixes. A Quick Fix is an edit your editor offers on the underlined span. A terminal that draws links opens the code's entry on this page when you click it. The text after the code is the message.
 - The box quotes the source. Each label under a line says what the compiler found at that span.
-- A `Help` line suggests a fix. A `Note` line states the rule behind the report.
+- A `Help` line suggests a fix. Where a Quick Fix makes that change within one line, the line follows as the fix would write it, with a `+` under each new character. A `Note` line states the rule behind the report.
 
 The severity says what happens next:
 
@@ -189,6 +189,8 @@ error[unclosed-string]: This String Literal is never closed
    │  ╰─ the input ends here
    │ 
    │ Help: Add the missing '"' at the end of line 2.
+ 2 │     constant greeting = "Hello"
+   │                               +
 ───╯
 ```
 
@@ -214,6 +216,8 @@ error[unclosed-string]: This String Literal is never closed
    │  ╰─ and the input ends inside that one
    │ 
    │ Help: Add the missing '"' at the end of line 2.
+ 2 │     constant greeting = "Hello"
+   │                               +
    │ 
    │ Note 1: A String Literal may span lines, and the line breaks are part of it — so the quote on line 3 closed the one opened on line 2, and the String that quote was written to open is the one that ran to the end of the input.
    │ Note 2: One '"' is missing either way, and where it goes decides which String is which: at the end of line 2 the lines below are Statements, and at the end of the input they are text. It is reported against the String that spans lines, because a String written to span them is not usually followed, on the line it closes, by a second one that never closes at all.
@@ -269,7 +273,11 @@ error[unclosed-string]: This String Literal is never closed
    │  ╰─ the input ends here
    │ 
    │ Help 1: Write '\{' for a brace that stands for itself.
+ 2 │     constant label = "a } b \{ c"
+   │                             +
    │ Help 2: Or end the hole with a '}' in front of that quote, where it holds an Expression.
+ 2 │     constant label = "a } b { c}"
+   │                                +
    │ 
    │ Note: A '{' inside a String opens a hole, which holds an Expression — so a quote written inside it opens a String of its own.
 ───╯
@@ -403,6 +411,8 @@ error[partial-decimal-literal]: A decimal Literal has digits on both sides of th
    │                      ╰── nothing stands before the point
    │ 
    │ Help: Write the digits before the point: '0.5'.
+ 2 │     constant half = 0.5
+   │                     +
    │ 
    │ Note: A '.' that opens an Expression is a member path — '.price' reads a member off the value it is handed — and digits can not name a member, so this is a decimal missing its whole part rather than a path.
 ───╯
@@ -431,6 +441,8 @@ error[invalid-escape]: '\d' is not a valid escape
    │                           ╰── this escape is not known
    │ 
    │ Help: Write '\\' for a literal backslash, or drop the backslash to keep the character as itself.
+ 2 │     constant folder = "C:\\data"
+   │                          +++
    │ 
    │ Note: A String understands '\"', '\\', '\n', '\r', '\t', '\{', '\}' and '\u{…}'; every other backslash is an error.
 ───╯
@@ -459,6 +471,8 @@ error[unbraced-unicode-escape]: '\u00e9' is missing the braces around its code p
    │                            ╰──── a code point is written in braces
    │ 
    │ Help: Write it in braces: '\u{e9}'.
+ 2 │     terminal::print("caf\u{e9}")
+   │                         ++++++
    │ 
    │ Note: A Unicode escape is written '\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ───╯
@@ -563,6 +577,8 @@ error[surrogate-unicode-escape]: U+D83D and U+DE00 are the two halves of one cha
    │                              ╰───────── one character, written as the units it is stored in
    │ 
    │ Help: Write the character as one escape: '\u{1F600}'.
+ 2 │     terminal::print("\u{1F600}")
+   │                      +++++++++
    │ 
    │ Note: U+D800 through U+DFFF are the halves UTF-16 writes a character above U+FFFF in; a String holds characters, so an escape names one of those directly.
 ───╯
@@ -647,6 +663,8 @@ error[redundant-parameter-label]: A Parameter without a Type can not carry a lab
    │                                             ╰─────── two names, no Type
    │ 
    │ Help: Write only 'number'.
+ 2 │     constant doubled = [1, 2, 3]::map((number) { <- number::multiply(with 2) })
+   │                                        ++++++
    │ 
    │ Note: Such a Parameter takes its Type from the expected Function Type, and a Function Type has no labels.
 ───╯
@@ -702,6 +720,8 @@ error[shorthand-in-combination]: A bare member name is not a key in an update
    │                                     ╰─── this names no value to set
    │ 
    │ Help 1: Write 'port = port'.
+ 5 │     constant server = { base with port = port, host }
+   │                                        ++++++
    │ Help 2: Or merge a whole Record: '{ base with { port, host } }'.
    │ 
    │ Note: An update's key list always spells its values, because a bare name after 'with' is already the value being merged in.
@@ -757,6 +777,8 @@ error[shorthand-on-path-key]: A path key names no binding
    │                                         ╰─────── this reaches into a value to set
    │ 
    │ Help: Write 'server.port = port'.
+ 4 │     constant moved = { config with server.port = port, name = "cache" }
+   │                                                ++++++
    │ 
    │ Note: A bare name is a member and its own value; a path is neither, because the value it would set is not the name it reaches through.
 ───╯
@@ -1031,6 +1053,8 @@ error[foreign-syntax]: 'const' is not how Essence declares a binding
    │       ╰──── Essence writes 'constant' here
    │ 
    │ Help: Write 'constant' in place of 'const'.
+ 2 │     constant total = 1
+   │     ++++++++
    │ 
    │ Note: A binding is declared with 'constant', or with 'variable' where it is reassigned; there is no third form.
 ───╯
@@ -1207,6 +1231,8 @@ error[negative-position]: A position never counts back from the end
    │                                       ╰── no item stands at -1
    │ 
    │ Help: Write 'item(fromEnd 0)' to count back from the end.
+ 4 │     Terminal.inspect(scores::item(fromEnd 0))
+   │                                   +++++++++
    │ 
    │ Note: A negative position is outside every List, so 'item' answers as it does for any position outside it.
 ───╯
@@ -1794,6 +1820,8 @@ error[unknown-name]: 'noon' is not declared
    │                                ╰─── no such Variable or Constant
    │ 
    │ Help: Write 'Clock.noon'.
+ 6 │          <- @::isGreaterThan(Clock.noon)
+   │                              ++++++++++
    │ 
    │ Note: A static is reached through its Namespace, inside the Namespace too.
 ───╯
@@ -1816,6 +1844,8 @@ error[unknown-name]: 'nmae' is not declared
    │                       ╰─── no such Variable or Constant
    │ 
    │ Help: Did you mean 'name'?
+ 4 │     terminal::print(name)
+   │                     ++++
 ───╯
 ```
 
@@ -1928,6 +1958,8 @@ error[unknown-type]: Type 'number' is not declared
    │                        ╰──── no such Type
    │ 
    │ Help: Did you mean 'Number'?
+ 2 │     constant count: Number = 1
+   │                     ++++++
 ───╯
 ```
 
@@ -1947,13 +1979,15 @@ Taught on: [Coming from JavaScript › Numbers](/docs/getting-started/coming-fro
 
 ```
 error[unknown-protocol]: Protocol 'Comparible' is not declared
-   ╭─┤ Largest.es:2:31 │
+   ╭─┤ Largest.es:2:25 │
    │
  2 │     function first<Item is Comparible>(_ items: List<Item>) -> Integer {
-   │                                  ─────┬────  
-   │                                       ╰────── no such Protocol
+   │                            ─────┬────  
+   │                                 ╰────── no such Protocol
    │ 
    │ Help: Did you mean 'Comparable'?
+ 2 │     function first<Item is Comparable>(_ items: List<Item>) -> Integer {
+   │                            ++++++++++
 ───╯
 ```
 
@@ -2065,6 +2099,8 @@ error[method-called-with-dot]: 'length' is a Method, not a member
    │                       ╰────────── this is a String
    │ 
    │ Help: Write '::length()' in place of '.length' — a Method is called, never read.
+ 4 │     terminal::print(text::length())
+   │                         ++      ++
    │ 
    │ Note: Methods live in Namespaces rather than in the values they work on, so '::' reaches one and '.' reads a member a Record or a Case declares.
 ───╯
@@ -2354,6 +2390,8 @@ error[constant-reassignment]: 'total' can not be reassigned
    │       ╰──── assigned to here
    │ 
    │ Help: Declare it with 'variable' instead of 'constant' if it needs to change.
+ 2 │     variable total = 1
+   │     ++++++++
 ───╯
 ```
 
@@ -3158,6 +3196,8 @@ error[ambiguous-namespace]: 'shout' is provided by more than one Namespace
     │                                ╰──── these Arguments match all of them
     │ 
     │ Help: Name it at the call, e.g. '"hello"::<Loud>shout(…)'.
+ 14 │     terminal::print("hello"::<Loud>shout())
+    │                              ++++++
     │ 
     │ Note 1: 'Loud' declares 'shout'.
     │ Note 2: 'Louder' declares 'shout'.
@@ -3498,6 +3538,8 @@ error[static-method-on-value]: 'origin' is a static Method
     │                       ╰─────────── this is a Point
     │ 
     │ Help: Write 'Points.origin(…)' without the value — the signature takes no receiver.
+ 12 │     terminal::print(Points.origin())
+    │                     ++++++++++++++
     │ 
     │ Note: 'Points' declares 'origin' as static.
 ────╯
@@ -3668,6 +3710,8 @@ warning[ambiguous-nesting-level]: This Argument fits the receiver and what it ho
    │                              ╰───────── this takes an Optional<Integer> as well
    │ 
    │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
+ 4 │     terminal::print(nested::is(#Value(#Empty)))
+   │                                +++++++      +
    │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
    │ 
    │ Note: A call reaches the first entry its Arguments fit, and the entry taking the receiver's own Type is written first — so this asks whether the receiver IS the Argument, not whether it holds it.
@@ -3810,7 +3854,11 @@ error[ambiguous-case]: Case '#Red' is declared by more than one Choice
     │                       ╰─── 2 Choices in scope declare it
     │ 
     │ Help 1: Write 'Colour#Red' to pick 'Colour'.
+ 12 │     constant stop = Colour#Red
+    │                     ++++++
     │ Help 2: Write 'Signal#Red' to pick 'Signal'.
+ 12 │     constant stop = Signal#Red
+    │                     ++++++
     │ 
     │ Note 1: 'Colour' declares '#Red'.
     │ Note 2: 'Signal' declares '#Red'.
@@ -5431,6 +5479,8 @@ error[interpolation-not-printable]: Future<Integer> can not be interpolated into
    │                                   ╰────── this is Future<Integer>, which is not Printable
    │ 
    │ Help: This describes work that has not run — add 'complete'.
+ 8 │     terminal::print("answer: {complete fetched()}")
+   │                               ++++++++
    │ 
    │ Note 1: Future<Integer> does not conform to 'Printable'.
    │ Note 2: Integer is what a Future<Integer> answers with, once something waits for it.
@@ -5578,6 +5628,8 @@ error[undeclared-conformance]: Namespace 'Colours' writes 'is' without declaring
    │         ╰── Colour derives 'Equatable' unless this Namespace declares it
    │ 
    │ Help: Declare the conformance: 'is Equatable' on this Namespace.
+ 7 │     namespace Colours for Colour is Equatable {
+   │                                  ++++++++++++
    │ 
    │ Note: A call naming this Namespace answers what is written here; a call through an 'Equatable' bound answers the derived one.
 ───╯
@@ -5877,6 +5929,8 @@ error[misplaced-method-bound]: A bound on the Namespace's 'Item' is written afte
    │                         ╰────────── 'Item' is the Namespace's own
    │ 
    │ Help: Write 'where Item is Comparable' after 'biggest's return Type.
+ 5 │        biggest() -> Optional<Item> where Item is Comparable {
+   │                                    ++++++++++++++++++++++++
    │ 
    │ Note: The receiver binds 'Item' at every call to 'biggest', so the Method declares no 'Item' of its own. It only bounds the Namespace's, in a 'where'.
 ───╯
@@ -6180,6 +6234,8 @@ warning[missing-documentation-separator]: This '@param' tag is not separated fro
    │                            ╰─────────── an em-dash belongs here
    │ 
    │ Help: Write '@param _ —' before the text.
+ 4 │     /// @param _ — the number to double
+   │                  +
    │ 
    │ Note 1: A tag carrying its text on its own line separates the two with an em-dash — that is where the description begins, and how an Editor renders the tag back. A tag that leaves its text to the lines below it needs no separator.
    │ Note 2: The text is lifted into the Documentation either way; what is missing is the separator, not the description.
@@ -6238,6 +6294,8 @@ warning[misnamed-documentation-parameter]: This '@param' does not name the Param
    │                   ╰──── Parameter 1 is 'number'
    │ 
    │ Help: Write '@param _' — Parameter 1 carries no label.
+ 4 │     /// @param _ — the number to double
+   │                +
    │ 
    │ Note 1: A '@param' line documents the Parameter at its own position — the first line the first Parameter — and names it the way the signature does: its label, or '_' where it carries none.
    │ Note 2: The Parameters are '_', in that order.
@@ -6395,6 +6453,8 @@ error[unallowable-code]: 'unused-nam' is not a warning a source can draw
     │                 ╰────── no warning by this code
     │ 
     │ Help: Did you mean 'unused-name'?
+ 29 │        //! unused-name: the next version reads it
+    │            +++++++++++
     │ 
     │ Note: An Error keeps its level, so only a warning can be allowed.
 ────╯
@@ -7307,6 +7367,8 @@ error[matcher-on-assertion]: A 'require' can not take a value apart
    │                      ╰──────── this would introduce a name
    │
    │ Help 1: Take the value apart with 'constant': 'constant #Value(first) = scores::firstItem()'.
+ 8 │        constant #Value(first) = scores::firstItem()
+   │        ++++++++
    │ Help 2: Or compare instead: 'require scores::firstItem()::is(…)'.
    │
    │ Note: Only a 'constant' introduces names. In a test's body, a 'constant' whose Matcher declines fails the test, so 'expect' and 'require' each ask a Boolean.
@@ -7336,6 +7398,8 @@ error[matcher-after-value]: An assertion has no 'is' form
    │                                            ╰───────── this Matcher stands after the value
    │
    │ Help 1: Take the value apart with 'constant': 'constant #Value(first) = scores::firstItem()'.
+ 8 │        constant #Value(first) = scores::firstItem()
+   │        ++++++++++++++++++++++++++++++++++++++++++++
    │ Help 2: Or compare instead: 'require scores::firstItem()::is(…)'.
    │
    │ Note: A name is introduced left of '=', in a Parameter, or in a Handler head — never on the right of anything.
@@ -7367,6 +7431,8 @@ error[literal-in-constant]: A written value has no parts to name
    │                 ╰─────────── this is a value, not a shape
    │
    │ Help: Compare instead: 'require points::is(3)'.
+ 8 │        require points::is(3)
+   │        +++++++++++++++++++++
    │
    │ Note: A Constant's Matcher takes a value apart by its shape — a Case or a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
 ───╯
@@ -7395,6 +7461,8 @@ error[type-test-in-constant]: A Constant can not test a Type
    │                       ╰──────── this is a Type, not a name or a Pattern
    │
    │ Help: Test the Type instead: 'require rows: List<Integer>'.
+ 7 │        require rows: List<Integer>
+   │        +++++++++++++++++++++++++++
    │
    │ Note: Left of a Constant's '=' stands a name or a Pattern that takes the value apart. A Type there would read the same word as a name in one line and a Type in another.
 ───╯
@@ -8196,6 +8264,8 @@ warning[value-comment-outside-tests]: This value comment is answered by nothing
    │                                          ╰─── no test records the value of this line
    │ 
    │ Help: Ask it of a Statement inside the 'tests { … }' block, or write '//' for a Comment that asks nothing.
+ 2 │     constant rate = 3::multiply(with 2) //
+   │                                         ++
    │ 
    │ Note: A '//?' asks for the value of the Statement it ends, and the points that record one are handed out while a 'tests { … }' block is compiled. Everywhere else it is an ordinary Comment.
 ───╯
@@ -8228,6 +8298,8 @@ error[complete-outside-future]: 'complete' waits, and nothing here can wait
    │                                               ╰──────────────────── this Function returns String
    │ 
    │ Help: Declare the return Type 'Future<String>'.
+ 2 │     function headline(url: String) -> Future<String> {
+   │                                       ++++++++++++++
    │ 
    │ Note: A body that writes 'complete' suspends, so it hands back a Future the caller completes in its turn — which is what its declared Type has to say.
 ───╯

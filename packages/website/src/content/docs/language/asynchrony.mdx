@@ -101,6 +101,8 @@ error[complete-outside-future]: 'complete' waits, and nothing here can wait
    │                                               ╰──────────────────── this Function returns String
    │
    │ Help: Declare the return Type 'Future<String>'.
+ 2 │     function headline(url: String) -> Future<String> {
+   │                                       ++++++++++++++
    │
    │ Note: A body that writes 'complete' suspends, so it hands back a Future the caller completes in its turn — which is what its declared Type has to say.
 ───╯
@@ -212,6 +214,8 @@ error[assignment-type-mismatch]: This value does not fit the declared Type of Co
    │                                    ╰─────── this is a Future<String>
    │
    │ Help: This describes work that has not run — add 'complete'.
+ 8 │     constant label: String = complete delayed("a")
+   │                              ++++++++
    │
    │ Note: 'label' is declared as String.
 ───╯

@@ -17,7 +17,13 @@ import {
 	vbarCharacter,
 } from "./draw"
 import type { Label } from "./label"
-import { type Report, reportKindColor, reportKindName } from "./report"
+import {
+	type Help,
+	type Preview,
+	type Report,
+	reportKindColor,
+	reportKindName,
+} from "./report"
 import type { Cache, Line, Location, Source } from "./source"
 import { type Range, rangeContains, rangeLength } from "./span"
 
@@ -275,33 +281,107 @@ function getSourceGroups<Id>(
 	return groups
 }
 
-// One line of the source. `colorAt` is asked for each character, by its offset in
-// the source, counted as the spans are, and by its column.
-function sourceRow(
-	source: Source,
-	line: Line,
+// Text as it is drawn. `colorAt` is asked for each character, by its offset from
+// `offset`, counted as the spans are, and by its column.
+function drawnText(
+	text: string,
+	offset: number,
 	config: Config,
 	colorAt: (offset: number, column: number) => Color | null,
 ): string {
 	let cells: Array<[string, Color | null]> = []
-	let utf16Offset = line.utf16Offset
+	let next = offset
 
-	for (let [column, character] of [
-		...source.getLineText(line).trimEnd(),
-	].entries()) {
-		let offset =
-			config.indexType === "char" ? line.offset + column : utf16Offset
+	for (let [column, character] of [...text.trimEnd()].entries()) {
 		let [drawn, width] = config.characterWidthOf(character, column)
 
 		// Only a space is repeated, where it stands for a tab.
 		cells.push([
 			/\s/u.test(drawn) ? drawn.repeat(width) : drawn,
-			config.filterColor(colorAt(offset, column)),
+			config.filterColor(colorAt(next, column)),
 		])
-		utf16Offset += character.length
+		next += config.indexType === "char" ? 1 : character.length
 	}
 
 	return paintRuns(cells)
+}
+
+// The signs under the new text of a preview, so that it reads without color too.
+function addedSigns({ text, added }: Preview, config: Config): string {
+	let signs = ""
+	let offset = 0
+
+	for (let [column, character] of [...text.trimEnd()].entries()) {
+		let [, width] = config.characterWidthOf(character, column)
+		let isAdded = added.some((range) => rangeContains(range, offset))
+
+		signs += (isAdded ? "+" : " ").repeat(width)
+		offset += config.indexType === "char" ? 1 : character.length
+	}
+
+	return signs.trimEnd()
+}
+
+// The rows of the helps or the notes, under a blank one. Only a preview stands on
+// a numbered line.
+function remarkRows(
+	name: "Help" | "Note",
+	remarks: Array<Help>,
+	enumerate: boolean,
+	config: Config,
+): Array<{ line: number | null; text: string }> {
+	let rows: Array<{ line: number | null; text: string }> = []
+
+	if (remarks.length > 0 && !config.compact) {
+		rows.push({ line: null, text: "" })
+	}
+
+	for (let [index, remark] of remarks.entries()) {
+		let [message, preview] =
+			typeof remark === "string"
+				? [remark, null]
+				: [remark.message, remark.preview]
+		let prefix =
+			remarks.length > 1 && enumerate ? `${name} ${index + 1}` : name
+		let [first, ...rest] = message.split("\n")
+
+		rows.push({
+			line: null,
+			text: `${paint(prefix, config.noteColor())}: ${first}`,
+		})
+
+		for (let line of rest) {
+			rows.push({
+				line: null,
+				text: `${" ".repeat(prefix.length + 2)}${line}`,
+			})
+		}
+
+		if (preview !== null) {
+			let isAdded = (offset: number): boolean =>
+				preview.added.some((range) => rangeContains(range, offset))
+
+			rows.push(
+				{
+					line: preview.line,
+					text: drawnText(preview.text, 0, config, (offset) =>
+						isAdded(offset)
+							? config.colors.added
+							: config.colors.unimportant,
+					),
+				},
+				{
+					line: null,
+					text: paint(
+						addedSigns(preview, config),
+						config.addedColor(),
+					),
+				},
+			)
+		}
+	}
+
+	return rows
 }
 
 // The kind and the code, in the kind's color. See `codePosition`.
@@ -339,6 +419,13 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 
 	// The margin's width, measured on line numbers with the source's display
 	// offset applied, as the margin prints them.
+	let previewWidth = report.helps.reduce(
+		(maximum, help) =>
+			typeof help === "string"
+				? maximum
+				: Math.max(maximum, numberOfDigits(help.preview.line)),
+		0,
+	)
 	let lineNumberWidth = groups.reduce((maximum, group) => {
 		let fetched = fetchSource(cache, group.sourceId as Id)
 		let offset = fetched === null ? 0 : fetched[0].displayLineOffset
@@ -347,7 +434,7 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 			maximum,
 			numberOfDigits(group.displayRange.end + offset),
 		)
-	}, 0)
+	}, previewWidth)
 
 	const marginCharacter = (character: string): string =>
 		paint(character, config.marginColor())
@@ -951,14 +1038,21 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 			// Line
 			if (!isEllipsis) {
 				w.write(
-					sourceRow(source, line, config, (offset, column) => {
-						let highlight = getHighlight(column)
+					drawnText(
+						source.getLineText(line),
+						config.indexType === "char"
+							? line.offset
+							: line.utf16Offset,
+						config,
+						(offset, column) => {
+							let highlight = getHighlight(column)
 
-						return highlight === null
-							? (report.highlight(offset, group.sourceId) ??
-									config.colors.unimportant)
-							: labelTextColor(highlight)
-					}),
+							return highlight === null
+								? (report.highlight(offset, group.sourceId) ??
+										config.colors.unimportant)
+								: labelTextColor(highlight)
+						},
+					),
 				)
 			}
 			w.writeLine()
@@ -1159,48 +1253,12 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 		}
 	}
 
-	// Help
-	for (let [i, help] of report.helps.entries()) {
-		if (!config.compact && i === 0) {
-			writeMargin(0, false, false)
-			w.writeLine()
-		}
-
-		let helpPrefix =
-			report.helps.length > 1 && config.enumerateHelps
-				? `Help ${i + 1}`
-				: "Help"
-		let lines = help.split("\n")
-
-		writeMargin(0, false, false)
-		w.writeLine(`${paint(helpPrefix, config.noteColor())}: ${lines[0]}`)
-
-		for (let line of lines.slice(1)) {
-			writeMargin(0, false, false)
-			w.writeLine(`${" ".repeat(helpPrefix.length + 2)}${line}`)
-		}
-	}
-
-	// Notes
-	for (let [i, note] of report.notes.entries()) {
-		if (!config.compact && i === 0) {
-			writeMargin(0, false, false)
-			w.writeLine()
-		}
-
-		let notePrefix =
-			report.notes.length > 1 && config.enumerateNotes
-				? `Note ${i + 1}`
-				: "Note"
-		let lines = note.split("\n")
-
-		writeMargin(0, false, false)
-		w.writeLine(`${paint(notePrefix, config.noteColor())}: ${lines[0]}`)
-
-		for (let line of lines.slice(1)) {
-			writeMargin(0, false, false)
-			w.writeLine(`${" ".repeat(notePrefix.length + 2)}${line}`)
-		}
+	for (let { line, text } of [
+		...remarkRows("Help", report.helps, config.enumerateHelps, config),
+		...remarkRows("Note", report.notes, config.enumerateNotes, config),
+	]) {
+		writeMargin((line ?? 1) - 1, line !== null, false)
+		w.writeLine(text)
 	}
 
 	// Tail of report. Not to be emitted in compact mode, or if nothing has had

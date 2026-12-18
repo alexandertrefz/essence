@@ -12,6 +12,8 @@ export {
 export { ColorGenerator } from "./draw"
 export { Label, type LabelOptions, type LabelShowLines } from "./label"
 export {
+	type Help,
+	type Preview,
 	Report,
 	type ReportKind,
 	type ReportOptions,

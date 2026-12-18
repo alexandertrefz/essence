@@ -128,7 +128,12 @@ export function renderDiagnosticsFor(
 				module.diagnostics,
 				module.sourceText,
 				shownPath(module.fileName),
-				{ ...diagnosticOptions(context, module.fileName), tally },
+				{
+					...diagnosticOptions(context, module.fileName),
+					previews: (diagnostic) =>
+						module.previews?.get(diagnostic) ?? [],
+					tally,
+				},
 			),
 		)
 	}
