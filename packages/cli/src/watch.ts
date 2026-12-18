@@ -12,7 +12,12 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
-import { startProgram } from "./execute"
+import {
+	endingOf,
+	renderEnding,
+	renderNotStarted,
+	startProgram,
+} from "./execute"
 import { truncate } from "./layout"
 import { createNotifier } from "./notifications"
 import {
@@ -43,15 +48,16 @@ function timestamp(): string {
 
 type ProgramRunner = {
 	readonly isRunning: boolean
-	// `onEnd` is for a program that ends by itself, not one that was stopped.
-	start(fileName: string, onEnd: () => void): void
+	// `onEnd` gets the line that says how the program ended. It is for a program
+	// that ends by itself, not one that was stopped.
+	start(fileName: string, onEnd: (line: string) => void): void
 	stop(): void
 	// Resolves once every program has ended, one that was stopped among them.
 	ended(): Promise<void>
 }
 
 // The program of `--execute`, of which one runs at a time.
-function createProgramRunner(sourceMaps: boolean): ProgramRunner {
+function createProgramRunner(context: CLIContext): ProgramRunner {
 	let running: ChildProcess | null = null
 	let ends = new Map<ChildProcess, Promise<void>>()
 
@@ -60,20 +66,31 @@ function createProgramRunner(sourceMaps: boolean): ProgramRunner {
 			return running !== null
 		},
 		start(fileName, onEnd) {
-			let program = startProgram(fileName, [], sourceMaps)
+			let started = performance.now()
+			let program = startProgram(fileName, [], context.options.sourcemap)
 			let end = Promise.withResolvers<void>()
-			let settle = (): void => {
+			let settle = (line: string): void => {
 				ends.delete(program)
 				end.resolve()
 
 				if (running === program) {
 					running = null
-					onEnd()
+					onEnd(line)
 				}
 			}
 
-			program.once("exit", settle)
-			program.once("error", settle)
+			program.once("exit", (code, signal) => {
+				settle(
+					renderEnding(
+						context,
+						endingOf(code, signal),
+						performance.now() - started,
+					),
+				)
+			})
+			program.once("error", (error) => {
+				settle(renderNotStarted(context, error))
+			})
 			ends.set(program, end.promise)
 			running = program
 		},
@@ -110,7 +127,7 @@ export async function runWatch(
 		emit: options.emit,
 	})
 
-	let programs = createProgramRunner(context.options.sourcemap)
+	let programs = createProgramRunner(context)
 	// What was asked for while a build ran: the entries, and the saved files behind
 	// them.
 	let pending = { entries: new Set<string>(), changed: new Set<string>() }
@@ -220,12 +237,17 @@ export async function runWatch(
 			? outcomes[0]!.outputFileName
 			: null
 
-	let onProgramEnd = (): void => {
-		if (capabilities.liveRegion) {
-			// It may have ended in the middle of a line.
+	let onProgramEnd = (line: string): void => {
+		// On a shared screen it may have ended in the middle of a line.
+		if (capabilities.programFrame) {
 			log("")
-			showStatus()
 		}
+
+		if (!context.options.quiet) {
+			log(line)
+		}
+
+		showStatus()
 	}
 
 	// Ends a build. The status is printed before the program starts, so the program

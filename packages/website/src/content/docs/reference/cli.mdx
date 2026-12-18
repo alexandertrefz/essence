@@ -641,7 +641,7 @@ Where to write the JavaScript, as for `build`.
 
 Runs the output after the first build and after each successful rebuild, and stops the program the previous build started, as `node --watch` restarts a script. It runs a build's output only when that build compiled one source. When you watch several sources, the first build runs nothing, and a save that rebuilds one of them runs that one.
 
-While the program runs, the screen is its own: the status is printed as a line of the log before it starts, and comes back to the bottom when it ends.
+While the program runs, the screen is its own: the status is printed as a line of the log before it starts, and comes back to the bottom when it ends. A line then says how it ended, as under `run`: `✔ exited 0 after 14 ms`, or `✖ exited 1 after 4.2 s`. A program that `watch` stopped, for a rebuild or because you quit, gets no such line, and neither does any under [`--quiet`](/docs/reference/cli#global--quiet).
 
 Stdout then holds only what the program prints. Everything `watch` says goes to stderr, as under [`run`](/docs/reference/cli#run). Without `--execute`, the log goes to stdout and only Diagnostics go to stderr.
 

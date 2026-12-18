@@ -13,7 +13,15 @@ type ExecutionResult = {
 }
 
 // How a program ended: with a code of its own, or by a signal.
-type Ending = { code: number } | { signal: NodeJS.Signals }
+export type Ending = { code: number } | { signal: NodeJS.Signals }
+
+// The ending in the two values of a child process's "exit" event.
+export function endingOf(
+	code: number | null,
+	signal: NodeJS.Signals | null,
+): Ending {
+	return signal === null ? { code: code ?? 1 } : { signal }
+}
 
 // The signals that end a run from outside.
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
@@ -76,6 +84,14 @@ export function renderEnding(
 	)} ${palette.measure(formatDuration(duration))}`
 }
 
+// The line for a program that could not be started at all.
+export function renderNotStarted(
+	{ palette, theme }: Pick<CLIContext, "palette" | "theme">,
+	error: Error,
+): string {
+	return `  ${palette.failed(theme.symbols.error)} Could not execute the program: ${error.message}`
+}
+
 // The code a shell gives for a program that ended by a signal.
 function exitCodeOf(ending: Ending): number {
 	return "code" in ending
@@ -122,7 +138,7 @@ export function execute(
 	programArguments: Array<string>,
 ): Promise<ExecutionResult> {
 	return new Promise((resolve) => {
-		let { terminal, palette, theme } = context
+		let { terminal } = context
 		let started = performance.now()
 		let reported = !context.options.quiet && !context.options.json
 		let framed = reported && context.capabilities.programFrame
@@ -175,16 +191,11 @@ export function execute(
 		}
 
 		child.on("error", (error) => {
-			settle(
-				1,
-				`  ${palette.failed(theme.symbols.error)} ` +
-					`Could not execute the program: ${error.message}`,
-			)
+			settle(1, renderNotStarted(context, error))
 		})
 
 		child.on("exit", (code, signal) => {
-			let ending: Ending =
-				signal === null ? { code: code ?? 1 } : { signal }
+			let ending = endingOf(code, signal)
 
 			settle(
 				exitCodeOf(ending),

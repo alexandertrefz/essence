@@ -214,10 +214,12 @@ $ essence watch greeting.es --execute
 
 Hello, world!
 
+  ✔ exited 0 after 24 ms
+
   BUILD SUCCESSFUL  00:50:07  r rebuild · c clear · q quit
 ```
 
-`watch` compiles the source, runs it because of [`--execute`](/docs/reference/cli#watch--execute), and stays running. The last line is the status line. It says whether everything builds, when the last build ended, and which keys work. It stays at the bottom, and whatever comes next is printed above it. While a program runs there is no such line, so the status is also printed before the program starts.
+`watch` compiles the source, runs it because of [`--execute`](/docs/reference/cli#watch--execute), and stays running. The last line is the status line. It says whether everything builds, when the last build ended, and which keys work. It stays at the bottom, and whatever comes next is printed above it. While a program runs there is no such line, so the status is also printed before the program starts, and a line says how the program ended.
 
 Change `"world"` to `"Essence"` in `Settings.es` and save it:
 
@@ -228,6 +230,8 @@ Change `"world"` to `"Essence"` in `Settings.es` and save it:
   BUILD SUCCESSFUL  00:50:18  r rebuild · c clear · q quit
 
 Hello, Essence!
+
+  ✔ exited 0 after 22 ms
 
   BUILD SUCCESSFUL  00:50:18  r rebuild · c clear · q quit
 ```

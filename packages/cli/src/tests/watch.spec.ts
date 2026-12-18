@@ -1152,7 +1152,13 @@ describe("the status line", () => {
 
 			process.kill(id, "SIGTERM")
 			await shown.shows(WORKED)
-			expect(shown.lines()).toContain(`id ${id}.`)
+			// Only the last program ended by itself. The save stopped the first one.
+			expect(shown.lines().join("\n")).toMatch(
+				new RegExp(
+					`\nid ${id}\\.\n  ✖ stopped by SIGTERM after \\S+ m?s\n\n +BUILD SUCCESSFUL`,
+				),
+			)
+			expect(countOf(shown.lines().join("\n"), "stopped by")).toBe(1)
 			expect(badges(shown.lines())).toHaveLength(4)
 
 			shown.type("q")
@@ -1206,6 +1212,43 @@ describe("the status line", () => {
 					expect(screen.text()).not.toContain("-icanon")
 				},
 			),
+		)
+	})
+
+	it("says how a program ended, in the words of `run`", async () => {
+		const ends = (line: string): Record<string, string> => ({
+			"end.js": `export function end() { ${line}; return 0 }\n`,
+			"Main.es": staying["Main.es"]
+				.replaceAll("stay()", "end()")
+				.replace("./forever.js", "./end.js"),
+		})
+
+		for (let [line, said] of [
+			["", "✔ exited 0 after"],
+			["process.exit(3)", "✖ exited 3 after"],
+		] as const) {
+			await inPipes(
+				ends(line),
+				["watch", "-e", "Main.es"],
+				async ({ stdout, stderr, end }) => {
+					await until(() => stderr().includes(said), said)
+					await end()
+
+					expect(countOf(stderr(), " after ")).toBe(1)
+					expect(stdout()).toBe("")
+				},
+			)
+		}
+
+		await inPipes(
+			ends("process.stdout.write('ran')"),
+			["watch", "-e", "Main.es", "--quiet"],
+			async ({ stdout, stderr, end }) => {
+				await until(() => stdout() === "ran", "the program")
+				await end()
+
+				expect(stderr()).not.toContain(" after ")
+			},
 		)
 	})
 
