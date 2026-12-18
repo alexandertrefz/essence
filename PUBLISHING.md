@@ -55,7 +55,8 @@ a second, compiled form of each package OUT of the tree, under
   error, not a consumer's surprise.
 - Each package is then assembled into `build/publish/packages/<name>`:
   `dist/`, the data that ships beside it (the standard library's `.es`
-  sources; the runtime's TypeScript, which the bundler inlines from source so
+  sources; the website's Diagnostics page, which `essence explain` reads; the
+  runtime's TypeScript, which the bundler inlines from source so
   a published compiler emits byte-identical bundles), bin files derived from
   the real ones (Bun's shebang becomes Node's, `../src/x` becomes
   `../dist/x.js`), README, LICENSE, and a rewritten manifest: entries pointed

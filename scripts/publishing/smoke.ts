@@ -166,6 +166,14 @@ try {
 	assert(ran.includes("Hello"), `essence run printed: ${ran}`)
 	console.log("smoke: essence run works")
 
+	let explained = run("node", [essence, "explain", "missing-return"], root)
+
+	assert(
+		explained.includes("/docs/reference/diagnostics#missing-return"),
+		`essence explain printed: ${explained}`,
+	)
+	console.log("smoke: essence explain works")
+
 	let esfmt = path.join(root, "packages", "formatter", "bin", "esfmt.js")
 	let formatted = spawnSync("node", [esfmt, "--stdin"], {
 		cwd: root,

@@ -289,6 +289,13 @@ function stagePackage(
 		)
 	}
 
+	for (let [target, source] of Object.entries(published.files ?? {})) {
+		cpSync(
+			path.join(REPOSITORY_ROOT, source),
+			path.join(targetDirectory, target),
+		)
+	}
+
 	for (let binPath of Object.values(real.bin ?? {})) {
 		let staged = path.join(targetDirectory, `${binPath}.js`)
 

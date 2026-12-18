@@ -211,6 +211,13 @@ async function dispatch(
 		case "check":
 			return runCheck(context, command, files)
 
+		case "explain": {
+			// Imported where used, like `dump`, so a report never waits for it.
+			let { runExplain } = await import("./explain")
+
+			return runExplain(context, command, files)
+		}
+
 		case "dump": {
 			// Imported where used, so no other command loads the emitter for it.
 			let { runDump } = await import("./dump")

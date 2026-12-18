@@ -15,6 +15,9 @@ export type PublishedPackage = {
 	// library's sources. The runtime ships its TypeScript, which the Bundler
 	// inlines, so a published compiler emits a checkout's bytes.
 	data?: Array<string>
+	// Single files shipped from elsewhere in the repository, keyed by the path each
+	// takes in the package. A file this package reads from another is listed here.
+	files?: Record<string, string>
 	// A package that already is JavaScript. The listed files are the
 	// package; there is no compilation and no `dist/`.
 	prebuilt?: Array<string>
@@ -42,7 +45,13 @@ export const PUBLISHED_PACKAGES: Array<PublishedPackage> = [
 	{ directory: "formatter" },
 	{ directory: "debug-adapter" },
 	{ directory: "language-server" },
-	{ directory: "cli" },
+	{
+		directory: "cli",
+		files: {
+			"diagnostics.mdx":
+				"packages/website/src/content/docs/reference/diagnostics.mdx",
+		},
+	},
 ]
 
 export type Manifest = {

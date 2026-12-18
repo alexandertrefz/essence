@@ -8,7 +8,7 @@ import {
 	visibleOptions,
 	withProgramName,
 } from "./commands"
-import { columns, widest } from "./layout"
+import { columns, visibleLength, widest } from "./layout"
 import type { Palette } from "./theme"
 
 // Help is rendered to a fixed measure rather than the terminal's width, so it
@@ -24,7 +24,7 @@ export type HelpContext = {
 	programName: string
 }
 
-function measure(context: HelpContext): number {
+export function proseMeasure(context: HelpContext): number {
 	return Math.max(40, Math.min(context.width, MAX_WIDTH))
 }
 
@@ -40,7 +40,7 @@ export function wrap(text: string, width: number, indent = ""): Array<string> {
 			continue
 		}
 
-		if (current.length + 1 + word.length > width) {
+		if (visibleLength(current) + 1 + visibleLength(word) > width) {
 			lines.push(current)
 			current = indent + word
 
@@ -89,7 +89,7 @@ function definitions(
 	context: HelpContext,
 ): Array<string> {
 	let leftWidth = widest(rows.map((row) => row.left)) + DEFINITION_GAP
-	let rightWidth = measure(context) - INDENT.length * 2 - leftWidth
+	let rightWidth = proseMeasure(context) - INDENT.length * 2 - leftWidth
 
 	return columns(
 		rows.flatMap((row) => {
@@ -133,7 +133,7 @@ function renderExamples(
 
 		for (let line of wrap(
 			named(example.description, context),
-			measure(context) - INDENT.length * 3,
+			proseMeasure(context) - INDENT.length * 3,
 		)) {
 			lines.push(`${INDENT}${INDENT}${INDENT}${palette.context(line)}`)
 		}
@@ -162,7 +162,7 @@ function renderDetailedOptions(
 	context: HelpContext,
 ): Array<string> {
 	let { palette } = context
-	let width = measure(context) - INDENT.length * 3
+	let width = proseMeasure(context) - INDENT.length * 3
 	let lines: Array<string> = []
 
 	for (let [index, option] of visibleOptions(options).entries()) {
@@ -287,6 +287,11 @@ export function renderOverview(context: HelpContext): string {
 			named(`${PROGRAM} help <command>`, context),
 		)} ${palette.context("for everything a single command can do.")}`,
 	)
+	lines.push(
+		`${INDENT}${palette.context("Run")} ${palette.typeable(
+			named(`${PROGRAM} explain <code>`, context),
+		)} ${palette.context("for what the code of a Diagnostic means.")}`,
+	)
 	lines.push("")
 
 	return lines.join("\n")
@@ -297,7 +302,7 @@ export function renderCommandHelp(
 	context: HelpContext,
 ): string {
 	let { palette } = context
-	let width = measure(context) - INDENT.length * 2
+	let width = proseMeasure(context) - INDENT.length * 2
 	let lines: Array<string> = []
 
 	lines.push("")

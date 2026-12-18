@@ -22,18 +22,19 @@ essence <command> [file...] [options]
 essence <file.es>              same as: essence build <file.es>
 ```
 
-| Command  |                                                          |
-| -------- | -------------------------------------------------------- |
-| `build`  | Compile Essence sources to JavaScript (the default)      |
-| `run`    | Compile a source file and execute it immediately         |
-| `check`  | Type-check sources without writing any output            |
-| `watch`  | Recompile automatically whenever a source changes        |
-| `test`   | Compile the tests a project writes and run them          |
-| `init`   | Write the file a project's settings live in              |
-| `format` | Format Essence sources in place                          |
-| `lsp`    | Start the Essence Language Server, speaking over stdio   |
-| `dap`    | Start the Essence Debug Adapter, speaking over stdio     |
-| `help`   | Show help for `essence` or for a single command          |
+| Command   |                                                        |
+| --------- | ------------------------------------------------------ |
+| `build`   | Compile Essence sources to JavaScript (the default)    |
+| `run`     | Compile a source file and execute it immediately       |
+| `check`   | Type-check sources without writing any output          |
+| `explain` | Explain the code of a Diagnostic                       |
+| `watch`   | Recompile automatically whenever a source changes      |
+| `test`    | Compile the tests a project writes and run them        |
+| `init`    | Write the file a project's settings live in            |
+| `format`  | Format Essence sources in place                        |
+| `lsp`     | Start the Essence Language Server, speaking over stdio |
+| `dap`     | Start the Essence Debug Adapter, speaking over stdio   |
+| `help`    | Show help for `essence` or for a single command        |
 
 `essence HelloWorld.es` compiles one file to `HelloWorld.js` beside it. The
 emitted bundle is a self-contained ES module — the runtime is inlined and

@@ -57,6 +57,8 @@ A project can change a warning's severity in `essence.json`. [`diagnostics.sever
 
 Where a code has a Quick Fix, its entry gives the title your editor shows. Two entries name a Refactor or a Source Action: the same kind of edit, listed in your editor's Refactor or Source Action menu rather than on the error. The reports below were printed by `essence check`, or by `essence test` for the codes `essence check` does not report. Nine codes have no printed report. The editor alone reports three of them, three come from the bundler or a failure inside the compiler, and ordinary programs do not reach the other three.
 
+`essence explain missing-return` prints an entry of this page in your terminal. [`essence explain`](/docs/reference/cli#explain) needs no network, and its entries are those of the version you have installed.
+
 ## If you typed JavaScript
 
 These twenty-two JavaScript habits cause most first-hour reports, and they are not the whole of what the compiler answers: the [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) entry below lists the fifty words it knows by name. Nearly all of them report one of three codes — [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) for a habit written as words or punctuation, [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported) for an operator, and [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot) for a method reached with a `.`. Each habit links its row on [Coming from JavaScript](/docs/getting-started/coming-from-javascript), which quotes the message and gives the Essence spelling.

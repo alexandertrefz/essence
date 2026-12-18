@@ -91,7 +91,7 @@ A word close to no command is taken as a file name. `essence qwerty` fails with 
 
 Both refusals exit with code 2. `essence` with no arguments prints the overview, the screen that `essence help` prints, and exits with 0. `build`, `run`, `check` and `watch` need at least one file, so `essence check` alone is refused with exit code 2. `-h` or `--help` after a command prints that command's screen: `essence build --help` and `essence help build` print the same thing.
 
-Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `watch`, `test`, `init` and `help` refuse it with exit code 2:
+Everything after a bare `--` belongs to the compiled program, and only `run` passes it on, as `npm run` does. `build`, `check`, `explain`, `watch`, `test`, `init` and `help` refuse it with exit code 2:
 
 <div class="error-output">
 
@@ -111,7 +111,7 @@ A `--` with nothing after it is ignored, so `essence help --` prints the overvie
 
 ## Global options
 
-`build`, `run`, `check`, `watch`, `test`, `init` and `help` take the global options, and every one of their screens lists them under GLOBAL OPTIONS. `format`, `lsp` and `dap` do not take them, because they hand their arguments to another tool. `-h` and `--help` are the exception: `essence` handles them itself for every command, so `essence lsp --help` prints a screen instead of starting a server.
+`build`, `run`, `check`, `explain`, `watch`, `test`, `init` and `help` take the global options, and every one of their screens lists them under GLOBAL OPTIONS. `format`, `lsp` and `dap` do not take them, because they hand their arguments to another tool. `-h` and `--help` are the exception: `essence` handles them itself for every command, so `essence lsp --help` prints a screen instead of starting a server.
 
 ### <span id="global--help">`-h`, `--help`</span>
 
@@ -131,7 +131,7 @@ Prints only Diagnostics, the errors and warnings the run reports, and the report
 
 ### <span id="global--json">`--json`</span>
 
-Writes a machine-readable document to stdout, and nothing else goes there. Colour turns off. Paths outside the working directory are written whole, while the other reports shorten your home directory to `~` on macOS and Linux. `build`, `run` and `check` write one JSON report, described under The JSON report below. `test` writes one JSON event per line instead, described under The test event stream. `run` and `build --execute` still run the program, and send its output to stderr so that the report stays alone on stdout. `watch`, `init` and `help` write JSON only when the command line is refused, in the JSON report's shape.
+Writes a machine-readable document to stdout, and nothing else goes there. Colour turns off. Paths outside the working directory are written whole, while the other reports shorten your home directory to `~` on macOS and Linux. `build`, `run` and `check` write one JSON report, described under The JSON report below. `test` writes one JSON event per line instead, described under The test event stream. [`explain`](/docs/reference/cli#explain) writes a document of its own. `run` and `build --execute` still run the program, and send its output to stderr so that the report stays alone on stdout. `watch`, `init` and `help` write JSON only when the command line is refused, in the JSON report's shape.
 
 ### <span id="global--color">`--color <auto|always|never>`</span>
 
@@ -176,7 +176,7 @@ The warnings about `essence.json` follow the option too. The report of a failed 
 
 ### <span id="global--no-pager">`--no-pager`</span>
 
-Prints long text straight to the terminal. Without it, help that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
+Prints long text straight to the terminal. Without it, help or an [`explain`](/docs/reference/cli#explain) entry that is taller than the screen opens in a pager, as `git log` and `man` do. Text that fits is printed straight. So is everything when stdout is not a terminal, in CI, with `TERM=dumb` and under `--json`.
 
 The pager is the one `ESSENCE_PAGER` names, then the one `PAGER` names, then `less`. The value may hold arguments, with quotes around a path that has spaces. `essence` starts the pager without a shell, so variables and pipes in the value are not expanded. An empty value turns paging off for every run. A pager that does not start costs nothing but the paging: the text is printed instead.
 
@@ -184,7 +184,7 @@ The pager is the one `ESSENCE_PAGER` names, then the one `PAGER` names, then `le
 
 ## Flags and essence.json
 
-`build`, `run`, `watch`, `test`, `check` and `init` read the project file, `essence.json`. They look for it in the working directory and then in each directory above it. The nearest one applies whole: nothing merges in from a file further up, and there is no `extends` as in `tsconfig.json`. `check` reads only the `diagnostics` settings. `format`, `lsp`, `dap` and `help` do not read it, though the Formatter and the Language Server find it themselves.
+`build`, `run`, `watch`, `test`, `check` and `init` read the project file, `essence.json`. They look for it in the working directory and then in each directory above it. The nearest one applies whole: nothing merges in from a file further up, and there is no `extends` as in `tsconfig.json`. `check` reads only the `diagnostics` settings. `format`, `lsp`, `dap`, `explain` and `help` do not read it, though the Formatter and the Language Server find it themselves.
 
 Most settings mirror a flag, and the flag wins for the run it is given on: `--no-sourcemap` overrides a `build.sourcemap` of `true`. Three settings add to the flags instead. `build.withoutOptimisations` and `--without-optimisation` together turn off every pass either one names. A `build.optimise` of `false` turns the optimiser off, and nothing on the command line turns it back on. A `diagnostics.denyWarnings` of `true` counts every warning as an Error, and nothing on the command line allows them again.
 
@@ -470,6 +470,43 @@ How many files check in parallel, as for `build`.
 ### <span id="check--deny-warnings">`--deny-warnings`</span>
 
 Counts every warning as an Error, so a file with a warning fails the check with exit code 1. The warning gains the Note "Warnings are denied, so this one counts as an Error." A warning the project's [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) turns off stays off. The project file can deny warnings for every run with [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings).
+
+## explain
+
+Explain the code of a Diagnostic.
+
+```sh
+essence explain <code>
+```
+
+`explain` prints the entry that [Diagnostics](/docs/reference/diagnostics) has for a code, as `rustc --explain` does: what the code means, a report that shows it, the fix, and the address of each page the entry links to. The entries are installed with `essence`, so they match its version and need no network. An entry taller than the screen opens in a pager, described under [`--no-pager`](/docs/reference/cli#global--no-pager).
+
+`explain` takes one code, with or without square brackets. A code that has no entry is refused with exit code 2, and the closest one is suggested:
+
+<div class="error-output">
+
+```
+  ✖ There is no entry for the code "mising-return".
+  Did you mean "essence explain missing-return"?
+
+  Usage: essence explain <code>
+  Help:  essence help explain
+```
+
+</div>
+
+In a pipe the entry is plain text. `--json` writes one document, with the entry as Markdown:
+
+```json
+{
+  "version": "0.6.0",
+  "command": "explain",
+  "ok": true,
+  "code": "missing-return",
+  "url": "https://essencelang.org/docs/reference/diagnostics#missing-return",
+  "markdown": "**Error.** …"
+}
+```
 
 ## dump
 

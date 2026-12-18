@@ -413,6 +413,8 @@ export const commands: Array<CommandSpec> = [
 				"Combined with --json it produces a Diagnostic list that can be " +
 				"consumed by other tools, each Diagnostic under the file it was " +
 				"written in.",
+			`Every Diagnostic names its code, and ${PROGRAM} explain prints ` +
+				"what a code means and how to fix it.",
 			"Every Module a source imports is checked with it. A file given " +
 				"twice over — named on the command line and imported by another " +
 				"file that was — is checked once and reported once.",
@@ -431,6 +433,29 @@ export const commands: Array<CommandSpec> = [
 			{
 				command: `${PROGRAM} check src/*.es --json`,
 				description: "Produce Diagnostics for another tool to read",
+			},
+		],
+	},
+	{
+		name: "explain",
+		aliases: [],
+		summary: "Explain the code of a Diagnostic",
+		description: [
+			"Prints the entry for a code: what it means, a report that shows " +
+				"it, the fix, and the pages that teach the construct behind " +
+				"it. Every report names its code, such as missing-return.",
+			"The entries are those of the website, and they come with " +
+				`${PROGRAM}, so they describe the version that is installed ` +
+				"and need no network.",
+			"With --json, the entry is written as Markdown in a JSON " +
+				"document, beside its code and its address.",
+		],
+		usage: [`${PROGRAM} explain <code>`],
+		options: [],
+		examples: [
+			{
+				command: `${PROGRAM} explain missing-return`,
+				description: "Read the entry for one code",
 			},
 		],
 	},

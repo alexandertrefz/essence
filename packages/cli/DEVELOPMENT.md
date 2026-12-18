@@ -168,6 +168,16 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
 In `src/testWatch.ts`, everything a test watch session keeps between cycles is a `WatchSession` record. The cycle, the
 watcher's callbacks and the key handler are functions that take it.
 
+## Explaining a code
+
+`essence explain` prints an entry of the website's Diagnostics page. `src/explain.ts` reads the page itself, so there
+is one source and nothing to regenerate. A checkout reads it in `packages/website`. Staging copies it into the
+published package, where `files` in `scripts/publishing/packages.ts` names it and `entriesFileFor` finds it.
+
+The renderer knows the Markdown the entries use: paragraphs, flat lists, tables and fences, with code, links and
+emphasis inside them. `src/tests/explain.spec.ts` renders every entry and fails on markup that comes out as text. A
+page is read only when `explain` runs, so no other command pays for it.
+
 ## Settings and flags
 
 `resolveProjectOptions` is where the build, coverage and case-count settings in `essence.json` meet the flags that
