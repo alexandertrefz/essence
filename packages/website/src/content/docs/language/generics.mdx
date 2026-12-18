@@ -119,8 +119,7 @@ Where nothing binds the type parameter, the call is [`uninferable-type-parameter
 <div class="error-output">
 
 ```
-[uninferable-type-parameter]
-Error: Type Parameter 'Item' could not be inferred
+error[uninferable-type-parameter]: Type Parameter 'Item' could not be inferred
    ╭─┤ names.es:6:19 │
    │
  6 │     constant names = emptied()
@@ -341,8 +340,7 @@ A bare case passed to one of a call's own type parameters has nothing to decide 
 <div class="error-output">
 
 ```
-[undecided-type-arguments]
-Error: Nothing decides the Type Arguments of 'Box#Empty'
+error[undecided-type-arguments]: Nothing decides the Type Arguments of 'Box#Empty'
    ╭─┤ crate.es:7:19 │
    │
  7 │     constant crate = Box#Empty
@@ -387,8 +385,7 @@ Each self-reference passes the type parameters on as they are. `Branch { inner: 
 <div class="error-output">
 
 ```
-[nonuniform-recursive-type]
-Error: Choice 'Tree' names itself with growing Type Arguments
+error[nonuniform-recursive-type]: Choice 'Tree' names itself with growing Type Arguments
 ```
 
 </div>
@@ -517,8 +514,7 @@ The default is checked like a written argument. With `choice Box<Value = String>
 <div class="error-output">
 
 ```
-[payload-type-mismatch]
-Error: This payload does not fit Case '#Full'
+error[payload-type-mismatch]: This payload does not fit Case '#Full'
    ╭─┤ parcel.es:7:31 │
    │
  7 │     constant parcel: Box = #Full(12)
@@ -561,8 +557,7 @@ Types erase: no type argument exists when the program runs. A `match` cannot tes
 <div class="error-output">
 
 ```
-[erased-case-conflict]
-Error: This Case can never match
+error[erased-case-conflict]: This Case can never match
    ╭─┤ unwrap.es:8:9 │
    │
  7 │          case Value  { <- @ }
@@ -623,8 +618,7 @@ Without the [`where`](/docs/reference/syntax-glossary#where-guard) guards, `case
 <div class="error-output">
 
 ```
-[empty-list-overlap]
-Warning: This Case never sees an empty List
+warning[empty-list-overlap]: This Case never sees an empty List
    ╭─┤ kind.es:5:9 │
    │
  4 │          case List<Integer> { <- "numbers" }

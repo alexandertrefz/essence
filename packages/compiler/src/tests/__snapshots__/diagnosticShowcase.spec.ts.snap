@@ -1,8 +1,7 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
 exports[`Diagnostic Showcase Allowances.es should render the same report every time 1`] = `
-"[malformed-allow]
-Error: A '//!' line holds only the warnings it allows
+"error[malformed-allow]: A '//!' line holds only the warnings it allows
     ╭─┤ Allowances.es:20:7 │
     │
  20 │        //! the sum starts at nothing
@@ -14,8 +13,7 @@ Error: A '//!' line holds only the warnings it allows
     │ Note: A '//!' line takes warnings off the element below it, and says nothing else. A note for a reader is a '//' Comment.
 ────╯
 
-[malformed-allow]
-Error: This '//!' line gives no reason
+error[malformed-allow]: This '//!' line gives no reason
     ╭─┤ Allowances.es:24:7 │
     │
  24 │        //! unused-name
@@ -27,8 +25,7 @@ Error: This '//!' line gives no reason
     │ Note: A warning is allowed for a reason, and the line keeps it beside the code for the next reader.
 ────╯
 
-[unallowable-code]
-Error: 'unused-nam' is not a warning a source can draw
+error[unallowable-code]: 'unused-nam' is not a warning a source can draw
     ╭─┤ Allowances.es:29:7 │
     │
  29 │        //! unused-nam: the next version reads it
@@ -40,8 +37,7 @@ Error: 'unused-nam' is not a warning a source can draw
     │ Note: An Error keeps its level, so only a warning can be allowed.
 ────╯
 
-[misplaced-allow]
-Error: This '//!' line covers nothing
+error[misplaced-allow]: This '//!' line covers nothing
     ╭─┤ Allowances.es:36:7 │
     │
  36 │        //! unused-name: kept for later
@@ -58,8 +54,7 @@ Error: This '//!' line covers nothing
 `;
 
 exports[`Diagnostic Showcase AmbiguousCase.es should render the same report every time 1`] = `
-"[ambiguous-case]
-Error: Case '#Red' is declared by more than one Choice
+"error[ambiguous-case]: Case '#Red' is declared by more than one Choice
     ╭─┤ AmbiguousCase.es:30:18 │
     │
  30 │     constant red = #Red
@@ -73,8 +68,7 @@ Error: Case '#Red' is declared by more than one Choice
     │ Note 2: 'Shade' declares '#Red'.
 ────╯
 
-[ambiguous-case]
-Error: Case '#Value' is declared by more than one Choice
+error[ambiguous-case]: Case '#Value' is declared by more than one Choice
     ╭─┤ AmbiguousCase.es:37:22 │
     │
  37 │     constant carried = #Value(3)
@@ -88,8 +82,7 @@ Error: Case '#Value' is declared by more than one Choice
     │ Note 2: 'Result' declares '#Value'.
 ────╯
 
-[ambiguous-case]
-Error: Case '#Value' is declared by more than one Choice
+error[ambiguous-case]: Case '#Value' is declared by more than one Choice
     ╭─┤ AmbiguousCase.es:42:68 │
     │
  42 │     constant expected: Optional<Integer> | Result<Integer, String> = #Value(1)
@@ -103,8 +96,7 @@ Error: Case '#Value' is declared by more than one Choice
     │ Note 2: 'Result' declares '#Value'.
 ────╯
 
-[ambiguous-case]
-Error: Case '#Red' is declared by more than one Choice
+error[ambiguous-case]: Case '#Red' is declared by more than one Choice
     ╭─┤ AmbiguousCase.es:48:10 │
     │
  48 │          case #Red  { <- "red" }
@@ -123,8 +115,7 @@ Error: Case '#Red' is declared by more than one Choice
 `;
 
 exports[`Diagnostic Showcase Assertions.es should render the same report every time 1`] = `
-"[expect-not-boolean]
-Error: An assertion has to be a Boolean
+"error[expect-not-boolean]: An assertion has to be a Boolean
     ╭─┤ Assertions.es:33:10 │
     │
  33 │        expect lions
@@ -136,8 +127,7 @@ Error: An assertion has to be a Boolean
     │ Note: Essence has no truthiness — an assertion is a Boolean Expression, and the standard library's own Methods are the vocabulary it is written in.
 ────╯
 
-[expect-not-boolean]
-Error: An assertion has to be a Boolean
+error[expect-not-boolean]: An assertion has to be a Boolean
     ╭─┤ Assertions.es:39:11 │
     │
  39 │        require lions.team
@@ -154,8 +144,7 @@ Error: An assertion has to be a Boolean
 `;
 
 exports[`Diagnostic Showcase Asynchrony.es should render the same report every time 1`] = `
-"[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+"error[complete-outside-future]: 'complete' waits, and nothing here can wait
     ╭─┤ Asynchrony.es:21:6 │
     │
  21 │        <- complete Async.deferred(() { <- 1 })
@@ -167,8 +156,7 @@ Error: 'complete' waits, and nothing here can wait
     │ Note: A body that writes 'complete' suspends, so it hands back a Future the caller completes in its turn — which is what its declared Type has to say.
 ────╯
 
-[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+error[complete-outside-future]: 'complete' waits, and nothing here can wait
     ╭─┤ Asynchrony.es:28:22 │
     │
  28 │        _ width: Integer = complete Async.deferred(() { <- 2 }),
@@ -180,8 +168,7 @@ Error: 'complete' waits, and nothing here can wait
     │ Note: A Parameter's default is filled in by the Function itself, before any of its own asynchrony begins.
 ────╯
 
-[needless-complete]
-Warning: This is not work to wait for
+warning[needless-complete]: This is not work to wait for
     ╭─┤ Asynchrony.es:36:20 │
     │
  36 │     constant waited = complete 3
@@ -193,8 +180,7 @@ Warning: This is not work to wait for
     │ Note: 'complete' waits for what a Future or a Started answers with — a value that is neither is already the answer.
 ────╯
 
-[needless-start]
-Warning: This is not a Future, so there is nothing to start
+warning[needless-start]: This is not a Future, so there is nothing to start
     ╭─┤ Asynchrony.es:40:21 │
     │
  40 │     constant running = start 4
@@ -206,8 +192,7 @@ Warning: This is not a Future, so there is nothing to start
     │ Note: 'start' puts a Future in flight and answers the one run of it — a value that is not a Future describes no work to run.
 ────╯
 
-[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+error[complete-outside-future]: 'complete' waits, and nothing here can wait
     ╭─┤ Asynchrony.es:50:22 │
     │
  50 │        constant counted = complete Async.deferred(() { <- 5 })
@@ -219,8 +204,7 @@ Error: 'complete' waits, and nothing here can wait
     │ Note: A benchmark body is timed over many runs, and waiting for work inside it would time the waiting.
 ────╯
 
-[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+error[complete-outside-future]: 'complete' waits, and nothing here can wait
     ╭─┤ Asynchrony.es:58:21 │
     │
  58 │        constant padded = complete Async.deferred(() { <- width })
@@ -237,8 +221,7 @@ Error: 'complete' waits, and nothing here can wait
 `;
 
 exports[`Diagnostic Showcase AsynchronyStatements.es should render the same report every time 1`] = `
-"[unused-future]
-Error: Nothing here runs
+"error[unused-future]: Nothing here runs
     ╭─┤ AsynchronyStatements.es:26:2 │
     │
  26 │     headline()
@@ -251,8 +234,7 @@ Error: Nothing here runs
     │ Note: A Future describes work. Building one runs none of it — 'start' puts it in flight and 'complete' waits for what it answers with.
 ────╯
 
-[unobserved-started]
-Advice: Nothing waits for this
+information[unobserved-started]: Nothing waits for this
     ╭─┤ AsynchronyStatements.es:31:2 │
     │
  31 │     start headline()
@@ -264,8 +246,7 @@ Advice: Nothing waits for this
     │ Note: A Started can be completed any number of times, from anywhere — holding it under a name is what makes that possible later.
 ────╯
 
-[unused-future]
-Error: Nothing here runs
+error[unused-future]: Nothing here runs
     ╭─┤ AsynchronyStatements.es:37:2 │
     │
  37 │     Terminal.inspect(headline())
@@ -278,8 +259,7 @@ Error: Nothing here runs
     │ Note: A Future describes work. Building one runs none of it — 'start' puts it in flight and 'complete' waits for what it answers with.
 ────╯
 
-[unobserved-started]
-Advice: Nothing waits for this
+information[unobserved-started]: Nothing waits for this
     ╭─┤ AsynchronyStatements.es:42:2 │
     │
  42 │     Terminal.inspect(start headline())
@@ -296,8 +276,7 @@ Advice: Nothing waits for this
 `;
 
 exports[`Diagnostic Showcase CaseDefaults.es should render the same report every time 1`] = `
-"[case-default-not-a-literal]
-Error: The default for Case '#Get' is not a Record Literal
+"error[case-default-not-a-literal]: The default for Case '#Get' is not a Record Literal
     ╭─┤ CaseDefaults.es:11:48 │
     │
  11 │        Get { url: String, headers: List<String> } = standardHeaders,
@@ -310,8 +289,7 @@ Error: The default for Case '#Get' is not a Record Literal
     │ Note 2: A payload default is spliced into every construction of its Case, and a construction may stand in a Module that never named the Choice — so the value travels with the Case Type, and a name read where the Case is built would be a name that is not there.
 ────╯
 
-[case-default-not-a-literal]
-Error: This value in a payload default is not a literal
+error[case-default-not-a-literal]: This value in a payload default is not a literal
     ╭─┤ CaseDefaults.es:19:55 │
     │
  19 │        Get { url: String, retries: Integer } = { retries = sizes::length() },
@@ -323,8 +301,7 @@ Error: This value in a payload default is not a literal
     │ Note: A payload default is spliced into every construction of its Case, and a construction may stand in a Module that never named the Choice — so the value travels with the Case Type, and a name read where the Case is built would be a name that is not there.
 ────╯
 
-[case-default-not-a-literal]
-Error: The Constant 'biggest' does not hold a literal
+error[case-default-not-a-literal]: The Constant 'biggest' does not hold a literal
     ╭─┤ CaseDefaults.es:28:55 │
     │
  25 │     constant biggest = sizes::length()
@@ -342,8 +319,7 @@ Error: The Constant 'biggest' does not hold a literal
     │ Note: A payload default is spliced into every construction of its Case, and a construction may stand in a Module that never named the Choice — so the value travels with the Case Type, and a name read where the Case is built would be a name that is not there.
 ────╯
 
-[case-default-not-a-literal]
-Error: 'attempts' is not a Constant of this Module
+error[case-default-not-a-literal]: 'attempts' is not a Constant of this Module
     ╭─┤ CaseDefaults.es:36:55 │
     │
  33 │     variable attempts = 0
@@ -360,8 +336,7 @@ Error: 'attempts' is not a Constant of this Module
     │ Note 2: A payload default is spliced into every construction of its Case, and a construction may stand in a Module that never named the Choice — so the value travels with the Case Type, and a name read where the Case is built would be a name that is not there.
 ────╯
 
-[default-type-mismatch]
-Error: This default does not fit Case '#Get'
+error[default-type-mismatch]: This default does not fit Case '#Get'
     ╭─┤ CaseDefaults.es:42:37 │
     │
  42 │        Get { url: String } = { retries = 0 },
@@ -375,8 +350,7 @@ Error: This default does not fit Case '#Get'
     │ Note 2: A payload default may fill in only some of those members; it may not name one the payload does not declare, nor give one a value of another Type.
 ────╯
 
-[default-type-mismatch]
-Error: This default does not fit Case '#Get'
+error[default-type-mismatch]: This default does not fit Case '#Get'
     ╭─┤ CaseDefaults.es:48:55 │
     │
  48 │        Get { url: String, retries: Integer } = { retries = "none" },
@@ -389,8 +363,7 @@ Error: This default does not fit Case '#Get'
     │ Note 2: A payload default may fill in only some of those members; it may not name one the payload does not declare, nor give one a value of another Type.
 ────╯
 
-[case-default-on-generic-choice]
-Error: A generic Choice can not default a payload
+error[case-default-on-generic-choice]: A generic Choice can not default a payload
     ╭─┤ CaseDefaults.es:55:42 │
     │
  55 │        Full { value: Value, seen: Integer } = { seen = 0 },
@@ -407,8 +380,7 @@ Error: A generic Choice can not default a payload
 `;
 
 exports[`Diagnostic Showcase Conformance.es should render the same report every time 1`] = `
-"[unknown-where-generic]
-Error: 'Other' is not a Type Parameter of this Namespace
+"error[unknown-where-generic]: 'Other' is not a Type Parameter of this Namespace
     ╭─┤ Conformance.es:20:23 │
     │
  20 │        is Comparable where Other is Comparable
@@ -420,8 +392,7 @@ Error: 'Other' is not a Type Parameter of this Namespace
     │ Note: The target Type never names 'Other', so a Type Parameter of that name would have nothing to prove the condition with.
 ────╯
 
-[unsatisfied-conformance-condition]
-Error: List<{ x: Integer }> does not conform to 'Comparable'
+error[unsatisfied-conformance-condition]: List<{ x: Integer }> does not conform to 'Comparable'
     ╭─┤ Conformance.es:30:21 │
     │
  30 │     constant ordered = [[{ x = 1 }], [{ x = 2 }]]::sort()
@@ -434,8 +405,7 @@ Error: List<{ x: Integer }> does not conform to 'Comparable'
     │ Note 2: Only the standard library may make { x: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { x: Integer }.
 ────╯
 
-[shadowed-type-parameter]
-Error: 'Item' is already this Namespace's Type Parameter
+error[shadowed-type-parameter]: 'Item' is already this Namespace's Type Parameter
     ╭─┤ Conformance.es:35:8 │
     │
  35 │        held<Item>() -> Item {
@@ -447,8 +417,7 @@ Error: 'Item' is already this Namespace's Type Parameter
     │ Note: 'Item' is worked out from the receiver at every call to 'held', so a second one here could only shadow it — and nothing would ever bind that.
 ────╯
 
-[unsatisfied-bound]
-Error: Type Parameter 'Item' does not conform to 'Comparable'
+error[unsatisfied-bound]: Type Parameter 'Item' does not conform to 'Comparable'
     ╭─┤ Conformance.es:44:7 │
     │
  44 │          <- @.items::sort()
@@ -461,8 +430,7 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │ Note 2: 'Item' is 'Unbounded's own Type Parameter, so a bound on it belongs to the Method that needs it rather than to the Namespace.
 ────╯
 
-[duplicate-type-parameter]
-Error: Type Parameter 'Key' is declared twice
+error[duplicate-type-parameter]: Type Parameter 'Key' is declared twice
     ╭─┤ Conformance.es:52:32 │
     │
  52 │        described<Key is Comparable, Key is Printable>(_ key: Key) -> String {
@@ -476,8 +444,7 @@ Error: Type Parameter 'Key' is declared twice
     │ Note: The second declaration of 'Key' replaces the first, so only 'Printable' would hold.
 ────╯
 
-[misplaced-method-bound]
-Error: A bound on the Namespace's 'Item' is written after the return Type
+error[misplaced-method-bound]: A bound on the Namespace's 'Item' is written after the return Type
     ╭─┤ Conformance.es:60:11 │
     │
  60 │        ordered<Item is Comparable>() -> List<Item> {
@@ -489,8 +456,7 @@ Error: A bound on the Namespace's 'Item' is written after the return Type
     │ Note: The receiver binds 'Item' at every call to 'ordered', so the Method declares no 'Item' of its own. It only bounds the Namespace's, in a 'where'.
 ────╯
 
-[unsatisfied-bound]
-Error: Type Parameter 'Item' does not conform to 'Comparable'
+error[unsatisfied-bound]: Type Parameter 'Item' does not conform to 'Comparable'
     ╭─┤ Conformance.es:69:9 │
     │
  69 │          <- "{@.items::sort()}"
@@ -502,8 +468,7 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │ Note: 'Item' is bounded by 'Printable' already, which does not hold 'Comparable'.
 ────╯
 
-[unsatisfied-bound]
-Error: Type Parameter 'Item' does not conform to 'Comparable'
+error[unsatisfied-bound]: Type Parameter 'Item' does not conform to 'Comparable'
     ╭─┤ Conformance.es:81:17 │
     │
  81 │          <- "{@.tag} {@.items::sort()::length()}"
@@ -521,8 +486,7 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 `;
 
 exports[`Diagnostic Showcase Defaults.es should render the same report every time 1`] = `
-"[default-type-mismatch]
-Error: This default does not fit Parameter 'factor'
+"error[default-type-mismatch]: This default does not fit Parameter 'factor'
    ╭─┤ Defaults.es:9:38 │
    │
  9 │     function scaled(_ factor: Integer = "twice") -> Integer {
@@ -534,8 +498,7 @@ Error: This default does not fit Parameter 'factor'
    │ Note: Parameter 'factor' is Integer.
 ───╯
 
-[default-references-later-parameter]
-Error: 'end' is declared after the Parameter whose default reads it
+error[default-references-later-parameter]: 'end' is declared after the Parameter whose default reads it
     ╭─┤ Defaults.es:15:37 │
     │
  15 │     function cut(from start: Integer = end, to end: Integer) -> Integer {
@@ -549,8 +512,7 @@ Error: 'end' is declared after the Parameter whose default reads it
     │ Note: A default may read \`@\`, the Parameters to its left, and anything the Declaration is written inside.
 ────╯
 
-[default-references-own-parameter]
-Error: 'times' is the Parameter its own default is written on
+error[default-references-own-parameter]: 'times' is the Parameter its own default is written on
     ╭─┤ Defaults.es:21:39 │
     │
  21 │     function repeated(_ times: Integer = times) -> Integer {
@@ -564,8 +526,7 @@ Error: 'times' is the Parameter its own default is written on
     │ Note: A Parameter is bound to the value its default works out, so the default can not read it.
 ────╯
 
-[default-references-pattern-binding]
-Error: 'x' is bound by a Pattern and can not be read by a default
+error[default-references-pattern-binding]: 'x' is bound by a Pattern and can not be read by a default
     ╭─┤ Defaults.es:29:59 │
     │
  29 │     function shifted(_ { x, y }: Point, by amount: Integer = x) -> Integer {
@@ -579,8 +540,7 @@ Error: 'x' is bound by a Pattern and can not be read by a default
     │ Note: A Pattern's bindings are Constants at the head of the body, and every default is worked out before the body runs.
 ────╯
 
-[indistinguishable-default-parameter]
-Error: This default could not be told apart from the Parameter after it
+error[indistinguishable-default-parameter]: This default could not be told apart from the Parameter after it
     ╭─┤ Defaults.es:35:35 │
     │
  35 │     function pick(_ first: Integer = 1, _ second: String) -> String {
@@ -594,8 +554,7 @@ Error: This default could not be told apart from the Parameter after it
     │ Note: An Argument is matched to a Parameter by its label before its Type is read, so a call passing one of them could mean either.
 ────╯
 
-[ambiguous-overload-default]
-Error: This default makes two Overloads accept the same call
+error[ambiguous-overload-default]: This default makes two Overloads accept the same call
     ╭─┤ Defaults.es:47:24 │
     │
  43 │ ╭─▶          () -> String {
@@ -613,8 +572,7 @@ Error: This default makes two Overloads accept the same call
     │ Note: An Overload is selected by the Arguments a call writes, so two entries that accept the same ones can not both be reached.
 ────╯
 
-[ambiguous-overload-default]
-Error: This default makes two Overloads accept the same Record
+error[ambiguous-overload-default]: This default makes two Overloads accept the same Record
     ╭─┤ Defaults.es:60:30 │
     │
  60 │              (using options: Options = { retries = 3 }) -> String {
@@ -637,8 +595,7 @@ Error: This default makes two Overloads accept the same Record
 `;
 
 exports[`Diagnostic Showcase DefaultsSyntax.es should render the same report every time 1`] = `
-"[default-on-function-literal]
-Error: A Function literal can not carry a default
+"error[default-on-function-literal]: A Function literal can not carry a default
    ╭─┤ DefaultsSyntax.es:9:41 │
    │
  9 │     constant shorten = (_ count: Integer = 1) -> Integer {
@@ -651,8 +608,7 @@ Error: A Function literal can not carry a default
    │ Note 2: A default belongs to a named Function or Method, whose Parameter list is part of the Declaration a call is resolved against.
 ───╯
 
-[default-on-protocol-method]
-Error: A Protocol requirement can not carry a default
+error[default-on-protocol-method]: A Protocol requirement can not carry a default
     ╭─┤ DefaultsSyntax.es:16:27 │
     │
  16 │        trim(at side: Integer = 1) -> Self
@@ -664,8 +620,7 @@ Error: A Protocol requirement can not carry a default
     │ Note: A requirement says which calls a conforming Type must answer; a default is part of how one of them answers, which is each Namespace's own.
 ────╯
 
-[case-default-without-payload]
-Error: Case '#Up' carries no payload to default
+error[case-default-without-payload]: Case '#Up' carries no payload to default
     ╭─┤ DefaultsSyntax.es:22:8 │
     │
  22 │        Up = { degrees = 0 },
@@ -682,8 +637,7 @@ Error: Case '#Up' carries no payload to default
 `;
 
 exports[`Diagnostic Showcase Define.es should render the same report every time 1`] = `
-"[define-without-cases]
-Warning: This 'define' has no cases
+"warning[define-without-cases]: This 'define' has no cases
     ╭─┤ Define.es:17:21 │
     │
  17 │ ╭─▶     constant unrated = define {
@@ -697,8 +651,7 @@ Warning: This 'define' has no cases
     │ Note: A 'define' answers with the value of the first arm whose Condition holds — and the 'otherwise' arm is the one that holds when none of them did.
 ────╯
 
-[return-type-mismatch]
-Error: This arm does not answer with the Type this 'define' has
+error[return-type-mismatch]: This arm does not answer with the Type this 'define' has
     ╭─┤ Define.es:24:6 │
     │
  24 │        as "A" if score::isGreaterThanOrEqualTo(90)
@@ -708,8 +661,7 @@ Error: This arm does not answer with the Type this 'define' has
     │ Note: This 'define' answers Integer.
 ────╯
 
-[return-type-mismatch]
-Error: This arm does not answer with the Type this 'define' has
+error[return-type-mismatch]: This arm does not answer with the Type this 'define' has
     ╭─┤ Define.es:32:6 │
     │
  32 │        as 1     if score::isGreaterThanOrEqualTo(90)
@@ -719,8 +671,7 @@ Error: This arm does not answer with the Type this 'define' has
     │ Note: This 'define' answers String.
 ────╯
 
-[condition-not-boolean]
-Error: A Define Condition has to be a Boolean
+error[condition-not-boolean]: A Define Condition has to be a Boolean
     ╭─┤ Define.es:39:16 │
     │
  39 │        as "some" if score
@@ -737,8 +688,7 @@ Error: A Define Condition has to be a Boolean
 `;
 
 exports[`Diagnostic Showcase DefineAnswers.es should render the same report every time 1`] = `
-"[define-without-answer-type]
-Error: Nothing decides what this 'define' answers
+"error[define-without-answer-type]: Nothing decides what this 'define' answers
     ╭─┤ DefineAnswers.es:21:21 │
     │
  21 │ ╭─▶     constant fetched = define {
@@ -756,8 +706,7 @@ Error: Nothing decides what this 'define' answers
     │ Note: A 'define' takes its answer Type from its arrow, from the position it stands in, or from what its arms answer with — and an arm that decides no Type Arguments of its own leaves nothing to take.
 ────╯
 
-[undecided-type-arguments]
-Error: Nothing decides the Type Arguments of '#Empty'
+error[undecided-type-arguments]: Nothing decides the Type Arguments of '#Empty'
     ╭─┤ DefineAnswers.es:22:6 │
     │
  22 │        as #Empty if skipped
@@ -771,8 +720,7 @@ Error: Nothing decides the Type Arguments of '#Empty'
     │ Note 2: A Choice's Type Parameters are applied, never inferred — the payload is checked against them, it does not choose them.
 ────╯
 
-[define-without-answer-type]
-Error: Nothing decides what this 'define' answers
+error[define-without-answer-type]: Nothing decides what this 'define' answers
     ╭─┤ DefineAnswers.es:29:25 │
     │
  29 │ ╭─▶     constant total = count(define {
@@ -790,8 +738,7 @@ Error: Nothing decides what this 'define' answers
     │ Note: A 'define' takes its answer Type from its arrow, from the position it stands in, or from what its arms answer with — and an arm that decides no Type Arguments of its own leaves nothing to take.
 ────╯
 
-[undecided-type-arguments]
-Error: Nothing decides the Type Arguments of '#Empty'
+error[undecided-type-arguments]: Nothing decides the Type Arguments of '#Empty'
     ╭─┤ DefineAnswers.es:30:6 │
     │
  30 │        as #Empty if skipped
@@ -809,8 +756,7 @@ Error: Nothing decides the Type Arguments of '#Empty'
 `;
 
 exports[`Diagnostic Showcase DefineSyntax.es should render the same report every time 1`] = `
-"[define-without-otherwise]
-Error: This 'define' has no 'otherwise' arm
+"error[define-without-otherwise]: This 'define' has no 'otherwise' arm
     ╭─┤ DefineSyntax.es:13:19 │
     │
  13 │ ╭─▶     constant grade = define {
@@ -824,8 +770,7 @@ Error: This 'define' has no 'otherwise' arm
     │ Note: A 'define' answers with a value wherever it stands, so one of its arms has to be the one that always holds.
 ────╯
 
-[unreachable-define-arm]
-Error: This arm stands below the 'otherwise' arm
+error[unreachable-define-arm]: This arm stands below the 'otherwise' arm
     ╭─┤ DefineSyntax.es:22:3 │
     │
  22 │        as "low" if score::isLessThan(10)
@@ -842,8 +787,7 @@ Error: This arm stands below the 'otherwise' arm
 `;
 
 exports[`Diagnostic Showcase DerivedConformance.es should render the same report every time 1`] = `
-"[undeclared-conformance]
-Error: Namespace 'Offered' writes 'cases' without declaring 'is Enumerable'
+"error[undeclared-conformance]: Namespace 'Offered' writes 'cases' without declaring 'is Enumerable'
     ╭─┤ DerivedConformance.es:24:10 │
     │
  24 │        static cases() -> NonEmptyList<Colour> {
@@ -855,8 +799,7 @@ Error: Namespace 'Offered' writes 'cases' without declaring 'is Enumerable'
     │ Note: A call naming this Namespace answers what is written here; a call through an 'Enumerable' bound answers the derived one.
 ────╯
 
-[undeclared-conformance]
-Error: Namespace 'Counted' writes 'cases' without declaring 'is Enumerable'
+error[undeclared-conformance]: Namespace 'Counted' writes 'cases' without declaring 'is Enumerable'
     ╭─┤ DerivedConformance.es:33:3 │
     │
  33 │        cases() -> Integer {
@@ -868,8 +811,7 @@ Error: Namespace 'Counted' writes 'cases' without declaring 'is Enumerable'
     │ Note: A call naming this Namespace answers what is written here; a call through an 'Enumerable' bound answers the derived one.
 ────╯
 
-[undeclared-conformance]
-Error: Namespace 'Compared' writes 'is' without declaring 'is Equatable'
+error[undeclared-conformance]: Namespace 'Compared' writes 'is' without declaring 'is Equatable'
     ╭─┤ DerivedConformance.es:42:3 │
     │
  42 │        is(_ other: Colour) -> Boolean {
@@ -886,8 +828,7 @@ Error: Namespace 'Compared' writes 'is' without declaring 'is Equatable'
 `;
 
 exports[`Diagnostic Showcase Dictionaries.es should render the same report every time 1`] = `
-"[duplicate-key]
-Error: This key is written twice
+"error[duplicate-key]: This key is written twice
     ╭─┤ Dictionaries.es:12:34 │
     │
  12 │     constant twice  = ["alex" = 39, "alex" = 40]
@@ -901,8 +842,7 @@ Error: This key is written twice
     │ Note: A Dictionary holds one value per key, so the second entry would take the first one's place and nothing would say the first was ever there.
 ────╯
 
-[duplicate-key]
-Error: This key is written twice
+error[duplicate-key]: This key is written twice
     ╭─┤ Dictionaries.es:13:32 │
     │
  13 │     constant halves = [1/2 = "a", 2/4 = "b"]
@@ -916,8 +856,7 @@ Error: This key is written twice
     │ Note: A Dictionary holds one value per key, so the second entry would take the first one's place and nothing would say the first was ever there.
 ────╯
 
-[wrong-update-brackets]
-Error: A Record is updated in braces
+error[wrong-update-brackets]: A Record is updated in braces
     ╭─┤ Dictionaries.es:18:20 │
     │
  18 │     constant moved  = [config with port = 90]
@@ -931,8 +870,7 @@ Error: A Record is updated in braces
     │ Note: A Record's keys are the member names it declares, and a Dictionary's are values of its key Type — so the two are written differently and never interchangeably.
 ────╯
 
-[wrong-update-brackets]
-Error: A Dictionary is updated in brackets
+error[wrong-update-brackets]: A Dictionary is updated in brackets
     ╭─┤ Dictionaries.es:19:20 │
     │
  19 │     constant merged = { ages with ages }
@@ -946,8 +884,7 @@ Error: A Dictionary is updated in brackets
     │ Note: A Record's keys are the member names it declares, and a Dictionary's are values of its key Type — so the two are written differently and never interchangeably.
 ────╯
 
-[partial-type-mismatch]
-Error: This is not a key the Dictionary can hold
+error[partial-type-mismatch]: This is not a key the Dictionary can hold
     ╭─┤ Dictionaries.es:23:35 │
     │
  23 │     constant wrongKey   = [ages with 1 = 40]
@@ -959,8 +896,7 @@ Error: This is not a key the Dictionary can hold
     │ Note: An update may only set keys of the Dictionary's key Type, with the Type it declared for its values.
 ────╯
 
-[partial-type-mismatch]
-Error: This is not a value the Dictionary holds
+error[partial-type-mismatch]: This is not a value the Dictionary holds
     ╭─┤ Dictionaries.es:24:43 │
     │
  24 │     constant wrongValue = [ages with "kim" = "seven"]
@@ -972,8 +908,7 @@ Error: This is not a value the Dictionary holds
     │ Note: An update may only set keys of the Dictionary's key Type, with the Type it declared for its values.
 ────╯
 
-[partial-type-mismatch]
-Error: This is not a Dictionary the update can merge in
+error[partial-type-mismatch]: This is not a Dictionary the update can merge in
     ╭─┤ Dictionaries.es:28:29 │
     │
  28 │     constant both = [ages with names]
@@ -987,8 +922,7 @@ Error: This is not a Dictionary the update can merge in
     │ Note: A whole-value update merges one Dictionary into another, so what is merged in has to hold the same key and value Types. The Argument wins on a key both hold.
 ────╯
 
-[redundant-key-check]
-Warning: This key is looked up twice
+warning[redundant-key-check]: This key is looked up twice
     ╭─┤ Dictionaries.es:34:5 │
     │
  34 │     if ages::hasKey("alex") {
@@ -1008,8 +942,7 @@ Warning: This key is looked up twice
 `;
 
 exports[`Diagnostic Showcase DictionarySyntax.es should render the same report every time 1`] = `
-"[syntax-error]
-Error: An update says what it changes
+"error[syntax-error]: An update says what it changes
     ╭─┤ DictionarySyntax.es:11:29 │
     │
  11 │     constant unchanged = [ages with]
@@ -1022,8 +955,7 @@ Error: An update says what it changes
     │ Note: A Dictionary update writes either the entries it sets — '[ages with "kim" = 7]' — or a whole Dictionary to merge in — '[ages with other]'.
 ────╯
 
-[syntax-error]
-Error: A key that is a value belongs to a Dictionary
+error[syntax-error]: A key that is a value belongs to a Dictionary
     ╭─┤ DictionarySyntax.es:15:22 │
     │
  15 │     constant braced = { "alex" = 39 }
@@ -1036,8 +968,7 @@ Error: A key that is a value belongs to a Dictionary
     │ Note: Braces write a Record, whose keys are the member names it declares. A key that is a value is a Dictionary's, and a Dictionary is written in brackets.
 ────╯
 
-[wrong-update-brackets]
-Error: A key that is a value belongs to a Dictionary
+error[wrong-update-brackets]: A key that is a value belongs to a Dictionary
     ╭─┤ DictionarySyntax.es:19:31 │
     │
  19 │     constant older = { ages with "alex" = 40 }
@@ -1050,8 +981,7 @@ Error: A key that is a value belongs to a Dictionary
     │ Note: Braces update a Record, whose keys are the member names it declares. A key that is a value is a Dictionary's, and a Dictionary is updated in brackets.
 ────╯
 
-[dictionary-entry-syntax]
-Error: A Dictionary entry is written with '='
+error[dictionary-entry-syntax]: A Dictionary entry is written with '='
     ╭─┤ DictionarySyntax.es:23:27 │
     │
  23 │     constant colons = ["alex": 39]
@@ -1068,8 +998,7 @@ Error: A Dictionary entry is written with '='
 `;
 
 exports[`Diagnostic Showcase Dispatch.es should render the same report every time 1`] = `
-"[unknown-method]
-Error: No Method named 'lenght' for this value
+"error[unknown-method]: No Method named 'lenght' for this value
     ╭─┤ Dispatch.es:16:31 │
     │
  16 │     constant length = "essence"::lenght()
@@ -1083,8 +1012,7 @@ Error: No Method named 'lenght' for this value
     │ Note: Searched Namespaces 'String', 'NonEmptyString'.
 ────╯
 
-[unknown-method]
-Error: No Method named 'lenght' for this value
+error[unknown-method]: No Method named 'lenght' for this value
     ╭─┤ Dispatch.es:21:26 │
     │
  21 │     constant magnitude = 1::lenght()
@@ -1096,8 +1024,7 @@ Error: No Method named 'lenght' for this value
     │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number'.
 ────╯
 
-[no-matching-overload]
-Error: No overload of 'prepend' accepts these Arguments
+error[no-matching-overload]: No overload of 'prepend' accepts these Arguments
     ╭─┤ Dispatch.es:24:19 │
     │
  24 │     constant piece = "essence"::prepend(1)
@@ -1109,8 +1036,7 @@ Error: No overload of 'prepend' accepts these Arguments
     │ Note: 'String::prepend' takes 1 Argument: Parameter 1 is String.
 ────╯
 
-[unknown-method]
-Error: No Method named 'describe' for this value
+error[unknown-method]: No Method named 'describe' for this value
     ╭─┤ Dispatch.es:27:32 │
     │
  27 │     constant nowhere = { x = 1 }::describe()
@@ -1122,8 +1048,7 @@ Error: No Method named 'describe' for this value
     │ Note: Searched Namespace 'Record'.
 ────╯
 
-[unknown-name]
-Error: 'nmae' is not declared
+error[unknown-name]: 'nmae' is not declared
     ╭─┤ Dispatch.es:31:19 │
     │
  31 │     constant shout = nmae
@@ -1133,8 +1058,7 @@ Error: 'nmae' is not declared
     │ Help: Did you mean 'name'?
 ────╯
 
-[unknown-member]
-Error: { x: Integer, y: Integer } has no member 'z'
+error[unknown-member]: { x: Integer, y: Integer } has no member 'z'
     ╭─┤ Dispatch.es:35:25 │
     │
  35 │     constant depth = point.z
@@ -1144,8 +1068,7 @@ Error: { x: Integer, y: Integer } has no member 'z'
     │ Note: { x: Integer, y: Integer } has 'x', 'y'.
 ────╯
 
-[no-matching-overload]
-Error: No overload of 'isLessThan' accepts a String for Integer
+error[no-matching-overload]: No overload of 'isLessThan' accepts a String for Integer
     ╭─┤ Dispatch.es:42:21 │
     │
  42 │     constant ordered = left::isLessThan(right)
@@ -1160,8 +1083,7 @@ Error: No overload of 'isLessThan' accepts a String for Integer
     │ Note 2: 1 other combination of members has no overload either: a String with an Integer.
 ────╯
 
-[too-many-dispatch-cases]
-Error: 'spread' would be dispatched over 81 combinations of member Types
+error[too-many-dispatch-cases]: 'spread' would be dispatched over 81 combinations of member Types
     ╭─┤ Dispatch.es:58:20 │
     │
  58 │     constant spread = true::spread(n, n, n, n)
@@ -1186,8 +1108,7 @@ Error: 'spread' would be dispatched over 81 combinations of member Types
 `;
 
 exports[`Diagnostic Showcase DistinctTypes.es should render the same report every time 1`] = `
-"[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'written'
+"error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'written'
     ╭─┤ DistinctTypes.es:23:29 │
     │
  23 │     constant written: UserId = 42
@@ -1200,8 +1121,7 @@ Error: This value does not fit the declared Type of Constant 'written'
     │ Note 2: 'UserId' is distinct, so only its constructor builds one. A literal or a value of its base is no 'UserId'.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
+error[argument-type-mismatch]: This Argument does not fit Parameter 1
     ╭─┤ DistinctTypes.es:27:26 │
     │
  27 │     constant found = lookUp(order)
@@ -1214,8 +1134,7 @@ Error: This Argument does not fit Parameter 1
     │ Note 2: 'UserId' is distinct, so only its constructor builds one. A literal or a value of its base is no 'UserId'.
 ────╯
 
-[distinct-self-mismatch]
-Error: 'is' takes another 'UserId' here
+error[distinct-self-mismatch]: 'is' takes another 'UserId' here
     ╭─┤ DistinctTypes.es:31:27 │
     │
  31 │     constant same = user::is(order)
@@ -1230,8 +1149,7 @@ Error: 'is' takes another 'UserId' here
     │ Note: 'UserId' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'UserId', though 'Integer' answers it.
 ────╯
 
-[distinct-self-mismatch]
-Error: 'is' takes another 'UserId' here
+error[distinct-self-mismatch]: 'is' takes another 'UserId' here
     ╭─┤ DistinctTypes.es:34:29 │
     │
  34 │     constant answer = user::is(42)
@@ -1246,8 +1164,7 @@ Error: 'is' takes another 'UserId' here
     │ Note: 'UserId' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'UserId', though 'Integer' answers it.
 ────╯
 
-[distinct-self-mismatch]
-Error: 'is' takes another 'Meters' here
+error[distinct-self-mismatch]: 'is' takes another 'Meters' here
     ╭─┤ DistinctTypes.es:37:45 │
     │
  37 │     constant level = Meters({ value = 0 })::is({ value = 0 })
@@ -1261,8 +1178,7 @@ Error: 'is' takes another 'Meters' here
     │ Note: 'Meters' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'Meters', though 'Record' answers it.
 ────╯
 
-[refinement-as-matcher]
-Error: A Matcher can not test for 'UserId'
+error[refinement-as-matcher]: A Matcher can not test for 'UserId'
     ╭─┤ DistinctTypes.es:43:9 │
     │
  43 │          case UserId  { <- "user" }
@@ -1274,8 +1190,7 @@ Error: A Matcher can not test for 'UserId'
     │ Note: A distinct Type erases to its base before the Program runs, unless its base is a Record. The emitted check could only ask about 'Integer', and every 'Integer' would pass.
 ────╯
 
-[refinement-as-matcher]
-Error: A Matcher can not test for 'OrderId'
+error[refinement-as-matcher]: A Matcher can not test for 'OrderId'
     ╭─┤ DistinctTypes.es:44:9 │
     │
  44 │          case OrderId { <- "order" }
@@ -1292,8 +1207,7 @@ Error: A Matcher can not test for 'OrderId'
 `;
 
 exports[`Diagnostic Showcase Documentation.es should render the same report every time 1`] = `
-"[missing-documentation-separator]
-Warning: This '@param' tag is not separated from its text
+"warning[missing-documentation-separator]: This '@param' tag is not separated from its text
    ╭─┤ Documentation.es:7:21 │
    │
  7 │     /// @param subject who to greet
@@ -1306,8 +1220,7 @@ Warning: This '@param' tag is not separated from its text
    │ Note 2: The text is lifted into the Documentation either way; what is missing is the separator, not the description.
 ───╯
 
-[missing-documentation-separator]
-Warning: This '@returns' tag is not separated from its text
+warning[missing-documentation-separator]: This '@returns' tag is not separated from its text
    ╭─┤ Documentation.es:8:15 │
    │
  8 │     /// @returns the finished greeting
@@ -1320,8 +1233,7 @@ Warning: This '@returns' tag is not separated from its text
    │ Note 2: The text is lifted into the Documentation either way; what is missing is the separator, not the description.
 ───╯
 
-[misnamed-documentation-parameter]
-Warning: This '@param' does not name the Parameter at its position
+warning[misnamed-documentation-parameter]: This '@param' does not name the Parameter at its position
     ╭─┤ Documentation.es:15:13 │
     │
  15 │     /// @param lft — the text to put first
@@ -1334,8 +1246,7 @@ Warning: This '@param' does not name the Parameter at its position
     │ Note 2: The Parameters are 'left', 'right', in that order.
 ────╯
 
-[unknown-documentation-parameter]
-Warning: This '@param' names a Parameter that does not exist
+warning[unknown-documentation-parameter]: This '@param' names a Parameter that does not exist
     ╭─┤ Documentation.es:24:13 │
     │
  24 │     /// @param subject — who to greet
@@ -1347,8 +1258,7 @@ Warning: This '@param' names a Parameter that does not exist
     │ Note: A '///' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal.
 ────╯
 
-[unknown-documentation-parameter]
-Warning: This '@param' names a Parameter that does not exist
+warning[unknown-documentation-parameter]: This '@param' names a Parameter that does not exist
     ╭─┤ Documentation.es:30:13 │
     │
  30 │     /// @param loudly — how loud to shout it
@@ -1361,8 +1271,7 @@ Warning: This '@param' names a Parameter that does not exist
     │ Note 2: The Parameters are '_', in that order.
 ────╯
 
-[undocumented-parameter]
-Warning: This Parameter has no '@param' line
+warning[undocumented-parameter]: This Parameter has no '@param' line
     ╭─┤ Documentation.es:40:33 │
     │
  40 │     function pair(_ first: String, and second: String) -> String {
@@ -1379,8 +1288,7 @@ Warning: This Parameter has no '@param' line
 `;
 
 exports[`Diagnostic Showcase Escapes.es should render the same report every time 1`] = `
-"[unbraced-unicode-escape]
-Error: '\\u00e9' is missing the braces around its code point
+"error[unbraced-unicode-escape]: '\\u00e9' is missing the braces around its code point
     ╭─┤ Escapes.es:19:26 │
     │
  19 │     constant accented = "caf\\u00e9"
@@ -1392,8 +1300,7 @@ Error: '\\u00e9' is missing the braces around its code point
     │ Note: A Unicode escape is written '\\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ────╯
 
-[unbraced-unicode-escape]
-Error: '\\uD83D' is missing the braces around its code point
+error[unbraced-unicode-escape]: '\\uD83D' is missing the braces around its code point
     ╭─┤ Escapes.es:24:19 │
     │
  24 │     constant face = "\\uD83D\\uDE00"
@@ -1405,8 +1312,7 @@ Error: '\\uD83D' is missing the braces around its code point
     │ Note: A Unicode escape is written '\\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ────╯
 
-[malformed-unicode-escape]
-Error: '\\u{}' names no code point
+error[malformed-unicode-escape]: '\\u{}' names no code point
     ╭─┤ Escapes.es:27:20 │
     │
  27 │     constant empty = "\\u{}"
@@ -1418,8 +1324,7 @@ Error: '\\u{}' names no code point
     │ Note: A Unicode escape is written '\\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ────╯
 
-[malformed-unicode-escape]
-Error: 'G' is not a hexadecimal digit
+error[malformed-unicode-escape]: 'G' is not a hexadecimal digit
     ╭─┤ Escapes.es:32:23 │
     │
  32 │     constant mistyped = "\\u{1G}"
@@ -1431,8 +1336,7 @@ Error: 'G' is not a hexadecimal digit
     │ Note: A Unicode escape is written '\\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ────╯
 
-[malformed-unicode-escape]
-Error: '\\u{0000041}' has 7 digits
+error[malformed-unicode-escape]: '\\u{0000041}' has 7 digits
     ╭─┤ Escapes.es:36:21 │
     │
  36 │     constant padded = "\\u{0000041}"
@@ -1444,8 +1348,7 @@ Error: '\\u{0000041}' has 7 digits
     │ Note: A Unicode escape is written '\\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ────╯
 
-[malformed-unicode-escape]
-Error: this '\\u{' is never closed
+error[malformed-unicode-escape]: this '\\u{' is never closed
     ╭─┤ Escapes.es:41:23 │
     │
  41 │     constant unclosed = "\\u{1B"
@@ -1457,8 +1360,7 @@ Error: this '\\u{' is never closed
     │ Note: A Unicode escape is written '\\u{…}' — one to six hexadecimal digits in braces, naming one character.
 ────╯
 
-[unicode-escape-out-of-range]
-Error: U+128512 is above the highest character
+error[unicode-escape-out-of-range]: U+128512 is above the highest character
     ╭─┤ Escapes.es:47:23 │
     │
  47 │     constant tooLarge = "\\u{128512}"
@@ -1470,8 +1372,7 @@ Error: U+128512 is above the highest character
     │ Note: The highest Unicode code point is U+10FFFF, so '\\u{10FFFF}' is the largest escape there is.
 ────╯
 
-[surrogate-unicode-escape]
-Error: U+D800 is a surrogate, which names no character
+error[surrogate-unicode-escape]: U+D800 is a surrogate, which names no character
     ╭─┤ Escapes.es:52:19 │
     │
  52 │     constant half = "\\u{D800}"
@@ -1481,8 +1382,7 @@ Error: U+D800 is a surrogate, which names no character
     │ Note: U+D800 through U+DFFF are the halves UTF-16 writes a character above U+FFFF in; a String holds characters, so an escape names one of those directly.
 ────╯
 
-[surrogate-unicode-escape]
-Error: U+D83D and U+DE00 are the two halves of one character
+error[surrogate-unicode-escape]: U+D83D and U+DE00 are the two halves of one character
     ╭─┤ Escapes.es:57:21 │
     │
  57 │     constant halves = "\\u{D83D}\\u{DE00}"
@@ -1499,8 +1399,7 @@ Error: U+D83D and U+DE00 are the two halves of one character
 `;
 
 exports[`Diagnostic Showcase ForeignNames.es should render the same report every time 1`] = `
-"[method-called-with-dot]
-Error: 'length' is a Method, not a member
+"error[method-called-with-dot]: 'length' is a Method, not a member
     ╭─┤ ForeignNames.es:28:24 │
     │
  28 │     terminal::print(names.length())
@@ -1514,8 +1413,7 @@ Error: 'length' is a Method, not a member
     │ Note: Methods live in Namespaces rather than in the values they work on, so '::' reaches one and '.' reads a member a Record or a Case declares.
 ────╯
 
-[method-called-with-dot]
-Error: 'length' is a Method, not a member
+error[method-called-with-dot]: 'length' is a Method, not a member
     ╭─┤ ForeignNames.es:29:24 │
     │
  29 │     terminal::print(names.length)
@@ -1529,8 +1427,7 @@ Error: 'length' is a Method, not a member
     │ Note: Methods live in Namespaces rather than in the values they work on, so '::' reaches one and '.' reads a member a Record or a Case declares.
 ────╯
 
-[type-without-members]
-Error: This value has no members to look up
+error[type-without-members]: This value has no members to look up
     ╭─┤ ForeignNames.es:33:18 │
     │
  33 │     terminal::print(names.at(0))
@@ -1541,8 +1438,7 @@ Error: This value has no members to look up
     │ Note 2: Searched Namespaces 'List', 'KeyedNumberList', 'GroupedList'.
 ────╯
 
-[unknown-member]
-Error: { name: String } has no member 'nam'
+error[unknown-member]: { name: String } has no member 'nam'
     ╭─┤ ForeignNames.es:37:23 │
     │
  37 │     terminal::print(user.nam())
@@ -1555,8 +1451,7 @@ Error: { name: String } has no member 'nam'
     │ Note: { name: String } has 'name'.
 ────╯
 
-[foreign-syntax]
-Error: 'null' names nothing in Essence
+error[foreign-syntax]: 'null' names nothing in Essence
     ╭─┤ ForeignNames.es:41:21 │
     │
  41 │     constant missing = null
@@ -1568,8 +1463,7 @@ Error: 'null' names nothing in Essence
     │ Note: There is no null: a value that may be missing is an Optional, which is '#Value(x)' or '#Empty'.
 ────╯
 
-[foreign-syntax]
-Error: 'new' names nothing in Essence
+error[foreign-syntax]: 'new' names nothing in Essence
     ╭─┤ ForeignNames.es:42:21 │
     │
  42 │     constant listed  = new
@@ -1581,8 +1475,7 @@ Error: 'new' names nothing in Essence
     │ Note: There is no 'new' and there are no classes: a Literal builds a value, and a static Method makes one where building it takes work.
 ────╯
 
-[foreign-syntax]
-Error: 'console' names nothing in Essence
+error[foreign-syntax]: 'console' names nothing in Essence
     ╭─┤ ForeignNames.es:43:2 │
     │
  43 │     console.log("hi")
@@ -1594,8 +1487,7 @@ Error: 'console' names nothing in Essence
     │ Note: Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.
 ────╯
 
-[foreign-syntax]
-Error: Essence has no '!' after a value
+error[foreign-syntax]: Essence has no '!' after a value
     ╭─┤ ForeignNames.es:47:18 │
     │
  47 │     terminal::print(user!)
@@ -1608,8 +1500,7 @@ Error: Essence has no '!' after a value
     │ Note: A value that may be missing is an Optional, which is taken apart rather than reached into or asserted away.
 ────╯
 
-[foreign-syntax]
-Error: Essence has no '?' after a value
+error[foreign-syntax]: Essence has no '?' after a value
     ╭─┤ ForeignNames.es:48:18 │
     │
  48 │     terminal::print(user?.name)
@@ -1622,8 +1513,7 @@ Error: Essence has no '?' after a value
     │ Note: A value that may be missing is an Optional, which is taken apart rather than reached into or asserted away.
 ────╯
 
-[operator-not-supported]
-Error: Essence has no '!' operator
+error[operator-not-supported]: Essence has no '!' operator
     ╭─┤ ForeignNames.es:52:21 │
     │
  52 │     constant flipped = !ready
@@ -1635,8 +1525,7 @@ Error: Essence has no '!' operator
     │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
 ────╯
 
-[unknown-name]
-Error: 'Red' is not declared
+error[unknown-name]: 'Red' is not declared
     ╭─┤ ForeignNames.es:56:26 │
     │
  56 │     constant light: Light = Red
@@ -1654,8 +1543,7 @@ Error: 'Red' is not declared
 `;
 
 exports[`Diagnostic Showcase ForeignSyntax.es should render the same report every time 1`] = `
-"[foreign-syntax]
-Error: 'const' is not how Essence declares a binding
+"error[foreign-syntax]: 'const' is not how Essence declares a binding
     ╭─┤ ForeignSyntax.es:16:2 │
     │
  16 │     const price = 12
@@ -1667,8 +1555,7 @@ Error: 'const' is not how Essence declares a binding
     │ Note: A binding is declared with 'constant', or with 'variable' where it is reassigned; there is no third form.
 ────╯
 
-[foreign-syntax]
-Error: 'let' is not how Essence declares a binding
+error[foreign-syntax]: 'let' is not how Essence declares a binding
     ╭─┤ ForeignSyntax.es:17:2 │
     │
  17 │     let count = 3
@@ -1681,8 +1568,7 @@ Error: 'let' is not how Essence declares a binding
     │ Note: A binding is declared with 'constant', or with 'variable' where it is reassigned; there is no third form.
 ────╯
 
-[foreign-syntax]
-Error: A Comment is written with '//'
+error[foreign-syntax]: A Comment is written with '//'
     ╭─┤ ForeignSyntax.es:20:2 │
     │
  20 │     § a note
@@ -1694,8 +1580,7 @@ Error: A Comment is written with '//'
     │ Note: A '//' Comment runs to the end of its line, a '///' block above a Declaration documents it, and '/* … */' wraps any span.
 ────╯
 
-[operator-not-supported]
-Error: Essence has no '+' operator
+error[operator-not-supported]: Essence has no '+' operator
     ╭─┤ ForeignSyntax.es:24:25 │
     │
  24 │     constant total = price + 1
@@ -1708,8 +1593,7 @@ Error: Essence has no '+' operator
     │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
 ────╯
 
-[operator-not-supported]
-Error: Essence has no '==' operator
+error[operator-not-supported]: Essence has no '==' operator
     ╭─┤ ForeignSyntax.es:25:24 │
     │
  25 │     constant same = price == 12
@@ -1721,8 +1605,7 @@ Error: Essence has no '==' operator
     │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
 ────╯
 
-[operator-not-supported]
-Error: Essence has no '&&' operator
+error[operator-not-supported]: Essence has no '&&' operator
     ╭─┤ ForeignSyntax.es:26:25 │
     │
  26 │     constant either = true && false
@@ -1734,8 +1617,7 @@ Error: Essence has no '&&' operator
     │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
 ────╯
 
-[foreign-syntax]
-Error: A Statement does not end with ';'
+error[foreign-syntax]: A Statement does not end with ';'
     ╭─┤ ForeignSyntax.es:29:18 │
     │
  29 │     constant net = 9;
@@ -1747,8 +1629,7 @@ Error: A Statement does not end with ';'
     │ Note: A Statement ends where its Expression ends — the Parser reads no line breaks either, so nothing has to be written between two of them.
 ────╯
 
-[foreign-syntax]
-Error: A Record member is written with '='
+error[foreign-syntax]: A Record member is written with '='
     ╭─┤ ForeignSyntax.es:33:23 │
     │
  33 │     constant origin = { x: 0, y: 0 }
@@ -1760,8 +1641,7 @@ Error: A Record member is written with '='
     │ Note: A ':' in braces annotates a Type instead — '{ x: Integer }' is the Record Type whose member 'x' is an Integer.
 ────╯
 
-[foreign-syntax]
-Error: A Record's member can not be assigned
+error[foreign-syntax]: A Record's member can not be assigned
     ╭─┤ ForeignSyntax.es:37:2 │
     │
  37 │     user.name = "Grace"
@@ -1773,8 +1653,7 @@ Error: A Record's member can not be assigned
     │ Note: Records are immutable: nothing changes one in place, and 'with' builds the Record that differs from it.
 ────╯
 
-[foreign-syntax]
-Error: A Function literal has no '=>'
+error[foreign-syntax]: A Function literal has no '=>'
     ╭─┤ ForeignSyntax.es:40:33 │
     │
  40 │     constant double = (n: Integer) => n
@@ -1786,8 +1665,7 @@ Error: A Function literal has no '=>'
     │ Note: A Function literal is its Parameter list, its answer Type and a block, and a value leaves one only through '<-'.
 ────╯
 
-[foreign-syntax]
-Error: Essence has no conditional operator
+error[foreign-syntax]: Essence has no conditional operator
     ╭─┤ ForeignSyntax.es:43:25 │
     │
  43 │     constant chosen = true ? 1 : 2
@@ -1799,8 +1677,7 @@ Error: Essence has no conditional operator
     │ Note: 'define' is the conditional Expression: each arm names its value with 'as' and the condition it holds under with 'if'.
 ────╯
 
-[foreign-syntax]
-Error: 'return' is not how Essence answers with a value
+error[foreign-syntax]: 'return' is not how Essence answers with a value
     ╭─┤ ForeignSyntax.es:48:3 │
     │
  48 │        return n::multiply(with 2)
@@ -1812,8 +1689,7 @@ Error: 'return' is not how Essence answers with a value
     │ Note: A value leaves a Function through '<-', which is the arrow its signature writes its return Type with.
 ────╯
 
-[foreign-syntax]
-Error: 'class' declares nothing in Essence
+error[foreign-syntax]: 'class' declares nothing in Essence
     ╭─┤ ForeignSyntax.es:53:2 │
     │
  53 │     class Money {
@@ -1825,8 +1701,7 @@ Error: 'class' declares nothing in Essence
     │ Note: There are no classes: a 'type' names the shape and a 'namespace' holds the Methods over it.
 ────╯
 
-[foreign-syntax]
-Error: A value is not indexed with brackets
+error[foreign-syntax]: A value is not indexed with brackets
     ╭─┤ ForeignSyntax.es:61:25 │
     │
  61 │     constant first = primes[0]
@@ -1846,8 +1721,7 @@ Error: A value is not indexed with brackets
 `;
 
 exports[`Diagnostic Showcase GenericChoice.es should render the same report every time 1`] = `
-"[wrong-type-argument-count]
-Error: Type 'Step' was given the wrong number of Type Arguments
+"error[wrong-type-argument-count]: Type 'Step' was given the wrong number of Type Arguments
     ╭─┤ GenericChoice.es:19:21 │
     │
  19 │     type OneArgument = Step<Integer>
@@ -1859,8 +1733,7 @@ Error: Type 'Step' was given the wrong number of Type Arguments
     │ Note: 'Step' takes 2 Type Parameters.
 ────╯
 
-[nonuniform-recursive-type]
-Error: Choice 'Nested' names itself with growing Type Arguments
+error[nonuniform-recursive-type]: Choice 'Nested' names itself with growing Type Arguments
     ╭─┤ GenericChoice.es:24:9 │
     │
  24 │     choice Nested<Item> {
@@ -1872,8 +1745,7 @@ Error: Choice 'Nested' names itself with growing Type Arguments
     │ Note: Each level of 'Nested<List<Item>>' builds on the Type Arguments of the level that holds it, so every level is a new Type and the declaration never closes.
 ────╯
 
-[uninferable-type-parameter]
-Error: Type Parameter 'Answer' could not be inferred
+error[uninferable-type-parameter]: Type Parameter 'Answer' could not be inferred
     ╭─┤ GenericChoice.es:32:19 │
     │
  32 │ ╭─▶     constant never = loop(startingWith 0,
@@ -1884,8 +1756,7 @@ Error: Type Parameter 'Answer' could not be inferred
     │ Help: Write the Function literal's return Type — '-> Type' after its Parameter list — which is what binds 'Answer'.
 ────╯
 
-[unsatisfied-bound]
-Error: (_: Integer) -> Integer does not conform to 'Equatable'
+error[unsatisfied-bound]: (_: Integer) -> Integer does not conform to 'Equatable'
     ╭─┤ GenericChoice.es:41:18 │
     │
  41 │     constant same = boxed::is(boxed)
@@ -1903,8 +1774,7 @@ Error: (_: Integer) -> Integer does not conform to 'Equatable'
 `;
 
 exports[`Diagnostic Showcase GenericChoiceValues.es should render the same report every time 1`] = `
-"[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'swapped'
+"error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'swapped'
     ╭─┤ GenericChoiceValues.es:19:44 │
     │
  19 │     constant swapped: Step<String, Integer> = done
@@ -1914,8 +1784,7 @@ Error: This value does not fit the declared Type of Constant 'swapped'
     │ Note: 'swapped' is declared as Step<String, Integer>.
 ────╯
 
-[unexpected-payload]
-Error: Case '#Empty' does not carry a payload
+error[unexpected-payload]: Case '#Empty' does not carry a payload
     ╭─┤ GenericChoiceValues.es:31:43 │
     │
  31 │     constant boxed: Box<Integer> = Box#Empty({ value = 1 })
@@ -1925,8 +1794,7 @@ Error: Case '#Empty' does not carry a payload
     │ Help: Write '#Empty' on its own.
 ────╯
 
-[payload-type-mismatch]
-Error: This payload does not fit Case '#Both'
+error[payload-type-mismatch]: This payload does not fit Case '#Both'
     ╭─┤ GenericChoiceValues.es:40:24 │
     │
  40 │     constant pair = #Both(5)
@@ -1938,8 +1806,7 @@ Error: This payload does not fit Case '#Both'
     │ Note: '#Both' carries a { left: Integer, right: Integer }.
 ────╯
 
-[overloaded-function-value]
-Error: An overloaded Function is a value only at a Function Type that picks one overload
+error[overloaded-function-value]: An overloaded Function is a value only at a Function Type that picks one overload
     ╭─┤ GenericChoiceValues.es:44:23 │
     │
  44 │     constant everyLoop = loop
@@ -1956,8 +1823,7 @@ Error: An overloaded Function is a value only at a Function Type that picks one 
 `;
 
 exports[`Diagnostic Showcase JavaScriptImports.es should render the same report every time 1`] = `
-"[duplicate-import]
-Error: 'slug' is already declared here
+"error[duplicate-import]: 'slug' is already declared here
     ╭─┤ JavaScriptImports.es:17:3 │
     │
  15 │        slug(_ text: String, separator: String = "-") -> String
@@ -1973,8 +1839,7 @@ Error: 'slug' is already declared here
     │ Note: An entry binds a name in this Module exactly as a declaration does, so two of them can not share one.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
+error[argument-type-mismatch]: This Argument does not fit Parameter 1
     ╭─┤ JavaScriptImports.es:23:26 │
     │
  23 │     constant counted = slug(4)
@@ -1984,8 +1849,7 @@ Error: This Argument does not fit Parameter 1
     │ Note: Parameter 1 is String.
 ────╯
 
-[argument-label-mismatch]
-Error: This Argument is not labelled 'separator'
+error[argument-label-mismatch]: This Argument is not labelled 'separator'
     ╭─┤ JavaScriptImports.es:26:45 │
     │
  26 │     constant joined = slug("Hello World", with "_")
@@ -2002,8 +1866,7 @@ Error: This Argument is not labelled 'separator'
 `;
 
 exports[`Diagnostic Showcase KnownAnswers.es should render the same report every time 1`] = `
-"[unknown-method]
-Error: No Method named 'add' for this value
+"error[unknown-method]: No Method named 'add' for this value
     ╭─┤ KnownAnswers.es:30:26 │
     │
  30 │     terminal::print(primes::add(1)::toString())
@@ -2019,8 +1882,7 @@ Error: No Method named 'add' for this value
     │ Note 2: Searched Namespaces 'List', 'IntegerList', 'NumberList', 'KeyedNumberList', 'GroupedList'.
 ────╯
 
-[unknown-method]
-Error: No Method named 'add' for this value
+error[unknown-method]: No Method named 'add' for this value
     ╭─┤ KnownAnswers.es:34:39 │
     │
  34 │     terminal::print(primes::firstItem()::add(1)::toString())
@@ -2036,8 +1898,7 @@ Error: No Method named 'add' for this value
     │ Note 2: Searched Namespace 'Optional'.
 ────╯
 
-[unknown-method]
-Error: No Method named 'add' for this value
+error[unknown-method]: No Method named 'add' for this value
     ╭─┤ KnownAnswers.es:39:29 │
     │
  39 │     terminal::print(fetched()::add(1)::toString())
@@ -2054,8 +1915,7 @@ Error: No Method named 'add' for this value
     │ Note 3: Searched Namespace 'Future'.
 ────╯
 
-[unknown-case]
-Error: 'Rounding' declares no Case '#Floor'
+error[unknown-case]: 'Rounding' declares no Case '#Floor'
     ╭─┤ KnownAnswers.es:44:37 │
     │
  44 │     terminal::print(7/2::round(toward #Floor)::toString())
@@ -2065,8 +1925,7 @@ Error: 'Rounding' declares no Case '#Floor'
     │ Note: This position takes a Rounding: '#Nearest', '#NearestEven', '#Down', '#Up', '#TowardZero'.
 ────╯
 
-[unknown-case]
-Error: No Choice in scope declares a Case '#Truncated'
+error[unknown-case]: No Choice in scope declares a Case '#Truncated'
     ╭─┤ KnownAnswers.es:48:35 │
     │
  48 │     constant options = { division = #Truncated }
@@ -2076,8 +1935,7 @@ Error: No Choice in scope declares a Case '#Truncated'
     │ Help: Annotate the value, or pass it where a Choice is expected, so the Case resolves against that Choice's own Cases.
 ────╯
 
-[unknown-name]
-Error: 'noon' is not declared
+error[unknown-name]: 'noon' is not declared
     ╭─┤ KnownAnswers.es:58:24 │
     │
  58 │          <- @::isGreaterThan(noon)
@@ -2089,8 +1947,7 @@ Error: 'noon' is not declared
     │ Note: A static is reached through its Namespace, inside the Namespace too.
 ────╯
 
-[unknown-name]
-Error: 'width' is not declared
+error[unknown-name]: 'width' is not declared
     ╭─┤ KnownAnswers.es:66:7 │
     │
  66 │          <- width
@@ -2107,8 +1964,7 @@ Error: 'width' is not declared
 `;
 
 exports[`Diagnostic Showcase LazyParameters.es should render the same report every time 1`] = `
-"[misplaced-lazy]
-Error: A Function can not capture 'value', which is lazy
+"error[misplaced-lazy]: A Function can not capture 'value', which is lazy
    ╭─┤ LazyParameters.es:8:14 │
    │
  7 │     function later(_ value: lazy Integer) -> () -> Integer {
@@ -2123,8 +1979,7 @@ Error: A Function can not capture 'value', which is lazy
    │ Note: A lazy Argument is evaluated inside the call that passed it, and a Function can outlive that call.
 ───╯
 
-[misplaced-lazy]
-Error: This Parameter can not be lazy
+error[misplaced-lazy]: This Parameter can not be lazy
     ╭─┤ LazyParameters.es:14:5 │
     │
  14 │        _ value: lazy Integer,
@@ -2134,8 +1989,7 @@ Error: This Parameter can not be lazy
     │ Help: Remove 'lazy'.
 ────╯
 
-[lazy-function-value]
-Error: A Function with a lazy Parameter is a value only at a Function Type
+error[lazy-function-value]: A Function with a lazy Parameter is a value only at a Function Type
     ╭─┤ LazyParameters.es:32:20 │
     │
  32 │     constant stored = pick
@@ -2147,8 +2001,7 @@ Error: A Function with a lazy Parameter is a value only at a Function Type
     │ Note: A call through a value evaluates its Arguments first. At a Function Type, the value calls the Function with what it was handed.
 ────╯
 
-[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+error[complete-outside-future]: 'complete' waits, and nothing here can wait
     ╭─┤ LazyParameters.es:36:28 │
     │
  36 │        <- pick(false, otherwise complete work)
@@ -2160,8 +2013,7 @@ Error: 'complete' waits, and nothing here can wait
     │ Note: A lazy Argument is evaluated inside the call, whenever its body reads it, and the call can not wait there.
 ────╯
 
-[lazy-dispatch]
-Error: This call dispatches over a Union to Methods that hold back different Arguments
+error[lazy-dispatch]: This call dispatches over a Union to Methods that hold back different Arguments
     ╭─┤ LazyParameters.es:53:28 │
     │
  53 │     constant chosen = either::choose(2)
@@ -2178,8 +2030,7 @@ Error: This call dispatches over a Union to Methods that hold back different Arg
 `;
 
 exports[`Diagnostic Showcase LazyParametersSyntax.es should render the same report every time 1`] = `
-"[misplaced-lazy]
-Error: This Parameter can not be lazy
+"error[misplaced-lazy]: This Parameter can not be lazy
    ╭─┤ LazyParametersSyntax.es:9:31 │
    │
  9 │     constant doubled = (_ value: lazy Integer) -> Integer { <- value::add(value) }
@@ -2191,8 +2042,7 @@ Error: This Parameter can not be lazy
    │ Note: Only a declared Function's or Method's Parameter can be lazy. A call to it holds the Argument back until the body reads it.
 ───╯
 
-[misplaced-lazy]
-Error: This Parameter can not be lazy
+error[misplaced-lazy]: This Parameter can not be lazy
     ╭─┤ LazyParametersSyntax.es:12:28 │
     │
  12 │     function applied(_ f: (_: lazy Integer) -> Integer) -> Integer {
@@ -2204,8 +2054,7 @@ Error: This Parameter can not be lazy
     │ Note: Only a declared Function's or Method's Parameter can be lazy. A call to it holds the Argument back until the body reads it.
 ────╯
 
-[misplaced-lazy]
-Error: This Parameter can not be lazy
+error[misplaced-lazy]: This Parameter can not be lazy
     ╭─┤ LazyParametersSyntax.es:17:30 │
     │
  17 │     function summed(_ { a, b }: lazy { a: Integer, b: Integer }) -> Integer {
@@ -2222,8 +2071,7 @@ Error: This Parameter can not be lazy
 `;
 
 exports[`Diagnostic Showcase Match.es should render the same report every time 1`] = `
-"[missing-case]
-Error: This Match Expression does not handle every Case
+"error[missing-case]: This Match Expression does not handle every Case
     ╭─┤ Match.es:21:20 │
     │
  21 │     constant action = match signal -> String {
@@ -2235,8 +2083,7 @@ Error: This Match Expression does not handle every Case
     │ Note: Unhandled: 'Signal#Amber', 'Signal#Green'.
 ────╯
 
-[unreachable-case]
-Warning: This Case can never match
+warning[unreachable-case]: This Case can never match
     ╭─┤ Match.es:35:8 │
     │
  32 │     constant described = match other -> String {
@@ -2250,8 +2097,7 @@ Warning: This Case can never match
     │ Help: Remove this Case, or name a member of Integer | Boolean.
 ────╯
 
-[match-on-non-union]
-Error: Match Expressions require a Union Type
+error[match-on-non-union]: Match Expressions require a Union Type
     ╭─┤ Match.es:41:24 │
     │
  41 │     constant only = match "essence" -> String {
@@ -2263,8 +2109,7 @@ Error: Match Expressions require a Union Type
     │ Note: Matching a Type with only one possible shape has only one outcome.
 ────╯
 
-[empty-list-overlap]
-Warning: This Case never sees an empty List
+warning[empty-list-overlap]: This Case never sees an empty List
     ╭─┤ Match.es:54:8 │
     │
  53 │        case List<Integer> { <- "numbers" }
@@ -2280,8 +2125,7 @@ Warning: This Case never sees an empty List
     │ Note 2: Item Types erase before a Match runs, so a List Matcher asks about the items the value holds — and an empty List holds none, which makes it a value of every List Type there is.
 ────╯
 
-[type-argument-overlap]
-Warning: This Case never sees Parcel<String>#Empty
+warning[type-argument-overlap]: This Case never sees Parcel<String>#Empty
     ╭─┤ Match.es:70:8 │
     │
  69 │        case Parcel<Integer> { <- "numbers" }
@@ -2297,8 +2141,7 @@ Warning: This Case never sees Parcel<String>#Empty
     │ Note 2: Type Arguments do not survive to runtime, so Parcel<String>#Empty is told from Parcel<Integer>#Empty by its payload alone, and its payload holds nothing that tells them apart.
 ────╯
 
-[literal-match-shape]
-Error: This Case names a value and can still decline it
+error[literal-match-shape]: This Case names a value and can still decline it
     ╭─┤ Match.es:80:8 │
     │
  80 │        case 0 where count::isNot(1) { <- "zero" }
@@ -2313,8 +2156,7 @@ Error: This Case names a value and can still decline it
     │ Note 2: So the last Case is reached only by a value none of the Cases above named — and a Guard would let one of them through, which makes that untrue.
 ────╯
 
-[literal-match-shape]
-Error: This Match has no Case for the rest of the values
+error[literal-match-shape]: This Match has no Case for the rest of the values
     ╭─┤ Match.es:86:21 │
     │
  86 │     constant partial = match count -> String {
@@ -2335,8 +2177,7 @@ Error: This Match has no Case for the rest of the values
 `;
 
 exports[`Diagnostic Showcase MemberPathSyntax.es should render the same report every time 1`] = `
-"[path-is-members-only]
-Error: A member path reads members and nothing else
+"error[path-is-members-only]: A member path reads members and nothing else
     ╭─┤ MemberPathSyntax.es:10:38 │
     │
  10 │     constant rounded = lines::map(.total::rounded())
@@ -2353,8 +2194,7 @@ Error: A member path reads members and nothing else
 `;
 
 exports[`Diagnostic Showcase MemberPaths.es should render the same report every time 1`] = `
-"[path-without-context]
-Error: A member path stands where no Function is expected
+"error[path-without-context]: A member path stands where no Function is expected
     ╭─┤ MemberPaths.es:18:19 │
     │
  18 │     constant price = .price
@@ -2368,8 +2208,7 @@ Error: A member path stands where no Function is expected
     │ Note 2: This position expects no particular Type.
 ────╯
 
-[path-without-context]
-Error: A member path stands where no Function is expected
+error[path-without-context]: A member path stands where no Function is expected
     ╭─┤ MemberPaths.es:22:26 │
     │
  22 │     constant name: String = .name
@@ -2382,8 +2221,7 @@ Error: A member path stands where no Function is expected
     │ Note 2: This position expects a String.
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'name'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'name'
     ╭─┤ MemberPaths.es:22:26 │
     │
  22 │     constant name: String = .name
@@ -2393,8 +2231,7 @@ Error: This value does not fit the declared Type of Constant 'name'
     │ Note: 'name' is declared as String.
 ────╯
 
-[path-without-context]
-Error: A member path stands where no Function is expected
+error[path-without-context]: A member path stands where no Function is expected
     ╭─┤ MemberPaths.es:25:57 │
     │
  25 │     constant order: (_: Product, _: Product) -> Ordering = .price
@@ -2407,8 +2244,7 @@ Error: A member path stands where no Function is expected
     │ Note 2: This position expects a Function of 2 Parameters, and a path reads its members off exactly one.
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'order'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'order'
     ╭─┤ MemberPaths.es:25:57 │
     │
  25 │     constant order: (_: Product, _: Product) -> Ordering = .price
@@ -2418,8 +2254,7 @@ Error: This value does not fit the declared Type of Constant 'order'
     │ Note: 'order' is declared as (_: Product, _: Product) -> Ordering.
 ────╯
 
-[path-step-not-a-record]
-Error: A member path steps through Records only
+error[path-step-not-a-record]: A member path steps through Records only
     ╭─┤ MemberPaths.es:28:43 │
     │
  28 │     constant tagCounts = products::map(.tags.length)
@@ -2431,8 +2266,7 @@ Error: A member path steps through Records only
     │ Note: Only a Record or a Case has members a path can step through. An Optional, a Union, a Choice or a List is decided before it is read, and deciding it is a Match rather than a dot.
 ────╯
 
-[path-step-not-a-record]
-Error: A member path steps through Records only
+error[path-step-not-a-record]: A member path steps through Records only
     ╭─┤ MemberPaths.es:31:47 │
     │
  31 │     constant nicknames = products::map(.nickname.length)
@@ -2449,8 +2283,7 @@ Error: A member path steps through Records only
 `;
 
 exports[`Diagnostic Showcase Namespaces.es should render the same report every time 1`] = `
-"[at-in-static-method]
-Error: There is no '@' in a static Method
+"error[at-in-static-method]: There is no '@' in a static Method
     ╭─┤ Namespaces.es:19:7 │
     │
  19 │          <- @::multiply(with 2)
@@ -2467,8 +2300,7 @@ Error: There is no '@' in a static Method
 `;
 
 exports[`Diagnostic Showcase NestingLevels.es should render the same report every time 1`] = `
-"[ambiguous-nesting-level]
-Warning: This Argument fits the receiver and what it holds
+"warning[ambiguous-nesting-level]: This Argument fits the receiver and what it holds
     ╭─┤ NestingLevels.es:24:32 │
     │
  24 │     constant isEmpty = nested::is(#Empty)
@@ -2483,8 +2315,7 @@ Warning: This Argument fits the receiver and what it holds
     │ Note: A call reaches the first entry its Arguments fit, and the entry taking the receiver's own Type is written first — so this asks whether the receiver IS the Argument, not whether it holds it.
 ────╯
 
-[ambiguous-nesting-level]
-Warning: This Argument fits the receiver and what it holds
+warning[ambiguous-nesting-level]: This Argument fits the receiver and what it holds
     ╭─┤ NestingLevels.es:28:38 │
     │
  28 │     constant isNotEmpty = nested::isNot(#Empty)
@@ -2499,8 +2330,7 @@ Warning: This Argument fits the receiver and what it holds
     │ Note: A call reaches the first entry its Arguments fit, and the entry taking the receiver's own Type is written first — so this asks whether the receiver IS the Argument, not whether it holds it.
 ────╯
 
-[ambiguous-nesting-level]
-Warning: This Argument fits the receiver and what it holds
+warning[ambiguous-nesting-level]: This Argument fits the receiver and what it holds
     ╭─┤ NestingLevels.es:33:34 │
     │
  33 │     constant hasFailed = failed::is(#Failure("gone"))
@@ -2515,8 +2345,7 @@ Warning: This Argument fits the receiver and what it holds
     │ Note: A call reaches the first entry its Arguments fit, and the entry taking the receiver's own Type is written first — so this asks whether the receiver IS the Argument, not whether it holds it.
 ────╯
 
-[ambiguous-nesting-level]
-Warning: This Argument fits the receiver and what it holds
+warning[ambiguous-nesting-level]: This Argument fits the receiver and what it holds
     ╭─┤ NestingLevels.es:39:35 │
     │
  39 │     constant spelledOut = nested::is(Optional<Optional<Integer>>#Empty)
@@ -2536,8 +2365,7 @@ Warning: This Argument fits the receiver and what it holds
 `;
 
 exports[`Diagnostic Showcase OverloadAnswers.es should render the same report every time 1`] = `
-"[ambiguous-overload-answer]
-Error: More than one Overload takes what this Function answers
+"error[ambiguous-overload-answer]: More than one Overload takes what this Function answers
     ╭─┤ OverloadAnswers.es:26:34 │
     │
  26 │     constant picked = Picks.pick(on (v) { <- v })
@@ -2555,8 +2383,7 @@ Error: More than one Overload takes what this Function answers
 `;
 
 exports[`Diagnostic Showcase PathKeyDefaults.es should render the same report every time 1`] = `
-"[path-key-without-default]
-Error: A path key reaches into a member no default fills in
+"error[path-key-without-default]: A path key reaches into a member no default fills in
     ╭─┤ PathKeyDefaults.es:41:50 │
     │
  41 │     terminal::print(connect("essence.lang", using { server.port = 1 }))
@@ -2569,8 +2396,7 @@ Error: A path key reaches into a member no default fills in
     │ Note 2: Its default fills in 'retries', and 'server' is not one of them — so there is nothing under this key to merge with.
 ────╯
 
-[path-key-without-default]
-Error: A path key reaches into a member the default does not write out
+error[path-key-without-default]: A path key reaches into a member the default does not write out
     ╭─┤ PathKeyDefaults.es:45:48 │
     │
  45 │     terminal::print(reach("essence.lang", using { server.port = 1 }))
@@ -2583,8 +2409,7 @@ Error: A path key reaches into a member the default does not write out
     │ Note: The default names a value for 'server' rather than writing its members out, and a value can not be taken apart without being worked out — so 'server' is filled in whole or not at all.
 ────╯
 
-[path-step-not-a-record]
-Error: A path key steps through Records only
+error[path-step-not-a-record]: A path key steps through Records only
     ╭─┤ PathKeyDefaults.es:50:33 │
     │
  50 │        reach("essence.lang", using { retries.length = 1, server = fallback }),
@@ -2596,8 +2421,7 @@ Error: A path key steps through Records only
     │ Note: Every step but the last names the value the step after it reaches into, and only a Record has members to reach.
 ────╯
 
-[path-key-without-default]
-Error: A path key reaches into a member no default fills in
+error[path-key-without-default]: A path key reaches into a member no default fills in
     ╭─┤ PathKeyDefaults.es:61:36 │
     │
  61 │     constant reaching: Fetch = #Get({ origin.port = 3, limits.port = 2 })
@@ -2615,8 +2439,7 @@ Error: A path key reaches into a member no default fills in
 `;
 
 exports[`Diagnostic Showcase PathKeySyntax.es should render the same report every time 1`] = `
-"[shorthand-on-path-key]
-Error: A path key names no binding
+"error[shorthand-on-path-key]: A path key names no binding
     ╭─┤ PathKeySyntax.es:18:32 │
     │
  18 │     constant bare = { config with server.port, name = "api" }
@@ -2628,8 +2451,7 @@ Error: A path key names no binding
     │ Note: A bare name is a member and its own value; a path is neither, because the value it would set is not the name it reaches through.
 ────╯
 
-[duplicate-member]
-Error: Member 'server.port' and 'server' both write 'server'
+error[duplicate-member]: Member 'server.port' and 'server' both write 'server'
     ╭─┤ PathKeySyntax.es:25:4 │
     │
  24 │          server = { host = "db", port = 5432, tls = { enabled = true } },
@@ -2644,8 +2466,7 @@ Error: Member 'server.port' and 'server' both write 'server'
     │ Note: An update writes each member once, so a key that sets a whole Record and a path that reaches into it can not both stand.
 ────╯
 
-[empty-path-group]
-Error: This descend updates nothing
+error[empty-path-group]: This descend updates nothing
     ╭─┤ PathKeySyntax.es:30:33 │
     │
  30 │     constant blank = { config with server.{} }
@@ -2663,8 +2484,7 @@ Error: This descend updates nothing
 `;
 
 exports[`Diagnostic Showcase PathKeys.es should render the same report every time 1`] = `
-"[path-key-outside-combination]
-Error: A path key reaches into nothing here
+"error[path-key-outside-combination]: A path key reaches into nothing here
     ╭─┤ PathKeys.es:21:43 │
     │
  21 │     constant blank: Config = { name = "api", server.port = 8080 }
@@ -2677,8 +2497,7 @@ Error: A path key reaches into nothing here
     │ Note: A Record Literal writes its members from nothing, so there is no value under this key to reach into. A path key needs one that is already there — the value a 'with' updates, or the value a default fills in for an Argument or a Case payload.
 ────╯
 
-[path-step-not-a-record]
-Error: A path key steps through Records only
+error[path-step-not-a-record]: A path key steps through Records only
     ╭─┤ PathKeys.es:25:35 │
     │
  25 │     constant renamed = { config with name.length = 1 }
@@ -2690,8 +2509,7 @@ Error: A path key steps through Records only
     │ Note: Every step but the last names the value the step after it reaches into, and only a Record has members to reach.
 ────╯
 
-[path-on-computed-value]
-Error: A path key updates a value it can name
+error[path-on-computed-value]: A path key updates a value it can name
     ╭─┤ PathKeys.es:29:22 │
     │
  29 │     constant loaded = { load() with server.port = 8080 }
@@ -2709,8 +2527,7 @@ Error: A path key updates a value it can name
 `;
 
 exports[`Diagnostic Showcase Patterns.es should render the same report every time 1`] = `
-"[refutable-pattern]
-Error: A Declaration can not match a value against a Pattern
+"error[refutable-pattern]: A Declaration can not match a value against a Pattern
     ╭─┤ Patterns.es:25:13 │
     │
  25 │     constant { width = 0, height } = rectangle
@@ -2723,8 +2540,7 @@ Error: A Declaration can not match a value against a Pattern
     │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Declaration has nowhere to fall through to.
 ────╯
 
-[refutable-pattern]
-Error: A Declaration can not match a value against a Pattern
+error[refutable-pattern]: A Declaration can not match a value against a Pattern
     ╭─┤ Patterns.es:31:25 │
     │
  31 │     constant { origin as { x = 0, y } } = nested
@@ -2737,8 +2553,7 @@ Error: A Declaration can not match a value against a Pattern
     │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Declaration has nowhere to fall through to.
 ────╯
 
-[refutable-pattern]
-Error: A Parameter can not match a value against a Pattern
+error[refutable-pattern]: A Parameter can not match a value against a Pattern
     ╭─┤ Patterns.es:36:8 │
     │
  36 │        of { width = 1, height }: { width: Integer, height: Integer },
@@ -2750,8 +2565,7 @@ Error: A Parameter can not match a value against a Pattern
     │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Parameter has nowhere to fall through to.
 ────╯
 
-[refutable-pattern]
-Error: A Constant without 'else' can not match a value against a Matcher
+error[refutable-pattern]: A Constant without 'else' can not match a value against a Matcher
     ╭─┤ Patterns.es:45:11 │
     │
  45 │     constant #Value(item) = maybe
@@ -2763,8 +2577,7 @@ Error: A Constant without 'else' can not match a value against a Matcher
     │ Note: Where the Matcher declines, the Constant has no value to bind.
 ────╯
 
-[else-must-leave]
-Error: The 'else' of a refutable Constant must leave
+error[else-must-leave]: The 'else' of a refutable Constant must leave
     ╭─┤ Patterns.es:50:33 │
     │
  50 │ ╭─▶        constant [first, ...] = items else {
@@ -2778,8 +2591,7 @@ Error: The 'else' of a refutable Constant must leave
     │ Note: The Statements after the Constant read the names its Matcher binds, and they have no value where the Matcher declined.
 ────╯
 
-[unknown-member]
-Error: { width: Integer, height: Integer } has no member 'widht'
+error[unknown-member]: { width: Integer, height: Integer } has no member 'widht'
     ╭─┤ Patterns.es:60:13 │
     │
  60 │     constant { widht } = rectangle
@@ -2791,8 +2603,7 @@ Error: { width: Integer, height: Integer } has no member 'widht'
     │ Note: { width: Integer, height: Integer } has 'width', 'height'.
 ────╯
 
-[duplicate-variable]
-Error: Variable 'measure' is already declared
+error[duplicate-variable]: Variable 'measure' is already declared
     ╭─┤ Patterns.es:65:41 │
     │
  65 │     constant { width as measure, height as measure } = rectangle
@@ -2802,8 +2613,7 @@ Error: Variable 'measure' is already declared
     │                            ╰──────────────────────── first declared here
 ────╯
 
-[unbindable-case-payload]
-Error: 'Shape#Rectangle' has no single value to bind
+error[unbindable-case-payload]: 'Shape#Rectangle' has no single value to bind
     ╭─┤ Patterns.es:78:19 │
     │
  78 │        case #Rectangle(box) { <- 0 }
@@ -2820,8 +2630,7 @@ Error: 'Shape#Rectangle' has no single value to bind
 `;
 
 exports[`Diagnostic Showcase Printed.es should render the same report every time 1`] = `
-"[misplaced-printed]
-Error: A benchmark has no 'printed'
+"error[misplaced-printed]: A benchmark has no 'printed'
     ╭─┤ Printed.es:26:10 │
     │
  26 │        expect printed::is("Hello, Ada!\\n")
@@ -2833,8 +2642,7 @@ Error: A benchmark has no 'printed'
     │ Note: A benchmark runs its body many times and records none of what it prints, so there is nothing to read.
 ────╯
 
-[misplaced-printed]
-Error: This test hands in its own terminal, so 'printed' reads nothing
+error[misplaced-printed]: This test hands in its own terminal, so 'printed' reads nothing
     ╭─┤ Printed.es:34:10 │
     │
  34 │        expect printed::is("Hello, Ada!\\n")
@@ -2851,8 +2659,7 @@ Error: This test hands in its own terminal, so 'printed' reads nothing
 `;
 
 exports[`Diagnostic Showcase Protocols.es should render the same report every time 1`] = `
-"[method-not-on-protocol]
-Error: 'Sized' has no Method named 'toString'
+"error[method-not-on-protocol]: 'Sized' has no Method named 'toString'
     ╭─┤ Protocols.es:19:10 │
     │
  19 │          <- @::toString()
@@ -2866,8 +2673,7 @@ Error: 'Sized' has no Method named 'toString'
     │ Note: 'Sized' declares 'describe', 'size'.
 ────╯
 
-[provided-method-out-of-reach]
-Error: 'unit' can not be read from a provided Method
+error[provided-method-out-of-reach]: 'unit' can not be read from a provided Method
     ╭─┤ Protocols.es:33:22 │
     │
  27 │     constant unit = " unit"
@@ -2883,8 +2689,7 @@ Error: 'unit' can not be read from a provided Method
     │ Note: A provided Method is emitted once, above every Program that reaches 'Measured' — so its body can name the standard library and nothing the Program declares.
 ────╯
 
-[provided-method-out-of-reach]
-Error: 'Sizes' can not be read from a provided Method
+error[provided-method-out-of-reach]: 'Sizes' can not be read from a provided Method
     ╭─┤ Protocols.es:33:28 │
     │
  33 │          <- "{@::amount()}{unit}{Sizes.suffix()}"
@@ -2900,8 +2705,7 @@ Error: 'Sizes' can not be read from a provided Method
     │ Note: A provided Method is emitted once, above every Program that reaches 'Measured' — so its body can name the standard library and nothing the Program declares.
 ────╯
 
-[nonconforming-namespace]
-Error: Namespace 'Counted' does not conform to 'Sized'
+error[nonconforming-namespace]: Namespace 'Counted' does not conform to 'Sized'
     ╭─┤ Protocols.es:46:52 │
     │
  46 │     namespace Counted for { items: List<Integer> } is Sized {
@@ -2911,8 +2715,7 @@ Error: Namespace 'Counted' does not conform to 'Sized'
     │ Help: Write 'size' as 'Sized' declares it, or drop the 'is Sized'.
 ────╯
 
-[where-on-protocol-extension]
-Error: A Protocol extension can not carry a 'where' clause
+error[where-on-protocol-extension]: A Protocol extension can not carry a 'where' clause
     ╭─┤ Protocols.es:54:39 │
     │
  54 │     protocol Ordered is Comparable where Item is Comparable {
@@ -2924,8 +2727,7 @@ Error: A Protocol extension can not carry a 'where' clause
     │ Note: A 'where' condition bounds one of the declaring Namespace's Type Parameters, and a Protocol declares none.
 ────╯
 
-[unwritable-provided-method]
-Error: A static Protocol Method can not carry a body
+error[unwritable-provided-method]: A static Protocol Method can not carry a body
     ╭─┤ Protocols.es:62:16 │
     │
  62 │ ╭─▶        static create() -> Self {
@@ -2939,8 +2741,7 @@ Error: A static Protocol Method can not carry a body
     │ Note: A provided Method is written on '@', the conforming value, and a static Method is called on the Namespace instead.
 ────╯
 
-[unwritable-provided-method]
-Error: An overloaded Protocol Method can not carry a body
+error[unwritable-provided-method]: An overloaded Protocol Method can not carry a body
     ╭─┤ Protocols.es:67:4 │
     │
  67 │ ╭─▶          (_ other: Self) -> Self {
@@ -2954,8 +2755,7 @@ Error: An overloaded Protocol Method can not carry a body
     │ Note: A provided Method is emitted once, under the Protocol's name and the Method's — and an entry of an 'overload' block is named for its slot in a Method Type the Protocol has no conformer to resolve against.
 ────╯
 
-[recursive-protocol]
-Error: Protocol 'Listed' extends itself through 'Sorted'
+error[recursive-protocol]: Protocol 'Listed' extends itself through 'Sorted'
     ╭─┤ Protocols.es:79:21 │
     │
  79 │     protocol Listed is Sorted {
@@ -2968,8 +2768,7 @@ Error: Protocol 'Listed' extends itself through 'Sorted'
     │ Note 2: A Protocol's surface is its own Methods together with every ancestor's, so one that extends itself would never finish resolving.
 ────╯
 
-[recursive-protocol]
-Error: Protocol 'Sorted' extends itself through 'Listed'
+error[recursive-protocol]: Protocol 'Sorted' extends itself through 'Listed'
     ╭─┤ Protocols.es:83:21 │
     │
  83 │     protocol Sorted is Listed {
@@ -2982,8 +2781,7 @@ Error: Protocol 'Sorted' extends itself through 'Listed'
     │ Note 2: A Protocol's surface is its own Methods together with every ancestor's, so one that extends itself would never finish resolving.
 ────╯
 
-[incompatible-restatement]
-Error: Protocol 'Coded' restates 'tag' with a signature 'Labelled' does not accept
+error[incompatible-restatement]: Protocol 'Coded' restates 'tag' with a signature 'Labelled' does not accept
     ╭─┤ Protocols.es:97:3 │
     │
  97 │        tag() -> Integer {
@@ -2995,8 +2793,7 @@ Error: Protocol 'Coded' restates 'tag' with a signature 'Labelled' does not acce
     │ Note: Whatever conforms to 'Coded' conforms to 'Labelled' as well, so a call through 'Labelled' reaches this 'tag' and calls it as 'Labelled' declares it.
 ────╯
 
-[orphan-conformance]
-Error: A conformance may only be declared beside its Type or its Protocol
+error[orphan-conformance]: A conformance may only be declared beside its Type or its Protocol
      ╭─┤ Protocols.es:105:32 │
      │
  105 │     namespace Shouting for String is Printable {
@@ -3016,8 +2813,7 @@ Error: A conformance may only be declared beside its Type or its Protocol
 `;
 
 exports[`Diagnostic Showcase RecordDefaults.es should render the same report every time 1`] = `
-"[incomplete-record-argument]
-Error: This Argument is missing 2 members the default does not fill in
+"error[incomplete-record-argument]: This Argument is missing 2 members the default does not fill in
     ╭─┤ RecordDefaults.es:21:48 │
     │
  21 │     terminal::print(connect("essence.lang", using { retries = 1 }))
@@ -3030,8 +2826,7 @@ Error: This Argument is missing 2 members the default does not fill in
     │ Note 2: Its default fills in 'retries'; every other member must be written.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 'using'
+error[argument-type-mismatch]: This Argument does not fit Parameter 'using'
     ╭─┤ RecordDefaults.es:25:57 │
     │
  25 │     terminal::print(connect("essence.lang", using { host = 1, tls = true }))
@@ -3041,8 +2836,7 @@ Error: This Argument does not fit Parameter 'using'
     │ Note: Parameter 'using' is Options.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 'using'
+error[argument-type-mismatch]: This Argument does not fit Parameter 'using'
     ╭─┤ RecordDefaults.es:29:69 │
     │
  29 │        connect("essence.lang", using { host = "h", tls = true, timeout = 30 }),
@@ -3054,8 +2848,7 @@ Error: This Argument does not fit Parameter 'using'
     │ Note: Parameter 'using' is Options.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 'using'
+error[argument-type-mismatch]: This Argument does not fit Parameter 'using'
     ╭─┤ RecordDefaults.es:40:48 │
     │
  40 │     terminal::print(connect("essence.lang", using partial))
@@ -3068,8 +2861,7 @@ Error: This Argument does not fit Parameter 'using'
     │ Note 2: Its default fills in 'retries', which only an Argument WRITTEN as a Record literal may leave out — every other Record carries whatever its value holds, not only what its Type names.
 ────╯
 
-[incomplete-record-argument]
-Error: This payload is missing 1 member the default does not fill in
+error[incomplete-record-argument]: This payload is missing 1 member the default does not fill in
     ╭─┤ RecordDefaults.es:50:36 │
     │
  50 │     constant incomplete: Fetch = #Get({})
@@ -3082,8 +2874,7 @@ Error: This payload is missing 1 member the default does not fill in
     │ Note 2: Its default fills in 'retries'; every other member must be written.
 ────╯
 
-[missing-payload]
-Error: Case '#Blank' requires a payload
+error[missing-payload]: Case '#Blank' requires a payload
     ╭─┤ RecordDefaults.es:55:25 │
     │
  55 │     constant bare: Fetch = #Blank
@@ -3100,8 +2891,7 @@ Error: Case '#Blank' requires a payload
 `;
 
 exports[`Diagnostic Showcase RecordMismatch.es should render the same report every time 1`] = `
-"[return-type-mismatch]
-Error: This value does not fit the declared return Type
+"error[return-type-mismatch]: This value does not fit the declared return Type
     ╭─┤ RecordMismatch.es:37:18 │
     │
  37 │          goalAgainst = 0,
@@ -3116,8 +2906,7 @@ Error: This value does not fit the declared return Type
     │ Note: The Function returns Standing.
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'nested'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'nested'
     ╭─┤ RecordMismatch.es:46:36 │
     │
  46 │        team = { name = "Rovers", code = 1 },
@@ -3127,8 +2916,7 @@ Error: This value does not fit the declared Type of Constant 'nested'
     │ Note: 'nested' is declared as Standing.
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'short'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'short'
     ╭─┤ RecordMismatch.es:59:29 │
     │
  59 │     constant short: Standing = { team = { name = "Rovers", code = "ROV" } }
@@ -3138,8 +2926,7 @@ Error: This value does not fit the declared Type of Constant 'short'
     │ Note: 'short' is declared as Standing.
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'twice'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'twice'
     ╭─┤ RecordMismatch.es:73:17 │
     │
  73 │        goalAgainst = 0,
@@ -3152,8 +2939,7 @@ Error: This value does not fit the declared Type of Constant 'twice'
     │ Note 2: 'points' is missing.
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'shape'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'shape'
     ╭─┤ RecordMismatch.es:82:57 │
     │
  82 │     constant shape: Circle | Rect = { radius = 1, filled = 1 }
@@ -3169,8 +2955,7 @@ Error: This value does not fit the declared Type of Constant 'shape'
 `;
 
 exports[`Diagnostic Showcase RecordShorthand.es should render the same report every time 1`] = `
-"[shorthand-in-combination]
-Error: A bare member name is not a key in an update
+"error[shorthand-in-combination]: A bare member name is not a key in an update
     ╭─┤ RecordShorthand.es:16:33 │
     │
  16 │     constant moved = { server with host, port }
@@ -3183,8 +2968,7 @@ Error: A bare member name is not a key in an update
     │ Note: An update's key list always spells its values, because a bare name after 'with' is already the value being merged in.
 ────╯
 
-[shorthand-in-combination]
-Error: A bare member name is not a key in an update
+error[shorthand-in-combination]: A bare member name is not a key in an update
     ╭─┤ RecordShorthand.es:16:39 │
     │
  16 │     constant moved = { server with host, port }
@@ -3202,8 +2986,7 @@ Error: A bare member name is not a key in an update
 `;
 
 exports[`Diagnostic Showcase RecursiveTypes.es should render the same report every time 1`] = `
-"[uninhabited-recursive-type]
-Error: Type 'Node' has no values
+"error[uninhabited-recursive-type]: Type 'Node' has no values
     ╭─┤ RecursiveTypes.es:27:7 │
     │
  27 │     type Node = { value: Integer, next: Node }
@@ -3215,8 +2998,7 @@ Error: Type 'Node' has no values
     │ Note: Every value of 'Node' would hold another one, and no Case or member ends the chain, so building one never finishes.
 ────╯
 
-[uninhabited-recursive-type]
-Error: Choice 'Signal' has no values
+error[uninhabited-recursive-type]: Choice 'Signal' has no values
     ╭─┤ RecursiveTypes.es:31:9 │
     │
  31 │     choice Signal {
@@ -3228,8 +3010,7 @@ Error: Choice 'Signal' has no values
     │ Note: Every value of 'Signal' would hold another one, and no Case or member ends the chain, so building one never finishes.
 ────╯
 
-[uninhabited-recursive-type]
-Error: Choice 'Command' has no values
+error[uninhabited-recursive-type]: Choice 'Command' has no values
     ╭─┤ RecursiveTypes.es:35:9 │
     │
  35 │     choice Command {
@@ -3241,8 +3022,7 @@ Error: Choice 'Command' has no values
     │ Note: Every value of 'Command' would hold another one, and no Case or member ends the chain, so building one never finishes.
 ────╯
 
-[unguarded-recursive-type]
-Error: Type 'Json' stands for itself
+error[unguarded-recursive-type]: Type 'Json' stands for itself
     ╭─┤ RecursiveTypes.es:40:7 │
     │
  40 │     type Json = Integer | Json
@@ -3255,8 +3035,7 @@ Error: Type 'Json' stands for itself
     │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Json' never says what a value is.
 ────╯
 
-[unguarded-recursive-type]
-Error: Type 'First' stands for itself
+error[unguarded-recursive-type]: Type 'First' stands for itself
     ╭─┤ RecursiveTypes.es:44:7 │
     │
  44 │     type First = Second
@@ -3269,8 +3048,7 @@ Error: Type 'First' stands for itself
     │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'First' never says what a value is.
 ────╯
 
-[unguarded-recursive-type]
-Error: Type 'Second' stands for itself
+error[unguarded-recursive-type]: Type 'Second' stands for itself
     ╭─┤ RecursiveTypes.es:46:7 │
     │
  46 │     type Second = Third | String
@@ -3283,8 +3061,7 @@ Error: Type 'Second' stands for itself
     │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Second' never says what a value is.
 ────╯
 
-[unguarded-recursive-type]
-Error: Type 'Third' stands for itself
+error[unguarded-recursive-type]: Type 'Third' stands for itself
     ╭─┤ RecursiveTypes.es:48:7 │
     │
  48 │     type Third = First
@@ -3297,8 +3074,7 @@ Error: Type 'Third' stands for itself
     │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Third' never says what a value is.
 ────╯
 
-[nonuniform-recursive-type]
-Error: Type 'Deeper' names itself with growing Type Arguments
+error[nonuniform-recursive-type]: Type 'Deeper' names itself with growing Type Arguments
     ╭─┤ RecursiveTypes.es:52:7 │
     │
  52 │     type Deeper<Item> = { item: Item, next: Optional<Deeper<List<Item>>> }
@@ -3310,8 +3086,7 @@ Error: Type 'Deeper' names itself with growing Type Arguments
     │ Note: Each level of 'Deeper<List<Item>>' builds on the Type Arguments of the level that holds it, so every level is a new Type and the declaration never closes.
 ────╯
 
-[recursive-type-declaration]
-Error: Type 'Boxed' names itself
+error[recursive-type-declaration]: Type 'Boxed' names itself
     ╭─┤ RecursiveTypes.es:56:20 │
     │
  56 │     type Boxed<Item = Boxed<Integer>> = { value: Item }
@@ -3323,8 +3098,7 @@ Error: Type 'Boxed' names itself
     │ Note: A Type Parameter's default is resolved before the declaration it belongs to, so a default that leads back to it would never finish resolving.
 ────╯
 
-[recursive-type-declaration]
-Error: Type 'Nested' names itself
+error[recursive-type-declaration]: Type 'Nested' names itself
     ╭─┤ RecursiveTypes.es:59:21 │
     │
  59 │     type Nested = List<Nested> where @::hasItems()
@@ -3336,8 +3110,7 @@ Error: Type 'Nested' names itself
     │ Note: 'Nested' is a refinement, and a refinement can not be part of a recursive Type yet.
 ────╯
 
-[recursive-type-declaration]
-Error: The predicate of 'Low' depends on itself through 'High'
+error[recursive-type-declaration]: The predicate of 'Low' depends on itself through 'High'
     ╭─┤ RecursiveTypes.es:63:27 │
     │
  63 │     type Low = Integer where @::isBelow(5)
@@ -3350,8 +3123,7 @@ Error: The predicate of 'Low' depends on itself through 'High'
     │ Note 2: Reading a predicate typechecks it, so one that checks a value against its own refinement, directly or through others, can never be read.
 ────╯
 
-[recursive-type-declaration]
-Error: The predicate of 'High' depends on itself through 'Low'
+error[recursive-type-declaration]: The predicate of 'High' depends on itself through 'Low'
     ╭─┤ RecursiveTypes.es:65:28 │
     │
  65 │     type High = Integer where @::isAbove(5)
@@ -3369,8 +3141,7 @@ Error: The predicate of 'High' depends on itself through 'Low'
 `;
 
 exports[`Diagnostic Showcase Refinements.es should render the same report every time 1`] = `
-"[invalid-refinement-predicate]
-Error: A 'where' clause can not refine Boolean
+"error[invalid-refinement-predicate]: A 'where' clause can not refine Boolean
     ╭─┤ Refinements.es:25:13 │
     │
  25 │     type Yes = Boolean where @::is(true)
@@ -3383,8 +3154,7 @@ Error: A 'where' clause can not refine Boolean
     │ Note: A checked refinement is written on an Integer, a Rational, a String, an applied List or an applied Dictionary — 'List<String>', never a bare 'List'.
 ────╯
 
-[wrong-type-argument-count]
-Error: Type 'List' was given the wrong number of Type Arguments
+error[wrong-type-argument-count]: Type 'List' was given the wrong number of Type Arguments
     ╭─┤ Refinements.es:29:17 │
     │
  29 │     type Several = List where @::hasItems()
@@ -3396,8 +3166,7 @@ Error: Type 'List' was given the wrong number of Type Arguments
     │ Note: 'List' takes 1 Type Parameter.
 ────╯
 
-[invalid-refinement-predicate]
-Error: This is not a predicate a refinement can be checked by
+error[invalid-refinement-predicate]: This is not a predicate a refinement can be checked by
     ╭─┤ Refinements.es:33:29 │
     │
  33 │     type Named = Integer where "essence"::hasCharacters()
@@ -3409,8 +3178,7 @@ Error: This is not a predicate a refinement can be checked by
     │ Note: A predicate is one Method call on '@' with literal Arguments, or several of them joined with '::and(…)'.
 ────╯
 
-[invalid-refinement-predicate]
-Error: This is not a predicate a refinement can be checked by
+error[invalid-refinement-predicate]: This is not a predicate a refinement can be checked by
     ╭─┤ Refinements.es:37:30 │
     │
  37 │     type Trimmed = String where @::trim()::hasCharacters()
@@ -3422,8 +3190,7 @@ Error: This is not a predicate a refinement can be checked by
     │ Note: A predicate is one Method call on '@' with literal Arguments, or several of them joined with '::and(…)'.
 ────╯
 
-[invalid-refinement-predicate]
-Error: This is not a predicate a refinement can be checked by
+error[invalid-refinement-predicate]: This is not a predicate a refinement can be checked by
     ╭─┤ Refinements.es:43:45 │
     │
  43 │     type Bounded = Integer where @::isLessThan(limit)
@@ -3435,8 +3202,7 @@ Error: This is not a predicate a refinement can be checked by
     │ Note: A predicate is one Method call on '@' with literal Arguments, or several of them joined with '::and(…)'.
 ────╯
 
-[predicate-not-boolean]
-Error: This predicate is not a Boolean
+error[predicate-not-boolean]: This predicate is not a Boolean
     ╭─┤ Refinements.es:47:29 │
     │
  47 │     type Sized = Integer where @::absolute()
@@ -3448,8 +3214,7 @@ Error: This predicate is not a Boolean
     │ Note: A 'where' clause is a question about the value being refined, so it has to answer 'true' or 'false'.
 ────╯
 
-[refinement-as-matcher]
-Error: A Matcher can not test for 'NonZeroInteger'
+error[refinement-as-matcher]: A Matcher can not test for 'NonZeroInteger'
     ╭─┤ Refinements.es:55:8 │
     │
  55 │        case NonZeroInteger { <- "nonzero" }
@@ -3461,8 +3226,7 @@ Error: A Matcher can not test for 'NonZeroInteger'
     │ Note: A refinement's predicate erases before the Program runs, so the emitted check could only ask about 'Integer' — and the arm would run for values the predicate refuses.
 ────╯
 
-[refinement-as-matcher]
-Error: A Matcher can not test for 'NonZeroInteger'
+error[refinement-as-matcher]: A Matcher can not test for 'NonZeroInteger'
     ╭─┤ Refinements.es:69:23 │
     │
  69 │        case #Full({ value: NonZeroInteger }) { <- "nonzero" }
@@ -3474,8 +3238,7 @@ Error: A Matcher can not test for 'NonZeroInteger'
     │ Note: A refinement's predicate erases before the Program runs, so the emitted check could only ask about 'Integer' — and the arm would run for values the predicate refuses.
 ────╯
 
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
     ╭─┤ Refinements.es:77:36 │
     │
  77 │     constant best = scores::firstItem(defaultingTo 0)
@@ -3487,8 +3250,7 @@ Warning: This 'defaultingTo' Argument can never be read
     │ Note: Without it the call answers an Integer, which is never empty.
 ────╯
 
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
     ╭─┤ Refinements.es:81:35 │
     │
  81 │     constant half = 10::divide(by 2, defaultingTo 0/1)
@@ -3500,8 +3262,7 @@ Warning: This 'defaultingTo' Argument can never be read
     │ Note: Without it the call answers a NonZeroRational, which is never empty.
 ────╯
 
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
     ╭─┤ Refinements.es:85:42 │
     │
  85 │     constant written = [3, 1, 2]::firstItem(defaultingTo 0)
@@ -3518,8 +3279,7 @@ Warning: This 'defaultingTo' Argument can never be read
 `;
 
 exports[`Diagnostic Showcase Staged.es should render the same report every time 1`] = `
-"[return-type-mismatch]
-Error: This value does not fit the declared return Type
+"error[return-type-mismatch]: This value does not fit the declared return Type
     ╭─┤ Staged.es:16:6 │
     │
  16 │        <- { x = 0 }
@@ -3529,8 +3289,7 @@ Error: This value does not fit the declared return Type
     │ Note: The Function returns Point.
 ────╯
 
-[missing-return]
-Error: Not every path through this Function returns
+error[missing-return]: Not every path through this Function returns
     ╭─┤ Staged.es:20:2 │
     │
  20 │ ╭─▶     function shifted(_ point: Point) -> Point {
@@ -3545,8 +3304,7 @@ Error: Not every path through this Function returns
     │ Note: The declared return Type is Point, so every path must yield one.
 ────╯
 
-[unknown-name]
-Error: 'undeclared' is not declared
+error[unknown-name]: 'undeclared' is not declared
     ╭─┤ Staged.es:25:18 │
     │
  25 │     terminal::print(undeclared)
@@ -3559,8 +3317,7 @@ Error: 'undeclared' is not declared
 `;
 
 exports[`Diagnostic Showcase SwallowedString.es should render the same report every time 1`] = `
-"[unclosed-string]
-Error: This String Literal is never closed
+"error[unclosed-string]: This String Literal is never closed
     ╭─┤ SwallowedString.es:24:22 │
     │
  24 │     constant greeting = "Hello
@@ -3585,8 +3342,7 @@ Error: This String Literal is never closed
 `;
 
 exports[`Diagnostic Showcase Syntax.es should render the same report every time 1`] = `
-"[syntax-error]
-Error: Expected '=' but found '42'.
+"error[syntax-error]: Expected '=' but found '42'.
     ╭─┤ Syntax.es:14:18 │
     │
  14 │     constant answer 42
@@ -3594,8 +3350,7 @@ Error: Expected '=' but found '42'.
     │                      ╰── expected '='
 ────╯
 
-[redundant-pattern-binder]
-Error: A Matcher's Pattern can not name the whole value
+error[redundant-pattern-binder]: A Matcher's Pattern can not name the whole value
     ╭─┤ Syntax.es:22:17 │
     │
  22 │        case { x, y } as whole { <- x }
@@ -3607,8 +3362,7 @@ Error: A Matcher's Pattern can not name the whole value
     │ Note: Inside an arm, '@' is the scrutinee narrowed to what the Matcher established — which is exactly what this would name a second time.
 ────╯
 
-[pattern-without-body]
-Error: A Protocol requirement can not take a Parameter apart
+error[pattern-without-body]: A Protocol requirement can not take a Parameter apart
     ╭─┤ Syntax.es:30:11 │
     │
  30 │        area(of { width, height }: { width: Integer, height: Integer }) -> Integer
@@ -3620,8 +3374,7 @@ Error: A Protocol requirement can not take a Parameter apart
     │ Note: A Protocol requirement declares what a call looks like and nothing about how it is carried out, so a Pattern here would name parts for nobody to read.
 ────╯
 
-[comment-in-hole]
-Error: A Comment can not be written inside an interpolation hole
+error[comment-in-hole]: A Comment can not be written inside an interpolation hole
     ╭─┤ Syntax.es:37:36 │
     │
  37 │     constant labelled = "answer: { 42 // the answer }"
@@ -3633,8 +3386,7 @@ Error: A Comment can not be written inside an interpolation hole
     │ Note: A '//' Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '"' with it, so no Comment is written in a hole.
 ────╯
 
-[mixed-rational-literal]
-Error: A Rational Literal is a fraction or a decimal, not both
+error[mixed-rational-literal]: A Rational Literal is a fraction or a decimal, not both
     ╭─┤ Syntax.es:42:19 │
     │
  42 │     constant mixed = 1.5/2
@@ -3646,8 +3398,7 @@ Error: A Rational Literal is a fraction or a decimal, not both
     │ Note: A fraction and a decimal are two spellings of one Rational — '3/4' and '0.75' are the same value — so a Literal written both ways says the same thing twice, and leaves it to the reader which parts belong to which.
 ────╯
 
-[partial-decimal-literal]
-Error: A decimal Literal has digits on both sides of the dot
+error[partial-decimal-literal]: A decimal Literal has digits on both sides of the dot
     ╭─┤ Syntax.es:47:18 │
     │
  47 │     constant half = .5
@@ -3659,8 +3410,7 @@ Error: A decimal Literal has digits on both sides of the dot
     │ Note: A '.' that opens an Expression is a member path — '.price' reads a member off the value it is handed — and digits can not name a member, so this is a decimal missing its whole part rather than a path.
 ────╯
 
-[nesting-too-deep]
-Error: This code is nested too deeply
+error[nesting-too-deep]: This code is nested too deeply
     ╭─┤ Syntax.es:52:1042 │
     │
  52 │     constant deep = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
@@ -3672,8 +3422,7 @@ Error: This code is nested too deeply
     │ Note: The parser reads nesting by recursion, so there is a depth at which it would run out of call stack mid-read and crash without a report — it refuses at 1024 levels instead, with one.
 ────╯
 
-[reserved-parameter-label]
-Error: A Parameter's label can not be spelled 'start'
+error[reserved-parameter-label]: A Parameter's label can not be spelled 'start'
     ╭─┤ Syntax.es:58:19 │
     │
  58 │     function compute(start value: Integer) -> Integer {
@@ -3686,8 +3435,7 @@ Error: A Parameter's label can not be spelled 'start'
     │ Note: An Argument written 'start value' reads as a 'start' of the value, so no call could pass this Parameter by name.
 ────╯
 
-[unclosed-block]
-Error: This block is never closed
+error[unclosed-block]: This block is never closed
     ╭─┤ Syntax.es:65:10 │
     │
  64 │     function greet(_ name: String) -> String {
@@ -3705,8 +3453,7 @@ Error: This block is never closed
 `;
 
 exports[`Diagnostic Showcase Tests.es should render the same report every time 1`] = `
-"[skipped-without-reason]
-Error: This test is skipped for no stated reason
+"error[skipped-without-reason]: This test is skipped for no stated reason
     ╭─┤ Tests.es:39:34 │
     │
  39 │     test "renders a forfeit as 3–0" skipped {
@@ -3718,8 +3465,7 @@ Error: This test is skipped for no stated reason
     │ Note: A skip with no reason rots silently. A skip with one is a note the report repeats on every run, until somebody acts on it.
 ────╯
 
-[contradictory-modifiers]
-Error: This test is skipped and focused
+error[contradictory-modifiers]: This test is skipped and focused
     ╭─┤ Tests.es:45:39 │
     │
  45 │     test "records a win as three points" focused skipped "the redesign" {
@@ -3733,8 +3479,7 @@ Error: This test is skipped and focused
     │ Note: Which of the two was meant is not something the source says, and guessing at it is how a test nobody watches stops running.
 ────╯
 
-[unknown-modifier]
-Error: There is no Modifier 'focussed'
+error[unknown-modifier]: There is no Modifier 'focussed'
     ╭─┤ Tests.es:51:24 │
     │
  51 │     test "reads the team" focussed {
@@ -3746,8 +3491,7 @@ Error: There is no Modifier 'focussed'
     │ Note: A test takes 'focused', 'skipped', 'tagged'.
 ────╯
 
-[malformed-modifier]
-Error: 'tagged' takes a bare name
+error[malformed-modifier]: 'tagged' takes a bare name
     ╭─┤ Tests.es:57:40 │
     │
  57 │     test "sorts ten thousand rows" tagged "slow" {
@@ -3759,8 +3503,7 @@ Error: 'tagged' takes a bare name
     │ Note: A tag is written the way it is typed on a command line — 'essence test --tag slow' — so it is a name rather than a value.
 ────╯
 
-[duplicate-modifier]
-Error: This test is 'focused' twice
+error[duplicate-modifier]: This test is 'focused' twice
     ╭─┤ Tests.es:63:34 │
     │
  63 │     test "reads the points" focused focused {
@@ -3774,8 +3517,7 @@ Error: This test is 'focused' twice
     │ Note: A Modifier says something about the whole test, so saying it twice can only ever repeat it or contradict it.
 ────╯
 
-[table-not-written]
-Error: The rows of a table test have to be written here
+error[table-not-written]: The rows of a table test have to be written here
     ╭─┤ Tests.es:70:28 │
     │
  70 │     test "reads a row" across rows (row: Integer) {
@@ -3787,8 +3529,7 @@ Error: The rows of a table test have to be written here
     │ Note: Every row is a test of its own — it carries its row number in the identity a stored snapshot and the Editor's own results are keyed by — so the rows have to be countable before anything runs.
 ────╯
 
-[table-without-rows]
-Error: A table test with no rows in it runs no test
+error[table-without-rows]: A table test with no rows in it runs no test
     ╭─┤ Tests.es:76:37 │
     │
  76 │     test "reads no rows at all" across [] (row: Integer) {
@@ -3800,8 +3541,7 @@ Error: A table test with no rows in it runs no test
     │ Note: Every row is a test of its own, so a table test with none is nothing at all: it is reported by no line and counted in no total, and nothing would say it had stopped running.
 ────╯
 
-[table-parameters]
-Error: A table test takes one row at a time
+error[table-parameters]: A table test takes one row at a time
     ╭─┤ Tests.es:82:46 │
     │
  82 │     test "reads two rows at once" across [1, 2] (a: Integer, b: Integer) {
@@ -3815,8 +3555,7 @@ Error: A table test takes one row at a time
     │ Note: Each item of the List is one row, and one row is one value — a test that wanted several values per row would say so by writing a Record.
 ────╯
 
-[table-row-type-mismatch]
-Error: This row does not fit the row Parameter
+error[table-row-type-mismatch]: This row does not fit the row Parameter
     ╭─┤ Tests.es:89:27 │
     │
  89 │     test "reads {n}" across ["one"] (n: Integer) {
@@ -3828,8 +3567,7 @@ Error: This row does not fit the row Parameter
     │ Note: The row Parameter is declared as Integer, and that is the Type the body — and an interpolated name — reads every row under.
 ────╯
 
-[snapshot-not-printable]
-Error: Colour#Red can not be recorded as a snapshot
+error[snapshot-not-printable]: Colour#Red can not be recorded as a snapshot
     ╭─┤ Tests.es:97:10 │
     │
  97 │        expect Colour#Red matches snapshot
@@ -3843,8 +3581,7 @@ Error: Colour#Red can not be recorded as a snapshot
     │ Note 2: Colour#Red does not conform to 'Printable'.
 ────╯
 
-[property-parameters]
-Error: A generated Parameter has to write its Type
+error[property-parameters]: A generated Parameter has to write its Type
      ╭─┤ Tests.es:103:39 │
      │
  103 │     test "over anything at all" for any (n) {
@@ -3856,8 +3593,7 @@ Error: A generated Parameter has to write its Type
      │ Note: The Type is the whole of what a generator is derived from.
 ─────╯
 
-[ungeneratable-type]
-Error: Nothing can generate a (_: String) -> Integer
+error[ungeneratable-type]: Nothing can generate a (_: String) -> Integer
      ╭─┤ Tests.es:109:34 │
      │
  109 │     test "over a Function" for any (read: (_: String) -> Integer) {
@@ -3870,8 +3606,7 @@ Error: Nothing can generate a (_: String) -> Integer
      │ Note: A property test generates a value of every Parameter's Type, once per case.
 ─────╯
 
-[contradictory-test-forms]
-Error: A test runs written rows or generated values, not both
+error[contradictory-test-forms]: A test runs written rows or generated values, not both
      ╭─┤ Tests.es:116:56 │
      │
  116 │     test "over rows and values" across [1] (row: Integer) for any (n: Integer) {
@@ -3885,8 +3620,7 @@ Error: A test runs written rows or generated values, not both
      │ Note: A table test runs its body once per row a reader wrote; a property test runs it once per value the runner made up. One body can not do both.
 ─────╯
 
-[snapshot-in-property]
-Error: A property test can not record a snapshot
+error[snapshot-in-property]: A property test can not record a snapshot
      ╭─┤ Tests.es:123:24 │
      │
  123 │        expect n::toString() matches snapshot from "drawn"
@@ -3898,8 +3632,7 @@ Error: A property test can not record a snapshot
      │ Note: A property test runs its body once per generated value, so a snapshot written here records a different value every case and only the last of them could ever match.
 ─────╯
 
-[benchmark-for-any]
-Error: A benchmark times written work, not generated values
+error[benchmark-for-any]: A benchmark times written work, not generated values
      ╭─┤ Tests.es:128:23 │
      │
  128 │     benchmark "counting" for any (n: Integer) {
@@ -3913,8 +3646,7 @@ Error: A benchmark times written work, not generated values
      │ Note: A measurement is comparable only where every run does the same work, and a generated value changes the work every case.
 ─────╯
 
-[duplicate-test-name]
-Error: There is already a test called 'counts a win' here
+error[duplicate-test-name]: There is already a test called 'counts a win' here
      ╭─┤ Tests.es:140:8 │
      │
  136 │        test "counts a win" {
@@ -3935,8 +3667,7 @@ Error: There is already a test called 'counts a win' here
 `;
 
 exports[`Diagnostic Showcase TestsSyntax.es should render the same report every time 1`] = `
-"[test-outside-tests]
-Error: A 'test' may only be written in the 'tests { … }' section
+"error[test-outside-tests]: A 'test' may only be written in the 'tests { … }' section
     ╭─┤ TestsSyntax.es:19:2 │
     │
  19 │     test "records a win as three points" {
@@ -3948,8 +3679,7 @@ Error: A 'test' may only be written in the 'tests { … }' section
     │ Note: The tests section is written below the implementation block, and a 'suite' groups the tests inside it.
 ────╯
 
-[test-outside-tests]
-Error: A 'suite' may only be written in the 'tests { … }' section
+error[test-outside-tests]: A 'suite' may only be written in the 'tests { … }' section
     ╭─┤ TestsSyntax.es:23:2 │
     │
  23 │     suite "Standing" {
@@ -3961,8 +3691,7 @@ Error: A 'suite' may only be written in the 'tests { … }' section
     │ Note: The tests section is written below the implementation block, and a 'suite' groups the tests inside it.
 ────╯
 
-[expect-outside-test]
-Error: 'expect' may only be written in a test's body
+error[expect-outside-test]: 'expect' may only be written in a test's body
     ╭─┤ TestsSyntax.es:31:2 │
     │
  31 │     expect lions.team::is("Lions")
@@ -3974,8 +3703,7 @@ Error: 'expect' may only be written in a test's body
     │ Note: An assertion records its result against the test that is running, so it is a Statement of a test's own block and of the blocks nested in it — never of a Function literal written there.
 ────╯
 
-[expect-outside-test]
-Error: 'require' may only be written in a test's body
+error[expect-outside-test]: 'require' may only be written in a test's body
     ╭─┤ TestsSyntax.es:33:2 │
     │
  33 │     require lions.points::isGreaterThan(0)
@@ -3987,8 +3715,7 @@ Error: 'require' may only be written in a test's body
     │ Note: An assertion records its result against the test that is running, so it is a Statement of a test's own block and of the blocks nested in it — never of a Function literal written there.
 ────╯
 
-[misplaced-tests-section]
-Error: The 'tests { … }' block belongs below the 'export { … }' block
+error[misplaced-tests-section]: The 'tests { … }' block belongs below the 'export { … }' block
     ╭─┤ TestsSyntax.es:40:1 │
     │
  40 │ ╭─▶ tests {
@@ -4006,8 +3733,7 @@ Error: The 'tests { … }' block belongs below the 'export { … }' block
     │ Note: A Module reads top to bottom: what it imports, what it does, what it exports, what it proves.
 ────╯
 
-[matcher-on-assertion]
-Error: A 'require' can not take a value apart
+error[matcher-on-assertion]: A 'require' can not take a value apart
     ╭─┤ TestsSyntax.es:50:11 │
     │
  50 │        require { team = "Lions" } = lions
@@ -4020,8 +3746,7 @@ Error: A 'require' can not take a value apart
     │ Note: Only a 'constant' introduces names. In a test's body, a 'constant' whose Matcher declines fails the test, so 'expect' and 'require' each ask a Boolean.
 ────╯
 
-[matcher-after-value]
-Error: An assertion has no 'is' form
+error[matcher-after-value]: An assertion has no 'is' form
     ╭─┤ TestsSyntax.es:56:17 │
     │
  56 │        require lions is { team, points }
@@ -4034,8 +3759,7 @@ Error: An assertion has no 'is' form
     │ Note: A name is introduced left of '=', in a Parameter, or in a Handler head — never on the right of anything.
 ────╯
 
-[literal-in-constant]
-Error: A written value has no parts to name
+error[literal-in-constant]: A written value has no parts to name
     ╭─┤ TestsSyntax.es:60:12 │
     │
  60 │        constant 3 = lions.points
@@ -4049,8 +3773,7 @@ Error: A written value has no parts to name
     │ Note: A Constant's Matcher takes a value apart by its shape — a Case or a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
 ────╯
 
-[type-test-in-constant]
-Error: A Constant can not test a Type
+error[type-test-in-constant]: A Constant can not test a Type
     ╭─┤ TestsSyntax.es:65:12 │
     │
  65 │        constant List<Integer> = lions.points
@@ -4062,8 +3785,7 @@ Error: A Constant can not test a Type
     │ Note: Left of a Constant's '=' stands a name or a Pattern that takes the value apart. A Type there would read the same word as a name in one line and a Type in another.
 ────╯
 
-[snapshot-after-matcher]
-Error: A snapshot records a value, and this line took one apart
+error[snapshot-after-matcher]: A snapshot records a value, and this line took one apart
     ╭─┤ TestsSyntax.es:70:47 │
     │
  70 │        constant { team = "Lions", points } = lions matches snapshot
@@ -4081,8 +3803,7 @@ Error: A snapshot records a value, and this line took one apart
 `;
 
 exports[`Diagnostic Showcase Types.es should render the same report every time 1`] = `
-"[assignment-type-mismatch]
-Error: This value does not fit Variable 'count'
+"error[assignment-type-mismatch]: This value does not fit Variable 'count'
     ╭─┤ Types.es:15:10 │
     │
  13 │     variable count = 0
@@ -4094,8 +3815,7 @@ Error: This value does not fit Variable 'count'
     │               ╰──── this is a String
 ────╯
 
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'label'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'label'
     ╭─┤ Types.es:19:27 │
     │
  19 │     constant label: String = 42
@@ -4105,8 +3825,7 @@ Error: This value does not fit the declared Type of Constant 'label'
     │ Note: 'label' is declared as String.
 ────╯
 
-[argument-count-mismatch]
-Error: This call passes the wrong number of Arguments
+error[argument-count-mismatch]: This call passes the wrong number of Arguments
     ╭─┤ Types.es:26:22 │
     │
  26 │     constant greeting = greet("World")
@@ -4116,8 +3835,7 @@ Error: This call passes the wrong number of Arguments
     │ Note: The signature takes 2 Arguments: Parameter 1 is String, Parameter 'times' is Integer.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
+error[argument-type-mismatch]: This Argument does not fit Parameter 1
     ╭─┤ Types.es:27:28 │
     │
  27 │     constant shout    = greet(1, times "twice")
@@ -4127,8 +3845,7 @@ Error: This Argument does not fit Parameter 1
     │ Note: Parameter 1 is String.
 ────╯
 
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 'times'
+error[argument-type-mismatch]: This Argument does not fit Parameter 'times'
     ╭─┤ Types.es:27:37 │
     │
  27 │     constant shout    = greet(1, times "twice")
@@ -4143,8 +3860,7 @@ Error: This Argument does not fit Parameter 'times'
 `;
 
 exports[`Diagnostic Showcase UnclosedComment.es should render the same report every time 1`] = `
-"[unclosed-comment]
-Error: This block Comment is never closed
+"error[unclosed-comment]: This block Comment is never closed
     ╭─┤ UnclosedComment.es:19:2 │
     │
  19 │     /* the greeting, /* kept short */
@@ -4161,8 +3877,7 @@ Error: This block Comment is never closed
 `;
 
 exports[`Diagnostic Showcase UnclosedString.es should render the same report every time 1`] = `
-"[unclosed-string]
-Error: This String Literal is never closed
+"error[unclosed-string]: This String Literal is never closed
     ╭─┤ UnclosedString.es:17:2 │
     │
  16 │     constant greeting = "hello
@@ -4180,8 +3895,7 @@ Error: This String Literal is never closed
 `;
 
 exports[`Diagnostic Showcase UnusedAllowance.es should render the same report every time 1`] = `
-"[unused-allow]
-Warning: This '//!' line takes no 'unused-name' off
+"warning[unused-allow]: This '//!' line takes no 'unused-name' off
     ╭─┤ UnusedAllowance.es:21:7 │
     │
  21 │        //! unused-name: the next version reads it
@@ -4198,8 +3912,7 @@ Warning: This '//!' line takes no 'unused-name' off
 `;
 
 exports[`Module Diagnostic Showcase Main.es should render the same report every time: Shapes.es 1`] = `
-"[export-of-variable]
-Error: Variable 'counter' can not be exported
+"error[export-of-variable]: Variable 'counter' can not be exported
     ╭─┤ Shapes.es:18:2 │
     │
   8 │     variable counter = 0
@@ -4215,8 +3928,7 @@ Error: Variable 'counter' can not be exported
     │ Note: A Variable another Module can read is state two files share and neither owns — which of them last wrote it is not something either one states.
 ────╯
 
-[export-of-unknown-name]
-Error: 'nowhere' is not declared in this Module
+error[export-of-unknown-name]: 'nowhere' is not declared in this Module
     ╭─┤ Shapes.es:19:2 │
     │
  19 │     nowhere
@@ -4233,8 +3945,7 @@ Error: 'nowhere' is not declared in this Module
 `;
 
 exports[`Module Diagnostic Showcase Main.es should render the same report every time: Main.es 1`] = `
-"[not-exported]
-Error: 'Circle' is not exported by ./Shapes.es
+"error[not-exported]: 'Circle' is not exported by ./Shapes.es
    ╭─┤ Main.es:3:3 │
    │
  3 │        Circle
@@ -4246,8 +3957,7 @@ Error: 'Circle' is not exported by ./Shapes.es
    │ Note: A name is private unless the Module's 'export { … }' block lists it.
 ───╯
 
-[unknown-export]
-Error: ./Shapes.es declares nothing named 'Ellipse'
+error[unknown-export]: ./Shapes.es declares nothing named 'Ellipse'
    ╭─┤ Main.es:4:3 │
    │
  4 │        Ellipse
@@ -4259,8 +3969,7 @@ Error: ./Shapes.es declares nothing named 'Ellipse'
    │ Note: The name is matched against what that Module exports, under the names it exports them as — an 'as' on its export entry renames it for everyone.
 ───╯
 
-[duplicate-import]
-Error: 'measure' is already declared here
+error[duplicate-import]: 'measure' is already declared here
     ╭─┤ Main.es:7:11 │
     │
   7 │        area as measure
@@ -4276,8 +3985,7 @@ Error: 'measure' is already declared here
     │ Note: An import binds a name in this Module exactly as a declaration does, so two of them can not share one.
 ────╯
 
-[not-exported]
-Error: 'Circle' is not exported by ./Shapes.es
+error[not-exported]: 'Circle' is not exported by ./Shapes.es
     ╭─┤ Main.es:22:23 │
     │
  22 │     from "./Shapes.es" { Circle }
@@ -4289,8 +3997,7 @@ Error: 'Circle' is not exported by ./Shapes.es
     │ Note: A name is private unless the Module's 'export { … }' block lists it.
 ────╯
 
-[unused-import]
-Warning: 'area' is imported and never used
+warning[unused-import]: 'area' is imported and never used
    ╭─┤ Main.es:6:3 │
    │
  6 │        area
@@ -4305,8 +4012,7 @@ Warning: 'area' is imported and never used
 `;
 
 exports[`Module Diagnostic Showcase Ping.es should render the same report every time: Ping.es 1`] = `
-"[cyclic-constant-import]
-Error: Constant 'STEP' is read before ./Pong.es declares it
+"error[cyclic-constant-import]: Constant 'STEP' is read before ./Pong.es declares it
    ╭─┤ Ping.es:8:17 │
    │
  2 │     from "./Pong.es" { STEP }
@@ -4324,8 +4030,7 @@ Error: Constant 'STEP' is read before ./Pong.es declares it
    │ Note 2: A Constant does not hoist, and one written without its Type takes its value's, known only once its Module has been read down to it. ./Pong.es reads a Constant of this cycle before it has declared 'STEP', and that Constant waits on this Module's code from this Statement on.
 ───╯
 
-[cyclic-side-effects]
-Warning: This Statement runs in an order the cycle does not state
+warning[cyclic-side-effects]: This Statement runs in an order the cycle does not state
     ╭─┤ Ping.es:13:2 │
     │
  13 │     Terminal.inspect(stepped(START)::toString())
@@ -4343,8 +4048,7 @@ Warning: This Statement runs in an order the cycle does not state
 `;
 
 exports[`Module Diagnostic Showcase Ping.es should render the same report every time: Pong.es 1`] = `
-"[cyclic-side-effects]
-Warning: This Statement runs in an order the cycle does not state
+"warning[cyclic-side-effects]: This Statement runs in an order the cycle does not state
     ╭─┤ Pong.es:16:2 │
     │
  16 │     Terminal.inspect(started()::toString())
@@ -4362,8 +4066,7 @@ Warning: This Statement runs in an order the cycle does not state
 `;
 
 exports[`Module Diagnostic Showcase Mirror.es should render the same report every time: Shapes.es 1`] = `
-"[export-of-variable]
-Error: Variable 'counter' can not be exported
+"error[export-of-variable]: Variable 'counter' can not be exported
     ╭─┤ Shapes.es:18:2 │
     │
   8 │     variable counter = 0
@@ -4379,8 +4082,7 @@ Error: Variable 'counter' can not be exported
     │ Note: A Variable another Module can read is state two files share and neither owns — which of them last wrote it is not something either one states.
 ────╯
 
-[export-of-unknown-name]
-Error: 'nowhere' is not declared in this Module
+error[export-of-unknown-name]: 'nowhere' is not declared in this Module
     ╭─┤ Shapes.es:19:2 │
     │
  19 │     nowhere
@@ -4397,8 +4099,7 @@ Error: 'nowhere' is not declared in this Module
 `;
 
 exports[`Module Diagnostic Showcase Mirror.es should render the same report every time: Mirror.es 1`] = `
-"[self-import]
-Error: A Module can not import itself
+"error[self-import]: A Module can not import itself
    ╭─┤ Mirror.es:4:7 │
    │
  4 │     from "./Mirror.es" { mirrored }
@@ -4410,8 +4111,7 @@ Error: A Module can not import itself
    │ Note: Everything a Module declares is in scope inside it already, whether or not it is exported.
 ───╯
 
-[unknown-export]
-Error: ./Shapes.es declares nothing named 'aera'
+error[unknown-export]: ./Shapes.es declares nothing named 'aera'
     ╭─┤ Mirror.es:11:3 │
     │
  11 │        aera
@@ -4424,8 +4124,7 @@ Error: ./Shapes.es declares nothing named 'aera'
     │ Note: The name is matched against what that Module exports, under the names it exports them as — an 'as' on its export entry renames it for everyone.
 ────╯
 
-[duplicate-import]
-Error: 'area' is already declared here
+error[duplicate-import]: 'area' is already declared here
     ╭─┤ Mirror.es:16:3 │
     │
  15 │        area
@@ -4445,8 +4144,7 @@ Error: 'area' is already declared here
 `;
 
 exports[`Module Diagnostic Showcase Intruder.es should render the same report every time: Vault.es 1`] = `
-"[misplaced-opaque]
-Error: 'Point' can not be exported opaque
+"error[misplaced-opaque]: 'Point' can not be exported opaque
     ╭─┤ Vault.es:34:9 │
     │
  34 │     opaque Point
@@ -4463,8 +4161,7 @@ Error: 'Point' can not be exported opaque
 `;
 
 exports[`Module Diagnostic Showcase Intruder.es should render the same report every time: Intruder.es 1`] = `
-"[opaque-internals]
-Error: 'Badge' is opaque outside Vault.es
+"error[opaque-internals]: 'Badge' is opaque outside Vault.es
     ╭─┤ Intruder.es:16:20 │
     │
  16 │     constant forged = Badge("guest")
@@ -4476,8 +4173,7 @@ Error: 'Badge' is opaque outside Vault.es
     │ Note: Vault.es exports 'Badge' opaque, so only Vault.es builds one or reaches inside it.
 ────╯
 
-[opaque-internals]
-Error: 'Pass' is opaque outside Vault.es
+error[opaque-internals]: 'Pass' is opaque outside Vault.es
     ╭─┤ Intruder.es:20:11 │
     │
  20 │        <- pass.holder
@@ -4489,8 +4185,7 @@ Error: 'Pass' is opaque outside Vault.es
     │ Note: Vault.es exports 'Pass' opaque, so only Vault.es builds one or reaches inside it.
 ────╯
 
-[cases-not-exported]
-Error: 'Clearance' keeps its Case '#High' to Vault.es
+error[cases-not-exported]: 'Clearance' keeps its Case '#High' to Vault.es
     ╭─┤ Intruder.es:30:9 │
     │
  30 │        case #High { <- @.level }
@@ -4509,8 +4204,7 @@ Error: 'Clearance' keeps its Case '#High' to Vault.es
 exports[`Module Diagnostic Showcase Labels.es should render the same report every time: Point.es 1`] = `""`;
 
 exports[`Module Diagnostic Showcase Labels.es should render the same report every time: Labels.es 1`] = `
-"[orphan-conformance]
-Error: A conformance may only be declared beside its Type or its Protocol
+"error[orphan-conformance]: A conformance may only be declared beside its Type or its Protocol
     ╭─┤ Labels.es:10:29 │
     │
  10 │     namespace Labels for Point is Printable {

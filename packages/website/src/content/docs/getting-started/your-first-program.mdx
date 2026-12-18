@@ -168,8 +168,7 @@ Declare `sum` as an `Integer`: change the `constant sum` line (line 6) to `const
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'sum'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'sum'
    ╭─┤ hello.es:6:26 │
    │
  6 │     constant sum: Integer = oneThird::add(twoThirds)
@@ -194,8 +193,7 @@ Now take the annotation out again, and write the sum the way JavaScript would: `
 <div class="error-output">
 
 ```
-[operator-not-supported]
-Error: Essence has no '+' operator
+error[operator-not-supported]: Essence has no '+' operator
    ╭─┤ hello.es:6:26 │
    │
  6 │     constant sum = oneThird + twoThirds

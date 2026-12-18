@@ -14,9 +14,13 @@ import {
 import type { common } from "@essence-lang/interfaces"
 
 import { countOf } from "../helpers/describe"
+import { referencePage } from "./reference"
 
-interface RenderOptions {
+export interface RenderOptions {
 	color?: boolean
+	// Makes a text open `url` when clicked. Whoever prints the report knows
+	// whether its terminal draws links. Without this, every text is plain.
+	link?: (url: URL, text: string) => string
 }
 
 // Every color is the terminal's own: its default text, dim, or a named color.
@@ -46,6 +50,7 @@ const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
 // another. Their messages then read right to left.
 function createConfig(options: RenderOptions): Config {
 	return new Config({
+		codePosition: "after",
 		color: options.color ?? true,
 		colors: reportColors,
 		indexType: "utf16",
@@ -122,6 +127,16 @@ function colorSecondaryLabels(
 	)
 }
 
+// The code as a link to its section of the reference.
+function linkedCode(
+	code: common.DiagnosticCode,
+	{ link }: RenderOptions,
+): string {
+	let page = referencePage(code)
+
+	return link === undefined || page === null ? code : link(page, code)
+}
+
 export function renderDiagnostic(
 	diagnostic: common.Diagnostic,
 	source: Source,
@@ -158,13 +173,9 @@ export function renderDiagnostic(
 	}
 
 	let report = new Report({
-		// Ariadne calls an `information` Diagnostic "advice".
-		kind:
-			diagnostic.severity === "information"
-				? "advice"
-				: diagnostic.severity,
+		kind: { name: diagnostic.severity, color: severityColor },
 		span: { start: primaryOffset, end: primaryOffset },
-		code: diagnostic.code,
+		code: linkedCode(diagnostic.code, options),
 		message: diagnostic.message,
 		labels,
 		notes: diagnostic.notes,

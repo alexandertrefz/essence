@@ -39,8 +39,9 @@ let report = new Report({
 console.log(report.render("apple == orange;"))
 ```
 
-A `code` is optional; when given it is printed on its own line above the
-header, in the same color as `Note` and `Help`.
+A `code` is optional. It shares the header line and the kind's color, in front
+of the kind as `[E03] Error: …`, or behind it as `Error[E03]: …` with
+`codePosition: "after"`.
 
 `Report.render` accepts a plain string, a `Source`, or — for reports whose
 labels point into multiple sources — a `Cache` (see `sources()`). Labels can
@@ -68,8 +69,8 @@ new Config({ colors: { margin: Colors.dim, unimportant: null } })
   `concolor`/stream-detection integration are not ported. Terminal color
   support detection is the caller's responsibility (`color: false` disables
   styling, `stripAnsi: true` additionally strips codes embedded in messages).
-- A `Report`'s `code` sits on its own line above the header, in the note
-  color, rather than sharing the header line and the kind's color.
+- A `Report`'s `code` can stand behind the kind, through `codePosition`.
+  Upstream always puts it in front.
 - A source's `displayLineOffset` shifts the line numbers in the gutter as well
   as the header location; upstream shifts only the header.
 - A multi-line label never elides a single middle line, since the `┆` row

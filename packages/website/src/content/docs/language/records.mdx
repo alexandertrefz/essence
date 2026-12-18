@@ -69,8 +69,7 @@ Write a member the JavaScript way, with a colon, and the parser stops at the col
 <div class="error-output">
 
 ```
-[foreign-syntax]
-Error: A Record member is written with '='
+error[foreign-syntax]: A Record member is written with '='
    ╭─┤ ada.es:2:23 │
    │
  2 │     constant ada = { name: "Ada", born: 1815 }
@@ -145,8 +144,7 @@ An annotation is checked. Leave `height` out of `screen` and the compiler report
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'screen'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'screen'
    ╭─┤ screen.es:4:26 │
    │
  4 │     constant screen: Size = { width = 1920 }
@@ -356,8 +354,7 @@ The first is the most common. A Partial, as in TypeScript's `Partial<T>`, is a r
 <div class="error-output">
 
 ```
-[partial-type-mismatch]
-Error: This is not a Partial of the value it updates
+error[partial-type-mismatch]: This is not a Partial of the value it updates
    ╭─┤ update.es:5:44 │
    │
  5 │     constant shipped = { order with shipped = true }
@@ -420,8 +417,7 @@ The default does not fill in `host`, so every call writes it. Leave the whole ar
 <div class="error-output">
 
 ```
-[incomplete-record-argument]
-Error: This Argument is missing 1 member the default does not fill in
+error[incomplete-record-argument]: This Argument is missing 1 member the default does not fill in
     ╭─┤ connect.es:11:46 │
     │
  11 │     terminal::print(connect("example.com", using { retries = 5 }))

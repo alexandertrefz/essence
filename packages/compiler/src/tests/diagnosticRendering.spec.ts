@@ -78,8 +78,7 @@ describe("diagnostic rendering", () => {
 		expectOutput(
 			output,
 			`
-			[constant-reassignment]
-			Error: Cannot reassign Constant 'x'.
+			error[constant-reassignment]: Cannot reassign Constant 'x'.
 			   ╭─┤ Test.es:2:1 │
 			   │
 			 2 │ x = 20
@@ -110,8 +109,7 @@ describe("diagnostic rendering", () => {
 		expectOutput(
 			output,
 			`
-			[unreachable-case]
-			Warning: Unreachable Match Case.
+			warning[unreachable-case]: Unreachable Match Case.
 			   ╭─┤ Test.es:1:10 │
 			   │
 			 1 │ constant x = 10
@@ -137,8 +135,7 @@ describe("diagnostic rendering", () => {
 		expectOutput(
 			output,
 			`
-			[internal-error]
-			Error: Internal Compiler Error: something broke.
+			error[internal-error]: Internal Compiler Error: something broke.
 			`,
 		)
 	})
@@ -166,8 +163,7 @@ describe("diagnostic rendering", () => {
 		expectOutput(
 			output,
 			`
-			[constant-reassignment]
-			Error: Cannot reassign Constant 'x'.
+			error[constant-reassignment]: Cannot reassign Constant 'x'.
 			   ╭─┤ Test.es:2:1 │
 			   │
 			 2 │ x = 20
@@ -175,8 +171,7 @@ describe("diagnostic rendering", () => {
 			   │ ╰── the offending span
 			───╯
 
-			[internal-error]
-			Error: Missing declaration.
+			error[internal-error]: Missing declaration.
 
 			─── 2 errors
 			`,
@@ -231,7 +226,7 @@ describe("diagnostic rendering", () => {
 			{ color: false },
 		)
 
-		expect(output).toContain("Error: Something at the very end.")
+		expect(output).toContain(": Something at the very end.")
 	})
 
 	test("renders a code in the header", () => {
@@ -251,7 +246,7 @@ describe("diagnostic rendering", () => {
 		)
 
 		expect(output).toContain(
-			"[missing-case]\nError: Match Expression does not handle every Case",
+			"error[missing-case]: Match Expression does not handle every Case",
 		)
 	})
 
@@ -284,8 +279,7 @@ describe("diagnostic rendering", () => {
 		expectOutput(
 			output,
 			`
-			[assignment-type-mismatch]
-			Error: This value does not fit Variable 'x'
+			error[assignment-type-mismatch]: This value does not fit Variable 'x'
 			   ╭─┤ Test.es:2:5 │
 			   │
 			 2 │ x = "ten"
@@ -362,8 +356,7 @@ describe("diagnostic rendering", () => {
 		expectOutput(
 			output,
 			`
-			[argument-type-mismatch]
-			Error: Two values do not fit
+			error[argument-type-mismatch]: Two values do not fit
 			   ╭─┤ Test.es:1:5 │
 			   │
 			 1 │ add(one, two)
@@ -547,8 +540,36 @@ describe("diagnostic rendering", () => {
 			"Test.es",
 		)
 
-		expect(output).toContain(
-			"[constant-reassignment]\n\x1b[31mError\x1b[0m",
+		expect(output).toStartWith(
+			"\x1b[31merror[constant-reassignment]\x1b[0m: Cannot reassign",
+		)
+	})
+
+	test("names a remark by its severity", () => {
+		let output = renderDiagnostic(
+			diagnostic("information", "Nothing waits for this.", null),
+			new Source(""),
+			"Test.es",
+		)
+
+		expect(output).toStartWith("information[internal-error]: Nothing")
+	})
+
+	test("links the code to its section of the reference", () => {
+		let render = (code: common.DiagnosticCode) =>
+			renderDiagnostic(
+				diagnostic("error", "Wrong.", null, code),
+				new Source(""),
+				"Test.es",
+				{ color: false, link: (url, text) => `<${url.href}|${text}>` },
+			)
+
+		expect(render("missing-case")).toBe(
+			"error[<https://essencelang.org/docs/reference/diagnostics#missing-case|missing-case>]: Wrong.\n",
+		)
+		// The site leaves the experimental test modes out, so there is no section.
+		expect(render("mutation-survived" as common.DiagnosticCode)).toBe(
+			"error[mutation-survived]: Wrong.\n",
 		)
 	})
 })

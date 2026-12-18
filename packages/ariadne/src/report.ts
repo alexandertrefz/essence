@@ -11,7 +11,7 @@ export type ReportKind =
 	| "error"
 	| "warning"
 	| "advice"
-	| { name: string; color: Color }
+	| { name: string; color: Color | null }
 
 export function reportKindName(kind: ReportKind): string {
 	switch (kind) {
@@ -46,8 +46,8 @@ export interface ReportOptions<Id = unknown> {
 	kind: ReportKind
 	// The primary location at which the problem should be reported.
 	span: Span<Id>
-	// A stable identifier for this kind of report, shown as `[code]` on its own
-	// line above the header.
+	// A stable identifier for this kind of report, shown as `[code]` in the
+	// header. See `codePosition`.
 	code?: string
 	message?: string
 	labels?: Array<Label<Id>>

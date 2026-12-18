@@ -1,7 +1,10 @@
-import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
+import {
+	renderDiagnostics,
+	type RenderOptions,
+} from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
 
-import { bar, columns, padEnd, padStart, widest } from "./layout"
+import { bar, columns, link, padEnd, padStart, widest } from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
@@ -17,6 +20,7 @@ export type ReportContext = {
 	terminal: Terminal
 	theme: Theme
 	palette: Palette
+	hyperlinks: boolean
 	verbose: boolean
 	quiet: boolean
 }
@@ -79,6 +83,14 @@ export function pluralise(
 	return count === 1 ? `${count} ${singular}` : `${count} ${plural}`
 }
 
+// What the shared renderer takes from the terminal a report is printed on.
+export function diagnosticOptions(context: ReportContext): RenderOptions {
+	return {
+		color: context.theme.color,
+		link: (url, text) => link(context, url, text),
+	}
+}
+
 // Diagnostics go through the shared Ariadne renderer, so they look the same in
 // the Language Server. Each Module gets a block against its own source, closed by
 // its tally. The compilation's own Diagnostics render against the entry.
@@ -98,7 +110,7 @@ export function renderDiagnosticsFor(
 				module.diagnostics,
 				module.sourceText,
 				shownPath(module.fileName),
-				{ color: context.theme.color },
+				diagnosticOptions(context),
 			),
 		)
 	}
@@ -107,9 +119,12 @@ export function renderDiagnosticsFor(
 
 	if (own.length > 0) {
 		blocks.push(
-			renderDiagnostics(own, outcome.sourceText, outcome.inputFileName, {
-				color: context.theme.color,
-			}),
+			renderDiagnostics(
+				own,
+				outcome.sourceText,
+				outcome.inputFileName,
+				diagnosticOptions(context),
+			),
 		)
 	}
 

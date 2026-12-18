@@ -84,8 +84,7 @@ A `variable` that holds a union needs the union written on it. Without the annot
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit Variable 'total'
+error[assignment-type-mismatch]: This value does not fit Variable 'total'
    ╭─┤ total.es:4:10 │
    │
  2 │     variable total = 1
@@ -200,8 +199,7 @@ The name has to sit inside a member, a list item, a dictionary entry or a case p
 <div class="error-output">
 
 ```
-[uninhabited-recursive-type]
-Error: Type 'Node' has no values
+error[uninhabited-recursive-type]: Type 'Node' has no values
 ```
 
 </div>
@@ -241,8 +239,7 @@ Nothing else turns into a `Meters`. Pass `wait` to `walk` and the call is [`argu
 <div class="error-output">
 
 ```
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
+error[argument-type-mismatch]: This Argument does not fit Parameter 1
     ╭─┤ walk.es:15:22 │
     │
  15 │     terminal::print(walk(wait))
@@ -361,8 +358,7 @@ When one member lacks the method, the call is [`unknown-method`](/docs/reference
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'hasCharacters' for Integer
+error[unknown-method]: No Method named 'hasCharacters' for Integer
    ╭─┤ subject.es:6:26 │
    │
  6 │     terminal::print(subject::hasCharacters())
@@ -414,8 +410,7 @@ Reading a member with `.` is never allowed on a union, even a member that every 
 <div class="error-output">
 
 ```
-[type-without-members]
-Error: This value has no members to look up
+error[type-without-members]: This value has no members to look up
    ╭─┤ input.es:7:17 │
    │
  7 │     terminal::print(input.target)
@@ -505,8 +500,7 @@ The members of a union must be types. TypeScript's literal unions do not exist, 
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected a Type but found '"on"'.
+error[syntax-error]: Expected a Type but found '"on"'.
    ╭─┤ switch.es:2:16 │
    │
  2 │     type Switch = "on" | "off"
@@ -535,8 +529,7 @@ That compiles, but no union is left in it. Both aliases name `{ degrees: Integer
 <div class="error-output">
 
 ```
-[match-on-non-union]
-Error: Match Expressions require a Union Type
+error[match-on-non-union]: Match Expressions require a Union Type
    ╭─┤ reading.es:7:23 │
    │
  7 │     terminal::print(match reading -> String {

@@ -241,8 +241,7 @@ A static method called on a value with `::` is [`static-method-on-value`](/docs/
 <div class="error-output">
 
 ```
-[static-method-on-value]
-Error: 'of' is a static Method
+error[static-method-on-value]: 'of' is a static Method
    ╭─┤ dot.es:8:23 │
    │
  8 │     terminal::print(1205::of(euros 12, and 5))
@@ -488,8 +487,7 @@ implementation {
 <div class="error-output">
 
 ```
-[ambiguous-namespace]
-Error: 'described' is provided by more than one Namespace
+error[ambiguous-namespace]: 'described' is provided by more than one Namespace
     ╭─┤ ambiguous.es:14:17 │
     │
  14 │     terminal::print(1234::described())
@@ -632,8 +630,7 @@ This is the `Whole` and `Exact` pair from above, kept under one name in one name
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'wrap' accepts these Arguments
+error[no-matching-overload]: No overload of 'wrap' accepts these Arguments
     ╭─┤ wrap.es:18:17 │
     │
  18 │     terminal::print("essence"::wrap(around "*"))
@@ -687,8 +684,7 @@ A function body runs only when the function is called, so it may use a namespace
 <div class="error-output">
 
 ```
-[use-before-declaration]
-Error: Namespace 'Doubling' is used before it is declared
+error[use-before-declaration]: Namespace 'Doubling' is used before it is declared
    ╭─┤ order.es:2:21 │
    │
  2 │     terminal::print(21::doubled())

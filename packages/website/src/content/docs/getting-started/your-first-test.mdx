@@ -49,8 +49,7 @@ Write the block above the implementation and the compiler refuses the file as [`
 <div class="error-output">
 
 ```
-[misplaced-tests-section]
-Error: The 'tests { … }' block belongs below the 'implementation { … }' block
+error[misplaced-tests-section]: The 'tests { … }' block belongs below the 'implementation { … }' block
    ╭─┤ hello.es:1:1 │
    │
  1 │ tests {
@@ -120,8 +119,7 @@ Run the tests again:
  hello.es
    ✗ thirds add to one
 
-[test-failed]
-Error: 'thirds add to one' failed
+error[test-failed]: 'thirds add to one' failed
     ╭─┤ hello.es:12:10 │
     │
  12 │        expect sum::is(2)
@@ -156,8 +154,7 @@ expect oneThird::add(twoThirds)::is(2)
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'thirds add to one' failed
+error[test-failed]: 'thirds add to one' failed
     ╭─┤ hello.es:12:10 │
     │
  12 │        expect oneThird::add(twoThirds)::is(2)
@@ -249,8 +246,7 @@ constant #Value(count) = Integer.parse("three")
    ✓ thirds add to one
    ✗ three thirds make one
 
-[test-failed]
-Error: 'three thirds make one' failed
+error[test-failed]: 'three thirds make one' failed
     ╭─┤ hello.es:20:12 │
     │
  20 │        constant #Value(count) = Integer.parse("three")

@@ -93,8 +93,7 @@ function headline(_ url: String) -> String {
 <div class="error-output">
 
 ```
-[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+error[complete-outside-future]: 'complete' waits, and nothing here can wait
    ╭─┤ headline.es:3:23 │
    │
  3 │        constant answered = complete Async.deferred(() { <- url })
@@ -180,8 +179,7 @@ delayed("a")
 <div class="error-output">
 
 ```
-[unused-future]
-Error: Nothing here runs
+error[unused-future]: Nothing here runs
    ╭─┤ report.es:8:2 │
    │
  8 │     delayed("a")
@@ -206,8 +204,7 @@ constant label: String = delayed("a")
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'label'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'label'
    ╭─┤ total.es:8:27 │
    │
  8 │     constant label: String = delayed("a")

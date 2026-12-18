@@ -237,8 +237,7 @@ A key that is not a setting is reported as [`unknown-setting`](/docs/reference/d
 <div class="error-output">
 
 ```
-[unknown-setting]
-Warning: "build.minifyy" is not a setting
+warning[unknown-setting]: "build.minifyy" is not a setting
    ╭─┤ essence.json:3:3 │
    │
  3 │        "minifyy": true
@@ -259,8 +258,7 @@ A known setting with a value of the wrong shape is reported as [`setting-shape`]
 <div class="error-output">
 
 ```
-[setting-shape]
-Warning: "test.cases" is not a whole number of at least 1
+warning[setting-shape]: "test.cases" is not a whole number of at least 1
    ╭─┤ essence.json:3:12 │
    │
  3 │        "cases": "200"
@@ -280,8 +278,7 @@ A setting written in the wrong place is reported as [`moved-setting`](/docs/refe
 <div class="error-output">
 
 ```
-[moved-setting]
-Warning: "test.exclude" has moved to "exclude"
+warning[moved-setting]: "test.exclude" has moved to "exclude"
    ╭─┤ essence.json:3:3 │
    │
  3 │        "exclude": ["fixtures"]
@@ -304,8 +301,7 @@ A file that does not parse is reported as [`unreadable-project-file`](/docs/refe
 <div class="error-output">
 
 ```
-[unreadable-project-file]
-Warning: essence.json could not be read as JSON
+warning[unreadable-project-file]: essence.json could not be read as JSON
    ╭─┤ essence.json:4:1 │
    │
  4 │ }

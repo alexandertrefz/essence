@@ -306,13 +306,12 @@ One `essence` command does the work of several tools, and tests live in the sour
 
 ## What the compiler says when you type JavaScript
 
-Most of these errors name the JavaScript habit they refuse, and the table below pairs each with its fix. Each error starts with its code in brackets and a one-line message, then points at the code, like this one for `constant total = 1 + 2`:
+Most of these errors name the JavaScript habit they refuse, and the table below pairs each with its fix. Each error starts with `error`, its code in brackets and a one-line message, then points at the code, like this one for `constant total = 1 + 2`:
 
 <div class="error-output">
 
 ```
-[operator-not-supported]
-Error: Essence has no '+' operator
+error[operator-not-supported]: Essence has no '+' operator
    ╭─┤ Total.es:2:21 │
    │
  2 │     constant total = 1 + 2

@@ -174,8 +174,7 @@ A name that matches no file is the error [`file-not-found`](/docs/reference/diag
 <div class="error-output">
 
 ```
-[file-not-found]
-Error: No such file: /…/league/Standing.es
+error[file-not-found]: No such file: /…/league/Standing.es
 
 ─── 1 error
   ⚠ Standing.es did not compile — its tests did not run
@@ -245,8 +244,7 @@ Only that test runs. The rest are counted as `not focused`, and the run exits wi
  1 passed  6 not focused  ·  0.77 ms
 
 
-[focused-tests-remain]
-Error: This test is still focused
+error[focused-tests-remain]: This test is still focused
     ╭─┤ Points.es:52:3 │
     │
  52 │        test "calls a level score a draw" focused {
@@ -317,8 +315,7 @@ It holds a mistake: it compares `scored` with `0`, not with `conceded`. Run `ess
  Winners.tests.es
    ✗ a winner outscored the other side  (4 cases)
 
-[test-failed]
-Error: 'a winner outscored the other side' failed
+error[test-failed]: 'a winner outscored the other side' failed
     ╭─┤ Winners.tests.es:14:11 │
     │
  14 │          expect scored::isGreaterThan(0)
@@ -380,8 +377,7 @@ The snapshot test fails, and its Notes show the difference:
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'sums up two wins' failed
+error[test-failed]: 'sums up two wins' failed
     ╭─┤ Points.es:58:10 │
     │
  58 │        expect summary([#Win, #Win]) matches snapshot "2 played, 6 points"

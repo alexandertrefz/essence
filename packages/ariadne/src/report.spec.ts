@@ -78,26 +78,46 @@ describe("ariadne report rendering", () => {
 			config: noColor(),
 		}).render(Source.from(""))
 
-		expectOutput(
-			message,
-			`
-			[E03]
-			Error: can't compare apples with oranges
-			`,
-		)
+		expectOutput(message, "[E03] Error: can't compare apples with oranges")
 	})
 
-	test("a code is painted like a Note, on a line of its own", () => {
+	test("a code after the kind", () => {
 		let message = new Report({
 			kind: "error",
 			span: { start: 0, end: 0 },
 			code: "E03",
 			message: "can't compare apples with oranges",
+			config: new Config({ color: false, codePosition: "after" }),
 		}).render(Source.from(""))
 
-		expect(message).toContain(
-			"\x1b[38;5;115m[E03]\x1b[0m\n\x1b[31mError\x1b[0m:",
-		)
+		expectOutput(message, "Error[E03]: can't compare apples with oranges")
+	})
+
+	test("a code takes the color of the kind", () => {
+		for (let [codePosition, heading] of [
+			["before", "[E03] Error"],
+			["after", "Error[E03]"],
+		] as const) {
+			let message = new Report({
+				kind: "error",
+				span: { start: 0, end: 0 },
+				code: "E03",
+				message: "can't compare apples with oranges",
+				config: new Config({ codePosition }),
+			}).render(Source.from(""))
+
+			expect(message).toStartWith(`\x1b[31m${heading}\x1b[0m: can't`)
+		}
+	})
+
+	test("a kind without a color is plain", () => {
+		let message = new Report({
+			kind: { name: "Remark", color: null },
+			span: { start: 0, end: 0 },
+			message: "apples are not oranges",
+		}).render(Source.from(""))
+
+		expectOutput(message, "Remark: apples are not oranges")
 	})
 
 	test("two labels without messages", () => {

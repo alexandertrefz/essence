@@ -70,8 +70,7 @@ The return type is always written, even where the body would give it away. The s
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected '-' but found '{'.
+error[syntax-error]: Expected '-' but found '{'.
    ╭─┤ double.es:2:36 │
    │
  2 │     function double(_ value: Integer) {
@@ -119,8 +118,7 @@ The value must fit the declared type. Declare `double` as `-> String` and its bo
 <div class="error-output">
 
 ```
-[return-type-mismatch]
-Error: This value does not fit the declared return Type
+error[return-type-mismatch]: This value does not fit the declared return Type
    ╭─┤ wrong.es:3:6 │
    │
  3 │        <- value::multiply(with 2)
@@ -175,8 +173,7 @@ function sign(_ value: Integer) -> String {
 <div class="error-output">
 
 ```
-[missing-return]
-Error: Not every path through this Function returns
+error[missing-return]: Not every path through this Function returns
    ╭─┤ branches.es:2:2 │
    │
  2 │ ╭─▶     function sign(_ value: Integer) -> String {
@@ -274,8 +271,7 @@ Every argument a call writes carries its parameter's label, in declaration order
 <div class="error-output">
 
 ```
-[argument-label-mismatch]
-Error: This Argument is not labelled 'of'
+error[argument-label-mismatch]: This Argument is not labelled 'of'
    ╭─┤ letter.es:6:24 │
    │
  6 │     terminal::print(letter("Essence", at 0))
@@ -295,8 +291,7 @@ The same error, [`argument-label-mismatch`](/docs/reference/diagnostics#argument
 <div class="error-output">
 
 ```
-[argument-label-mismatch]
-Error: This Argument is labelled where Parameter 1 takes no label
+error[argument-label-mismatch]: This Argument is labelled where Parameter 1 takes no label
     ╭─┤ calls.es:12:31 │
     │
  12 │     terminal::print(shout(message "Look"))
@@ -526,8 +521,7 @@ terminal::print(readsConstant())
 <div class="error-output">
 
 ```
-[unknown-name]
-Error: 'base' is not declared
+error[unknown-name]: 'base' is not declared
    ╭─┤ base.es:3:6 │
    │
  3 │        <- base::add(1)
@@ -598,8 +592,7 @@ A function is a name in its scope, like a constant, and a name is declared once.
 <div class="error-output">
 
 ```
-[duplicate-variable]
-Error: Variable 'describe' is already declared
+error[duplicate-variable]: Variable 'describe' is already declared
    ╭─┤ describe.es:6:11 │
    │
  6 │     function describe(_ value: String) -> String {

@@ -335,8 +335,7 @@ implementation {
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'examples › total example' failed
+error[test-failed]: 'examples › total example' failed
    ╭─┤ order.es:5:15 │
    │
  5 │     ///   expect total(of 250, times 3)::is(700)
@@ -406,8 +405,7 @@ Four warnings check a block's tag lines. Three compare the `@param` lines with t
 <div class="error-output">
 
 ```
-[missing-documentation-separator]
-Warning: This '@param' tag is not separated from its text
+warning[missing-documentation-separator]: This '@param' tag is not separated from its text
    ╭─┤ pricing.es:4:15 │
    │
  4 │     /// @param _ the price before the fee
@@ -430,8 +428,7 @@ Warning: This '@param' tag is not separated from its text
 <div class="error-output">
 
 ```
-[misnamed-documentation-parameter]
-Warning: This '@param' does not name the Parameter at its position
+warning[misnamed-documentation-parameter]: This '@param' does not name the Parameter at its position
     ╭─┤ pricing.es:12:13 │
     │
  12 │     /// @param price — the price of one item
@@ -454,8 +451,7 @@ Warning: This '@param' does not name the Parameter at its position
 <div class="error-output">
 
 ```
-[undocumented-parameter]
-Warning: This Parameter has no '@param' line
+warning[undocumented-parameter]: This Parameter has no '@param' line
     ╭─┤ pricing.es:21:40 │
     │
  21 │     function discounted(_ price: Integer, by discount: Integer) -> Integer {
@@ -477,8 +473,7 @@ Warning: This Parameter has no '@param' line
 <div class="error-output">
 
 ```
-[unknown-documentation-parameter]
-Warning: This '@param' names a Parameter that does not exist
+warning[unknown-documentation-parameter]: This '@param' names a Parameter that does not exist
     ╭─┤ pricing.es:28:13 │
     │
  28 │     /// @param by — how many times to double it

@@ -13,6 +13,10 @@ export type IndexType = "char" | "utf16"
 // The attachment point of inline label arrows.
 export type LabelAttach = "start" | "middle" | "end"
 
+// Where a report's code stands in its header: `[E03] Error: …` as upstream has
+// it, or `Error[E03]: …` as rustc prints it.
+export type CodePosition = "before" | "after"
+
 // The colors of everything but the labels, which carry their own. `null` is the
 // terminal's default text color.
 export interface ReportColors {
@@ -24,7 +28,7 @@ export interface ReportColors {
 	skippedMargin: Color | null
 	// Source text that no label covers.
 	unimportant: Color | null
-	// The code, and the words `Note` and `Help`.
+	// The words `Note` and `Help`.
 	note: Color | null
 }
 
@@ -46,6 +50,8 @@ export interface ConfigOptions {
 	crossGap: boolean
 	// Where inline labels attach to their spans. Defaults to `"middle"`.
 	labelAttach: LabelAttach
+	// Where the code stands beside the kind. Defaults to `"before"`.
+	codePosition: CodePosition
 	// Remove gaps to minimise used space. Defaults to `false`.
 	compact: boolean
 	// Use underlines for label spans where possible. Defaults to `true`.
@@ -80,6 +86,7 @@ export interface ConfigOptions {
 export class Config implements ConfigOptions {
 	readonly crossGap: boolean = true
 	readonly labelAttach: LabelAttach = "middle"
+	readonly codePosition: CodePosition = "before"
 	readonly compact: boolean = false
 	readonly underlines: boolean = true
 	readonly multilineArrows: boolean = true

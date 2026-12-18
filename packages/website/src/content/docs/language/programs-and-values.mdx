@@ -99,8 +99,7 @@ A name is any run of characters except whitespace, `"` and the symbols the langu
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected '=' but found '_'.
+error[syntax-error]: Expected '=' but found '_'.
    ╭─┤ order.es:2:16 │
    │
  2 │     constant order_total = 12
@@ -219,8 +218,7 @@ Assigning to a constant is [`constant-reassignment`](/docs/reference/diagnostics
 <div class="error-output">
 
 ```
-[constant-reassignment]
-Error: 'greeting' can not be reassigned
+error[constant-reassignment]: 'greeting' can not be reassigned
    ╭─┤ farewell.es:4:2 │
    │
  2 │     constant greeting = "Hello"
@@ -242,8 +240,7 @@ A variable keeps the type it was declared with. Pointing it at a value of anothe
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit Variable 'count'
+error[assignment-type-mismatch]: This value does not fit Variable 'count'
    ╭─┤ counter.es:4:10 │
    │
  2 │     variable count = 0
@@ -265,8 +262,7 @@ In the editor, hovering a name shows its type; see [Editor setup](/docs/guides/e
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'primes'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'primes'
    ╭─┤ primes.es:2:29 │
    │
  2 │     constant primes: Boolean = [2, 3, 5, 7]
@@ -312,8 +308,7 @@ There is no hexadecimal, binary or exponent form:
 <div class="error-output">
 
 ```
-[invalid-number]
-Error: '0xFF' is not a valid Number
+error[invalid-number]: '0xFF' is not a valid Number
    ╭─┤ mask.es:2:18 │
    │
  2 │     constant mask = 0xFF
@@ -405,8 +400,7 @@ A [backslash](/docs/reference/syntax-glossary#backslash) escapes exactly eight t
 <div class="error-output">
 
 ```
-[invalid-escape]
-Error: '\d' is not a valid escape
+error[invalid-escape]: '\d' is not a valid escape
    ╭─┤ Folder.es:2:20 │
    │
  2 │     terminal::print("C:\data")

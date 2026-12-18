@@ -3,6 +3,15 @@ import { readFileSync } from "node:fs"
 import * as path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import {
+	experimentalCodes,
+	isExperimentalCode,
+	referencePage,
+} from "@essence-lang/compiler/diagnostics/reference"
+import type { common } from "@essence-lang/interfaces"
+
+import { SITE_URL } from "../src/lib/site"
+
 // Every `DiagnosticCode` must be documented, since every report prints its
 // code. The union in `interfaces/common` is read from source, since string
 // literal unions leave nothing to iterate at run time.
@@ -12,24 +21,6 @@ const DIAGNOSTICS_PAGE = path.resolve(
 	import.meta.dirname,
 	"../src/content/docs/reference/diagnostics.mdx",
 )
-
-// The codes only the experimental test modes report: benchmarks, contracts
-// and mutation runs. The site documents none of those modes, so these are
-// neither required nor allowed on the page. Listed by prefix where possible.
-const EXPERIMENTAL_PREFIXES = ["benchmark-", "contract-", "mutation-"]
-const EXPERIMENTAL_CODES = new Set([
-	"ungeneratable-contract",
-	// Held back the same way: the typed record literal `Type ~> { … }` is left
-	// undocumented while it goes unchecked, so its code is too.
-	"record-annotation-not-record",
-])
-
-function isExperimental(code: string): boolean {
-	return (
-		EXPERIMENTAL_CODES.has(code) ||
-		EXPERIMENTAL_PREFIXES.some((prefix) => code.startsWith(prefix))
-	)
-}
 
 function declaredCodes(): Array<string> {
 	// Resolved as a module rather than as a relative path into another
@@ -68,7 +59,7 @@ describe("Diagnostic Codes", () => {
 	it("should document every declared code but the experimental ones", () => {
 		let documented = new Set(documentedCodes())
 		let undocumented = declaredCodes().filter(
-			(code) => !isExperimental(code) && !documented.has(code),
+			(code) => !isExperimentalCode(code) && !documented.has(code),
 		)
 
 		expect(undocumented).toEqual([])
@@ -82,7 +73,18 @@ describe("Diagnostic Codes", () => {
 	})
 
 	it("should not document an experimental code", () => {
-		expect(documentedCodes().filter(isExperimental)).toEqual([])
+		expect(documentedCodes().filter(isExperimentalCode)).toEqual([])
+	})
+
+	// A report links its code to a heading of this page.
+	it("should link every code to its own heading, and no other", () => {
+		for (let code of declaredCodes() as Array<common.DiagnosticCode>) {
+			expect(referencePage(code)?.href ?? null).toBe(
+				documentedCodes().includes(code)
+					? `${SITE_URL}/docs/reference/diagnostics#${code}`
+					: null,
+			)
+		}
 	})
 
 	it("should allow only codes that exist by name", () => {
@@ -91,7 +93,7 @@ describe("Diagnostic Codes", () => {
 		let declared = new Set(declaredCodes())
 
 		expect(
-			[...EXPERIMENTAL_CODES].filter((code) => !declared.has(code)),
+			[...experimentalCodes].filter((code) => !declared.has(code)),
 		).toEqual([])
 	})
 

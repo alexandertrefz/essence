@@ -394,9 +394,8 @@ describe("A Module that does not compile", () => {
 		expect(compileError.diagnostics.map((one) => one.code)).toEqual([
 			"no-matching-overload",
 		])
-		expect(compileError.message).toContain("[no-matching-overload]")
 		expect(compileError.message).toContain(
-			"Error: No overload of 'multiply' accepts these Arguments",
+			"error[no-matching-overload]: No overload of 'multiply' accepts these Arguments",
 		)
 		// The whole report: excerpt, underline and tally.
 		expect(compileError.message).toContain("Broken.es:4:6")

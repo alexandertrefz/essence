@@ -233,8 +233,7 @@ Where nothing expects a function type, a literal writes its types out.
 <div class="error-output">
 
 ```
-[uninferable-parameter-type]
-Error: The Type of Parameter 'value' could not be inferred
+error[uninferable-parameter-type]: The Type of Parameter 'value' could not be inferred
    ╭─┤ increment.es:2:24 │
    │
  2 │     constant increment = (value) { <- value::add(1) }
@@ -356,8 +355,7 @@ Calling a value that is not a function is [`not-a-function`](/docs/reference/dia
 <div class="error-output">
 
 ```
-[not-a-function]
-Error: This Expression is not a Function
+error[not-a-function]: This Expression is not a Function
    ╭─┤ promotion.es:9:17 │
    │
  9 │     terminal::print(summerSale.name(50))
@@ -505,8 +503,7 @@ A path needs that expected type to know what it reads. Where there is none, it i
 <div class="error-output">
 
 ```
-[path-without-context]
-Error: A member path stands where no Function is expected
+error[path-without-context]: A member path stands where no Function is expected
    ╭─┤ products.es:9:35 │
    │
  9 │     terminal::print(products::sort(by .price))
@@ -527,8 +524,7 @@ A path steps through records, and a case counts as one. A member that holds an [
 <div class="error-output">
 
 ```
-[path-step-not-a-record]
-Error: A member path steps through Records only
+error[path-step-not-a-record]: A member path steps through Records only
     ╭─┤ customers.es:13:44 │
     │
  13 │     terminal::print([ada, grace]::map(.address.town))

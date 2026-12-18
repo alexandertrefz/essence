@@ -155,8 +155,7 @@ JavaScript lets a file import `Money` and list it again in `export { Money }`. E
 <div class="error-output">
 
 ```
-[export-of-unknown-name]
-Error: 'Money' is not declared in this Module
+error[export-of-unknown-name]: 'Money' is not declared in this Module
     ╭─┤ Catalogue.es:15:2 │
     │
  15 │     Money
@@ -229,8 +228,7 @@ implementation {
 <div class="error-output">
 
 ```
-[opaque-internals]
-Error: 'Coupon' is opaque outside Coupon.es
+error[opaque-internals]: 'Coupon' is opaque outside Coupon.es
     ╭─┤ Cheat.es:10:8 │
     │
  10 │        <- { coupon with percent = 90 }
@@ -307,8 +305,7 @@ Names are separated by line breaks or spaces, never by commas. A comma is a [`sy
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected an Identifier but found ','.
+error[syntax-error]: Expected an Identifier but found ','.
    ╭─┤ Checkout.es:2:34 │
    │
  2 │     from "./Pricing.es" { vatPercent, withVat }
@@ -330,8 +327,7 @@ Asking for a name the other module does not export is [`not-exported`](/docs/ref
 <div class="error-output">
 
 ```
-[not-exported]
-Error: 'percentOf' is not exported by ./Pricing.es
+error[not-exported]: 'percentOf' is not exported by ./Pricing.es
    ╭─┤ Checkout.es:3:3 │
    │
  3 │        percentOf
@@ -435,8 +431,7 @@ Importing a type does not import the namespaces written for it. `Money.of` works
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'format' for this value
+error[unknown-method]: No Method named 'format' for this value
     ╭─┤ Shop.es:13:23 │
     │
  13 │     terminal::print(sale::format())
@@ -587,8 +582,7 @@ A conformance travels, so a type has at most one for each protocol. Only two mod
 <div class="error-output">
 
 ```
-[orphan-conformance]
-Error: A conformance may only be declared beside its Type or its Protocol
+error[orphan-conformance]: A conformance may only be declared beside its Type or its Protocol
    ╭─┤ Display.es:6:27 │
    │
  6 │     namespace Loud for Purse is Printable {
@@ -626,8 +620,7 @@ A specifier is the path in quotes after `from`. It names one of your files, or a
 <div class="error-output">
 
 ```
-[invalid-module-specifier]
-Error: Module specifier './Pricing' does not name a '.es' file
+error[invalid-module-specifier]: Module specifier './Pricing' does not name a '.es' file
    ╭─┤ Checkout.es:2:7 │
    │
  2 │     from "./Pricing" { withVat }

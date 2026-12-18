@@ -275,6 +275,21 @@ function getSourceGroups<Id>(
 	return groups
 }
 
+// The kind and the code, in the kind's color. See `codePosition`.
+function reportHeading<Id>({ code, config, kind }: Report<Id>): string {
+	let name = reportKindName(kind)
+	let heading = name
+
+	if (code !== null) {
+		heading =
+			config.codePosition === "before"
+				? `[${code}] ${name}`
+				: `${name}[${code}]`
+	}
+
+	return paint(heading, reportKindColor(kind, config))
+}
+
 export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 	let config = report.config
 	let w = new Writer()
@@ -286,18 +301,7 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 
 	// --- Header ---
 
-	let kindColor = reportKindColor(report.kind, config)
-
-	// Unlike upstream, the code gets its own line above the header, coloured
-	// like `Note` and `Help`. It is a lookup key, and on the header line it
-	// would compete with the report's kind.
-	if (report.code !== null) {
-		w.writeLine(paint(`[${report.code}]`, config.noteColor()))
-	}
-
-	w.writeLine(
-		`${paint(reportKindName(report.kind), kindColor)}: ${report.message ?? ""}`,
-	)
+	w.writeLine(`${reportHeading(report)}: ${report.message ?? ""}`)
 
 	let groups = getSourceGroups(report, cache)
 

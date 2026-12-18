@@ -28,7 +28,7 @@ import type { common } from "@essence-lang/interfaces"
 import { columns } from "./layout"
 import { shownPath } from "./paths"
 import type { ReportContext } from "./report"
-import { formatDuration, pluralise } from "./report"
+import { diagnosticOptions, formatDuration, pluralise } from "./report"
 
 // Everything a person reads about a test run, rendered as strings so specs can
 // assert on it without a terminal. The fold of the events and the failure
@@ -428,7 +428,7 @@ export function renderTestFailures(
 					diagnostic,
 					new Source(sourceText),
 					moduleLabel(test.module),
-					{ color: context.theme.color },
+					diagnosticOptions(context),
 				).replace(/\n$/, ""),
 			)
 		}
@@ -531,7 +531,7 @@ export function renderFocusedTests(
 				diagnostic,
 				new Source(sourceText),
 				moduleLabel(module),
-				{ color: context.theme.color },
+				diagnosticOptions(context),
 			).replace(/\n$/, ""),
 		)
 	}

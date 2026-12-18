@@ -61,8 +61,7 @@ Now give `name` a type it does not have. Change line 3 to `constant name: Intege
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'name'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'name'
    ╭─┤ greeting.es:3:27 │
    │
  3 │     constant name: Integer = "world"

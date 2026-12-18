@@ -51,8 +51,7 @@ The condition is written bare. Parentheses around it are refused, because an ope
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected a Type but found ':'.
+error[syntax-error]: Expected a Type but found ':'.
    ╭─┤ booking.es:4:13 │
    │
  4 │     if (guests::isGreaterThan(4)) {
@@ -96,8 +95,7 @@ No other type is converted to a `Boolean`. A value of another type in a conditio
 <div class="error-output">
 
 ```
-[condition-not-boolean]
-Error: An If Condition has to be a Boolean
+error[condition-not-boolean]: An If Condition has to be a Boolean
    ╭─┤ seats.es:4:5 │
    │
  4 │     if remaining {
@@ -273,8 +271,7 @@ What the compiler does check is position. The `otherwise` arm always holds, so a
 <div class="error-output">
 
 ```
-[unreachable-define-arm]
-Error: This arm stands below the 'otherwise' arm
+error[unreachable-define-arm]: This arm stands below the 'otherwise' arm
    ╭─┤ grade.es:7:3 │
    │
  7 │        as "pass"        if score::isGreaterThanOrEqualTo(50)
@@ -324,8 +321,7 @@ Every arm but the last carries a condition. A `define` without an `otherwise` ar
 <div class="error-output">
 
 ```
-[define-without-otherwise]
-Error: This 'define' has no 'otherwise' arm
+error[define-without-otherwise]: This 'define' has no 'otherwise' arm
    ╭─┤ grade.es:4:19 │
    │
  4 │ ╭─▶     constant grade = define {
@@ -388,8 +384,7 @@ When the arrow or the position decides the type, every arm is held to it, the `o
 <div class="error-output">
 
 ```
-[return-type-mismatch]
-Error: This arm does not answer with the Type this 'define' has
+error[return-type-mismatch]: This arm does not answer with the Type this 'define' has
    ╭─┤ bonus.es:6:6 │
    │
  6 │        as "none" otherwise

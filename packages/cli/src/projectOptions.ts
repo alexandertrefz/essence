@@ -14,6 +14,7 @@ import { type OptionValues, UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
 import { shownPath } from "./paths"
+import { diagnosticOptions } from "./report"
 
 // What a project's `essence.json` means to a run: which commands read it, how
 // its unreadable settings are reported, and how each setting meets its flag.
@@ -56,7 +57,7 @@ export function reportProjectSettings(
 		return
 	}
 
-	let { configuration, palette, terminal, theme } = context
+	let { configuration, palette, terminal } = context
 
 	for (let problem of configuration.problems) {
 		terminal.err(
@@ -64,7 +65,7 @@ export function reportProjectSettings(
 				problem.diagnostics,
 				problem.sourceText,
 				shownPath(problem.filePath),
-				{ color: theme.color },
+				diagnosticOptions(context.report),
 			).replace(/\n$/, ""),
 		)
 	}

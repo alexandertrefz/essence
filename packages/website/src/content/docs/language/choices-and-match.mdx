@@ -155,8 +155,7 @@ A name the position's choice does not declare is [`unknown-case`](/docs/referenc
 <div class="error-output">
 
 ```
-[unknown-case]
-Error: 'Route' declares no Case '#Artcle'
+error[unknown-case]: 'Route' declares no Case '#Artcle'
     ╭─┤ routes.es:17:29 │
     │
  17 │     constant reading: Route = #Artcle({ slug = "choices" })
@@ -178,8 +177,7 @@ A case value has the type of its case, not of its choice. On its own, `Route#Hom
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit Variable 'current'
+error[assignment-type-mismatch]: This value does not fit Variable 'current'
    ╭─┤ routes.es:9:12 │
    │
  7 │     variable current = Route#Home
@@ -325,8 +323,7 @@ In a case arm, `@` has the case type, `Route#Article`, and reads the payload's m
 <div class="error-output">
 
 ```
-[type-without-members]
-Error: This value has no members to look up
+error[type-without-members]: This value has no members to look up
     ╭─┤ routes.es:11:35 │
     │
  11 │          case #Article { <- "/articles/{route.slug}" }
@@ -401,8 +398,7 @@ A function whose body ends in a `match` without `<-` in front of it returns noth
 <div class="error-output">
 
 ```
-[missing-return]
-Error: Not every path through this Function returns
+error[missing-return]: Not every path through this Function returns
     ╭─┤ routes.es:8:2 │
     │
   8 │ ╭─▶     function path(_ route: Route) -> String {
@@ -455,8 +451,7 @@ A [guard](/docs/reference/syntax-glossary#where-guard) is `where` and a [`Boolea
 <div class="error-output">
 
 ```
-[unreachable-case]
-Warning: This Case can never match
+warning[unreachable-case]: This Case can never match
     ╭─┤ routes.es:12:9 │
     │
  11 │          case #Article(slug) { <- slug }
@@ -479,8 +474,7 @@ A match handles every case of its subject. Give `Route` in the first program a f
 <div class="error-output">
 
 ```
-[missing-case]
-Error: This Match Expression does not handle every Case
+error[missing-case]: This Match Expression does not handle every Case
     ╭─┤ routes.es:10:6 │
     │
  10 │        <- match route -> String {
@@ -635,8 +629,7 @@ Apart from those two literal shapes, a match needs a choice or a union as its su
 <div class="error-output">
 
 ```
-[match-on-non-union]
-Error: Match Expressions require a Union Type
+error[match-on-non-union]: Match Expressions require a Union Type
    ╭─┤ paid.es:4:23 │
    │
  4 │     terminal::print(match paid -> String {
@@ -689,8 +682,7 @@ Some case has to end the recursion, as `Leaf` does here. Without it every tree w
 <div class="error-output">
 
 ```
-[uninhabited-recursive-type]
-Error: Choice 'Tree' has no values
+error[uninhabited-recursive-type]: Choice 'Tree' has no values
 ```
 
 </div>

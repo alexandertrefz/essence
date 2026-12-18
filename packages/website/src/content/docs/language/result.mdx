@@ -132,8 +132,7 @@ function report(_ age: Integer) -> String {
 <div class="error-output">
 
 ```
-[missing-case]
-Error: This Match Expression does not handle every Case
+error[missing-case]: This Match Expression does not handle every Case
     ╭─┤ report.es:11:6 │
     │
  11 │        <- match checkAge(age) -> String {
@@ -197,8 +196,7 @@ constant answer = #Value(42)
 <div class="error-output">
 
 ```
-[ambiguous-case]
-Error: Case '#Value' is declared by more than one Choice
+error[ambiguous-case]: Case '#Value' is declared by more than one Choice
    ╭─┤ answer.es:2:21 │
    │
  2 │     constant answer = #Value(42)
@@ -347,8 +345,7 @@ Terminal.inspect(parsed::keep(where isSmall, failingWith #TooBig))
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'keep' accepts these Arguments
+error[no-matching-overload]: No overload of 'keep' accepts these Arguments
     ╭─┤ chain.es:13:19 │
     │
  13 │     Terminal.inspect(parsed::keep(where isSmall, failingWith #TooBig))
@@ -472,8 +469,7 @@ Terminal.inspect(readNumber("1")::andThen(seat))
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'andThen' accepts these Arguments
+error[no-matching-overload]: No overload of 'andThen' accepts these Arguments
     ╭─┤ steps.es:17:19 │
     │
  17 │     Terminal.inspect(readNumber("1")::andThen(seat))
@@ -527,8 +523,7 @@ terminal::print(readNumber("42"))
 <div class="error-output">
 
 ```
-[unsatisfied-conformance-condition]
-Error: Result<Integer, Problem> does not conform to 'Printable'
+error[unsatisfied-conformance-condition]: Result<Integer, Problem> does not conform to 'Printable'
     ╭─┤ print.es:11:2 │
     │
  11 │     terminal::print(readNumber("42"))

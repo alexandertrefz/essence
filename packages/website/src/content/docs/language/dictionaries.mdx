@@ -60,8 +60,7 @@ A dictionary uses the same brackets as a list, and the `=` is the whole differen
 <div class="error-output">
 
 ```
-[dictionary-entry-syntax]
-Error: A Dictionary entry is written with '='
+error[dictionary-entry-syntax]: A Dictionary entry is written with '='
    ╭─┤ prices.es:2:26 │
    │
  2 │     constant prices = ["tea": 3]
@@ -81,8 +80,7 @@ A key with no value, as in `["tea" = 3, "cake"]`, is the same error. A dictionar
 <div class="error-output">
 
 ```
-[duplicate-key]
-Error: This key is written twice
+error[duplicate-key]: This key is written twice
    ╭─┤ menu.es:2:42 │
    │
  2 │     constant menu = ["tea" = 3, "cake" = 4, "tea" = 5]
@@ -135,8 +133,7 @@ All the keys of one dictionary share a type. Mix a string key with an integer ke
 <div class="error-output">
 
 ```
-[unsatisfied-bound]
-Error: String | Integer does not conform to 'Equatable'
+error[unsatisfied-bound]: String | Integer does not conform to 'Equatable'
    ╭─┤ rooms.es:2:19 │
    │
  2 │     constant rooms = ["lobby" = "Ada", 102 = "Grace"]
@@ -255,8 +252,7 @@ A dictionary is updated in brackets and a record in braces. Write a dictionary u
 <div class="error-output">
 
 ```
-[wrong-update-brackets]
-Error: A key that is a value belongs to a Dictionary
+error[wrong-update-brackets]: A key that is a value belongs to a Dictionary
    ╭─┤ stock.es:3:36 │
    │
  3 │     constant restocked = { stock with "pears" = 12 }
@@ -470,8 +466,7 @@ When the records in an annotated dictionary mix `#Value(…)` and `#Empty`, the 
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'users'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'users'
    ╭─┤ users.es:4:45 │
    │
  4 │ ╭─▶     constant users: Dictionary<String, User> = [

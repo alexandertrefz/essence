@@ -80,8 +80,7 @@ The compiler checks a conformance at the namespace, not where it is used. A requ
 <div class="error-output">
 
 ```
-[nonconforming-namespace]
-Error: Namespace 'Books' does not conform to 'Describable'
+error[nonconforming-namespace]: Namespace 'Books' does not conform to 'Describable'
    ╭─┤ books.es:8:30 │
    │
  8 │     namespace Books for Book is Describable, is Printable {
@@ -141,8 +140,7 @@ Having the method is not conforming. Delete `is Describable` from the namespace 
 <div class="error-output">
 
 ```
-[unsatisfied-bound]
-Error: { title: String, pages: Integer } does not conform to 'Describable'
+error[unsatisfied-bound]: { title: String, pages: Integer } does not conform to 'Describable'
     ╭─┤ announce.es:20:17 │
     │
  20 │     terminal::print(announce(ficciones))
@@ -740,8 +738,7 @@ The compiler solves conditions at each call, one level at a time. `nested` sorts
 <div class="error-output">
 
 ```
-[unsatisfied-conformance-condition]
-Error: { value: { grams: Integer } } does not conform to 'Comparable'
+error[unsatisfied-conformance-condition]: { value: { grams: Integer } } does not conform to 'Comparable'
     ╭─┤ boxes.es:30:17 │
     │
  30 │     terminal::print(weights::sort())
@@ -887,8 +884,7 @@ A bare case, written without its choice's name, binds a type parameter to that o
 <div class="error-output">
 
 ```
-[unsatisfied-bound]
-Error: Colour#Red does not conform to 'Enumerable'
+error[unsatisfied-bound]: Colour#Red does not conform to 'Enumerable'
     ╭─┤ colours.es:44:17 │
     │
  44 │     terminal::print(countOptions(#Red))

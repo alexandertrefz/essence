@@ -108,8 +108,7 @@ An `Integer` is not an `Optional<Integer>`, and nothing wraps one for you. Retur
 <div class="error-output">
 
 ```
-[return-type-mismatch]
-Error: This value does not fit the declared return Type
+error[return-type-mismatch]: This value does not fit the declared return Type
    ╭─┤ discount.es:4:7 │
    │
  4 │          <- 10
@@ -181,8 +180,7 @@ A record or list literal written straight into an argument passes nothing down t
 <div class="error-output">
 
 ```
-[undecided-type-arguments]
-Error: Nothing decides the Type Arguments of '#Empty'
+error[undecided-type-arguments]: Nothing decides the Type Arguments of '#Empty'
    ╭─┤ profile.es:8:52 │
    │
  8 │     terminal::print(label({ name = "Grace", nickname = #Empty }))
@@ -328,8 +326,7 @@ Only a constant or a parameter narrows, as with [checked refinements](/docs/lang
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'uppercase' for this value
+error[unknown-method]: No Method named 'uppercase' for this value
    ╭─┤ nickname.es:8:27 │
    │
  8 │     terminal::print(nickname::uppercase())
@@ -439,8 +436,7 @@ Comparing a nested Optional with a bare `#Empty` is ambiguous, because `#Empty` 
 <div class="error-output">
 
 ```
-[ambiguous-nesting-level]
-Warning: This Argument fits the receiver and what it holds
+warning[ambiguous-nesting-level]: This Argument fits the receiver and what it holds
    ╭─┤ nesting.es:4:30 │
    │
  4 │     Terminal.inspect(nested::is(#Empty))

@@ -17,6 +17,7 @@ import type { CommandSpec, DumpStage } from "./commands"
 import type { CLIContext } from "./context"
 import { resolveInputFiles } from "./inputs"
 import { shownPath } from "./paths"
+import { diagnosticOptions } from "./report"
 import { createCompileSession } from "./session"
 
 // `essence dump`: what one stage makes of one source, so a miscompile can be
@@ -157,7 +158,7 @@ function printDiagnostics(
 					module.diagnostics,
 					module.sourceText,
 					shownPath(module.filePath),
-					{ color: context.theme.color },
+					diagnosticOptions(context.report),
 				),
 			)
 		}

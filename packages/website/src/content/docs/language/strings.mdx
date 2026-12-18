@@ -66,8 +66,7 @@ The fallback has to be one character too. `""` has none, so the call is [`no-mat
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'character' accepts these Arguments
+error[no-matching-overload]: No overload of 'character' accepts these Arguments
    ╭─┤ fallback.es:4:17 │
    │
  4 │     terminal::print(word::character(at 9, defaultingTo ""))
@@ -192,8 +191,7 @@ implementation {
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'isBetween' for this value
+error[unknown-method]: No Method named 'isBetween' for this value
    ╭─┤ range.es:4:24 │
    │
  4 │     terminal::print(fruit::isBetween("apple", and "pear"))

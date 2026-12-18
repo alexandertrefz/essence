@@ -106,8 +106,7 @@ Every other base is refused as [`invalid-refinement-predicate`](/docs/reference/
 <div class="error-output">
 
 ```
-[invalid-refinement-predicate]
-Error: A 'where' clause can not refine NonEmptyString
+error[invalid-refinement-predicate]: A 'where' clause can not refine NonEmptyString
    ╭─┤ initial.es:2:17 │
    │
  2 │     type Initial = NonEmptyString where @::isOneCharacter()
@@ -133,8 +132,7 @@ The predicate is one method call on `@`, and its arguments are written values: a
 <div class="error-output">
 
 ```
-[invalid-refinement-predicate]
-Error: This is not a predicate a refinement can be checked by
+error[invalid-refinement-predicate]: This is not a predicate a refinement can be checked by
    ╭─┤ party.es:4:56 │
    │
  4 │     type PartySize = Integer where @::isLessThanOrEqualTo(largestTable)
@@ -248,8 +246,7 @@ Leave the `if` out of `split` from the top of the page, and the call to `perGues
 <div class="error-output">
 
 ```
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 2
+error[argument-type-mismatch]: This Argument does not fit Parameter 2
    ╭─┤ split.es:9:22 │
    │
  9 │        <- perGuest(total, guests)
@@ -474,8 +471,7 @@ A refinement cannot be a matcher, the type or value written after `case`. `case 
 <div class="error-output">
 
 ```
-[refinement-as-matcher]
-Error: A Matcher can not test for 'NonZeroInteger'
+error[refinement-as-matcher]: A Matcher can not test for 'NonZeroInteger'
    ╭─┤ described.es:4:9 │
    │
  4 │          case NonZeroInteger { <- "a party" }
@@ -522,8 +518,7 @@ When a proof makes a fallback unreachable, the compiler warns. `divide(by:defaul
 <div class="error-output">
 
 ```
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
    ╭─┤ bill.es:4:39 │
    │
  4 │     terminal::print(12::divide(by guests, defaultingTo 0/1))

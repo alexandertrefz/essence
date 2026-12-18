@@ -25,8 +25,7 @@ This program runs and prints `3`. `essence check` still reports a warning about 
 <div class="error-output">
 
 ```
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
    ╭─┤ First.es:2:39 │
    │
  2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
@@ -41,10 +40,10 @@ Warning: This 'defaultingTo' Argument can never be read
 
 </div>
 
-A report has four parts:
+A report has five parts:
 
-- `[fallback-never-used]` is the code. This page is keyed by it, and so are your editor's Quick Fixes. A Quick Fix is an edit your editor offers on the underlined span.
-- `Warning` is the severity. The text after it is the message.
+- `warning` is the severity.
+- `fallback-never-used`, in brackets after it, is the code. This page is keyed by it, and so are your editor's Quick Fixes. A Quick Fix is an edit your editor offers on the underlined span. A terminal that draws links opens the code's entry on this page when you click it. The text after the code is the message.
 - The box quotes the source. Each label under a line says what the compiler found at that span.
 - A `Help` line suggests a fix. A `Note` line states the rule behind the report.
 
@@ -97,8 +96,7 @@ Where that silence applies is where the dropped declaration would have been read
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected '=' but found '42'.
+error[syntax-error]: Expected '=' but found '42'.
    ╭─┤ Answer.es:2:18 │
    │
  2 │     constant answer 42
@@ -120,8 +118,7 @@ Taught on: [Programs and values › The shape of a file](/docs/language/programs
 <div class="error-output">
 
 ```
-[unexpected-token]
-Error: Unexpected '}' after the end of the Program
+error[unexpected-token]: Unexpected '}' after the end of the Program
    ╭─┤ Answer.es:4:1 │
    │
  3 │ }
@@ -146,8 +143,7 @@ Where what follows ends in the `}` written for the implementation block, a `}` t
 <div class="error-output">
 
 ```
-[unexpected-token]
-Error: This '}' ends the implementation block early
+error[unexpected-token]: This '}' ends the implementation block early
    ╭─┤ Answer.es:4:3 │
    │
  4 │     }}
@@ -182,8 +178,7 @@ Taught on: [Programs and values › The shape of a file](/docs/language/programs
 <div class="error-output">
 
 ```
-[unclosed-string]
-Error: This String Literal is never closed
+error[unclosed-string]: This String Literal is never closed
    ╭─┤ Greeting.es:3:2 │
    │
  2 │     constant greeting = "Hello
@@ -204,8 +199,7 @@ A literal may span lines, so a missing `"` has two readings: the string ran on, 
 <div class="error-output">
 
 ```
-[unclosed-string]
-Error: This String Literal is never closed
+error[unclosed-string]: This String Literal is never closed
    ╭─┤ Greeting.es:2:22 │
    │
  2 │     constant greeting = "Hello
@@ -235,8 +229,7 @@ A string whose `{` opened a hole is a different mistake, and is answered as one 
 <div class="error-output">
 
 ```
-[unclosed-string]
-Error: This String Literal is never closed
+error[unclosed-string]: This String Literal is never closed
    ╭─┤ Body.es:4:2 │
    │
  2 │     constant body = "{\"a\": 1}"
@@ -262,8 +255,7 @@ A quote written inside a hole opens a string of its own, and a quote added after
 <div class="error-output">
 
 ```
-[unclosed-string]
-Error: This String Literal is never closed
+error[unclosed-string]: This String Literal is never closed
    ╭─┤ Label.es:4:2 │
    │
  2 │     constant label = "a } b { c"
@@ -298,8 +290,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[unclosed-block]
-Error: This block is never closed
+error[unclosed-block]: This block is never closed
    ╭─┤ Greeting.es:2:43 │
    │
  2 │     function greet(_ name: String) -> String {
@@ -325,8 +316,7 @@ Where no `}` stands further out than its opener — a file that simply ends shor
 <div class="error-output">
 
 ```
-[unclosed-block]
-Error: This block is never closed
+error[unclosed-block]: This block is never closed
    ╭─┤ Greeting.es:2:29 │
    │
  1 │ implementation {
@@ -351,8 +341,7 @@ Close every open block. Where more than one is open, the help counts them: `Add 
 <div class="error-output">
 
 ```
-[invalid-number]
-Error: '0xFF' is not a valid Number
+error[invalid-number]: '0xFF' is not a valid Number
    ╭─┤ Mask.es:2:18 │
    │
  2 │     constant mask = 0xFF
@@ -378,8 +367,7 @@ Taught on: [Programs and values › Integers](/docs/language/programs-and-values
 <div class="error-output">
 
 ```
-[mixed-rational-literal]
-Error: A Rational Literal is a fraction or a decimal, not both
+error[mixed-rational-literal]: A Rational Literal is a fraction or a decimal, not both
    ╭─┤ Half.es:2:19 │
    │
  2 │     constant ratio = 1.5/2
@@ -407,8 +395,7 @@ Taught on: [Programs and values › Rationals](/docs/language/programs-and-value
 <div class="error-output">
 
 ```
-[partial-decimal-literal]
-Error: A decimal Literal has digits on both sides of the dot
+error[partial-decimal-literal]: A decimal Literal has digits on both sides of the dot
    ╭─┤ Half.es:2:18 │
    │
  2 │     constant half = .5
@@ -436,8 +423,7 @@ Taught on: [Programs and values › Rationals](/docs/language/programs-and-value
 <div class="error-output">
 
 ```
-[invalid-escape]
-Error: '\d' is not a valid escape
+error[invalid-escape]: '\d' is not a valid escape
    ╭─┤ Path.es:2:23 │
    │
  2 │     constant folder = "C:\data"
@@ -465,8 +451,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[unbraced-unicode-escape]
-Error: '\u00e9' is missing the braces around its code point
+error[unbraced-unicode-escape]: '\u00e9' is missing the braces around its code point
    ╭─┤ cafe.es:2:22 │
    │
  2 │     terminal::print("caf\u00e9")
@@ -494,8 +479,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[malformed-unicode-escape]
-Error: 'G' is not a hexadecimal digit
+error[malformed-unicode-escape]: 'G' is not a hexadecimal digit
    ╭─┤ Digits.es:2:19 │
    │
  2 │     terminal::print("\u{1G}")
@@ -523,8 +507,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[unicode-escape-out-of-range]
-Error: U+128512 is above the highest character
+error[unicode-escape-out-of-range]: U+128512 is above the highest character
    ╭─┤ Chart.es:2:19 │
    │
  2 │     terminal::print("\u{128512}")
@@ -552,8 +535,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[surrogate-unicode-escape]
-Error: U+D83D is a surrogate, which names no character
+error[surrogate-unicode-escape]: U+D83D is a surrogate, which names no character
    ╭─┤ Half.es:2:19 │
    │
  2 │     terminal::print("\u{D83D}")
@@ -573,8 +555,7 @@ Where the other half stands directly behind it, the two are one mistake and are 
 <div class="error-output">
 
 ```
-[surrogate-unicode-escape]
-Error: U+D83D and U+DE00 are the two halves of one character
+error[surrogate-unicode-escape]: U+D83D and U+DE00 are the two halves of one character
    ╭─┤ Halves.es:2:19 │
    │
  2 │     terminal::print("\u{D83D}\u{DE00}")
@@ -600,8 +581,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[comment-in-hole]
-Error: A Comment can not be written inside an interpolation hole
+error[comment-in-hole]: A Comment can not be written inside an interpolation hole
    ╭─┤ Label.es:2:33 │
    │
  2 │     constant label = "answer: { 42 // the answer }"
@@ -627,8 +607,7 @@ Taught on: [Programs and values › Comments](/docs/language/programs-and-values
 <div class="error-output">
 
 ```
-[unclosed-comment]
-Error: This block Comment is never closed
+error[unclosed-comment]: This block Comment is never closed
    ╭─┤ Note.es:2:2 │
    │
  2 │     /* outer /* inner */
@@ -660,8 +639,7 @@ Name the inner values as constants, or the inner types as type aliases, so that 
 <div class="error-output">
 
 ```
-[redundant-parameter-label]
-Error: A Parameter without a Type can not carry a label
+error[redundant-parameter-label]: A Parameter without a Type can not carry a label
    ╭─┤ Double.es:2:37 │
    │
  2 │     constant doubled = [1, 2, 3]::map((each number) { <- number::multiply(with 2) })
@@ -689,8 +667,7 @@ Taught on: [Functions as values › Writing some of a literal's types](/docs/lan
 <div class="error-output">
 
 ```
-[reserved-parameter-label]
-Error: A Parameter's label can not be spelled 'start'
+error[reserved-parameter-label]: A Parameter's label can not be spelled 'start'
    ╭─┤ Compute.es:2:19 │
    │
  2 │     function compute(start value: Integer) -> Integer {
@@ -717,8 +694,7 @@ Taught on: [Asynchrony › Two words that are also names](/docs/language/asynchr
 <div class="error-output">
 
 ```
-[shorthand-in-combination]
-Error: A bare member name is not a key in an update
+error[shorthand-in-combination]: A bare member name is not a key in an update
    ╭─┤ Server.es:5:32 │
    │
  5 │     constant server = { base with port, host }
@@ -747,8 +723,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[dictionary-entry-syntax]
-Error: A Dictionary entry is written with '='
+error[dictionary-entry-syntax]: A Dictionary entry is written with '='
    ╭─┤ Ages.es:2:24 │
    │
  2 │     constant ages = ["kim": 7]
@@ -774,8 +749,7 @@ Taught on: [Dictionaries › Writing a dictionary](/docs/language/dictionaries#w
 <div class="error-output">
 
 ```
-[shorthand-on-path-key]
-Error: A path key names no binding
+error[shorthand-on-path-key]: A path key names no binding
    ╭─┤ Config.es:4:33 │
    │
  4 │     constant moved = { config with server.port, name = "cache" }
@@ -801,8 +775,7 @@ Quick Fix: **Write 'server.port = port'**, where `port` is in scope.
 <div class="error-output">
 
 ```
-[empty-path-group]
-Error: This descend updates nothing
+error[empty-path-group]: This descend updates nothing
    ╭─┤ Config.es:3:32 │
    │
  3 │     constant same = { config with server.{ } }
@@ -829,8 +802,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[path-is-members-only]
-Error: A member path reads members and nothing else
+error[path-is-members-only]: A member path reads members and nothing else
    ╭─┤ Prices.es:2:47 │
    │
  2 │     constant labels = [{ price = 3 }]::map(.price::toString())
@@ -856,8 +828,7 @@ Taught on: [Functions as values › Member paths](/docs/language/functions-as-va
 <div class="error-output">
 
 ```
-[default-on-function-literal]
-Error: A Function literal can not carry a default
+error[default-on-function-literal]: A Function literal can not carry a default
    ╭─┤ Double.es:2:41 │
    │
  2 │     constant double = (_ number: Integer = 1) -> Integer { <- number::multiply(with 2) }
@@ -886,8 +857,7 @@ Taught on: [Functions › Default values](/docs/language/functions#default-value
 <div class="error-output">
 
 ```
-[case-default-without-payload]
-Error: Case '#Up' carries no payload to default
+error[case-default-without-payload]: Case '#Up' carries no payload to default
    ╭─┤ Direction.es:3:8 │
    │
  3 │        Up = { degrees = 0 },
@@ -915,8 +885,7 @@ Taught on: [Choices and `match` › Defaults for a payload](/docs/language/choic
 <div class="error-output">
 
 ```
-[case-payload-is-one-value]
-Error: A Case carries one value
+error[case-payload-is-one-value]: A Case carries one value
    ╭─┤ Answer.es:3:5 │
    │
  3 │        42,
@@ -942,8 +911,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[case-application-across-lines]
-Error: A Case is applied on the line its Type Arguments close on
+error[case-application-across-lines]: A Case is applied on the line its Type Arguments close on
    ╭─┤ Applied.es:3:3 │
    │
  3 │        #Value(42)
@@ -969,8 +937,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[declarations-outside-stdlib]
-Error: Only the standard library may open a 'declarations' block
+error[declarations-outside-stdlib]: Only the standard library may open a 'declarations' block
    ╭─┤ Answer.es:1:1 │
    │
  1 │ declarations {
@@ -996,8 +963,7 @@ Taught on: [Modules › The Prelude](/docs/language/modules#the-prelude)
 <div class="error-output">
 
 ```
-[overload-function-outside-stdlib]
-Error: Only the standard library may write an 'overload function' block
+error[overload-function-outside-stdlib]: Only the standard library may write an 'overload function' block
    ╭─┤ Combine.es:2:2 │
    │
  2 │     overload function combine {
@@ -1023,8 +989,7 @@ Taught on: [Namespaces and methods › Overloads](/docs/language/namespaces-and-
 <div class="error-output">
 
 ```
-[misplaced-module-section]
-Error: The 'export { … }' block belongs below the implementation
+error[misplaced-module-section]: The 'export { … }' block belongs below the implementation
    ╭─┤ Answer.es:1:1 │
    │
  1 │     export { answer }
@@ -1058,8 +1023,7 @@ Taught on: [Modules › The four blocks of a file](/docs/language/modules#the-fo
 <div class="error-output">
 
 ```
-[foreign-syntax]
-Error: 'const' is not how Essence declares a binding
+error[foreign-syntax]: 'const' is not how Essence declares a binding
    ╭─┤ Total.es:2:2 │
    │
  2 │     const total = 1
@@ -1097,8 +1061,7 @@ Taught on: [Coming from JavaScript](/docs/getting-started/coming-from-javascript
 <div class="error-output">
 
 ```
-[operator-not-supported]
-Error: Essence has no '+' operator
+error[operator-not-supported]: Essence has no '+' operator
    ╭─┤ Sum.es:2:21 │
    │
  2 │     constant total = 1 + 2
@@ -1131,8 +1094,7 @@ Taught on: [Method calls](/docs/language/method-calls)
 <div class="error-output">
 
 ```
-[statements-on-one-line]
-Error: Two Statements stand on one line
+error[statements-on-one-line]: Two Statements stand on one line
    ╭─┤ Total.es:3:45 │
    │
  3 │     constant doubled = total::multiply(with 2) terminal::print(doubled)
@@ -1158,8 +1120,7 @@ Put `terminal::print(doubled)` on a line of its own. A block written on one line
 <div class="error-output">
 
 ```
-[index-on-new-line]
-Error: This '[' starts a new line, so it opens a List
+error[index-on-new-line]: This '[' starts a new line, so it opens a List
    ╭─┤ First.es:4:2 │
    │
  3 │     constant first = primes
@@ -1186,8 +1147,7 @@ Read the item with a method: `constant first = primes::item(at 0)`.
 <div class="error-output">
 
 ```
-[unused-value]
-Error: This Statement computes a value and drops it
+error[unused-value]: This Statement computes a value and drops it
    ╭─┤ Sorted.es:3:2 │
    │
  3 │     scores::sort()
@@ -1213,8 +1173,7 @@ Taught on: [Programs and values › The shape of a file](/docs/language/programs
 <div class="error-output">
 
 ```
-[unused-result]
-Warning: This Statement's answer is dropped
+warning[unused-result]: This Statement's answer is dropped
    ╭─┤ Saved.es:7:2 │
    │
  7 │     saved("notes")
@@ -1240,8 +1199,7 @@ Taught on: [Programs and values › The shape of a file](/docs/language/programs
 <div class="error-output">
 
 ```
-[negative-position]
-Error: A position never counts back from the end
+error[negative-position]: A position never counts back from the end
    ╭─┤ Last.es:4:35 │
    │
  4 │     Terminal.inspect(scores::item(at -1))
@@ -1273,8 +1231,7 @@ A name that is declared twice, never declared, or used where it cannot be.
 <div class="error-output">
 
 ```
-[duplicate-variable]
-Error: Variable 'total' is already declared
+error[duplicate-variable]: Variable 'total' is already declared
    ╭─┤ Total.es:3:11 │
    │
  2 │     constant total = 1
@@ -1299,8 +1256,7 @@ Taught on: [Functions › Scope and hoisting](/docs/language/functions#scope-and
 <div class="error-output">
 
 ```
-[duplicate-type]
-Error: Type 'Point' is already declared
+error[duplicate-type]: Type 'Point' is already declared
    ╭─┤ Point.es:3:7 │
    │
  3 │     type Point = { x: Integer }
@@ -1322,8 +1278,7 @@ Taught on: [Namespaces and methods › Where a namespace can be used](/docs/lang
 <div class="error-output">
 
 ```
-[duplicate-protocol]
-Error: Protocol 'Sized' is already declared
+error[duplicate-protocol]: Protocol 'Sized' is already declared
    ╭─┤ Sized.es:6:11 │
    │
  6 │     protocol Sized {
@@ -1345,8 +1300,7 @@ Taught on: [Protocols › Declaring a protocol](/docs/language/protocols#declari
 <div class="error-output">
 
 ```
-[duplicate-case]
-Error: Case '#Red' is declared more than once
+error[duplicate-case]: Case '#Red' is declared more than once
    ╭─┤ Colour.es:5:3 │
    │
  5 │        Red,
@@ -1370,8 +1324,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[duplicate-method]
-Error: Method 'shout' is already defined
+error[duplicate-method]: Method 'shout' is already defined
    ╭─┤ Loud.es:7:3 │
    │
  3 │        shout() -> String {
@@ -1399,8 +1352,7 @@ what this refuses to do in silence.
 <div class="error-output">
 
 ```
-[duplicate-type-parameter]
-Error: Type Parameter 'Item' is declared twice
+error[duplicate-type-parameter]: Type Parameter 'Item' is declared twice
    ╭─┤ Ranked.es:2:41 │
    │
  2 │     function described<Item is Comparable, Item is Printable>(_ items: List<Item>) -> String {
@@ -1438,8 +1390,7 @@ name, and neither inherits it from a protocol the other extends.
 <div class="error-output">
 
 ```
-[clashing-bounds]
-Error: 'Named' and 'Tagged' both declare 'label'
+error[clashing-bounds]: 'Named' and 'Tagged' both declare 'label'
     ╭─┤ Clash.es:10:38 │
     │
  10 │     function describe<Item is Named, is Tagged>(_ item: Item) -> String {
@@ -1471,8 +1422,7 @@ Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bound
 <div class="error-output">
 
 ```
-[duplicate-associated-type]
-Error: Associated Type 'Item' is already defined
+error[duplicate-associated-type]: Associated Type 'Item' is already defined
    ╭─┤ Stacks.es:4:8 │
    │
  3 │        type Item
@@ -1499,8 +1449,7 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 <div class="error-output">
 
 ```
-[missing-associated-type]
-Error: 'Shelves' does not fix 'Item' for 'Stack'
+error[missing-associated-type]: 'Shelves' does not fix 'Item' for 'Stack'
     ╭─┤ Shelves.es:10:12 │
     │
  10 │     namespace Shelves for Shelf is Stack {
@@ -1526,8 +1475,7 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 <div class="error-output">
 
 ```
-[unknown-associated-type]
-Error: No Protocol of 'Crates' declares an associated Type 'Item'
+error[unknown-associated-type]: No Protocol of 'Crates' declares an associated Type 'Item'
    ╭─┤ Crates.es:5:8 │
    │
  5 │        type Item = Integer
@@ -1549,8 +1497,7 @@ In an annotation, the name after the dot has to be one the bound declares:
 <div class="error-output">
 
 ```
-[unknown-associated-type]
-Error: 'S' has no associated Type 'Element'
+error[unknown-associated-type]: 'S' has no associated Type 'Element'
    ╭─┤ Tops.es:8:55 │
    │
  8 │     function topOf<S is Stack>(_ stack: S) -> Optional<S.Element> {
@@ -1572,8 +1519,7 @@ A bound that fixes an associated type names one its protocol declares:
 <div class="error-output">
 
 ```
-[unknown-associated-type]
-Error: 'Stack' declares no associated Type 'Element'
+error[unknown-associated-type]: 'Stack' declares no associated Type 'Element'
     ╭─┤ Nexts.es:27:35 │
     │
  27 │     function nextAfterTop<S is Stack<Element = Integer>>(_ stack: S) -> Integer {
@@ -1597,8 +1543,7 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 <div class="error-output">
 
 ```
-[mismatched-associated-type]
-Error: Shelf fixes 'Item' as String, not Integer
+error[mismatched-associated-type]: Shelf fixes 'Item' as String, not Integer
     ╭─┤ Pushes.es:24:18 │
     │
  24 │     terminal::print(holdsIt(shelf, 3))
@@ -1618,8 +1563,7 @@ A bound that fixes `Item` refuses the shelf itself:
 <div class="error-output">
 
 ```
-[mismatched-associated-type]
-Error: Shelf fixes 'Item' as String, not Integer
+error[mismatched-associated-type]: Shelf fixes 'Item' as String, not Integer
     ╭─┤ Tallies.es:35:18 │
     │
  35 │     terminal::print(nextAfterTop(shelf))
@@ -1643,8 +1587,7 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 <div class="error-output">
 
 ```
-[wrong-protocol-argument-count]
-Error: 'Convertible' was given the wrong number of Type Arguments
+error[wrong-protocol-argument-count]: 'Convertible' was given the wrong number of Type Arguments
    ╭─┤ Celsius.es:8:33 │
    │
  8 │     namespace Plain for Celsius is Convertible {
@@ -1670,8 +1613,7 @@ Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol
 <div class="error-output">
 
 ```
-[unsupported-protocol-parameter]
-Error: A Protocol's Type Parameter can not carry a bound
+error[unsupported-protocol-parameter]: A Protocol's Type Parameter can not carry a bound
    ╭─┤ Ranked.es:2:26 │
    │
  2 │     protocol Ranked<Rank is Comparable> {
@@ -1697,8 +1639,7 @@ Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol
 <div class="error-output">
 
 ```
-[duplicate-property]
-Error: Property 'retries' is already defined
+error[duplicate-property]: Property 'retries' is already defined
    ╭─┤ Retries.es:4:10 │
    │
  3 │        static retries = 3
@@ -1723,8 +1664,7 @@ Rename or remove one of them.
 <div class="error-output">
 
 ```
-[duplicate-member]
-Error: Member 'x' is already defined
+error[duplicate-member]: Member 'x' is already defined
    ╭─┤ Point.es:2:28 │
    │
  2 │     constant point = { x = 1, x = 2 }
@@ -1750,8 +1690,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[reserved-type-name]
-Error: 'Self' is a reserved Type name
+error[reserved-type-name]: 'Self' is a reserved Type name
    ╭─┤ Self.es:2:7 │
    │
  2 │     type Self = { name: String }
@@ -1775,8 +1714,7 @@ Choose another name. Every form that declares a TYPE is held to this: a type ali
 <div class="error-output">
 
 ```
-[use-before-declaration]
-Error: Namespace 'Loud' is used before it is declared
+error[use-before-declaration]: Namespace 'Loud' is used before it is declared
    ╭─┤ Loud.es:2:27 │
    │
  2 │     terminal::print("hello"::shout())
@@ -1811,8 +1749,7 @@ Taught on: [Namespaces and methods › Where a namespace can be used](/docs/lang
 <div class="error-output">
 
 ```
-[shadowing-after-read]
-Error: 'rate' is declared after this block read another 'rate'
+error[shadowing-after-read]: 'rate' is declared after this block read another 'rate'
    ╭─┤ Shadow.es:6:12 │
    │
  2 │     constant rate = 2
@@ -1849,8 +1786,7 @@ A name a [namespace](/docs/language/namespaces-and-methods) reaches is answered 
 <div class="error-output">
 
 ```
-[unknown-name]
-Error: 'noon' is not declared
+error[unknown-name]: 'noon' is not declared
    ╭─┤ Clock.es:6:24 │
    │
  6 │          <- @::isGreaterThan(noon)
@@ -1872,8 +1808,7 @@ Outside every namespace, one namespace in scope declaring the static is named wi
 <div class="error-output">
 
 ```
-[unknown-name]
-Error: 'nmae' is not declared
+error[unknown-name]: 'nmae' is not declared
    ╭─┤ Greeting.es:4:18 │
    │
  4 │     terminal::print(nmae)
@@ -1901,8 +1836,7 @@ Taught on: [Functions › Scope and hoisting](/docs/language/functions#scope-and
 <div class="error-output">
 
 ```
-[default-references-later-parameter]
-Error: 'end' is declared after the Parameter whose default reads it
+error[default-references-later-parameter]: 'end' is declared after the Parameter whose default reads it
    ╭─┤ Range.es:2:38 │
    │
  2 │     function span(from start: Integer = end, to end: Integer) -> Integer {
@@ -1930,8 +1864,7 @@ Taught on: [Functions › Default values](/docs/language/functions#default-value
 <div class="error-output">
 
 ```
-[default-references-own-parameter]
-Error: 'times' is the Parameter its own default is written on
+error[default-references-own-parameter]: 'times' is the Parameter its own default is written on
    ╭─┤ Repeat.es:2:51 │
    │
  2 │     function repeat(_ text: String, times: Integer = times) -> String {
@@ -1959,8 +1892,7 @@ Taught on: [Functions › Default values](/docs/language/functions#default-value
 <div class="error-output">
 
 ```
-[default-references-pattern-binding]
-Error: 'width' is bound by a Pattern and can not be read by a default
+error[default-references-pattern-binding]: 'width' is bound by a Pattern and can not be read by a default
    ╭─┤ Area.es:2:92 │
    │
  2 │     function area(of { width, height }: { width: Integer, height: Integer }, scale: Integer = width) -> Integer {
@@ -1988,8 +1920,7 @@ Taught on: [Patterns › In a parameter](/docs/language/patterns#in-a-parameter)
 <div class="error-output">
 
 ```
-[unknown-type]
-Error: Type 'number' is not declared
+error[unknown-type]: Type 'number' is not declared
    ╭─┤ Count.es:2:18 │
    │
  2 │     constant count: number = 1
@@ -2015,8 +1946,7 @@ Taught on: [Coming from JavaScript › Numbers](/docs/getting-started/coming-fro
 <div class="error-output">
 
 ```
-[unknown-protocol]
-Error: Protocol 'Comparible' is not declared
+error[unknown-protocol]: Protocol 'Comparible' is not declared
    ╭─┤ Largest.es:2:31 │
    │
  2 │     function first<Item is Comparible>(_ items: List<Item>) -> Integer {
@@ -2048,8 +1978,7 @@ Taught on: [Protocols › Declaring a protocol](/docs/language/protocols#declari
 <div class="error-output">
 
 ```
-[unknown-member]
-Error: { x: Integer, y: Integer } has no member 'z'
+error[unknown-member]: { x: Integer, y: Integer } has no member 'z'
    ╭─┤ Point.es:4:24 │
    │
  4 │     terminal::print(point.z)
@@ -2079,8 +2008,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[type-without-members]
-Error: This value has no members to look up
+error[type-without-members]: This value has no members to look up
    ╭─┤ Character.es:4:18 │
    │
  4 │     terminal::print(text.charAt(0))
@@ -2099,8 +2027,7 @@ A value with no members at all has nothing behind the `.`, so a method is what t
 <div class="error-output">
 
 ```
-[type-without-members]
-Error: This value has no members to look up
+error[type-without-members]: This value has no members to look up
    ╭─┤ Spelling.es:4:18 │
    │
  4 │     terminal::print(text.lenght)
@@ -2128,8 +2055,7 @@ Taught on: [Method calls › Statics and the dot](/docs/language/method-calls#st
 <div class="error-output">
 
 ```
-[method-called-with-dot]
-Error: 'length' is a Method, not a member
+error[method-called-with-dot]: 'length' is a Method, not a member
    ╭─┤ Length.es:4:23 │
    │
  4 │     terminal::print(text.length)
@@ -2159,8 +2085,7 @@ Taught on: [Method calls › Statics and the dot](/docs/language/method-calls#st
 <div class="error-output">
 
 ```
-[unused-name]
-Warning: 'count' is never used
+warning[unused-name]: 'count' is never used
    ╭─┤ Total.es:2:49 │
    │
  2 │     function total(of prices: List<Integer>, times count: Integer) -> Integer {
@@ -2196,8 +2121,7 @@ A value or call that does not fit its type, a function that does not return, and
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit Variable 'count'
+error[assignment-type-mismatch]: This value does not fit Variable 'count'
    ╭─┤ Count.es:4:10 │
    │
  2 │     variable count = 0
@@ -2229,8 +2153,7 @@ Taught on: [Programs and values › Constants and variables](/docs/language/prog
 <div class="error-output">
 
 ```
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
+error[argument-type-mismatch]: This Argument does not fit Parameter 1
    ╭─┤ Greet.es:6:24 │
    │
  6 │     terminal::print(greet(42))
@@ -2260,8 +2183,7 @@ Taught on: [Functions › Labels](/docs/language/functions#labels)
 <div class="error-output">
 
 ```
-[incomplete-record-argument]
-Error: This Argument is missing 1 member the default does not fill in
+error[incomplete-record-argument]: This Argument is missing 1 member the default does not fill in
    ╭─┤ Connect.es:8:32 │
    │
  8 │     terminal::print(connect(using { host = "example.com" }))
@@ -2290,8 +2212,7 @@ Taught on: [Records › Record parameters with defaults](/docs/language/records#
 <div class="error-output">
 
 ```
-[argument-label-mismatch]
-Error: This Argument is labelled where Parameter 1 takes no label
+error[argument-label-mismatch]: This Argument is labelled where Parameter 1 takes no label
    ╭─┤ Greet.es:6:27 │
    │
  6 │     terminal::print(greet(to "Ada"))
@@ -2319,8 +2240,7 @@ Taught on: [Functions › Labels](/docs/language/functions#labels)
 <div class="error-output">
 
 ```
-[argument-count-mismatch]
-Error: This call passes the wrong number of Arguments
+error[argument-count-mismatch]: This call passes the wrong number of Arguments
    ╭─┤ Greet.es:6:18 │
    │
  6 │     terminal::print(greet("Ada", "Grace"))
@@ -2344,8 +2264,7 @@ Taught on: [Functions › Labels](/docs/language/functions#labels)
 <div class="error-output">
 
 ```
-[default-type-mismatch]
-Error: This default does not fit Parameter 'times'
+error[default-type-mismatch]: This default does not fit Parameter 'times'
    ╭─┤ Repeat.es:2:51 │
    │
  2 │     function repeat(_ text: String, times: Integer = "twice") -> String {
@@ -2371,8 +2290,7 @@ Taught on: [Functions › Default values](/docs/language/functions#default-value
 <div class="error-output">
 
 ```
-[return-type-mismatch]
-Error: This value does not fit the declared return Type
+error[return-type-mismatch]: This value does not fit the declared return Type
    ╭─┤ Half.es:3:6 │
    │
  3 │        <- "half"
@@ -2398,8 +2316,7 @@ Taught on: [Functions › Returning with `<-`](/docs/language/functions#returnin
 <div class="error-output">
 
 ```
-[condition-not-boolean]
-Error: An If Condition has to be a Boolean
+error[condition-not-boolean]: An If Condition has to be a Boolean
    ╭─┤ Count.es:4:5 │
    │
  4 │     if count {
@@ -2425,8 +2342,7 @@ Taught on: [Conditions › The condition is a Boolean](/docs/language/conditions
 <div class="error-output">
 
 ```
-[constant-reassignment]
-Error: 'total' can not be reassigned
+error[constant-reassignment]: 'total' can not be reassigned
    ╭─┤ Total.es:4:2 │
    │
  2 │     constant total = 1
@@ -2456,8 +2372,7 @@ Taught on: [Programs and values › Constants and variables](/docs/language/prog
 <div class="error-output">
 
 ```
-[captured-variable-assignment]
-Error: A Function can not assign 'count', which it captures
+error[captured-variable-assignment]: A Function can not assign 'count', which it captures
    ╭─┤ Count.es:4:3 │
    │
  2 │     variable count = 0
@@ -2487,8 +2402,7 @@ Taught on: [Functions as values › Declared functions and closures](/docs/langu
 <div class="error-output">
 
 ```
-[captured-variable-reassigned]
-Error: 'rate' is reassigned after a Function captured it
+error[captured-variable-reassigned]: 'rate' is reassigned after a Function captured it
    ╭─┤ Rate.es:6:2 │
    │
  4 │        <- price::add(rate)
@@ -2519,8 +2433,7 @@ Taught on: [Functions as values › Declared functions and closures](/docs/langu
 <div class="error-output">
 
 ```
-[missing-return]
-Error: Not every path through this Function returns
+error[missing-return]: Not every path through this Function returns
    ╭─┤ Sign.es:2:2 │
    │
  2 │ ╭─▶     function sign(of number: Integer) -> String {
@@ -2551,8 +2464,7 @@ Taught on: [Functions › Every path returns](/docs/language/functions#every-pat
 <div class="error-output">
 
 ```
-[infinite-recursion]
-Error: This Method calls itself on every path, so it can never return
+error[infinite-recursion]: This Method calls itself on every path, so it can never return
    ╭─┤ Countdown.es:3:3 │
    │
  3 │        forever() -> Integer {
@@ -2579,8 +2491,7 @@ Give it a path that returns without calling itself, such as `if @::isLessThanOrE
 <div class="error-output">
 
 ```
-[recursive-type-declaration]
-Error: Type 'Boxed' names itself
+error[recursive-type-declaration]: Type 'Boxed' names itself
    ╭─┤ Boxed.es:2:20 │
    │
  2 │     type Boxed<Item = Boxed<Integer>> = { value: Item }
@@ -2604,8 +2515,7 @@ A refinement's predicate reports the same code when reading it would check a val
 <div class="error-output">
 
 ```
-[recursive-type-declaration]
-Error: The predicate of 'Low' depends on itself through 'High'
+error[recursive-type-declaration]: The predicate of 'Low' depends on itself through 'High'
     ╭─┤ RecursiveTypes.es:63:27 │
     │
  63 │     type Low = Integer where @::isBelow(5)
@@ -2632,8 +2542,7 @@ Taught on: [Choices and `match` › A choice can name itself](/docs/language/cho
 <div class="error-output">
 
 ```
-[unguarded-recursive-type]
-Error: Type 'Json' stands for itself
+error[unguarded-recursive-type]: Type 'Json' stands for itself
    ╭─┤ Json.es:2:7 │
    │
  2 │     type Json = Integer | Json
@@ -2660,8 +2569,7 @@ Taught on: [Unions and type aliases › An alias can name itself](/docs/language
 <div class="error-output">
 
 ```
-[nonuniform-recursive-type]
-Error: Choice 'Tree' names itself with growing Type Arguments
+error[nonuniform-recursive-type]: Choice 'Tree' names itself with growing Type Arguments
    ╭─┤ Tree.es:2:9 │
    │
  2 │     choice Tree<Item> {
@@ -2687,8 +2595,7 @@ Taught on: [Generics › A generic choice can name itself](/docs/language/generi
 <div class="error-output">
 
 ```
-[uninhabited-recursive-type]
-Error: Type 'Node' has no values
+error[uninhabited-recursive-type]: Type 'Node' has no values
    ╭─┤ Node.es:2:7 │
    │
  2 │     type Node = { value: Integer, next: Node }
@@ -2714,8 +2621,7 @@ Taught on: [Choices and `match` › A choice can name itself](/docs/language/cho
 <div class="error-output">
 
 ```
-[top-level-return]
-Error: There is nothing here to return from
+error[top-level-return]: There is nothing here to return from
    ╭─┤ Answer.es:2:2 │
    │
  2 │     <- 42
@@ -2740,8 +2646,7 @@ Taught on: [Functions › Returning with `<-`](/docs/language/functions#returnin
 <div class="error-output">
 
 ```
-[not-a-function]
-Error: This Expression is not a Function
+error[not-a-function]: This Expression is not a Function
    ╭─┤ Total.es:4:18 │
    │
  4 │     terminal::print(total())
@@ -2766,8 +2671,7 @@ Taught on: [Functions as values › Storing and returning functions](/docs/langu
 <div class="error-output">
 
 ```
-[path-step-not-a-record]
-Error: A member path steps through Records only
+error[path-step-not-a-record]: A member path steps through Records only
    ╭─┤ Tags.es:2:55 │
    │
  2 │     constant counts = [{ tags = ["a", "b"] }]::map(.tags.length)
@@ -2793,8 +2697,7 @@ Taught on: [Functions as values › Member paths](/docs/language/functions-as-va
 <div class="error-output">
 
 ```
-[path-key-outside-combination]
-Error: A path key reaches into nothing here
+error[path-key-outside-combination]: A path key reaches into nothing here
    ╭─┤ Config.es:4:29 │
    │
  4 │     constant blank: Config = { server.port = 8080 }
@@ -2821,8 +2724,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[path-key-without-default]
-Error: A path key reaches into a member no default fills in
+error[path-key-without-default]: A path key reaches into a member no default fills in
    ╭─┤ Connect.es:9:34 │
    │
  9 │     terminal::print(connect(using { server.port = 1 }))
@@ -2849,8 +2751,7 @@ Taught on: [Records › Record parameters with defaults](/docs/language/records#
 <div class="error-output">
 
 ```
-[path-on-computed-value]
-Error: A path key updates a value it can name
+error[path-on-computed-value]: A path key updates a value it can name
    ╭─┤ Config.es:6:22 │
    │
  6 │     constant config = { load() with server.port = 8080 }
@@ -2877,8 +2778,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[uncombinable-types]
-Error: Integers can not be combined
+error[uncombinable-types]: Integers can not be combined
    ╭─┤ Answer.es:3:23 │
    │
  3 │     constant changed = { answer with port = 1 }
@@ -2902,8 +2802,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[wrong-update-brackets]
-Error: A key that is a value belongs to a Dictionary
+error[wrong-update-brackets]: A key that is a value belongs to a Dictionary
    ╭─┤ Ages.es:3:31 │
    │
  3 │     constant older = { ages with "alex" = 40 }
@@ -2932,8 +2831,7 @@ Taught on: [Dictionaries › Setting and removing entries](/docs/language/dictio
 <div class="error-output">
 
 ```
-[duplicate-key]
-Error: This key is written twice
+error[duplicate-key]: This key is written twice
    ╭─┤ Ages.es:2:30 │
    │
  2 │     constant ages = ["kim" = 7, "kim" = 8]
@@ -2963,8 +2861,7 @@ Taught on: [Dictionaries › Writing a dictionary](/docs/language/dictionaries#w
 <div class="error-output">
 
 ```
-[partial-type-mismatch]
-Error: This is not a Partial of the value it updates
+error[partial-type-mismatch]: This is not a Partial of the value it updates
    ╭─┤ Point.es:3:36 │
    │
  3 │     constant moved = { point with x = "one" }
@@ -2992,8 +2889,7 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 <div class="error-output">
 
 ```
-[wrong-type-argument-count]
-Error: List takes exactly 1 Type Argument
+error[wrong-type-argument-count]: List takes exactly 1 Type Argument
    ╭─┤ Items.es:2:18 │
    │
  2 │     constant items: List<Integer, String> = []
@@ -3011,8 +2907,7 @@ A generic type named with no arguments at all reports the same code, with the co
 <div class="error-output">
 
 ```
-[wrong-type-argument-count]
-Error: Type 'Optional' was given the wrong number of Type Arguments
+error[wrong-type-argument-count]: Type 'Optional' was given the wrong number of Type Arguments
    ╭─┤ Found.es:2:18 │
    │
  2 │     constant found: Optional = #Empty
@@ -3036,8 +2931,7 @@ A call that writes its type arguments reports the same code when their number do
 <div class="error-output">
 
 ```
-[wrong-type-argument-count]
-Error: This call was given the wrong number of Type Arguments
+error[wrong-type-argument-count]: This call was given the wrong number of Type Arguments
    ╭─┤ Twice.es:6:26 │
    │
  6 │     constant one = identity<Integer, String>(1)
@@ -3063,8 +2957,7 @@ Taught on: [Generics › A type alias applies its type arguments too](/docs/lang
 <div class="error-output">
 
 ```
-[type-not-generic]
-Error: This Type takes no Type Arguments
+error[type-not-generic]: This Type takes no Type Arguments
    ╭─┤ Count.es:2:18 │
    │
  2 │     constant count: Integer<String> = 1
@@ -3088,8 +2981,7 @@ Taught on: [Generics › A type alias applies its type arguments too](/docs/lang
 <div class="error-output">
 
 ```
-[zero-denominator]
-Error: A Rational can not have a denominator of zero
+error[zero-denominator]: A Rational can not have a denominator of zero
    ╭─┤ Ratio.es:2:19 │
    │
  2 │     constant ratio = 1/0
@@ -3111,8 +3003,7 @@ Taught on: [Programs and values › Rationals](/docs/language/programs-and-value
 <div class="error-output">
 
 ```
-[invalid-refinement-predicate]
-Error: A 'where' clause can not refine Boolean
+error[invalid-refinement-predicate]: A 'where' clause can not refine Boolean
    ╭─┤ Flag.es:2:13 │
    │
  2 │     type Yes = Boolean where @::is(true)
@@ -3141,8 +3032,7 @@ Taught on: [Checked refinements › What the predicate may say](/docs/language/c
 <div class="error-output">
 
 ```
-[predicate-not-boolean]
-Error: This predicate is not a Boolean
+error[predicate-not-boolean]: This predicate is not a Boolean
    ╭─┤ Small.es:2:29 │
    │
  2 │     type Small = Integer where @::absolute()
@@ -3168,8 +3058,7 @@ Taught on: [Checked refinements › What the predicate may say](/docs/language/c
 <div class="error-output">
 
 ```
-[opaque-predicate]
-Advice: 'isShort' is related to no other question
+information[opaque-predicate]: 'isShort' is related to no other question
    ╭─┤ words.es:8:31 │
    │
  8 │     type Short = String where @::isShort()
@@ -3199,8 +3088,7 @@ Which method or overload a call reaches, and what its arguments ask of it.
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'add' accepts these Arguments
+error[no-matching-overload]: No overload of 'add' accepts these Arguments
    ╭─┤ Add.es:2:18 │
    │
  2 │     terminal::print(5::add("one"))
@@ -3227,8 +3115,7 @@ An argument whose type is a union, and that no overload takes whole, is tried on
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'isLessThan' accepts a String for Integer
+error[no-matching-overload]: No overload of 'isLessThan' accepts a String for Integer
     ╭─┤ Dispatch.es:42:21 │
     │
  42 │     constant ordered = left::isLessThan(right)
@@ -3263,8 +3150,7 @@ Taught on: [Method calls › When a call fails](/docs/language/method-calls#when
 <div class="error-output">
 
 ```
-[ambiguous-namespace]
-Error: 'shout' is provided by more than one Namespace
+error[ambiguous-namespace]: 'shout' is provided by more than one Namespace
     ╭─┤ Loud.es:14:18 │
     │
  14 │     terminal::print("hello"::shout())
@@ -3295,8 +3181,7 @@ Taught on: [Namespaces and methods › Choosing between namespaces](/docs/langua
 <div class="error-output">
 
 ```
-[undecided-receiver-type]
-Error: 'tag' is called on a value whose Type is not fully known here
+error[undecided-receiver-type]: 'tag' is called on a value whose Type is not fully known here
     ╭─┤ Tag.es:14:18 │
     │
  14 │     terminal::print([]::tag())
@@ -3324,8 +3209,7 @@ Annotate the value first, `constant numbers: List<Integer> = []`, and call the m
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'shout' for this value
+error[unknown-method]: No Method named 'shout' for this value
    ╭─┤ Shout.es:2:27 │
    │
  2 │     terminal::print("hello"::shout())
@@ -3347,8 +3231,7 @@ When the value **holds** something that does have the method, the report says so
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'add' for this value
+error[unknown-method]: No Method named 'add' for this value
    ╭─┤ Totals.es:4:26 │
    │
  4 │     terminal::print(prices::add(1)::toString())
@@ -3374,8 +3257,7 @@ A forgotten [`complete`](/docs/language/asynchrony) is the same mistake with a d
 <div class="error-output">
 
 ```
-[unknown-method]
-Error: No Method named 'add' for this value
+error[unknown-method]: No Method named 'add' for this value
    ╭─┤ Report.es:8:29 │
    │
  8 │     terminal::print(fetched()::add(1)::toString())
@@ -3412,8 +3294,7 @@ Taught on: [Method calls › When a call fails](/docs/language/method-calls#when
 <div class="error-output">
 
 ```
-[no-namespace-for-value]
-Error: No Namespace provides Methods for this value
+error[no-namespace-for-value]: No Namespace provides Methods for this value
    ╭─┤ Show.es:3:6 │
    │
  3 │        <- item::toString()
@@ -3443,8 +3324,7 @@ Taught on: [Generics › A type parameter is opaque](/docs/language/generics#a-t
 <div class="error-output">
 
 ```
-[not-a-namespace]
-Error: 'total' is not a Namespace
+error[not-a-namespace]: 'total' is not a Namespace
    ╭─┤ Loud.es:4:28 │
    │
  2 │     constant total = 1
@@ -3474,8 +3354,7 @@ A specifier that names a type lands here too, labelled `this names a Type`: a ty
 <div class="error-output">
 
 ```
-[picked-requirement]
-Error: 'Equatable' has no body for 'is'
+error[picked-requirement]: 'Equatable' has no body for 'is'
    ╭─┤ Fruit.es:2:27 │
    │
  2 │     terminal::print("pear"::<Equatable>is("plum"))
@@ -3503,8 +3382,7 @@ Taught on: [Protocols › Calling a provided method](/docs/language/protocols#ca
 <div class="error-output">
 
 ```
-[undispatchable-method]
-Error: 'toString' can not be dispatched on this value
+error[undispatchable-method]: 'toString' can not be dispatched on this value
    ╭─┤ Describe.es:3:6 │
    │
  3 │        <- value::toString()
@@ -3526,8 +3404,7 @@ An argument whose type is a union, and that no overload takes whole, is tried wi
 <div class="error-output">
 
 ```
-[undispatchable-method]
-Error: 'put' can not be dispatched on this Argument
+error[undispatchable-method]: 'put' can not be dispatched on this Argument
     ╭─┤ Pairs.es:20:6 │
     │
  20 │        <- pair::put(value)
@@ -3551,8 +3428,7 @@ Pass the method a value of one member type. The union is often written where the
 <div class="error-output">
 
 ```
-[too-many-dispatch-cases]
-Error: 'spread' would be dispatched over 81 combinations of member Types
+error[too-many-dispatch-cases]: 'spread' would be dispatched over 81 combinations of member Types
     ╭─┤ Dispatch.es:58:20 │
     │
  58 │     constant spread = true::spread(n, n, n, n)
@@ -3586,8 +3462,7 @@ Taught on: [Unions and type aliases › Using a union before a match](/docs/lang
 <div class="error-output">
 
 ```
-[untyped-namespace-method]
-Error: A Namespace without a target Type can only hold static Methods
+error[untyped-namespace-method]: A Namespace without a target Type can only hold static Methods
    ╭─┤ Tools.es:3:8 │
    │
  3 │ ╭─▶        shout() -> String {
@@ -3613,8 +3488,7 @@ Taught on: [Namespaces and methods › Statics and the dot](/docs/language/names
 <div class="error-output">
 
 ```
-[static-method-on-value]
-Error: 'origin' is a static Method
+error[static-method-on-value]: 'origin' is a static Method
     ╭─┤ Point.es:12:24 │
     │
  12 │     terminal::print(here::origin())
@@ -3644,8 +3518,7 @@ Taught on: [Namespaces and methods › Statics and the dot](/docs/language/names
 <div class="error-output">
 
 ```
-[indistinguishable-default-parameter]
-Error: This default could not be told apart from the Parameter after it
+error[indistinguishable-default-parameter]: This default could not be told apart from the Parameter after it
    ╭─┤ Span.es:2:35 │
    │
  2 │     function span(_ start: Integer = 0, _ end: Integer) -> Integer {
@@ -3673,8 +3546,7 @@ Taught on: [Functions › Default values](/docs/language/functions#default-value
 <div class="error-output">
 
 ```
-[ambiguous-overload-default]
-Error: This default makes two Overloads accept the same call
+error[ambiguous-overload-default]: This default makes two Overloads accept the same call
    ╭─┤ Greeting.es:4:28 │
    │
  4 │              (times count: Integer = 1) -> String {
@@ -3706,8 +3578,7 @@ Taught on: [Namespaces and methods › Overloads](/docs/language/namespaces-and-
 <div class="error-output">
 
 ```
-[ambiguous-overload-answer]
-Error: More than one Overload takes what this Function answers
+error[ambiguous-overload-answer]: More than one Overload takes what this Function answers
     ╭─┤ OverloadAnswers.es:26:34 │
     │
  26 │     constant picked = Picks.pick(on (v) { <- v })
@@ -3732,8 +3603,7 @@ Write the answer type the entry you mean takes: `Picks.pick(on (v) -> Integer | 
 <div class="error-output">
 
 ```
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
    ╭─┤ First.es:2:39 │
    │
  2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0))
@@ -3761,8 +3631,7 @@ Taught on: [Checked refinements › What a proof changes](/docs/language/checked
 <div class="error-output">
 
 ```
-[redundant-key-check]
-Warning: This key is looked up twice
+warning[redundant-key-check]: This key is looked up twice
    ╭─┤ Ages.es:4:5 │
    │
  4 │     if ages::hasKey("kim") {
@@ -3789,8 +3658,7 @@ Look the key up once and match the `Optional`: `match ages::value(at "kim") -> {
 <div class="error-output">
 
 ```
-[ambiguous-nesting-level]
-Warning: This Argument fits the receiver and what it holds
+warning[ambiguous-nesting-level]: This Argument fits the receiver and what it holds
    ╭─┤ Nested.es:4:29 │
    │
  4 │     terminal::print(nested::is(#Empty))
@@ -3821,8 +3689,7 @@ Taught on: [Optional › Nested Optionals](/docs/language/optional#nested-option
 <div class="error-output">
 
 ```
-[distinct-self-mismatch]
-Error: 'is' takes another 'UserId' here
+error[distinct-self-mismatch]: 'is' takes another 'UserId' here
     ╭─┤ DistinctTypes.es:31:27 │
     │
  31 │     constant same = user::is(order)
@@ -3855,8 +3722,7 @@ Declaring a choice and building its cases.
 <div class="error-output">
 
 ```
-[empty-choice]
-Error: A Choice must declare at least one Case
+error[empty-choice]: A Choice must declare at least one Case
    ╭─┤ Nothing.es:2:2 │
    │
  2 │     choice Nothing {}
@@ -3880,8 +3746,7 @@ Where the position decides a choice — an annotation, a return type, a paramete
 <div class="error-output">
 
 ```
-[unknown-case]
-Error: 'Colour' declares no Case '#Purple'
+error[unknown-case]: 'Colour' declares no Case '#Purple'
    ╭─┤ Colour.es:8:29 │
    │
  8 │     constant colour: Colour = #Purple
@@ -3909,8 +3774,7 @@ anything but a future:
 <div class="error-output">
 
 ```
-[unknown-case]
-Error: The matched value has no Case '#Red'
+error[unknown-case]: The matched value has no Case '#Red'
     ╭─┤ Name.es:15:10 │
     │
  15 │          case #Red { <- "red" }
@@ -3938,8 +3802,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[ambiguous-case]
-Error: Case '#Red' is declared by more than one Choice
+error[ambiguous-case]: Case '#Red' is declared by more than one Choice
     ╭─┤ Colour.es:12:19 │
     │
  12 │     constant stop = #Red
@@ -3973,8 +3836,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[cases-not-exported]
-Error: 'Token' keeps its Case '#Sealed' to Tokens.es
+error[cases-not-exported]: 'Token' keeps its Case '#Sealed' to Tokens.es
    ╭─┤ Main.es:6:26 │
    │
  6 │     terminal::print(reveal(#Sealed({ secret = -1 })))
@@ -4000,8 +3862,7 @@ Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
 <div class="error-output">
 
 ```
-[missing-payload]
-Error: Case '#Circle' requires a payload
+error[missing-payload]: Case '#Circle' requires a payload
    ╭─┤ Shape.es:7:26 │
    │
  7 │     constant shape: Shape = #Circle
@@ -4032,8 +3893,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[unexpected-payload]
-Error: Case '#Dot' does not carry a payload
+error[unexpected-payload]: Case '#Dot' does not carry a payload
    ╭─┤ Shape.es:7:31 │
    │
  7 │     constant shape: Shape = #Dot(1)
@@ -4059,8 +3919,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[payload-type-mismatch]
-Error: This payload does not fit Case '#Circle'
+error[payload-type-mismatch]: This payload does not fit Case '#Circle'
    ╭─┤ Shape.es:7:34 │
    │
  7 │     constant shape: Shape = #Circle({ radius = "big" })
@@ -4104,8 +3963,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 <div class="error-output">
 
 ```
-[unbindable-case-payload]
-Error: 'Shape#Rectangle' has no single value to bind
+error[unbindable-case-payload]: 'Shape#Rectangle' has no single value to bind
    ╭─┤ Shape.es:9:20 │
    │
  9 │          case #Rectangle(size) {
@@ -4129,8 +3987,7 @@ binding goes:
 <div class="error-output">
 
 ```
-[unbindable-case-payload]
-Error: 'Shape#Dot' has no single value to bind
+error[unbindable-case-payload]: 'Shape#Dot' has no single value to bind
     ╭─┤ Shape.es:12:13 │
     │
  12 │        case #Dot(size) { <- "dot" }
@@ -4156,8 +4013,7 @@ Taught on: [Patterns › In a case payload](/docs/language/patterns#in-a-case-pa
 <div class="error-output">
 
 ```
-[case-default-not-a-literal]
-Error: This value in a payload default is not a literal
+error[case-default-not-a-literal]: This value in a payload default is not a literal
    ╭─┤ Attempt.es:7:55 │
    │
  7 │        Get { url: String, retries: Integer } = { retries = standardRetries() },
@@ -4195,8 +4051,7 @@ Taught on: [Choices and `match` › Defaults for a payload](/docs/language/choic
 <div class="error-output">
 
 ```
-[case-default-on-generic-choice]
-Error: A generic Choice can not default a payload
+error[case-default-on-generic-choice]: A generic Choice can not default a payload
    ╭─┤ Holder.es:3:41 │
    │
  3 │        Full { item: Item, count: Integer } = { count = 1 },
@@ -4225,8 +4080,7 @@ Taught on: [Choices and `match` › Defaults for a payload](/docs/language/choic
 <div class="error-output">
 
 ```
-[indistinguishable-union-arms]
-Error: This Choice's payload can not be compared here
+error[indistinguishable-union-arms]: This Choice's payload can not be compared here
    ╭─┤ Val.es:7:6 │
    │
  7 │        <- first::is(second)
@@ -4251,8 +4105,7 @@ Compare where the type arguments are known, for example in a function that takes
 <div class="error-output">
 
 ```
-[undecided-type-arguments]
-Error: Nothing decides the Type Arguments of 'Holder#Bare'
+error[undecided-type-arguments]: Nothing decides the Type Arguments of 'Holder#Bare'
    ╭─┤ Left.es:7:18 │
    │
  7 │     constant left = Holder#Bare
@@ -4286,8 +4139,7 @@ Taking a value apart with `match`.
 <div class="error-output">
 
 ```
-[missing-case]
-Error: This Match Expression does not handle every Case
+error[missing-case]: This Match Expression does not handle every Case
    ╭─┤ Colour.es:9:6 │
    │
  9 │        <- match colour -> String {
@@ -4321,8 +4173,7 @@ Taught on: [Choices and `match` › Guards, order and exhaustiveness](/docs/lang
 <div class="error-output">
 
 ```
-[unreachable-case]
-Warning: This Case can never match
+warning[unreachable-case]: This Case can never match
     ╭─┤ Colour.es:15:9 │
     │
   9 │          case #Red {
@@ -4358,8 +4209,7 @@ A case that overlaps no member at all reports under the same code, with its own 
 <div class="error-output">
 
 ```
-[unreachable-case]
-Warning: This Case can never match
+warning[unreachable-case]: This Case can never match
     ╭─┤ Describe.es:5:9 │
     │
   4 │        constant described = match value -> String {
@@ -4390,8 +4240,7 @@ Taught on: [Choices and `match` › Guards, order and exhaustiveness](/docs/lang
 <div class="error-output">
 
 ```
-[erased-case-conflict]
-Error: This Case can never match
+error[erased-case-conflict]: This Case can never match
    ╭─┤ Describe.es:7:9 │
    │
  4 │          case Value {
@@ -4423,8 +4272,7 @@ same code with a different Help, because reordering cannot help there:
 <div class="error-output">
 
 ```
-[erased-case-conflict]
-Error: This Case can never match
+error[erased-case-conflict]: This Case can never match
     ╭─┤ Show.es:8:9 │
     │
   7 │          case Handler { <- "a handler" }
@@ -4457,8 +4305,7 @@ the namespaces stand in for the cases and the receiver is underlined instead:
 <div class="error-output">
 
 ```
-[erased-case-conflict]
-Error: The branch for Logger can never run
+error[erased-case-conflict]: The branch for Logger can never run
     ╭─┤ Show.es:19:13 │
     │
  19 │        <- value::describe()
@@ -4489,8 +4336,7 @@ Taught on: [Generics › Types erase before a match](/docs/language/generics#typ
 <div class="error-output">
 
 ```
-[empty-list-overlap]
-Warning: This Case never sees an empty List
+warning[empty-list-overlap]: This Case never sees an empty List
    ╭─┤ Describe.es:7:9 │
    │
  4 │          case List<String> {
@@ -4534,8 +4380,7 @@ Taught on: [Generics › Types erase before a match](/docs/language/generics#typ
 <div class="error-output">
 
 ```
-[empty-dictionary-overlap]
-Warning: This Case never sees an empty Dictionary
+warning[empty-dictionary-overlap]: This Case never sees an empty Dictionary
    ╭─┤ Describe.es:7:9 │
    │
  4 │          case Dictionary<String, Integer> {
@@ -4573,8 +4418,7 @@ Taught on: [Generics › Types erase before a match](/docs/language/generics#typ
 <div class="error-output">
 
 ```
-[type-argument-overlap]
-Warning: This Case never sees Parcel<String>#Empty
+warning[type-argument-overlap]: This Case never sees Parcel<String>#Empty
     ╭─┤ Match.es:70:8 │
     │
  69 │        case Parcel<Integer> { <- "numbers" }
@@ -4608,8 +4452,7 @@ Taught on: [Generics › Types erase before a match](/docs/language/generics#typ
 <div class="error-output">
 
 ```
-[dispatch-overlap]
-Warning: The branch for Right never sees the values Left shares with it
+warning[dispatch-overlap]: The branch for Right never sees the values Left shares with it
     ╭─┤ Sides.es:18:13 │
     │
  18 │        <- value::describe()
@@ -4638,8 +4481,7 @@ Taught on: [Namespaces and methods › Choosing between namespaces](/docs/langua
 <div class="error-output">
 
 ```
-[refinement-as-matcher]
-Error: A Matcher can not test for 'NonZeroInteger'
+error[refinement-as-matcher]: A Matcher can not test for 'NonZeroInteger'
    ╭─┤ Describe.es:4:9 │
    │
  4 │          case NonZeroInteger {
@@ -4667,8 +4509,7 @@ Taught on: [Checked refinements › A `match` proves its cases](/docs/language/c
 <div class="error-output">
 
 ```
-[match-on-non-union]
-Error: Match Expressions require a Union Type
+error[match-on-non-union]: Match Expressions require a Union Type
    ╭─┤ Ready.es:4:25 │
    │
  4 │     constant label = match ready -> String {
@@ -4696,8 +4537,7 @@ Taught on: [Choices and `match` › Matching something other than a choice](/doc
 <div class="error-output">
 
 ```
-[literal-match-shape]
-Error: This Match has no Case for the rest of the values
+error[literal-match-shape]: This Match has no Case for the rest of the values
    ╭─┤ Describe.es:3:6 │
    │
  3 │        <- match count -> String {
@@ -4736,8 +4576,7 @@ Taught on: [Choices and `match` › Matching something other than a choice](/doc
 <div class="error-output">
 
 ```
-[match-without-type]
-Error: This 'match' does not say what it answers
+error[match-without-type]: This 'match' does not say what it answers
    ╭─┤ Signal.es:8:19 │
    │
  8 │     constant label = match signal {
@@ -4767,8 +4606,7 @@ Choosing a value with `define`.
 <div class="error-output">
 
 ```
-[define-without-otherwise]
-Error: This 'define' has no 'otherwise' arm
+error[define-without-otherwise]: This 'define' has no 'otherwise' arm
    ╭─┤ Label.es:4:19 │
    │
  4 │ ╭─▶     constant label = define {
@@ -4798,8 +4636,7 @@ Taught on: [Conditions › `otherwise` is mandatory](/docs/language/conditions#o
 <div class="error-output">
 
 ```
-[unreachable-define-arm]
-Error: This arm stands below the 'otherwise' arm
+error[unreachable-define-arm]: This arm stands below the 'otherwise' arm
    ╭─┤ Label.es:7:3 │
    │
  7 │        as "stop" if ready::negate()
@@ -4827,8 +4664,7 @@ Taught on: [Conditions › Arms are tried in order](/docs/language/conditions#ar
 <div class="error-output">
 
 ```
-[define-without-answer-type]
-Error: Nothing decides what this 'define' answers
+error[define-without-answer-type]: Nothing decides what this 'define' answers
    ╭─┤ Fetched.es:4:21 │
    │
  4 │ ╭─▶     constant fetched = define {
@@ -4862,8 +4698,7 @@ Taught on: [Conditions › What a `define` returns](/docs/language/conditions#wh
 <div class="error-output">
 
 ```
-[define-without-cases]
-Warning: This 'define' has no cases
+warning[define-without-cases]: This 'define' has no cases
    ╭─┤ Label.es:2:19 │
    │
  2 │ ╭─▶     constant label = define {
@@ -4897,8 +4732,7 @@ Naming the parts of a value.
 <div class="error-output">
 
 ```
-[refutable-pattern]
-Error: A Declaration can not match a value against a Pattern
+error[refutable-pattern]: A Declaration can not match a value against a Pattern
    ╭─┤ Rectangle.es:3:13 │
    │
  3 │     constant { width = 0, height } = rectangle
@@ -4925,8 +4759,7 @@ Taught on: [Patterns › Patterns that cannot decline](/docs/language/patterns#p
 <div class="error-output">
 
 ```
-[else-must-leave]
-Error: The 'else' of a refutable Constant must leave
+error[else-must-leave]: The 'else' of a refutable Constant must leave
    ╭─┤ winner.es:3:34 │
    │
  3 │ ╭─▶        constant [first, ...] = scores else {
@@ -4954,8 +4787,7 @@ Taught on: [Patterns › Patterns that may decline](/docs/language/patterns#patt
 <div class="error-output">
 
 ```
-[redundant-pattern-binder]
-Error: A Matcher's Pattern can not name the whole value
+error[redundant-pattern-binder]: A Matcher's Pattern can not name the whole value
    ╭─┤ Point.es:5:17 │
    │
  5 │        case { x, y } as whole {
@@ -4983,8 +4815,7 @@ Taught on: [Patterns › In a match arm](/docs/language/patterns#in-a-match-arm)
 <div class="error-output">
 
 ```
-[alternative-binding-mismatch]
-Error: 'value' has another Type in this alternative
+error[alternative-binding-mismatch]: 'value' has another Type in this alternative
    ╭─┤ Shown.es:9:32 │
    │
  9 │          case #Count(value) | #Label(value) { <- "{value}" }
@@ -5012,8 +4843,7 @@ Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
 <div class="error-output">
 
 ```
-[too-many-alternatives]
-Error: This Matcher stands for too many alternatives
+error[too-many-alternatives]: This Matcher stands for too many alternatives
    ╭─┤ Digits.es:6:9 │
    │
  6 │          case { a = 1 | 2 | 3, b = 1 | 2 | 3, c = 1 | 2 | 3, d = 1 | 2 | 3 } {
@@ -5039,8 +4869,7 @@ Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
 <div class="error-output">
 
 ```
-[wildcard-alternative]
-Error: A '_' can not stand among alternatives
+error[wildcard-alternative]: A '_' can not stand among alternatives
     ╭─┤ Signal.es:10:18 │
     │
  10 │          case #Green | _ { <- true }
@@ -5066,8 +4895,7 @@ Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
 <div class="error-output">
 
 ```
-[second-list-rest]
-Error: A List Pattern can hold only one rest
+error[second-list-rest]: A List Pattern can hold only one rest
    ╭─┤ Podium.es:4:28 │
    │
  4 │          case [first, ...middle, ...last] { <- "{first} won" }
@@ -5095,8 +4923,7 @@ Taught on: [Patterns › List patterns](/docs/language/patterns#list-patterns)
 <div class="error-output">
 
 ```
-[list-pattern-on-non-list]
-Error: A List Pattern takes apart a List, but this value is 'String'
+error[list-pattern-on-non-list]: A List Pattern takes apart a List, but this value is 'String'
    ╭─┤ Initial.es:4:9 │
    │
  4 │          case [first, ...] { <- first }
@@ -5122,8 +4949,7 @@ Taught on: [Patterns › List patterns](/docs/language/patterns#list-patterns)
 <div class="error-output">
 
 ```
-[pattern-without-body]
-Error: A Protocol requirement can not take a Parameter apart
+error[pattern-without-body]: A Protocol requirement can not take a Parameter apart
    ╭─┤ Measurable.es:3:11 │
    │
  3 │        area(of { width, height }: { width: Integer, height: Integer }) -> Integer
@@ -5153,8 +4979,7 @@ What the compiler could not work out on its own.
 <div class="error-output">
 
 ```
-[uninferable-type-parameter]
-Error: Type Parameter 'Item' could not be inferred
+error[uninferable-type-parameter]: Type Parameter 'Item' could not be inferred
    ╭─┤ Empty.es:6:19 │
    │
  6 │     constant items = empty()
@@ -5176,8 +5001,7 @@ A call that passes a function literal with no `-> Type` gets a different help, b
 <div class="error-output">
 
 ```
-[uninferable-type-parameter]
-Error: Type Parameter 'Answer' could not be inferred
+error[uninferable-type-parameter]: Type Parameter 'Answer' could not be inferred
    ╭─┤ Never.es:2:19 │
    │
  2 │ ╭─▶     constant never = loop(startingWith 0,
@@ -5198,8 +5022,7 @@ A type parameter that only a bound's type arguments name, as `Target` in `<Targe
 <div class="error-output">
 
 ```
-[uninferable-type-parameter]
-Error: Type Parameter 'Target' could not be inferred
+error[uninferable-type-parameter]: Type Parameter 'Target' could not be inferred
     ╭─┤ Convert.es:27:23 │
     │
  27 │     constant converted = convertTo(warm)
@@ -5226,8 +5049,7 @@ Taught on: [Generics › What binds a type parameter](/docs/language/generics#wh
 <div class="error-output">
 
 ```
-[uninferable-parameter-type]
-Error: The Type of Parameter 'number' could not be inferred
+error[uninferable-parameter-type]: The Type of Parameter 'number' could not be inferred
    ╭─┤ Double.es:2:21 │
    │
  2 │     constant double = (number) {
@@ -5253,8 +5075,7 @@ Taught on: [Functions as values › Literals that take their types from context]
 <div class="error-output">
 
 ```
-[path-without-context]
-Error: A member path stands where no Function is expected
+error[path-without-context]: A member path stands where no Function is expected
    ╭─┤ Price.es:2:19 │
    │
  2 │     constant price = .price
@@ -5284,8 +5105,7 @@ Taught on: [Functions as values › Member paths](/docs/language/functions-as-va
 <div class="error-output">
 
 ```
-[uninferable-item-type]
-Error: 'items' is captured before its item Type is decided
+error[uninferable-item-type]: 'items' is captured before its item Type is decided
    ╭─┤ Items.es:5:6 │
    │
  2 │     variable items = []
@@ -5313,8 +5133,7 @@ Annotate the variable: `variable items: List<Integer> = []`. The help spells tha
 <div class="error-output">
 
 ```
-[uninferable-return-type]
-Error: The return Type could not be inferred from the body
+error[uninferable-return-type]: The return Type could not be inferred from the body
    ╭─┤ Double.es:2:34 │
    │
  2 │     constant doubled = [1, 2]::map((number) {
@@ -5339,8 +5158,7 @@ Taught on: [Coming from JavaScript › Functions](/docs/getting-started/coming-f
 <div class="error-output">
 
 ```
-[uninferable-property-type]
-Error: 'Square.side' is read before its Type is decided
+error[uninferable-property-type]: 'Square.side' is read before its Type is decided
    ╭─┤ Square.es:9:10 │
    │
  3 │        <- Square.side::multiply(with 4)
@@ -5373,8 +5191,7 @@ Taught on: [Namespaces and methods › Where a namespace can be used](/docs/lang
 <div class="error-output">
 
 ```
-[missing-return-type]
-Error: This Function must write its return Type
+error[missing-return-type]: This Function must write its return Type
    ╭─┤ Double.es:2:20 │
    │
  2 │     constant double = (_ number: Integer) {
@@ -5402,8 +5219,7 @@ Protocols, bounds and conformances.
 <div class="error-output">
 
 ```
-[protocol-as-value]
-Error: Protocol 'Comparable' can not be used as a value
+error[protocol-as-value]: Protocol 'Comparable' can not be used as a value
    ╭─┤ Compare.es:2:22 │
    │
  2 │     constant ordering = Comparable
@@ -5427,8 +5243,7 @@ Taught on: [Protocols › What a protocol is not](/docs/language/protocols#what-
 <div class="error-output">
 
 ```
-[namespace-as-value]
-Error: Namespace 'Clock' can not be used as a value
+error[namespace-as-value]: Namespace 'Clock' can not be used as a value
    ╭─┤ Clock.es:8:19 │
    │
  8 │     Terminal.inspect(Clock)
@@ -5454,8 +5269,7 @@ Taught on: [Namespaces and methods › Statics and the dot](/docs/language/names
 <div class="error-output">
 
 ```
-[protocol-as-type]
-Error: Protocol 'Comparable' can not be used as a Type
+error[protocol-as-type]: Protocol 'Comparable' can not be used as a Type
    ╭─┤ Compare.es:2:18 │
    │
  2 │     constant count: Comparable = 1
@@ -5481,8 +5295,7 @@ Taught on: [Protocols › What a protocol is not](/docs/language/protocols#what-
 <div class="error-output">
 
 ```
-[unboxable-protocol]
-Error: 'Equatable' can not be boxed as 'any Equatable'
+error[unboxable-protocol]: 'Equatable' can not be boxed as 'any Equatable'
    ╭─┤ Same.es:2:18 │
    │
  2 │     constant first: any Equatable = 1
@@ -5508,8 +5321,7 @@ Taught on: [Protocols › Boxed values: `any P`](/docs/language/protocols#boxed-
 <div class="error-output">
 
 ```
-[unsatisfied-bound]
-Error: { x: Integer } does not conform to 'Comparable'
+error[unsatisfied-bound]: { x: Integer } does not conform to 'Comparable'
    ╭─┤ Largest.es:6:18 │
    │
  6 │     terminal::print(largest(of [{ x = 1 }, { x = 2 }]))
@@ -5589,8 +5401,7 @@ Taught on: [Protocols › Declared, not structural](/docs/language/protocols#dec
 <div class="error-output">
 
 ```
-[interpolation-not-printable]
-Error: Integer | String can not be interpolated into a String
+error[interpolation-not-printable]: Integer | String can not be interpolated into a String
    ╭─┤ Show.es:3:15 │
    │
  3 │        <- "value: {value}"
@@ -5612,8 +5423,7 @@ A hole holding a [future](/docs/language/asynchrony) is a forgotten `complete` r
 <div class="error-output">
 
 ```
-[interpolation-not-printable]
-Error: Future<Integer> can not be interpolated into a String
+error[interpolation-not-printable]: Future<Integer> can not be interpolated into a String
    ╭─┤ Report.es:8:28 │
    │
  8 │     terminal::print("answer: {fetched()}")
@@ -5641,8 +5451,7 @@ the `where`, and any other method bounds the parameter for itself
 <div class="error-output">
 
 ```
-[interpolation-not-printable]
-Error: Item can not be interpolated into a String
+error[interpolation-not-printable]: Item can not be interpolated into a String
    ╭─┤ Boxes.es:6:18 │
    │
  6 │          <- "a box of {@.item}"
@@ -5669,8 +5478,7 @@ Taught on: [Unions and type aliases › Using a union before a match](/docs/lang
 <div class="error-output">
 
 ```
-[redundant-interpolation-to-string]
-Warning: A String Interpolation calls 'toString' on its own
+warning[redundant-interpolation-to-string]: A String Interpolation calls 'toString' on its own
    ╭─┤ Count.es:4:25 │
    │
  4 │     terminal::print("{count::toString()} items")
@@ -5700,8 +5508,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 <div class="error-output">
 
 ```
-[ambiguous-conformance]
-Error: More than one Namespace makes { x: Integer, y: Integer } conform to 'Printable'
+error[ambiguous-conformance]: More than one Namespace makes { x: Integer, y: Integer } conform to 'Printable'
     ╭─┤ Point.es:18:20 │
     │
  18 │     terminal::print("{here}")
@@ -5726,8 +5533,7 @@ Taught on: [Protocols › Unions in a bound](/docs/language/protocols#unions-in-
 <div class="error-output">
 
 ```
-[nonconforming-namespace]
-Error: Namespace 'Points' does not conform to 'Printable'
+error[nonconforming-namespace]: Namespace 'Points' does not conform to 'Printable'
    ╭─┤ Point.es:4:32 │
    │
  4 │     namespace Points for Point is Printable {}
@@ -5764,8 +5570,7 @@ Taught on: [Protocols › Declaring a protocol](/docs/language/protocols#declari
 <div class="error-output">
 
 ```
-[undeclared-conformance]
-Error: Namespace 'Colours' writes 'is' without declaring 'is Equatable'
+error[undeclared-conformance]: Namespace 'Colours' writes 'is' without declaring 'is Equatable'
    ╭─┤ Colour.es:8:3 │
    │
  8 │        is(_ other: Colour) -> Boolean {
@@ -5793,8 +5598,7 @@ Taught on: [Protocols › Derived conformances for choices](/docs/language/proto
 <div class="error-output">
 
 ```
-[conformance-needs-target-type]
-Error: Only a Namespace with a target Type can conform to a Protocol
+error[conformance-needs-target-type]: Only a Namespace with a target Type can conform to a Protocol
    ╭─┤ Tools.es:2:21 │
    │
  2 │     namespace Tools is Printable {}
@@ -5818,8 +5622,7 @@ Taught on: [Protocols › Declaring a protocol](/docs/language/protocols#declari
 <div class="error-output">
 
 ```
-[orphan-conformance]
-Error: A conformance may only be declared beside its Type or its Protocol
+error[orphan-conformance]: A conformance may only be declared beside its Type or its Protocol
    ╭─┤ Labels.es:8:29 │
    │
  8 │     namespace Points for Point is Printable {
@@ -5850,8 +5653,7 @@ Taught on: [Modules › Where a conformance may be declared](/docs/language/modu
 <div class="error-output">
 
 ```
-[default-on-protocol-method]
-Error: A Protocol requirement can not carry a default
+error[default-on-protocol-method]: A Protocol requirement can not carry a default
    ╭─┤ Greeter.es:3:32 │
    │
  3 │        greet(times count: Integer = 1) -> String
@@ -5881,8 +5683,7 @@ Taught on: [Protocols › What a requirement can be](/docs/language/protocols#wh
 <div class="error-output">
 
 ```
-[protocol-bound-function-value]
-Error: A Function with Protocol-bound Type Parameters is a value only at a Function Type
+error[protocol-bound-function-value]: A Function with Protocol-bound Type Parameters is a value only at a Function Type
    ╭─┤ Largest.es:6:21 │
    │
  6 │     constant measure = largest
@@ -5908,8 +5709,7 @@ Taught on: [Functions as values › Methods and generic functions as values](/do
 <div class="error-output">
 
 ```
-[overloaded-function-value]
-Error: An overloaded Function is a value only at a Function Type that picks one overload
+error[overloaded-function-value]: An overloaded Function is a value only at a Function Type that picks one overload
    ╭─┤ Loop.es:2:20 │
    │
  2 │     constant repeat = loop
@@ -5935,8 +5735,7 @@ Taught on: [Functions as values › Methods and generic functions as values](/do
 <div class="error-output">
 
 ```
-[lazy-function-value]
-Error: A Function with a lazy Parameter is a value only at a Function Type
+error[lazy-function-value]: A Function with a lazy Parameter is a value only at a Function Type
     ╭─┤ LazyParameters.es:32:20 │
     │
  32 │     constant stored = pick
@@ -5962,8 +5761,7 @@ Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-paramet
 <div class="error-output">
 
 ```
-[lazy-dispatch]
-Error: This call dispatches over a Union to Methods that hold back different Arguments
+error[lazy-dispatch]: This call dispatches over a Union to Methods that hold back different Arguments
     ╭─┤ LazyParameters.es:53:28 │
     │
  53 │     constant chosen = either::choose(2)
@@ -5989,8 +5787,7 @@ Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-paramet
 <div class="error-output">
 
 ```
-[protocol-bound-namespace-generic]
-Error: A Namespace's Type Parameters can not carry Protocol bounds
+error[protocol-bound-namespace-generic]: A Namespace's Type Parameters can not carry Protocol bounds
    ╭─┤ Boxes.es:4:32 │
    │
  4 │     namespace Boxes<Item is Comparable> for Box<Item> is Printable {
@@ -6039,8 +5836,7 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 <div class="error-output">
 
 ```
-[shadowed-type-parameter]
-Error: 'Item' is already this Namespace's Type Parameter
+error[shadowed-type-parameter]: 'Item' is already this Namespace's Type Parameter
     ╭─┤ Conformance.es:35:8 │
     │
  35 │        held<Item>() -> Item {
@@ -6073,8 +5869,7 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 <div class="error-output">
 
 ```
-[misplaced-method-bound]
-Error: A bound on the Namespace's 'Item' is written after the return Type
+error[misplaced-method-bound]: A bound on the Namespace's 'Item' is written after the return Type
    ╭─┤ Boxes.es:5:11 │
    │
  5 │        biggest<Item is Comparable>() -> Optional<Item> {
@@ -6105,8 +5900,7 @@ Taught on: [Generics › A namespace infers from its receiver](/docs/language/ge
 <div class="error-output">
 
 ```
-[unknown-where-generic]
-Error: 'Other' is not a Type Parameter of this Namespace
+error[unknown-where-generic]: 'Other' is not a Type Parameter of this Namespace
    ╭─┤ Pairs.es:4:71 │
    │
  4 │     namespace Pairs<Item> for Pair<Item, Other> is Printable where Other is Printable {
@@ -6138,8 +5932,7 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 <div class="error-output">
 
 ```
-[unwitnessable-where-condition]
-Error: 'Other' does not appear in this Namespace's target Type
+error[unwitnessable-where-condition]: 'Other' does not appear in this Namespace's target Type
    ╭─┤ Bags.es:4:76 │
    │
  4 │     namespace Pairs<Item, Other> for Bag<Item> is Printable where Other is Printable {
@@ -6165,8 +5958,7 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 <div class="error-output">
 
 ```
-[unsatisfied-conformance-condition]
-Error: List<{ x: Integer }> does not conform to 'Comparable'
+error[unsatisfied-conformance-condition]: List<{ x: Integer }> does not conform to 'Comparable'
    ╭─┤ Sort.es:2:18 │
    │
  2 │     terminal::print([[{ x = 1 }], [{ x = 2 }]]::sort())
@@ -6203,8 +5995,7 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 <div class="error-output">
 
 ```
-[where-on-protocol-extension]
-Error: A Protocol extension can not carry a 'where' clause
+error[where-on-protocol-extension]: A Protocol extension can not carry a 'where' clause
    ╭─┤ Ordered.es:2:39 │
    │
  2 │     protocol Ordered is Comparable where Item is Comparable {
@@ -6232,8 +6023,7 @@ Taught on: [Protocols › Extending a protocol](/docs/language/protocols#extendi
 <div class="error-output">
 
 ```
-[unwritable-provided-method]
-Error: A static Protocol Method can not carry a body
+error[unwritable-provided-method]: A static Protocol Method can not carry a body
    ╭─┤ Sized.es:5:14 │
    │
  5 │ ╭─▶        static make() -> Integer {
@@ -6261,8 +6051,7 @@ Taught on: [Protocols › What a provided body can call](/docs/language/protocol
 <div class="error-output">
 
 ```
-[recursive-protocol]
-Error: Protocol 'Listed' extends itself through 'Sorted'
+error[recursive-protocol]: Protocol 'Listed' extends itself through 'Sorted'
    ╭─┤ Listed.es:2:21 │
    │
  2 │     protocol Listed is Sorted {}
@@ -6289,8 +6078,7 @@ Taught on: [Protocols › Extending a protocol](/docs/language/protocols#extendi
 <div class="error-output">
 
 ```
-[incompatible-restatement]
-Error: Protocol 'Coded' restates 'tag' with a signature 'Labelled' does not accept
+error[incompatible-restatement]: Protocol 'Coded' restates 'tag' with a signature 'Labelled' does not accept
     ╭─┤ Protocols.es:97:3 │
     │
  97 │        tag() -> Integer {
@@ -6320,8 +6108,7 @@ Taught on: [Protocols › Extending a protocol](/docs/language/protocols#extendi
 <div class="error-output">
 
 ```
-[method-not-on-protocol]
-Error: 'Sized' has no Method named 'toString'
+error[method-not-on-protocol]: 'Sized' has no Method named 'toString'
    ╭─┤ Sized.es:7:12 │
    │
  7 │        <- item::toString()
@@ -6349,8 +6136,7 @@ Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bound
 <div class="error-output">
 
 ```
-[provided-method-out-of-reach]
-Error: 'unit' can not be read from a provided Method
+error[provided-method-out-of-reach]: 'unit' can not be read from a provided Method
     ╭─┤ Protocols.es:33:22 │
     │
  27 │     constant unit = " unit"
@@ -6386,8 +6172,7 @@ Warnings about `///` blocks. The program compiles either way.
 <div class="error-output">
 
 ```
-[missing-documentation-separator]
-Warning: This '@param' tag is not separated from its text
+warning[missing-documentation-separator]: This '@param' tag is not separated from its text
    ╭─┤ Double.es:4:15 │
    │
  4 │     /// @param _ the number to double
@@ -6416,8 +6201,7 @@ Taught on: [Documentation comments › `missing-documentation-separator`](/docs/
 <div class="error-output">
 
 ```
-[unknown-documentation-parameter]
-Warning: This '@param' names a Parameter that does not exist
+warning[unknown-documentation-parameter]: This '@param' names a Parameter that does not exist
    ╭─┤ Double.es:5:13 │
    │
  5 │     /// @param by — how many times
@@ -6446,8 +6230,7 @@ Taught on: [Documentation comments › `unknown-documentation-parameter`](/docs/
 <div class="error-output">
 
 ```
-[misnamed-documentation-parameter]
-Warning: This '@param' does not name the Parameter at its position
+warning[misnamed-documentation-parameter]: This '@param' does not name the Parameter at its position
    ╭─┤ Double.es:4:13 │
    │
  4 │     /// @param number — the number to double
@@ -6476,8 +6259,7 @@ Taught on: [Documentation comments › `misnamed-documentation-parameter`](/docs
 <div class="error-output">
 
 ```
-[undocumented-parameter]
-Warning: This Parameter has no '@param' line
+warning[undocumented-parameter]: This Parameter has no '@param' line
    ╭─┤ Scale.es:5:36 │
    │
  5 │     function scale(_ number: Integer, by factor: Integer) -> Integer {
@@ -6507,8 +6289,7 @@ Taught on: [Documentation comments › `undocumented-parameter`](/docs/language/
 <div class="error-output">
 
 ```
-[nested-example]
-Warning: This '@example' of 'counted' never runs
+warning[nested-example]: This '@example' of 'counted' never runs
    ╭─┤ Total.es:3:3 │
    │
  2 │     function total(of price: Integer, times quantity: Integer) -> Integer {
@@ -6564,8 +6345,7 @@ Only a warning can be allowed. Separate several codes with commas, as in `//! un
 <div class="error-output">
 
 ```
-[malformed-allow]
-Error: A '//!' line holds only the warnings it allows
+error[malformed-allow]: A '//!' line holds only the warnings it allows
     ╭─┤ Allowances.es:20:7 │
     │
  20 │        //! the sum starts at nothing
@@ -6583,8 +6363,7 @@ Error: A '//!' line holds only the warnings it allows
 <div class="error-output">
 
 ```
-[malformed-allow]
-Error: This '//!' line gives no reason
+error[malformed-allow]: This '//!' line gives no reason
     ╭─┤ Allowances.es:24:7 │
     │
  24 │        //! unused-name
@@ -6608,8 +6387,7 @@ Write a note for a reader as a `//` comment. Give every `//!` line its codes and
 <div class="error-output">
 
 ```
-[unallowable-code]
-Error: 'unused-nam' is not a warning a source can draw
+error[unallowable-code]: 'unused-nam' is not a warning a source can draw
     ╭─┤ Allowances.es:29:7 │
     │
  29 │        //! unused-nam: the next version reads it
@@ -6633,8 +6411,7 @@ Write the code as the warning prints it, between the square brackets. The Quick 
 <div class="error-output">
 
 ```
-[misplaced-allow]
-Error: This '//!' line covers nothing
+error[misplaced-allow]: This '//!' line covers nothing
     ╭─┤ Allowances.es:36:7 │
     │
  36 │        //! unused-name: kept for later
@@ -6658,8 +6435,7 @@ Move the line so it stands on its own, directly above the element whose warning 
 <div class="error-output">
 
 ```
-[misplaced-lazy]
-Error: This Parameter can not be lazy
+error[misplaced-lazy]: This Parameter can not be lazy
    ╭─┤ LazyParametersSyntax.es:9:31 │
    │
  9 │     constant doubled = (_ value: lazy Integer) -> Integer { <- value::add(value) }
@@ -6677,8 +6453,7 @@ Error: This Parameter can not be lazy
 <div class="error-output">
 
 ```
-[misplaced-lazy]
-Error: A Function can not capture 'value', which is lazy
+error[misplaced-lazy]: A Function can not capture 'value', which is lazy
    ╭─┤ LazyParameters.es:8:14 │
    │
  7 │     function later(_ value: lazy Integer) -> () -> Integer {
@@ -6707,8 +6482,7 @@ Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-paramet
 <div class="error-output">
 
 ```
-[unused-allow]
-Warning: This '//!' line takes no 'unused-name' off
+warning[unused-allow]: This '//!' line takes no 'unused-name' off
     ╭─┤ UnusedAllowance.es:21:7 │
     │
  21 │        //! unused-name: the next version reads it
@@ -6736,8 +6510,7 @@ Importing, exporting, and the graph of files.
 <div class="error-output">
 
 ```
-[invalid-module-specifier]
-Error: Module specifier 'Geometry.es' is not a relative path
+error[invalid-module-specifier]: Module specifier 'Geometry.es' is not a relative path
 ```
 
 </div>
@@ -6761,8 +6534,7 @@ A specifier that already carries an extension names a file of some other kind, a
 <div class="error-output">
 
 ```
-[invalid-module-specifier]
-Error: Module specifier './clock.js' does not name a '.es' file
+error[invalid-module-specifier]: Module specifier './clock.js' does not name a '.es' file
    ╭─┤ Main.es:2:7 │
    │
  2 │     from "./clock.js" { now }
@@ -6790,8 +6562,7 @@ Taught on: [Modules › Specifiers are relative paths](/docs/language/modules#sp
 <div class="error-output">
 
 ```
-[module-not-found]
-Error: No Module was found at './Geometri.es'
+error[module-not-found]: No Module was found at './Geometri.es'
    ╭─┤ Main.es:2:7 │
    │
  2 │     from "./Geometri.es" { area }
@@ -6821,8 +6592,7 @@ Taught on: [Modules › Specifiers are relative paths](/docs/language/modules#sp
 <div class="error-output">
 
 ```
-[self-import]
-Error: A Module can not import itself
+error[self-import]: A Module can not import itself
    ╭─┤ Main.es:2:7 │
    │
  2 │     from "./Main.es" { area }
@@ -6846,8 +6616,7 @@ An `export { … }` block can name its own file the same way, and there the answ
 <div class="error-output">
 
 ```
-[self-import]
-Error: A Module can not import itself
+error[self-import]: A Module can not import itself
    ╭─┤ Main.es:8:7 │
    │
  8 │     from "./Main.es" { area }
@@ -6873,8 +6642,7 @@ Taught on: [Modules › Specifiers are relative paths](/docs/language/modules#sp
 <div class="error-output">
 
 ```
-[not-exported]
-Error: 'area' is not exported by ./Geometry.es
+error[not-exported]: 'area' is not exported by ./Geometry.es
    ╭─┤ Main.es:2:25 │
    │
  2 │     from "./Geometry.es" { area }
@@ -6919,8 +6687,7 @@ Taught on: [Modules › Importing names](/docs/language/modules#importing-names)
 <div class="error-output">
 
 ```
-[unknown-export]
-Error: ./Geometry.es declares nothing named 'volume'
+error[unknown-export]: ./Geometry.es declares nothing named 'volume'
    ╭─┤ Main.es:2:25 │
    │
  2 │     from "./Geometry.es" { volume }
@@ -6942,8 +6709,7 @@ A near miss against what the module really publishes is answered, and offered as
 <div class="error-output">
 
 ```
-[unknown-export]
-Error: ./Geometry.es declares nothing named 'aera'
+error[unknown-export]: ./Geometry.es declares nothing named 'aera'
    ╭─┤ Main.es:2:25 │
    │
  2 │     from "./Geometry.es" { aera }
@@ -6970,8 +6736,7 @@ Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
 <div class="error-output">
 
 ```
-[unknown-capability]
-Error: The host offers no 'terminl'
+error[unknown-capability]: The host offers no 'terminl'
    ╭─┤ Main.es:2:14 │
    │
  2 │     from host { terminl }
@@ -7001,8 +6766,7 @@ Taught on: [Modules › The host's capabilities](/docs/language/modules#the-host
 <div class="error-output">
 
 ```
-[capability-type-written]
-Error: The host's own 'clock' takes no written Type
+error[capability-type-written]: The host's own 'clock' takes no written Type
    ╭─┤ Main.es:2:21 │
    │
  2 │     from host { clock: Clock }
@@ -7028,8 +6792,7 @@ Taught on: [Modules › The host's capabilities](/docs/language/modules#the-host
 <div class="error-output">
 
 ```
-[capability-not-record]
-Error: The capability 'apiKey' must be a Record
+error[capability-not-record]: The capability 'apiKey' must be a Record
    ╭─┤ Main.es:2:22 │
    │
  2 │     from host { apiKey: String }
@@ -7055,8 +6818,7 @@ Taught on: [Modules › The host's capabilities](/docs/language/modules#the-host
 <div class="error-output">
 
 ```
-[capability-type-mismatch]
-Error: 'storage' is defined with another Type in Cache.es
+error[capability-type-mismatch]: 'storage' is defined with another Type in Cache.es
    ╭─┤ Main.es:2:23 │
    │
  2 │     from host { storage: KeyValueStore }
@@ -7082,8 +6844,7 @@ Taught on: [Modules › The host's capabilities](/docs/language/modules#the-host
 <div class="error-output">
 
 ```
-[stored-capability]
-Error: A List can not hold a capability
+error[stored-capability]: A List can not hold a capability
    ╭─┤ Main.es:6:20 │
    │
  6 │     constant sinks = [terminal]
@@ -7111,8 +6872,7 @@ Taught on: [Modules › The host's capabilities](/docs/language/modules#the-host
 <div class="error-output">
 
 ```
-[missing-capability]
-Error: The host hands in no 'http'
+error[missing-capability]: The host hands in no 'http'
    ╭─┤ Main.es:3:3 │
    │
  3 │        http
@@ -7138,8 +6898,7 @@ Taught on: [Calling Essence from JavaScript › Hand the module its capabilities
 <div class="error-output">
 
 ```
-[duplicate-import]
-Error: 'area' is already declared here
+error[duplicate-import]: 'area' is already declared here
    ╭─┤ Main.es:2:25 │
    │
  2 │     from "./Geometry.es" { area }
@@ -7175,8 +6934,7 @@ Taught on: [Modules › Importing names](/docs/language/modules#importing-names)
 <div class="error-output">
 
 ```
-[export-of-unknown-name]
-Error: 'volume' is not declared in this Module
+error[export-of-unknown-name]: 'volume' is not declared in this Module
    ╭─┤ Geometry.es:5:10 │
    │
  5 │ export { volume }
@@ -7206,8 +6964,7 @@ Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
 <div class="error-output">
 
 ```
-[export-of-variable]
-Error: Variable 'count' can not be exported
+error[export-of-variable]: Variable 'count' can not be exported
    ╭─┤ Counter.es:5:10 │
    │
  2 │     variable count = 0
@@ -7241,8 +6998,7 @@ Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
 <div class="error-output">
 
 ```
-[misplaced-opaque]
-Error: 'Point' can not be exported opaque
+error[misplaced-opaque]: 'Point' can not be exported opaque
    ╭─┤ Shapes.es:5:17 │
    │
  5 │ export { opaque Point }
@@ -7268,8 +7024,7 @@ Taught on: [Modules › Opaque exports](/docs/language/modules#opaque-exports)
 <div class="error-output">
 
 ```
-[opaque-internals]
-Error: 'Token' is opaque outside Tokens.es
+error[opaque-internals]: 'Token' is opaque outside Tokens.es
    ╭─┤ Main.es:6:20 │
    │
  6 │     constant forged = Token("guest")
@@ -7295,8 +7050,7 @@ Taught on: [Modules › Opaque exports](/docs/language/modules#opaque-exports)
 <div class="error-output">
 
 ```
-[cyclic-constant-import]
-Error: Constant 'STEP' is read before ./Pong.es declares it
+error[cyclic-constant-import]: Constant 'STEP' is read before ./Pong.es declares it
    ╭─┤ Ping.es:8:17 │
    │
  2 │     from "./Pong.es" { STEP }
@@ -7328,8 +7082,7 @@ Taught on: [Modules › Run order and cycles](/docs/language/modules#run-order-a
 <div class="error-output">
 
 ```
-[cyclic-load-time-use]
-Error: 'pong' is used while this Module loads, but comes from a Module of its import cycle
+error[cyclic-load-time-use]: 'pong' is used while this Module loads, but comes from a Module of its import cycle
     ╭─┤ Ping.es:10:21 │
     │
   2 │     from "./Pong.es" { pong }
@@ -7359,8 +7112,7 @@ Taught on: [Modules › Run order and cycles](/docs/language/modules#run-order-a
 <div class="error-output">
 
 ```
-[cyclic-side-effects]
-Warning: This Statement runs in an order the cycle does not state
+warning[cyclic-side-effects]: This Statement runs in an order the cycle does not state
     ╭─┤ Ping.es:10:2 │
     │
  10 │     terminal::print("Ping.es runs")
@@ -7387,8 +7139,7 @@ Taught on: [Modules › Run order and cycles](/docs/language/modules#run-order-a
 <div class="error-output">
 
 ```
-[unused-import]
-Warning: 'area' is imported and never used
+warning[unused-import]: 'area' is imported and never used
    ╭─┤ Main.es:2:25 │
    │
  2 │     from "./Geometry.es" { area }
@@ -7434,8 +7185,7 @@ The `tests { … }` block and what runs in it.
 <div class="error-output">
 
 ```
-[misplaced-tests-section]
-Error: The 'tests { … }' block belongs below the 'export { … }' block
+error[misplaced-tests-section]: The 'tests { … }' block belongs below the 'export { … }' block
     ╭─┤ Double.es:7:1 │
     │
   7 │ ╭─▶ tests {
@@ -7469,8 +7219,7 @@ Taught on: [Tests › The tests block](/docs/language/tests#the-tests-block)
 <div class="error-output">
 
 ```
-[test-outside-tests]
-Error: A 'test' may only be written in the 'tests { … }' section
+error[test-outside-tests]: A 'test' may only be written in the 'tests { … }' section
    ╭─┤ Double.es:2:2 │
    │
  2 │     test "doubles" {}
@@ -7498,8 +7247,7 @@ Taught on: [Tests › Tests and suites](/docs/language/tests#tests-and-suites)
 <div class="error-output">
 
 ```
-[expect-outside-test]
-Error: 'expect' may only be written in a test's body
+error[expect-outside-test]: 'expect' may only be written in a test's body
     ╭─┤ Double.es:10:4 │
     │
  10 │          expect double(number)::isPositive()
@@ -7525,8 +7273,7 @@ Taught on: [Tests › Tests and suites](/docs/language/tests#tests-and-suites)
 <div class="error-output">
 
 ```
-[expect-not-boolean]
-Error: An assertion has to be a Boolean
+error[expect-not-boolean]: An assertion has to be a Boolean
    ╭─┤ Double.es:9:10 │
    │
  9 │        expect double(2)
@@ -7552,8 +7299,7 @@ Taught on: [Tests › `expect` and `require`](/docs/language/tests#expect-and-re
 <div class="error-output">
 
 ```
-[matcher-on-assertion]
-Error: A 'require' can not take a value apart
+error[matcher-on-assertion]: A 'require' can not take a value apart
    ╭─┤ Scores.es:8:11 │
    │
  8 │        require #Value(first) = scores::firstItem()
@@ -7582,8 +7328,7 @@ Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-
 <div class="error-output">
 
 ```
-[matcher-after-value]
-Error: An assertion has no 'is' form
+error[matcher-after-value]: An assertion has no 'is' form
    ╭─┤ Scores.es:8:31 │
    │
  8 │        require scores::firstItem() is #Value(first)
@@ -7612,8 +7357,7 @@ Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-
 <div class="error-output">
 
 ```
-[literal-in-constant]
-Error: A written value has no parts to name
+error[literal-in-constant]: A written value has no parts to name
    ╭─┤ Points.es:8:12 │
    │
  8 │        constant 3 = points
@@ -7643,8 +7387,7 @@ Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-
 <div class="error-output">
 
 ```
-[type-test-in-constant]
-Error: A Constant can not test a Type
+error[type-test-in-constant]: A Constant can not test a Type
    ╭─┤ Rows.es:7:12 │
    │
  7 │        constant List<Integer> = rows
@@ -7672,8 +7415,7 @@ Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-
 <div class="error-output">
 
 ```
-[snapshot-after-matcher]
-Error: A snapshot records a value, and this line took one apart
+error[snapshot-after-matcher]: A snapshot records a value, and this line took one apart
    ╭─┤ Scores.es:8:48 │
    │
  8 │        constant #Value(first) = scores::firstItem() matches snapshot
@@ -7702,8 +7444,7 @@ Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-
 <div class="error-output">
 
 ```
-[unknown-modifier]
-Error: There is no Modifier 'slowly'
+error[unknown-modifier]: There is no Modifier 'slowly'
    ╭─┤ Table.es:6:25 │
    │
  6 │     test "ranks the table" slowly {
@@ -7731,8 +7472,7 @@ Taught on: [Tests › Modifiers](/docs/language/tests#modifiers)
 <div class="error-output">
 
 ```
-[duplicate-modifier]
-Error: This test is 'tagged' twice
+error[duplicate-modifier]: This test is 'tagged' twice
    ╭─┤ Table.es:6:37 │
    │
  6 │     test "ranks the table" tagged slow tagged network {
@@ -7762,8 +7502,7 @@ Taught on: [Tests › Modifiers](/docs/language/tests#modifiers)
 <div class="error-output">
 
 ```
-[malformed-modifier]
-Error: 'tagged' takes a bare name
+error[malformed-modifier]: 'tagged' takes a bare name
    ╭─┤ Table.es:6:32 │
    │
  6 │     test "ranks the table" tagged "slow" {
@@ -7787,8 +7526,7 @@ nothing is a modifier that does nothing:
 <div class="error-output">
 
 ```
-[malformed-modifier]
-Error: This is tagged with nothing
+error[malformed-modifier]: This is tagged with nothing
    ╭─┤ Table.es:4:25 │
    │
  4 │     test "ranks the table" tagged {
@@ -7809,8 +7547,7 @@ exactly, so the spelling nobody selects is the one that quietly stops running:
 <div class="error-output">
 
 ```
-[malformed-modifier]
-Error: The tag 'Slow' is not lower case
+error[malformed-modifier]: The tag 'Slow' is not lower case
    ╭─┤ Table.es:4:32 │
    │
  4 │     test "ranks the table" tagged Slow {
@@ -7830,8 +7567,7 @@ Error: The tag 'Slow' is not lower case
 <div class="error-output">
 
 ```
-[malformed-modifier]
-Error: 'skipped' takes a String saying why
+error[malformed-modifier]: 'skipped' takes a String saying why
    ╭─┤ Table.es:4:33 │
    │
  4 │     test "ranks the table" skipped 3 {
@@ -7853,8 +7589,7 @@ for a reason to be written where one already is:
 <div class="error-output">
 
 ```
-[malformed-modifier]
-Error: 'skipped' takes one reason and nothing else
+error[malformed-modifier]: 'skipped' takes one reason and nothing else
    ╭─┤ Table.es:4:44 │
    │
  4 │     test "ranks the table" skipped "waiting", "and waiting" {
@@ -7875,8 +7610,7 @@ read by nothing:
 <div class="error-output">
 
 ```
-[malformed-modifier]
-Error: 'focused' takes nothing
+error[malformed-modifier]: 'focused' takes nothing
    ╭─┤ Table.es:4:33 │
    │
  4 │     test "ranks the table" focused "now" {
@@ -7900,8 +7634,7 @@ Taught on: [Tests › Modifiers](/docs/language/tests#modifiers)
 <div class="error-output">
 
 ```
-[skipped-without-reason]
-Error: This test is skipped for no stated reason
+error[skipped-without-reason]: This test is skipped for no stated reason
    ╭─┤ Table.es:6:25 │
    │
  6 │     test "ranks the table" skipped {
@@ -7927,8 +7660,7 @@ Taught on: [Tests › Modifiers](/docs/language/tests#modifiers)
 <div class="error-output">
 
 ```
-[contradictory-modifiers]
-Error: This test is skipped and focused
+error[contradictory-modifiers]: This test is skipped and focused
    ╭─┤ Table.es:6:25 │
    │
  6 │     test "ranks the table" focused skipped "flaky" {
@@ -7958,8 +7690,7 @@ Taught on: [Tests › Modifiers](/docs/language/tests#modifiers)
 <div class="error-output">
 
 ```
-[duplicate-test-name]
-Error: There is already a test called 'ranks the table' here
+error[duplicate-test-name]: There is already a test called 'ranks the table' here
     ╭─┤ Table.es:10:7 │
     │
   6 │     test "ranks the table" {
@@ -7989,8 +7720,7 @@ Taught on: [Tests › Names and identity](/docs/language/tests#names-and-identit
 <div class="error-output">
 
 ```
-[test-without-assertion]
-Error: This test asserts nothing
+error[test-without-assertion]: This test asserts nothing
    ╭─┤ Points.es:6:7 │
    │
  6 │     test "totals the points" {
@@ -8016,8 +7746,7 @@ Taught on: [Tests › Assertions](/docs/language/tests#assertions)
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'doubles' failed
+error[test-failed]: 'doubles' failed
    ╭─┤ Double.es:9:10 │
    │
  9 │        expect double(3)::is(6)
@@ -8043,8 +7772,7 @@ Taught on: [Tests › `expect` and `require`](/docs/language/tests#expect-and-re
 <div class="error-output">
 
 ```
-[focused-tests-remain]
-Error: This test is still focused
+error[focused-tests-remain]: This test is still focused
    ╭─┤ Double.es:8:2 │
    │
  8 │     test "doubles" focused {
@@ -8092,8 +7820,7 @@ Taught on: [Running tests](/docs/guides/running-tests)
 <div class="error-output">
 
 ```
-[table-not-written]
-Error: The rows of a table test have to be written here
+error[table-not-written]: The rows of a table test have to be written here
     ╭─┤ Double.es:10:33 │
     │
  10 │     test "doubles {number}" across numbers (number: Integer) {
@@ -8119,8 +7846,7 @@ Taught on: [Tests › Table tests](/docs/language/tests#table-tests)
 <div class="error-output">
 
 ```
-[table-without-rows]
-Error: A table test with no rows in it runs no test
+error[table-without-rows]: A table test with no rows in it runs no test
    ╭─┤ Double.es:8:33 │
    │
  8 │     test "doubles {number}" across [] (number: Integer) {
@@ -8146,8 +7872,7 @@ Taught on: [Tests › Table tests](/docs/language/tests#table-tests)
 <div class="error-output">
 
 ```
-[table-parameters]
-Error: A table test takes one row at a time
+error[table-parameters]: A table test takes one row at a time
    ╭─┤ Add.es:8:40 │
    │
  8 │     test "adds" across [{ a = 1, b = 2 }] (a: Integer, b: Integer) {
@@ -8175,8 +7900,7 @@ Taught on: [Tests › Table tests](/docs/language/tests#table-tests)
 <div class="error-output">
 
 ```
-[table-row-type-mismatch]
-Error: This row does not fit the row Parameter
+error[table-row-type-mismatch]: This row does not fit the row Parameter
    ╭─┤ Double.es:8:37 │
    │
  8 │     test "doubles {number}" across [1, "two"] (number: Integer) {
@@ -8202,8 +7926,7 @@ Taught on: [Tests › Table tests](/docs/language/tests#table-tests)
 <div class="error-output">
 
 ```
-[snapshot-not-printable]
-Error: Colour can not be recorded as a snapshot
+error[snapshot-not-printable]: Colour can not be recorded as a snapshot
     ╭─┤ Colour.es:12:10 │
     │
  12 │        expect favourite matches snapshot
@@ -8233,8 +7956,7 @@ Taught on: [Tests › Snapshots](/docs/language/tests#snapshots)
 <div class="error-output">
 
 ```
-[inline-snapshot-in-table]
-Error: A snapshot in a table test has to be named
+error[inline-snapshot-in-table]: A snapshot in a table test has to be named
    ╭─┤ Double.es:9:25 │
    │
  9 │        expect double(number) matches snapshot
@@ -8260,8 +7982,7 @@ Taught on: [Tests › Table tests](/docs/language/tests#table-tests)
 <div class="error-output">
 
 ```
-[property-parameters]
-Error: A generated Parameter has to write its Type
+error[property-parameters]: A generated Parameter has to write its Type
    ╭─┤ Add.es:8:31 │
    │
  8 │     test "add commutes" for any (a, b: Integer) {
@@ -8289,8 +8010,7 @@ Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 <div class="error-output">
 
 ```
-[ungeneratable-type]
-Error: Nothing can generate a (_: String) -> Integer
+error[ungeneratable-type]: Nothing can generate a (_: String) -> Integer
    ╭─┤ Read.es:8:37 │
    │
  8 │     test "every reader reads" for any (read: (_ text: String) -> Integer) {
@@ -8319,8 +8039,7 @@ Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 <div class="error-output">
 
 ```
-[unreachable-conformance]
-Error: Namespace 'Pairs' is generic, so its 'Generatable' conformance can not be reached
+error[unreachable-conformance]: Namespace 'Pairs' is generic, so its 'Generatable' conformance can not be reached
     ╭─┤ Pair.es:22:35 │
     │
  22 │     test "a pair is marked" for any (pair: Pair<Twin>) {
@@ -8345,8 +8064,7 @@ Declare the conformance on a namespace for the applied type: `namespace TwinPair
 <div class="error-output">
 
 ```
-[reserved-suite-name]
-Error: The suite name 'examples' is taken by this file's '@example' blocks
+error[reserved-suite-name]: The suite name 'examples' is taken by this file's '@example' blocks
     ╭─┤ Double.es:14:8 │
     │
  14 │     suite "examples" {
@@ -8372,8 +8090,7 @@ Taught on: [Tests › Names and identity](/docs/language/tests#names-and-identit
 <div class="error-output">
 
 ```
-[contradictory-test-forms]
-Error: A test runs written rows or generated values, not both
+error[contradictory-test-forms]: A test runs written rows or generated values, not both
    ╭─┤ Double.es:8:50 │
    │
  8 │     test "doubling" across [1, 2] (number: Integer) for any (other: Integer) {
@@ -8401,8 +8118,7 @@ Taught on: [Tests › Table tests](/docs/language/tests#table-tests)
 <div class="error-output">
 
 ```
-[snapshot-in-property]
-Error: A property test can not record a snapshot
+error[snapshot-in-property]: A property test can not record a snapshot
    ╭─┤ Double.es:9:25 │
    │
  9 │        expect double(number) matches snapshot from "doubled"
@@ -8428,8 +8144,7 @@ Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 <div class="error-output">
 
 ```
-[misplaced-printed]
-Error: A benchmark has no 'printed'
+error[misplaced-printed]: A benchmark has no 'printed'
     ╭─┤ Printed.es:26:10 │
     │
  26 │        expect printed::is("Hello, Ada!\n")
@@ -8447,8 +8162,7 @@ Error: A benchmark has no 'printed'
 <div class="error-output">
 
 ```
-[misplaced-printed]
-Error: This test hands in its own terminal, so 'printed' reads nothing
+error[misplaced-printed]: This test hands in its own terminal, so 'printed' reads nothing
     ╭─┤ Printed.es:34:10 │
     │
  34 │        expect printed::is("Hello, Ada!\n")
@@ -8474,8 +8188,7 @@ Taught on: [Tests › What a test printed](/docs/language/tests#what-a-test-prin
 <div class="error-output">
 
 ```
-[value-comment-outside-tests]
-Warning: This value comment is answered by nothing
+warning[value-comment-outside-tests]: This value comment is answered by nothing
    ╭─┤ Rate.es:2:38 │
    │
  2 │     constant rate = 3::multiply(with 2) //?
@@ -8507,8 +8220,7 @@ The two words work is written with, and the two ways a value that is work goes m
 <div class="error-output">
 
 ```
-[complete-outside-future]
-Error: 'complete' waits, and nothing here can wait
+error[complete-outside-future]: 'complete' waits, and nothing here can wait
    ╭─┤ Headline.es:3:23 │
    │
  3 │        constant answered = complete Async.deferred(() { <- url })
@@ -8538,8 +8250,7 @@ Taught on: [Asynchrony › A body that waits](/docs/language/asynchrony#a-body-t
 <div class="error-output">
 
 ```
-[unused-future]
-Error: Nothing here runs
+error[unused-future]: Nothing here runs
    ╭─┤ Report.es:8:2 │
    │
  8 │     delayed("a")
@@ -8570,8 +8281,7 @@ Taught on: [Asynchrony › One run, read many times](/docs/language/asynchrony#o
 <div class="error-output">
 
 ```
-[unobserved-started]
-Advice: Nothing waits for this
+information[unobserved-started]: Nothing waits for this
     ╭─┤ AsynchronyStatements.es:31:2 │
     │
  31 │     start headline()
@@ -8603,8 +8313,7 @@ Taught on: [Asynchrony › One run, read many times](/docs/language/asynchrony#o
 <div class="error-output">
 
 ```
-[needless-complete]
-Warning: This is not work to wait for
+warning[needless-complete]: This is not work to wait for
    ╭─┤ Waited.es:2:20 │
    │
  2 │     constant waited = complete 3
@@ -8632,8 +8341,7 @@ Taught on: [Asynchrony › A body that waits](/docs/language/asynchrony#a-body-t
 <div class="error-output">
 
 ```
-[needless-start]
-Warning: This is not a Future, so there is nothing to start
+warning[needless-start]: This is not a Future, so there is nothing to start
    ╭─┤ Running.es:2:21 │
    │
  2 │     constant running = start 4
@@ -8669,8 +8377,7 @@ Mistakes in `essence.json`. Each is a Warning: the setting falls back to its def
 <div class="error-output">
 
 ```
-[unknown-setting]
-Warning: "exclusions" is not a setting
+warning[unknown-setting]: "exclusions" is not a setting
    ╭─┤ essence.json:2:2 │
    │
  2 │     "exclusions": ["build"]
@@ -8699,8 +8406,7 @@ Taught on: [essence.json › Mistakes are Warnings](/docs/reference/project-file
 <div class="error-output">
 
 ```
-[setting-shape]
-Warning: "test.skipTags" is not a list of tag names
+warning[setting-shape]: "test.skipTags" is not a list of tag names
    ╭─┤ essence.json:3:15 │
    │
  3 │        "skipTags": "slow"
@@ -8728,8 +8434,7 @@ Taught on: [essence.json › Mistakes are Warnings](/docs/reference/project-file
 <div class="error-output">
 
 ```
-[moved-setting]
-Warning: "test.exclude" has moved to "exclude"
+warning[moved-setting]: "test.exclude" has moved to "exclude"
    ╭─┤ essence.json:3:3 │
    │
  3 │        "exclude": ["fixtures"]
@@ -8758,8 +8463,7 @@ Taught on: [essence.json › Mistakes are Warnings](/docs/reference/project-file
 <div class="error-output">
 
 ```
-[unreadable-project-file]
-Warning: essence.json could not be read as JSON
+warning[unreadable-project-file]: essence.json could not be read as JSON
    ╭─┤ essence.json:2:1 │
    │
  2 │     "exclude": ["build"
@@ -8792,8 +8496,7 @@ Problems with the run itself rather than with a program. These reports have no s
 <div class="error-output">
 
 ```
-[file-not-found]
-Error: No such file: src/Mian.es
+error[file-not-found]: No such file: src/Mian.es
 
 Help: Did you mean 'src/Main.es'?
 ```
@@ -8813,8 +8516,7 @@ Taught on: [Running tests](/docs/guides/running-tests)
 <div class="error-output">
 
 ```
-[not-a-file]
-Error: src is a directory
+error[not-a-file]: src is a directory
 
 Help: Pass the source files inside it instead — 'src/*.es'.
 ```
@@ -8832,8 +8534,7 @@ Taught on: [Command line › The shape of an invocation](/docs/reference/cli#the
 <div class="error-output">
 
 ```
-[unreadable-file]
-Error: Not allowed to read Locked.es
+error[unreadable-file]: Not allowed to read Locked.es
 
 Help: Check the file's permissions.
 ```
@@ -8857,8 +8558,7 @@ Fix the file, or report the bug with the program that caused it.
 <div class="error-output">
 
 ```
-[javascript-export-missing]
-Error: '/Users/ada/shop/slug.js' exports no 'slugify'
+error[javascript-export-missing]: '/Users/ada/shop/slug.js' exports no 'slugify'
 
 Help: Export a function named 'slugify' from the file, or remove the entry from its 'from javascript' group.
 ```
@@ -8886,8 +8586,7 @@ An `@` written where it names nothing, a standard-library declaration, and a fai
 <div class="error-output">
 
 ```
-[at-outside-method]
-Error: There is no '@' here to refer to
+error[at-outside-method]: There is no '@' here to refer to
    ╭─┤ Me.es:2:16 │
    │
  2 │     constant me = @
@@ -8911,8 +8610,7 @@ Taught on: [Namespaces and methods › The receiver, `@`](/docs/language/namespa
 <div class="error-output">
 
 ```
-[at-in-static-method]
-Error: There is no '@' in a static Method
+error[at-in-static-method]: There is no '@' in a static Method
    ╭─┤ Point.es:6:7 │
    │
  6 │          <- @

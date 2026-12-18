@@ -1099,10 +1099,10 @@ describe("CLI", () => {
 				)
 
 			expect(render("error")).toContain(
-				`${opening(palette.failed("text"))}Error`,
+				`${opening(palette.failed("text"))}error[`,
 			)
 			expect(render("warning")).toContain(
-				`${opening(palette.lookHere("text"))}Warning`,
+				`${opening(palette.lookHere("text"))}warning[`,
 			)
 			expect(render("error")).toContain(
 				`${opening(palette.context("text"))}1 │`,
@@ -1795,6 +1795,7 @@ function plainReport() {
 		terminal: captureTerminal().terminal,
 		theme,
 		palette: createPalette(theme),
+		hyperlinks: false,
 		verbose: false,
 		quiet: false,
 	}

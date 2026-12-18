@@ -289,8 +289,7 @@ A modifier on a suite covers every test inside it, so all three tests above carr
  1 passed  1 skipped  1 not focused  ·  0.56 ms
 
 
-[focused-tests-remain]
-Error: This test is still focused
+error[focused-tests-remain]: This test is still focused
     ╭─┤ Modifiers.es:23:3 │
     │
  23 │        test "adds a draw" focused {
@@ -435,8 +434,7 @@ tests {
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'the lions lead by two points' failed
+error[test-failed]: 'the lions lead by two points' failed
     ╭─┤ Assertions.es:10:10 │
     │
  10 │        expect lions.points::subtract(tigers.points)::is(2)
@@ -451,8 +449,7 @@ Error: 'the lions lead by two points' failed
     │
     │ Note: `is` compared 3 with 2
 ────╯
-[test-failed]
-Error: 'the lions lead by two points' failed
+error[test-failed]: 'the lions lead by two points' failed
     ╭─┤ Assertions.es:11:10 │
     │
  11 │        expect tigers.points::isGreaterThan(lions.points)
@@ -478,8 +475,7 @@ An `expect` over a value that is not a `Boolean` is [`expect-not-boolean`](/docs
 <div class="error-output">
 
 ```
-[expect-not-boolean]
-Error: An assertion has to be a Boolean
+error[expect-not-boolean]: An assertion has to be a Boolean
     ╭─┤ Assertions.es:10:10 │
     │
  10 │        expect lions
@@ -661,8 +657,7 @@ tests {
    ✓ refinements hold  (100 cases)
    ✗ a season has fewer than ten wins  (9 cases)
 
-[test-failed]
-Error: 'a season has fewer than ten wins' failed
+error[test-failed]: 'a season has fewer than ten wins' failed
     ╭─┤ Properties.es:32:10 │
     │
  32 │        expect wins::isLessThan(10)
@@ -739,8 +734,7 @@ tests {
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'nobody scores more than seven' failed
+error[test-failed]: 'nobody scores more than seven' failed
     ╭─┤ Generators.es:25:10 │
     │
  25 │        expect score.goals::isLessThanOrEqualTo(7)
@@ -854,8 +848,7 @@ Once recorded, a snapshot is compared on every run, and a changed value fails th
 <div class="error-output">
 
 ```
-[test-failed]
-Error: 'renders the whole table' failed
+error[test-failed]: 'renders the whole table' failed
     ╭─┤ Snapshots.es:25:10 │
     │
  25 │        expect table matches snapshot from "table"

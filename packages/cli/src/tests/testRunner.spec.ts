@@ -89,6 +89,7 @@ const reportContext: ReportContext = {
 	},
 	theme: createTheme(false, true),
 	palette: createPalette(createTheme(false, true)),
+	hyperlinks: false,
 	verbose: false,
 	quiet: false,
 }

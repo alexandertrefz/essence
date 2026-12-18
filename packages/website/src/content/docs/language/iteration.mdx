@@ -49,8 +49,7 @@ There is no `for`, `while`, `do`, `break` or `continue` in Essence. Write a Java
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected an Expression but found 'for'.
+error[syntax-error]: Expected an Expression but found 'for'.
    ╭─┤ total.es:4:2 │
    │
  4 │     for (const price of [12, 30, 8]) {
@@ -372,8 +371,7 @@ In these three entries, `#Done` carries a value of the state's type. The count r
 <div class="error-output">
 
 ```
-[payload-type-mismatch]
-Error: This payload does not fit Case '#Done'
+error[payload-type-mismatch]: This payload does not fit Case '#Done'
     ╭─┤ firstOver.es:10:14 │
     │
  10 │           <- #Done("passed 10 at {index}")

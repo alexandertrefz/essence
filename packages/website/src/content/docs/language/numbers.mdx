@@ -201,8 +201,7 @@ An `Optional` is not a number, so binding `bill::divide(by guests)` to a `Ration
 <div class="error-output">
 
 ```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'share'
+error[assignment-type-mismatch]: This value does not fit the declared Type of Constant 'share'
    ╭─┤ share.es:5:29 │
    │
  5 │     constant share: Rational = bill::divide(by guests)

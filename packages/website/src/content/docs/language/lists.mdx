@@ -112,8 +112,7 @@ There is no indexing. `item(at:)` reads a position, counting from 0, and `item(f
 <div class="error-output">
 
 ```
-[foreign-syntax]
-Error: A value is not indexed with brackets
+error[foreign-syntax]: A value is not indexed with brackets
    ╭─┤ podium.es:4:23 │
    │
  4 │     terminal::print(scores[0])
@@ -136,8 +135,7 @@ Writing into one is refused the same way, and the report is about writing: there
 <div class="error-output">
 
 ```
-[foreign-syntax]
-Error: A value is not written into with brackets
+error[foreign-syntax]: A value is not written into with brackets
    ╭─┤ podium.es:5:2 │
    │
  5 │     scores[0] = 5
@@ -209,8 +207,7 @@ On a proven list, `firstItem()`, `lastItem()` and the number statistics can neve
 <div class="error-output">
 
 ```
-[fallback-never-used]
-Warning: This 'defaultingTo' Argument can never be read
+warning[fallback-never-used]: This 'defaultingTo' Argument can never be read
    ╭─┤ winner.es:2:38 │
    │
  2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0))
@@ -429,8 +426,7 @@ A record has no order of its own, so `sort()` on a list of records is refused as
 <div class="error-output">
 
 ```
-[unsatisfied-bound]
-Error: { name: String, price: Integer } does not conform to 'Comparable'
+error[unsatisfied-bound]: { name: String, price: Integer } does not conform to 'Comparable'
    ╭─┤ cheapest.es:7:17 │
    │
  7 │     terminal::print(products::sort())

@@ -136,8 +136,7 @@ Inside a record-pattern arm, [`@`](/docs/reference/syntax-glossary#at) is the su
 <div class="error-output">
 
 ```
-[unknown-member]
-Error: { x: Integer } has no member 'y'
+error[unknown-member]: { x: Integer } has no member 'y'
    ╭─┤ input.es:7:45 │
    │
  7 │          case { x = 0 } { <- "on the y axis at {@.y}" }
@@ -278,8 +277,7 @@ A single name works only on a case that carries one value. `#Rectangle` carries 
 <div class="error-output">
 
 ```
-[unbindable-case-payload]
-Error: 'Shape#Rectangle' has no single value to bind
+error[unbindable-case-payload]: 'Shape#Rectangle' has no single value to bind
     ╭─┤ shapes.es:10:20 │
     │
  10 │          case #Rectangle(box) { <- "a rectangle" }
@@ -386,8 +384,7 @@ The compiler checks the combinations. Drop the `#Yellow` arm from `next`, and th
 <div class="error-output">
 
 ```
-[missing-case]
-Error: This Match Expression does not handle every Case
+error[missing-case]: This Match Expression does not handle every Case
     ╭─┤ lights.es:14:6 │
     │
  14 │        <- match { light, event } {
@@ -462,8 +459,7 @@ The arm's guard and body read a binding whichever alternative matched, so every 
 <div class="error-output">
 
 ```
-[alternative-binding-mismatch]
-Error: This alternative does not bind 'length'
+error[alternative-binding-mismatch]: This alternative does not bind 'length'
     ╭─┤ shapes.es:10:27 │
     │
  10 │          case #Circle(length) | #Point { <- length }
@@ -587,8 +583,7 @@ The compiler counts what the arms take. `describe` needs no `case _`, because no
 <div class="error-output">
 
 ```
-[missing-case]
-Error: This Match Expression does not handle every Case
+error[missing-case]: This Match Expression does not handle every Case
    ╭─┤ scores.es:3:6 │
    │
  3 │        <- match scores {
@@ -710,8 +705,7 @@ A default cannot read a name that a pattern binds, even one in an earlier parame
 <div class="error-output">
 
 ```
-[default-references-pattern-binding]
-Error: 'width' is bound by a Pattern and can not be read by a default
+error[default-references-pattern-binding]: 'width' is bound by a Pattern and can not be read by a default
    ╭─┤ size.es:4:62 │
    │
  4 │     function frame(_ { width, height }: Size, border: Integer = width) -> Integer {
@@ -825,8 +819,7 @@ A pattern that can fail to match is refutable. A value check, a case, a list of 
 <div class="error-output">
 
 ```
-[refutable-pattern]
-Error: A Declaration can not match a value against a Pattern
+error[refutable-pattern]: A Declaration can not match a value against a Pattern
    ╭─┤ size.es:4:13 │
    │
  4 │     constant { width = 0, height } = size
@@ -849,8 +842,7 @@ A list pattern asks for a number of items, so every one but `[...items]` is refu
 <div class="error-output">
 
 ```
-[refutable-pattern]
-Error: A Declaration can not match a value against a List Pattern
+error[refutable-pattern]: A Declaration can not match a value against a List Pattern
    ╭─┤ podium.es:4:11 │
    │
  4 │     constant [first, second] = scores
@@ -875,8 +867,7 @@ A declaration also cannot take a union apart, even when every type in the union 
 <div class="error-output">
 
 ```
-[type-without-members]
-Error: This value has no members to look up
+error[type-without-members]: This value has no members to look up
    ╭─┤ input.es:7:13 │
    │
  7 │     constant { x } = input
@@ -942,8 +933,7 @@ The pattern may be any pattern a `match` arm takes: a case, a list pattern or a 
 <div class="error-output">
 
 ```
-[else-must-leave]
-Error: The 'else' of a refutable Constant must leave
+error[else-must-leave]: The 'else' of a refutable Constant must leave
    ╭─┤ winner.es:3:34 │
    │
  3 │ ╭─▶        constant [first, ...] = scores else {
@@ -975,8 +965,7 @@ Several forms from other languages do not exist, and each is a `syntax-error`. T
 <div class="error-output">
 
 ```
-[syntax-error]
-Error: Expected an Identifier but found '.'.
+error[syntax-error]: Expected an Identifier but found '.'.
    ╭─┤ point.es:4:16 │
    │
  4 │     constant { x, ...others } = point

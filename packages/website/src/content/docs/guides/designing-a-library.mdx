@@ -196,8 +196,7 @@ Everything the export block leaves out is private. `wholeCents` is a helper for 
 <div class="error-output">
 
 ```
-[not-exported]
-Error: 'wholeCents' is not exported by ./Money.es
+error[not-exported]: 'wholeCents' is not exported by ./Money.es
    ╭─┤ Private.es:2:22 │
    │
  2 │     from "./Money.es" { wholeCents }
@@ -276,8 +275,7 @@ Two modules can import each other. Functions, types, choices, protocols and name
 <div class="error-output">
 
 ```
-[cyclic-load-time-use]
-Error: 'Separator' is used while this Module loads, but comes from a Module of its import cycle
+error[cyclic-load-time-use]: 'Separator' is used while this Module loads, but comes from a Module of its import cycle
     ╭─┤ Money.es:26:27 │
     │
   2 │     from "./Receipt.es" { Separator }
@@ -355,8 +353,7 @@ A default can make two signatures of one overload accept the same call. `multipl
 <div class="error-output">
 
 ```
-[ambiguous-overload-default]
-Error: This default makes two Overloads accept the same call
+error[ambiguous-overload-default]: This default makes two Overloads accept the same call
     ╭─┤ Overlap.es:10:55 │
     │
   6 │ ╭─▶          (with factor: Integer) -> Money {
@@ -392,8 +389,7 @@ The compiler checks a rule in a signature at every call it compiles. A rule in a
 <div class="error-output">
 
 ```
-[no-matching-overload]
-Error: No overload of 'split' accepts these Arguments
+error[no-matching-overload]: No overload of 'split' accepts these Arguments
    ╭─┤ Guests.es:9:17 │
    │
  9 │     terminal::print(bill::split(into guests))

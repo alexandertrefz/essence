@@ -2,6 +2,7 @@ export { characterWidth } from "./characterWidth"
 export { ANSI_PATTERN, type Color, Colors, paint, stripAnsi } from "./color"
 export {
 	type CharSet,
+	type CodePosition,
 	Config,
 	type ConfigOptions,
 	type IndexType,

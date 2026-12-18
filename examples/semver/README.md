@@ -126,8 +126,7 @@ bump keeps the patch:
 ```
 $ essence test broken/Bump.es
 
-[test-failed]
-Error: 'a minor bump keeps the patch' failed
+error[test-failed]: 'a minor bump keeps the patch' failed
     ╭─┤ broken/Bump.es:18:10 │
     │
  18 │        expect version::bumped(Bump#Minor).patch::is(version.patch)
@@ -302,8 +301,7 @@ $ essence test broken/Sorting.es
 
    ✗ versions rank the way their text does  (7 cases)
 
-[test-failed]
-Error: 'versions rank the way their text does' failed
+error[test-failed]: 'versions rank the way their text does' failed
     ╭─┤ broken/Sorting.es:30:10 │
     │
  30 │ ╭─▶        expect left::compare(to right)

@@ -71,6 +71,7 @@ export function createContext(
 			terminal,
 			theme,
 			palette,
+			hyperlinks: capabilities.hyperlinks,
 			verbose: options.verbose,
 			quiet: options.quiet,
 		},

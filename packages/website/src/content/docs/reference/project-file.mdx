@@ -460,8 +460,7 @@ A mistake in `essence.json` never stops a command. The command prints a Warning 
 <div class="error-output">
 
 ```
-[unknown-setting]
-Warning: "build.minifyy" is not a setting
+warning[unknown-setting]: "build.minifyy" is not a setting
    ╭─┤ essence.json:3:3 │
    │
  3 │        "minifyy": true
@@ -482,8 +481,7 @@ Warning: "build.minifyy" is not a setting
 <div class="error-output">
 
 ```
-[setting-shape]
-Warning: "test.cases" is not a whole number of at least 1
+warning[setting-shape]: "test.cases" is not a whole number of at least 1
    ╭─┤ essence.json:3:12 │
    │
  3 │        "cases": "200"
@@ -505,8 +503,7 @@ One wrong item in a list is reported on its own, as `"test.skipTags" holds somet
 <div class="error-output">
 
 ```
-[moved-setting]
-Warning: "test.exclude" has moved to "exclude"
+warning[moved-setting]: "test.exclude" has moved to "exclude"
    ╭─┤ essence.json:3:3 │
    │
  3 │        "exclude": ["fixtures"]
@@ -539,8 +536,7 @@ Every setting keeps its default until the file parses, including any written bef
 <div class="error-output">
 
 ```
-[unreadable-project-file]
-Warning: essence.json could not be read as JSON
+warning[unreadable-project-file]: essence.json could not be read as JSON
    ╭─┤ essence.json:5:1 │
    │
  5 │ }
