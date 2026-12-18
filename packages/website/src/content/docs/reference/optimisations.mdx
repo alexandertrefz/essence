@@ -933,7 +933,7 @@ const $pool_1 = {
 
 The band sits after the standard library's function `const`s and before its static property values. A pooled witness reads the functions above it, and a property's value may read a pooled constant. Each emitted module has its own band, because a name declared in one module is not in scope in another.
 
-What is pooled: Integer, String and Rational literals, payload-less cases, and the type descriptors a `match` arm's check still needs. Conformance witnesses are pooled too, including the `boundConformance(…)` a conditional one is built with. Two conditional witnesses are different constants when different witnesses are curried onto them.
+What is pooled: Integer, String and Rational literals, payload-less cases, and the type descriptors a `match` arm's check still needs. Conformance witnesses are pooled too, including the `boundConformance(…)` a conditional one is built with. Two conditional witnesses are different constants when different witnesses are curried onto them. An argument for a `lazy` parameter is handed over as a function, and that function is pooled when the argument is one of these constants, as the `0` in `value(at key, defaultingTo 0)` is.
 
 This is safe because every Essence value is immutable, and the language has no operator that asks whether two values are the same object, only whether they are equal. One shared value cannot be told from twenty equal ones. One built before the first statement cannot be told from one built where it was written. None of these values can fail or observe anything while it is built.
 

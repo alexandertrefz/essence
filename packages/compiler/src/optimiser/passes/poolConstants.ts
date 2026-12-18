@@ -75,6 +75,13 @@ function poolKeyOf(
 
 			return parts === null ? null : `composed:${serializeKey(parts)}`
 		}
+		// A held-back constant has nothing to wait for, so every call shares
+		// one Function. The walk is bottom-up, so a constant is pooled by now.
+		case "LazyArgument":
+			return node.expression.nodeType === "Intrinsic" &&
+				node.expression.kind === "pooled-reference"
+				? `lazy:${node.expression.key}`
+				: null
 		case "Intrinsic":
 			// Keyed by the Type the rewriter emits, without a Record's display
 			// name, so one shape reached two ways is one constant.

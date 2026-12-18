@@ -6587,6 +6587,25 @@ implementation {
 			expect(declarations).toHaveLength(1)
 		})
 
+		it("shares one Function between the calls that hold back a constant", () => {
+			let generated = generate(`implementation {
+	constant stock = ["tea" = 2]
+
+	Terminal.inspect(stock::value(at "tea", defaultingTo 0))
+	Terminal.inspect(stock::value(at "milk", defaultingTo 0))
+	Terminal.inspect(stock::value(at "jam", defaultingTo stock::length()))
+}`)
+
+			expect(
+				generated.match(/const \$pool_\d+ = \(\) => \$pool_\d+;/g),
+			).toHaveLength(1)
+			// One that reads a name stays at its call.
+			expect(generated).toContain(
+				"$helpers.lazy(() => Dictionary.length(stock))",
+			)
+			expect(generated.match(/\$helpers\.lazy\(/g)).toHaveLength(1)
+		})
+
 		it("pools the descriptor a Match still checks against", () => {
 			// Unpooled, the descriptor would be rebuilt at every test.
 			let generated = generate(constants)

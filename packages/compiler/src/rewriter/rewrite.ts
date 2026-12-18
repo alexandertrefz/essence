@@ -1212,7 +1212,7 @@ function rewriteExpressionByKind(
 		case "FunctionValue":
 			return rewriteFunctionValue(node, rewriting)
 		case "LazyArgument":
-			return heldBack(rewriteExpression(node.expression, rewriting))
+			return heldBack(node.expression, rewriting)
 		case "ListValue":
 			return rewriteListValue(node, rewriting)
 		case "DictionaryValue":

@@ -507,6 +507,11 @@ answers which Namespaces the band can name:
 
 Parameter defaults are pooled too. A default runs per call, and every call is emitted after the band.
 
+A `LazyArgument` is pooled when what it holds back is, as in `value(at key, defaultingTo 0)`. It is emitted as
+`() => $pool_0`, which reads only a constant and answers the same however often it is called. Without this a lookup in
+a loop builds two closures per turn for a fallback that is never computed. Any other held-back Argument stays at its
+call, since it reads the caller's names.
+
 ### build-lists-in-place
 
 `inline-loops` writes a loop's driver out, but its body still makes the call the Program wrote, such as `$loop_0_state

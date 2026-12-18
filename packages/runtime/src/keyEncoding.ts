@@ -60,8 +60,11 @@ export function canonicalEncoding(key: AnyType): EncodedKey | null {
 		return (key as BooleanType).value
 	}
 
-	// A composite encodes as text when every part of it encodes.
-	let text = compositeText(key)
+	// A composite encodes as text when every part of it encodes. A payload-free
+	// Case that remembers its text skips the walk, which allocates.
+	let text =
+		(key as { [unitCaseTextKey]?: string })[unitCaseTextKey] ??
+		compositeText(key)
 
 	if (text !== null) {
 		return { text }

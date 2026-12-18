@@ -568,6 +568,7 @@ as `lazy: true` on the typed Parameter and on the signature's `common.Parameter`
 The simplifier lowers it. The Parameter's Type becomes `() -> T`, and each read of the name calls it. A read is told
 by its `declaration` key. Each Argument at a lazy position, as the resolved signature says, becomes a `LazyArgument`
 node. The rewriter emits that as `$helpers.lazy(() => …)`, which memoises. A lazy default is held back the same way.
+A constant that `pool-constants` built is held back by one shared `() => $pool_0`, which has nothing to remember.
 A read of a lazy Parameter at another lazy position hands its own thunk on (`thunkOfRead`), so forwarding a fallback
 costs no closure and still evaluates once.
 `lower-scalar-operations` unwraps the `LazyArgument` of an `and` or `or` into `&&` or `||`. `loop-self-tail-calls`

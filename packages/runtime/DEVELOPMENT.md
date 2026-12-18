@@ -1201,7 +1201,8 @@ exactly when all their parts do. A Record's members are written in sorted order,
 List's text starts with its item count. Without it `[[], []]` and `[[[]]]` would spell the same text.
 
 A composite is spelled from a stack of its own, so a deep value never deepens the engine stack. The text is gathered
-as an Array of parts and joined once at the end.
+as an Array of parts and joined once at the end. A payload-free Case that remembers its text answers before either
+Array is built, since a Dictionary keyed by such a Choice reads nothing else.
 
 A composite is only encoded under a branded witness, which compares these kinds structurally. A List is compared by
 `List::is` as a key, and by `anyIs` inside a Record or a Case payload. The two agree, since a branded item witness is
