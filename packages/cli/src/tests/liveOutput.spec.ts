@@ -12,7 +12,12 @@ import { type CLIContext, createContext } from "../context"
 import { attributeDiagnostics, type CompileOutcome } from "../pipeline"
 import { verdicts } from "../report"
 import { Progress } from "../spinner"
-import { createTerminal, LiveRegion, type Terminal } from "../terminal"
+import {
+	createTerminal,
+	LiveRegion,
+	TabProgress,
+	type Terminal,
+} from "../terminal"
 import { createPalette, createTheme } from "../theme"
 import {
 	type Emulator,
@@ -171,6 +176,7 @@ function startBatch(
 		emits,
 		reports: true,
 		heading,
+		isInWorkers: false,
 		pace: EVERY_CHANGE,
 	})
 	let outcomes = new Map<string, CompileOutcome>()
@@ -456,6 +462,7 @@ describe("the progress of a batch", () => {
 				emits: true,
 				reports: false,
 				heading: null,
+				isInWorkers: false,
 				pace: EVERY_CHANGE,
 			},
 		)
@@ -622,6 +629,132 @@ describe("the live region", () => {
 				expect(screen.text()).not.toContain("\x1b[?25l")
 			})
 		}))
+})
+
+describe("the progress in the terminal's tab", () => {
+	const tab = (state: string) => `\x1b]9;4;${state}\x1b\\`
+	const tabsIn = (written: Window["written"]): Array<string> =>
+		written.err
+			.join("")
+			// oxlint-disable-next-line no-control-regex
+			.match(/\x1b\]9;4;[^\x1b]*\x1b\\/g) ?? []
+
+	let start = ({
+		isInWorkers = true,
+		tabProgress = true,
+		env = {},
+	}: {
+		isInWorkers?: boolean
+		tabProgress?: boolean
+		env?: NodeJS.ProcessEnv
+	} = {}) => {
+		let window = openWindow({ env })
+		let context = contextOn(window.terminal)
+		let progress = new CompileProgress(
+			{
+				...context,
+				capabilities: { ...context.capabilities, tabProgress },
+			},
+			["A.es", "B.es"],
+			{
+				outputs: null,
+				emits: false,
+				reports: true,
+				heading: null,
+				isInWorkers,
+				pace: EVERY_CHANGE,
+			},
+		)
+
+		progress.start()
+
+		return { progress, written: window.written }
+	}
+	let clean = compiled("A.es", null, [{ fileName: real("A.es") }])
+	let broken = compiled("B.es", null, [
+		{ fileName: real("B.es"), found: ["error"] },
+	])
+
+	it("follows the bar, turns to an error, and goes when the run ends", () => {
+		let { progress, written } = start()
+
+		progress.stage("A.es", "read")
+		progress.stage("A.es", "enrich")
+		progress.finish(clean)
+		progress.finish(broken)
+		progress.replace(() => {})
+
+		expect(tabsIn(written)).toEqual(
+			["1;0", "1;25", "1;50", "2;100", "0;0"].map(tab),
+		)
+		expect(process.listenerCount("SIGTERM")).toBe(0)
+	})
+
+	it("says nothing twice, and nothing for a run that showed nothing", () => {
+		let { progress, written } = start()
+
+		progress.stop()
+		expect(tabsIn(written)).toEqual([])
+
+		let again = start()
+
+		again.progress.stage("A.es", "read")
+		again.progress.stage("B.es", "read")
+		again.progress.stop()
+		again.progress.stop()
+		expect(tabsIn(again.written)).toEqual(["1;0", "0;0"].map(tab))
+	})
+
+	it("needs a terminal that draws it, and a free main thread", () => {
+		for (let options of [
+			{ tabProgress: false },
+			{ isInWorkers: false },
+			{ env: { CI: "true" } },
+			{ env: { TERM: "dumb" } },
+		]) {
+			let { progress, written } = start(options)
+
+			progress.stage("A.es", "read")
+			progress.finish(clean)
+			progress.stop()
+			expect({ options, tabs: tabsIn(written) }).toEqual({
+				options,
+				tabs: [],
+			})
+		}
+	})
+
+	it("goes when a signal ends the process", () =>
+		withFiles({}, async (directory) => {
+			let script = path.join(directory, "tab.ts")
+			let source = fileURLToPath(import.meta.resolve("../terminal"))
+
+			writeFileSync(
+				script,
+				`import { TabProgress } from ${JSON.stringify(source)}\n` +
+					"let tab = new TabProgress(process.stderr)\n" +
+					"tab.show({ share: 0.5, hasFailed: false })\n" +
+					"setInterval(() => {}, 1000)\n",
+			)
+
+			await onTerminal([process.execPath, script], {}, async (screen) => {
+				await screen.until(tab("1;50"))
+				screen.type("\u0003")
+
+				expect(await screen.exitCode).toBe(130)
+				expect(screen.text()).toEndWith(tab("0;0"))
+			})
+		}))
+
+	it("keeps its share between nothing and everything", () => {
+		let { terminal, written } = openWindow()
+		let progress = new TabProgress(terminal.stderr)
+
+		progress.show({ share: -1, hasFailed: false })
+		progress.show({ share: 2, hasFailed: false })
+		progress.clear()
+		expect(tabsIn(written)).toEqual(["1;0", "1;100", "0;0"].map(tab))
+	})
 })
 
 describe("the clock of the progress", () => {

@@ -118,6 +118,7 @@ export async function runCompilation(
 		emits: plan.outputs !== null || options?.cacheOutput === true,
 		reports: options?.report !== undefined,
 		heading,
+		isInWorkers: plan.dispatcher.groups !== null,
 	})
 
 	// All entries begin before any request, since overlapping graphs decide how

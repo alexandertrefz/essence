@@ -220,6 +220,10 @@ run ends, the report takes their place with the same rows and columns, and no li
 - To clear the whole screen while lines are up, do it in the body of `hold`.
 - A pipe, a CI log and a dumb terminal get no live lines. What is printed goes to them unchanged.
 
+`TabProgress` shows the same progress in the terminal's tab or the taskbar, through OSC 9;4. A tab keeps its bar until
+it is told to drop it, so a signal has to clear it first. That works only while the main thread is free, so only a
+compile in workers sends any. Those are the long ones.
+
 To add a live report, render its rows with the function the report uses, and fix the width of every column before the
 first frame. A batch taller than the screen lets the rows at the top go, but only once they can not change. Then the
 report prints the rest. `liveOutput.spec.ts` holds both to it: it plays random batches on an emulated terminal and

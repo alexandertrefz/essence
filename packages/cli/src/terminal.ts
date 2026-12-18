@@ -223,3 +223,64 @@ export class LiveRegion {
 			: ""
 	}
 }
+
+// What a tab or a taskbar shows of a run. `share` is how much of it is done.
+export type TabState = { share: number; hasFailed: boolean }
+
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
+
+// The progress a terminal draws in its tab or the taskbar, which is OSC 9;4. Only
+// a terminal that is known to draw it gets any. See `Capabilities.tabProgress`.
+//
+// The tab keeps its bar until it is told to drop it, so a signal does that too.
+// The main thread has to be free for the handler to run.
+export class TabProgress {
+	private stream: NodeJS.WriteStream
+	private shown = ""
+
+	constructor(stream: NodeJS.WriteStream) {
+		this.stream = stream
+	}
+
+	show({ share, hasFailed }: TabState): void {
+		let percentage = Math.round(Math.min(1, Math.max(0, share)) * 100)
+
+		if (this.shown === "") {
+			for (let signal of STOP_SIGNALS) {
+				process.on(signal, this.stop)
+			}
+		}
+
+		this.write(`${hasFailed ? 2 : 1};${percentage}`)
+	}
+
+	clear(): void {
+		if (this.shown === "") {
+			return
+		}
+
+		for (let signal of STOP_SIGNALS) {
+			process.off(signal, this.stop)
+		}
+
+		this.write("0;0")
+		this.shown = ""
+	}
+
+	private write(state: string): void {
+		if (state !== this.shown) {
+			this.shown = state
+			this.stream.write(`\x1b]9;4;${state}\x1b\\`)
+		}
+	}
+
+	// The signal is raised again for its usual ending, unless the command handles it
+	// too.
+	private stop = (signal: NodeJS.Signals): void => {
+		this.clear()
+
+		if (process.listenerCount(signal) === 0) {
+			process.kill(process.pid, signal)
+		}
+	}
+}

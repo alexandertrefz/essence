@@ -1,4 +1,4 @@
-import type { LiveRegion, Terminal } from "./terminal"
+import type { LiveRegion, TabProgress, TabState, Terminal } from "./terminal"
 import type { Theme } from "./theme"
 
 // In milliseconds.
@@ -22,12 +22,16 @@ const asciiFrames = ["-", "\\", "|", "/"]
 // What a frame holds: the live lines, and those that leave it for good above them.
 export type Drawing = { lines: Array<string>; above?: Array<string> }
 
+// The same state in the terminal's tab, for a run that shows it there.
+type Tab = { progress: TabProgress; state: () => TabState }
+
 type ProgressOptions = {
 	terminal: Pick<Terminal, "live" | "isInteractive">
 	theme: Theme
 	enabled: boolean
 	// Draws the state of the run as it is now.
 	draw: (spinner: string) => Drawing
+	tab?: Tab | null
 	pace?: Pace
 }
 
@@ -38,6 +42,7 @@ export class Progress {
 	private region: LiveRegion
 	private enabled: boolean
 	private draw: (spinner: string) => Drawing
+	private tab: Tab | null
 	private pace: Pace
 	private frame = 0
 	private startedAt = 0
@@ -50,6 +55,7 @@ export class Progress {
 		this.region = options.terminal.live
 		this.enabled = options.enabled && options.terminal.isInteractive
 		this.draw = options.draw
+		this.tab = options.tab ?? null
 		this.pace = options.pace ?? PACE
 	}
 
@@ -95,6 +101,7 @@ export class Progress {
 		let wasVisible = this.state === "visible"
 
 		this.state = "idle"
+		this.tab?.progress.clear()
 		this.region.hold(() => {
 			if (wasVisible) {
 				this.region.clear()
@@ -136,6 +143,7 @@ export class Progress {
 
 		this.drawnAt = performance.now()
 		this.region.render(lines, above)
+		this.tab?.progress.show(this.tab.state())
 	}
 }
 

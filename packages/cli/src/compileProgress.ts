@@ -19,6 +19,7 @@ import {
 	renderProgressBar,
 } from "./report"
 import { type Drawing, elapsedSince, type Pace, Progress } from "./spinner"
+import { TabProgress } from "./terminal"
 
 // What a compile shows while it runs. A batch that ends in a report draws the
 // report's own rows, so the report can take their place without a line moving.
@@ -39,6 +40,9 @@ type CompileProgressOptions = {
 	reports: boolean
 	// The line over the rows. See `renderBatchHeading`.
 	heading: string | null
+	// Whether the compile leaves the main thread free, which the progress in the
+	// terminal's tab needs. See `TabProgress`.
+	isInWorkers: boolean
 	pace?: Pace
 }
 
@@ -93,6 +97,18 @@ export class CompileProgress {
 			terminal: context.terminal,
 			theme: context.theme,
 			enabled: !context.options.json && !context.options.quiet,
+			tab:
+				context.capabilities.tabProgress && options.isInWorkers
+					? {
+							progress: new TabProgress(context.terminal.stderr),
+							state: () => ({
+								share: this.share(),
+								hasFailed: this.files.some(
+									({ outcome }) => outcome?.ok === false,
+								),
+							}),
+						}
+					: null,
 			pace: options.pace,
 			draw: (spinner) => this.draw(spinner),
 		})
@@ -234,35 +250,44 @@ export class CompileProgress {
 		)
 	}
 
+	// How much of the work is done. A file that is compiling counts for the stages
+	// it is through.
+	private share(): number {
+		let total = this.files.reduce(
+			(sum, { outcome, stage }) =>
+				sum +
+				(outcome !== null
+					? 1
+					: stage === null
+						? 0
+						: stages.indexOf(stage) / this.stageCount),
+			0,
+		)
+
+		return total / this.files.length
+	}
+
 	// `names` is for a batch without a row for the file that is compiling.
 	private progressBar(names: boolean): string {
 		let { palette, report } = this.context
-		let done = 0
-		let share = 0
-		let active: FileProgress | null = null
-
-		for (let file of this.files) {
-			if (file.outcome !== null) {
-				done += 1
-				share += 1
-			} else if (file.stage !== null) {
-				active ??= file
-				share +=
-					stages.indexOf(file.stage) / Math.max(1, this.stageCount)
-			}
-		}
+		let active = names
+			? this.files.find(
+					({ outcome, stage }) => outcome === null && stage !== null,
+				)
+			: undefined
 
 		return renderProgressBar(
 			{
-				done,
+				done: this.files.filter(({ outcome }) => outcome !== null)
+					.length,
 				total: this.files.length,
-				share: share / this.files.length,
+				share: this.share(),
 				activity:
-					names && active !== null
-						? `${palette.path(
+					active === undefined
+						? ""
+						: `${palette.path(
 								shownPath(active.inputFileName),
-							)} ${this.activity(active)}`
-						: "",
+							)} ${this.activity(active)}`,
 			},
 			report,
 		)

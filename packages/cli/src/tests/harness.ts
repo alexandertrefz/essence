@@ -218,7 +218,7 @@ export function emulateTerminal({
 		} else if (sequence === "\x1b[H") {
 			row = top()
 			column = 0
-		} else if (!sequence.endsWith("m")) {
+		} else if (!sequence.endsWith("m") && !sequence.startsWith("\x1b]")) {
 			throw new Error(`Unknown sequence ${JSON.stringify(sequence)}`)
 		}
 	}
@@ -227,7 +227,7 @@ export function emulateTerminal({
 		write: (text) => {
 			for (let [token] of text.matchAll(
 				// oxlint-disable-next-line no-control-regex
-				/\x1b\[[?\d;]*[a-zA-Z]|[\s\S]/g,
+				/\x1b\[[?\d;]*[a-zA-Z]|\x1b\][^\x1b]*\x1b\\|[\s\S]/g,
 			)) {
 				if (token.length > 1) {
 					control(token)
