@@ -2059,7 +2059,9 @@ A declaration names others, and the rounds alone would read it again in each rou
 the rounds run, each unit Scope holds a demand (`withDeclarationDemands` in `declarationDemand.ts`). The lookups
 `findTypeInScope`, `protocolNamed`, `findVariableOrBarredName` and the named branch of `getAllNamespacesInScope` ask
 `bindsName`. When the Scope's own table misses the name, it asks the Scope's demand, then reads the table again. The
-demand hoists the Scope's pending declaration of the name there and then, inside the reading that missed it.
+demand hoists the Scope's pending declaration of the name there and then, inside the reading that missed it. A
+member of a recursive group binds only once every member has settled (see "Recursive declarations"), so a demand for
+one hoists the whole group.
 
 A name the Scope declares nowhere may come from another Module of the group through an import. The demand then hoists
 every pending declaration of the name in the group. Once one has hoisted, it seeds the imports, so the import binds
@@ -2216,7 +2218,7 @@ Any other cycle becomes a `RecursiveGroup` (`recursiveTypes.ts`). Each member re
 declaration, but in `backEdgeScope`, where every name of the cycle is a back edge to its definition. A member that
 resolves writes its body into the definition (`settleMember`). It binds only once every member has settled and the
 group is checked, so nothing outside the group reads a member that a refusal is about to poison. A declaration
-naming one waits a round. Where the rounds stall on a member that never settles, the others bind unchecked
+naming one demands the whole group, so it need not wait a round. Where the rounds stall on a member that never settles, the others bind unchecked
 (`releaseHeldMembers`), and `finishGroup` checks them after the rounds.
 
 The check refuses three shapes, deciding every refusal before poisoning any member. A member that reaches itself

@@ -951,7 +951,9 @@ type Hoist = {
 	fillsWhenRead: Array<common.RefinementPredicate>
 	filling: Set<PendingPredicate>
 	aliases: UnreadAliases
-	// The declarations still to hoist, and the Protocols among them per Scope.
+	// Each declaration by its Node, the ones still to hoist, and the
+	// Protocols among those per Scope.
+	pendingOf: Map<parser.ImplementationNode, PendingDeclaration>
 	unhoisted: Set<PendingDeclaration>
 	pendingProtocols: Map<enricher.Scope, Set<string>>
 	// The declarations being read, which a demand never enters again.
@@ -1031,6 +1033,9 @@ function hoistInRounds(
 		fillsWhenRead: [],
 		filling: new Set(),
 		aliases: new UnreadAliases(),
+		pendingOf: new Map(
+			pendingNodes.map((pending) => [pending.node, pending]),
+		),
 		unhoisted: new Set(pendingNodes),
 		pendingProtocols: pendingProtocolNames(pendingNodes),
 		reading: new Set(),
@@ -1484,15 +1489,26 @@ function declarationDemands(
 }
 
 // Hoists a declaration a lookup asked for, unless it has hoisted, is being
-// read, or was asked for in this round already.
+// read, or was asked for in this round already. A member of a recursive group
+// binds only once every member has settled, so asking for one asks for all.
 function demandDeclaration(hoist: Hoist, pending: PendingDeclaration): void {
-	if (
-		hoist.unhoisted.has(pending) &&
-		!hoist.reading.has(pending) &&
-		!hoist.demanded.has(pending)
-	) {
-		hoist.demanded.add(pending)
-		hoistDeclaration(hoist, pending)
+	let group = hoist.groups.of.get(pending.node)
+	let asked =
+		group === undefined
+			? [pending]
+			: group.members.flatMap(
+					(member) => hoist.pendingOf.get(member) ?? [],
+				)
+
+	for (let member of asked) {
+		if (
+			hoist.unhoisted.has(member) &&
+			!hoist.reading.has(member) &&
+			!hoist.demanded.has(member)
+		) {
+			hoist.demanded.add(member)
+			hoistDeclaration(hoist, member)
+		}
 	}
 }
 

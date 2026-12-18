@@ -8859,6 +8859,43 @@ implementation {
 		)
 	})
 
+	// `measure` names `Forest`, which binds only with `Tree`, its group. Asking
+	// for one hoists both, so the value types the Property as it is written.
+	it("types a static Property by a value reading a recursive group below it", () => {
+		withProject(
+			{
+				"Main.es": `implementation {
+	function early() -> Integer {
+		<- Holder.size
+	}
+
+	namespace Holder {
+		static size: Integer | String = measure([])
+	}
+
+	function measure(_ forest: Forest) -> Integer {
+		<- forest::length()
+	}
+
+	choice Tree {
+		Leaf,
+		Node { left: Tree, forest: Forest },
+	}
+
+	type Forest = List<Tree>
+}
+
+export {
+	early
+}
+`,
+			},
+			(directory) => {
+				expect(analysedAt(directory, "Main.es", "Main.es")).toEqual([])
+			},
+		)
+	})
+
 	// The same without the annotation. `Game.es` calls a Method, which needs no
 	// Type of the Property.
 	describe("a Namespace whose unannotated static Property reads a Constant", () => {
