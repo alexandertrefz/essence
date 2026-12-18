@@ -1094,7 +1094,7 @@ describe("CLI", () => {
 							labels: [{ position, message: "l" }],
 						}),
 					],
-					"a\n",
+					'a "b"\n',
 					"Test.es",
 					{ color: true },
 				)
@@ -1107,6 +1107,10 @@ describe("CLI", () => {
 			)
 			expect(render("error")).toContain(
 				`${opening(palette.context("text"))}1 │`,
+			)
+			// A literal in an excerpt is a value from the reader's program.
+			expect(render("error")).toContain(
+				`${opening(palette.value("text"))}"b"`,
 			)
 		})
 

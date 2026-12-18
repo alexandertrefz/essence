@@ -56,6 +56,8 @@ export interface ConfigOptions {
 	compact: boolean
 	// Use underlines for label spans where possible. Defaults to `true`.
 	underlines: boolean
+	// Draw the source text that a label covers in bold. Defaults to `false`.
+	boldLabels: boolean
 	// Use arrows to point to the bounds of multi-line spans. Defaults to `true`.
 	multilineArrows: boolean
 	// Enable colored output. Defaults to `true`.
@@ -89,6 +91,7 @@ export class Config implements ConfigOptions {
 	readonly codePosition: CodePosition = "before"
 	readonly compact: boolean = false
 	readonly underlines: boolean = true
+	readonly boldLabels: boolean = false
 	readonly multilineArrows: boolean = true
 	readonly color: boolean = true
 	readonly colors: ReportColors = defaultColors

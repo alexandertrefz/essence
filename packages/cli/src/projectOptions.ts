@@ -65,7 +65,10 @@ export function reportProjectSettings(
 				problem.diagnostics,
 				problem.sourceText,
 				shownPath(problem.filePath),
-				diagnosticOptions(context.report, problem.filePath),
+				{
+					...diagnosticOptions(context.report, problem.filePath),
+					highlight: false,
+				},
 			).replace(/\n$/, ""),
 		)
 	}

@@ -1565,8 +1565,67 @@ describe("ariadne colors", () => {
 		expect(config.marginColor()).toBeNull()
 	})
 
-	test("paint draws dim text", () => {
+	test("paint draws dim, italic and bold text", () => {
 		expect(paint("│", Colors.dim)).toBe("\x1b[2m│\x1b[0m")
+		expect(paint("a", Colors.italic)).toBe("\x1b[3ma\x1b[0m")
+		expect(paint("a", Colors.bold(Colors.red))).toBe("\x1b[1;31ma\x1b[0m")
+		expect(paint("a", Colors.bold(null))).toBe("\x1b[1ma\x1b[0m")
+	})
+
+	test("boldLabels draws the text of a label in bold, and not its arrow", () => {
+		let message = new Report({
+			kind: "error",
+			span: { start: 0, end: 0 },
+			labels: [
+				new Label(
+					{ start: 4, end: 7 },
+					{ message: "m", color: Colors.red },
+				),
+			],
+			config: new Config({
+				boldLabels: true,
+				colors: { unimportant: null },
+			}),
+		}).render("one two")
+
+		expect(message).toContain("one \x1b[1;31mtwo\x1b[0m\n")
+		expect(message).toContain("\x1b[31m╰\x1b[0m")
+	})
+
+	test("highlight colors what no label covers, a run at a time", () => {
+		let offsets: Array<number> = []
+		let render = (indexType: "char" | "utf16", color = true) =>
+			new Report({
+				kind: "error",
+				span: { start: 0, end: 0 },
+				highlight: (offset) => {
+					offsets.push(offset)
+
+					return offset < 4 ? Colors.dim : null
+				},
+				labels: [
+					new Label(
+						indexType === "char"
+							? { start: 3, end: 6 }
+							: { start: 4, end: 7 },
+						{ color: Colors.red },
+					),
+				],
+				config: new Config({
+					color,
+					indexType,
+					colors: { unimportant: null },
+				}),
+			}).render("a𝒳 two")
+
+		expect(render("utf16")).toContain("\x1b[2ma𝒳 \x1b[0m\x1b[31mtwo\x1b[0m")
+		// The labelled offsets are not asked for. The astral letter counts twice.
+		expect(offsets).toEqual([0, 1, 3])
+
+		offsets = []
+		render("char")
+		expect(offsets).toEqual([0, 1, 2])
+		expect(render("utf16", false)).not.toContain("\x1b")
 	})
 
 	test("stripAnsi removes all escape codes", () => {

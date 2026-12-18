@@ -509,7 +509,7 @@ describe("diagnostic rendering", () => {
 						helps: ["a help"],
 					}),
 				],
-				"a\nb\nc\n",
+				'constant a: Integer = 1 // b\nb\n"c"\n',
 				"Test.es",
 			)
 			let codes = output
@@ -517,10 +517,16 @@ describe("diagnostic rendering", () => {
 				.slice(1)
 				.map((text) => text.slice(0, text.indexOf("m")))
 
-			// Reset, dim, red, yellow and cyan. A 256-color value is `38;5;…`.
-			expect(["0", "2", "31", "33", "36"]).toEqual(
-				expect.arrayContaining(codes),
-			)
+			// Reset, dim, italic, magenta, and red, yellow and cyan, which are
+			// bold on a labelled span. A 256-color value is `38;5;…`.
+			expect([
+				"0",
+				"1",
+				"2",
+				"3",
+				"35",
+				..."31 33 36 1;31 1;33 1;36".split(" "),
+			]).toEqual(expect.arrayContaining(codes))
 			expect(output).toContain("│\x1b[0m Note: a note")
 		}
 	})

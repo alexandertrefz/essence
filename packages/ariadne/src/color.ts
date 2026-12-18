@@ -1,18 +1,20 @@
 // ANSI terminal colors, replacing the `yansi` crate used by the original
-// ariadne. The renderer needs only foreground colors and dim, which is the
-// terminal's own text color at a lower intensity.
+// ariadne. Dim and italic are styles of the terminal's own text color.
 
 export type Color =
 	| { type: "named"; code: number }
 	| { type: "fixed"; index: number }
 	| { type: "rgb"; red: number; green: number; blue: number }
 	| { type: "dim" }
+	| { type: "italic" }
+	| { type: "bold"; color: Color | null }
 
 function named(code: number): Color {
 	return { type: "named", code }
 }
 
 const dim: Color = { type: "dim" }
+const italic: Color = { type: "italic" }
 
 export const Colors = {
 	black: named(30),
@@ -25,6 +27,12 @@ export const Colors = {
 	white: named(37),
 
 	dim,
+	italic,
+
+	// A color in bold, or the terminal's own text color in bold.
+	bold(color: Color | null): Color {
+		return { type: "bold", color }
+	},
 
 	fixed(index: number): Color {
 		return { type: "fixed", index }
@@ -45,6 +53,10 @@ function styleCode(color: Color): string {
 			return `38;2;${color.red};${color.green};${color.blue}`
 		case "dim":
 			return "2"
+		case "italic":
+			return "3"
+		case "bold":
+			return color.color === null ? "1" : `1;${styleCode(color.color)}`
 	}
 }
 
@@ -56,6 +68,30 @@ export function paint(text: string, color: Color | null): string {
 	}
 
 	return `\x1b[${styleCode(color)}m${text}\x1b[0m`
+}
+
+// Characters that each carry their own color. A run of one color shares one
+// escape code, so that its words stay whole for a search through a log.
+export function paintRuns(cells: Array<[string, Color | null]>): string {
+	let painted = ""
+	let run = ""
+	let runColor: Color | null = null
+	let runCode: string | null = null
+
+	for (let [text, color] of cells) {
+		let code = color === null ? null : styleCode(color)
+
+		if (code !== runCode) {
+			painted += paint(run, runColor)
+			run = ""
+			runColor = color
+			runCode = code
+		}
+
+		run += text
+	}
+
+	return painted + paint(run, runColor)
 }
 
 // A style, or an operating system command such as the one that opens a link. A

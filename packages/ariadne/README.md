@@ -73,6 +73,9 @@ new Config({ colors: { margin: Colors.dim, unimportant: null } })
   Upstream always puts it in front.
 - `wrapLocation` wraps the `file:line:column` over an excerpt, such as in a
   terminal link. Upstream has no such hook.
+- `highlight` colors the source text that no label covers, for a syntax
+  highlighter, and `boldLabels` draws the text a label covers in bold. A color
+  can be italic or bold. Upstream has none of these.
 - A source's `displayLineOffset` shifts the line numbers in the gutter as well
   as the header location; upstream shifts only the header.
 - A multi-line label never elides a single middle line, since the `┆` row

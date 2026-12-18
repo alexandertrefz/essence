@@ -14,6 +14,7 @@ import {
 import type { common } from "@essence-lang/interfaces"
 
 import { countOf } from "../helpers/describe"
+import { highlight } from "./highlight"
 import { referencePage } from "./reference"
 
 export interface RenderOptions {
@@ -24,6 +25,9 @@ export interface RenderOptions {
 	// Where a click on the `file:line:column` of a report leads. `null` leaves
 	// it plain text.
 	locationUrl?: (start: common.Cursor) => URL | null
+	// Whether the source is Essence, whose syntax is highlighted where there is
+	// color. It is by default.
+	highlight?: boolean
 	// Whether `renderDiagnostics` closes with its tally, as it does by default.
 	// Whoever prints a closing line of its own counts there instead.
 	tally?: boolean
@@ -37,7 +41,8 @@ const reportColors: ReportColors = {
 	warning: Colors.yellow,
 	// A remark is not a verdict, so it takes no verdict's color.
 	advice: null,
-	// Terminals draw dim at about half the contrast, so only the frame is dim.
+	// Terminals draw dim at about half the contrast, so beside the frame only
+	// the words a reader needs least are dim. See `sourceStyles`.
 	margin: Colors.dim,
 	skippedMargin: Colors.dim,
 	unimportant: null,
@@ -56,6 +61,8 @@ const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
 // another. Their messages then read right to left.
 function createConfig(options: RenderOptions): Config {
 	return new Config({
+		// So that a labelled span stands out from the highlighted source.
+		boldLabels: true,
 		codePosition: "after",
 		color: options.color ?? true,
 		colors: reportColors,
@@ -133,6 +140,24 @@ function colorSecondaryLabels(
 	)
 }
 
+// A file is lexed once, however many Diagnostics it has.
+const highlights = new WeakMap<Source, ReturnType<typeof highlight>>()
+
+function highlightOf(
+	source: Source,
+	options: RenderOptions,
+): ReturnType<typeof highlight> | undefined {
+	if (options.color === false || options.highlight === false) {
+		return undefined
+	}
+
+	let known = highlights.get(source) ?? highlight(source.text)
+
+	highlights.set(source, known)
+
+	return known
+}
+
 // The code as a link to its section of the reference.
 function linkedCode(
 	code: common.DiagnosticCode,
@@ -193,6 +218,7 @@ export function renderDiagnostic(
 		kind: { name: diagnostic.severity, color: severityColor },
 		span: { start: primaryOffset, end: primaryOffset },
 		code: linkedCode(diagnostic.code, options),
+		highlight: highlightOf(source, options),
 		wrapLocation: (text) => linkedLocation(text, diagnostic, options),
 		message: diagnostic.message,
 		labels,

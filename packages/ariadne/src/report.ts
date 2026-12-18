@@ -53,6 +53,10 @@ export interface ReportOptions<Id = unknown> {
 	// Wraps each `file:line:column` over an excerpt, such as in a link. It may
 	// add escape codes, but no visible text.
 	wrapLocation?: (text: string) => string
+	// The color of the source text that no label covers, such as a syntax
+	// highlighter's. It is asked for the offset of a character, counted as the
+	// spans are. `null` leaves the text to the `unimportant` color.
+	highlight?: (offset: number, sourceId: Id | undefined) => Color | null
 	labels?: Array<Label<Id>>
 	notes?: Array<string>
 	helps?: Array<string>
@@ -66,6 +70,7 @@ export class Report<Id = unknown> {
 	readonly code: string | null
 	readonly message: string | null
 	readonly wrapLocation: (text: string) => string
+	readonly highlight: NonNullable<ReportOptions<Id>["highlight"]>
 	readonly labels: Array<Label<Id>>
 	readonly notes: Array<string>
 	readonly helps: Array<string>
@@ -77,6 +82,7 @@ export class Report<Id = unknown> {
 		this.code = options.code ?? null
 		this.message = options.message ?? null
 		this.wrapLocation = options.wrapLocation ?? ((text) => text)
+		this.highlight = options.highlight ?? (() => null)
 		this.labels = options.labels ?? []
 		this.notes = options.notes ?? []
 		this.helps = options.helps ?? []

@@ -8,7 +8,7 @@
 // "Differences from upstream" says otherwise, so the upstream snapshot tests
 // still verify it.
 
-import { type Color, paint, stripAnsi } from "./color"
+import { type Color, Colors, paint, paintRuns, stripAnsi } from "./color"
 import type { Config } from "./config"
 import {
 	arrowBend,
@@ -275,6 +275,35 @@ function getSourceGroups<Id>(
 	return groups
 }
 
+// One line of the source. `colorAt` is asked for each character, by its offset in
+// the source, counted as the spans are, and by its column.
+function sourceRow(
+	source: Source,
+	line: Line,
+	config: Config,
+	colorAt: (offset: number, column: number) => Color | null,
+): string {
+	let cells: Array<[string, Color | null]> = []
+	let utf16Offset = line.utf16Offset
+
+	for (let [column, character] of [
+		...source.getLineText(line).trimEnd(),
+	].entries()) {
+		let offset =
+			config.indexType === "char" ? line.offset + column : utf16Offset
+		let [drawn, width] = config.characterWidthOf(character, column)
+
+		// Only a space is repeated, where it stands for a tab.
+		cells.push([
+			/\s/u.test(drawn) ? drawn.repeat(width) : drawn,
+			config.filterColor(colorAt(offset, column)),
+		])
+		utf16Offset += character.length
+	}
+
+	return paintRuns(cells)
+}
+
 // The kind and the code, in the kind's color. See `codePosition`.
 function reportHeading<Id>({ code, config, kind }: Report<Id>): string {
 	let name = reportKindName(kind)
@@ -298,6 +327,9 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 
 	const labelColor = (label: LabelInfo): Color | null =>
 		config.filterColor(label.label.color)
+
+	const labelTextColor = ({ label }: LabelInfo): Color | null =>
+		config.boldLabels ? Colors.bold(label.color) : label.color
 
 	// --- Header ---
 
@@ -918,28 +950,16 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 
 			// Line
 			if (!isEllipsis) {
-				let characters = [...source.getLineText(line).trimEnd()]
+				w.write(
+					sourceRow(source, line, config, (offset, column) => {
+						let highlight = getHighlight(column)
 
-				for (let [column, character] of characters.entries()) {
-					let highlight = getHighlight(column)
-					let color =
-						highlight !== null
-							? labelColor(highlight)
-							: config.unimportantColor()
-
-					let [displayCharacter, width] = config.characterWidthOf(
-						character,
-						column,
-					)
-
-					if (/\s/u.test(displayCharacter)) {
-						for (let i = 0; i < width; i++) {
-							w.write(paint(displayCharacter, color))
-						}
-					} else {
-						w.write(paint(displayCharacter, color))
-					}
-				}
+						return highlight === null
+							? (report.highlight(offset, group.sourceId) ??
+									config.colors.unimportant)
+							: labelTextColor(highlight)
+					}),
+				)
 			}
 			w.writeLine()
 
