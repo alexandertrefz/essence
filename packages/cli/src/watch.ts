@@ -13,6 +13,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { startProgram } from "./execute"
+import { createNotifier } from "./notifications"
 import { renderChangeLine, renderWatchFooter, renderWatchLine } from "./report"
 import { createTabTitle, watchTitle } from "./tabTitle"
 import { clearScreen } from "./terminal"
@@ -55,10 +56,15 @@ export async function runWatch(
 	let dependents = createDependentsIndex()
 	let session = createSessionRecord()
 	let title = createTabTitle(context)
+	let notify = createNotifier(context)
 
 	let showVerdict = (result: CompilationResult): void => {
 		session.record(result.outcomes)
-		title.set(watchTitle(session.state(), context))
+
+		let state = session.state()
+
+		title.set(watchTitle(state, context))
+		notify(state)
 	}
 
 	// One mistake in a shared file counts once, however many files import it.

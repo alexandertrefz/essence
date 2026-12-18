@@ -2382,6 +2382,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		watch: false,
 		execute: false,
 		clear: false,
+		notify: false,
 		sourcemap: false,
 		noSourcemap: false,
 		minify: false,

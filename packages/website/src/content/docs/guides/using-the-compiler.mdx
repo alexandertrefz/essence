@@ -238,7 +238,7 @@ Now save a mistake. Change the line in `Settings.es` to `constant name: Integer 
 
 `check` counts 2 errors here, since it also reports [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) on the import in `greeting.es`. `watch` counts only the mistake, and names the file that stopped the build. Nothing runs, and `greeting.js` keeps the last build that compiled. Change the line back and save, and `watch` rebuilds and runs the program again.
 
-While `watch` runs, `r` forces a rebuild, `c` clears the screen, and `q` or Ctrl+C quits. The title of the terminal tab shows whether the last builds worked, so you can keep `watch` in a tab of its own. `essence build greeting.es` with [`--watch`](/docs/reference/cli#build--watch) starts the same session. `watch` also takes the output flags of `build`, such as `-o` and `--sourcemap`.
+While `watch` runs, `r` forces a rebuild, `c` clears the screen, and `q` or Ctrl+C quits. The title of the terminal tab shows whether the last builds worked, so you can keep `watch` in a tab of its own. With [`--notify`](/docs/reference/cli#watch--notify), a notification tells you when a save breaks the build and when one repairs it. `essence build greeting.es` with [`--watch`](/docs/reference/cli#build--watch) starts the same session. `watch` also takes the output flags of `build`, such as `-o` and `--sourcemap`.
 
 </StepItem>
 

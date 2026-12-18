@@ -115,6 +115,8 @@ export async function onTerminal<Value>(
 		FORCE_COLOR: _forceColor,
 		ESSENCE_KEYS: _keys,
 		ESSENCE_TAB_TITLE: _tabTitle,
+		ESSENCE_NOTIFICATIONS: _notifications,
+		TERM_PROGRAM: _termProgram,
 		...inherited
 	} = process.env
 	// The last output can arrive after the exit, and the end of the stream can not.

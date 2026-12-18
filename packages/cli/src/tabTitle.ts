@@ -15,8 +15,12 @@ const RESTORE_TITLE = "\x1b[23;0t"
 // oxlint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\x00-\x1f\x7f-\x9f]/g
 
+export function withoutControls(text: string): string {
+	return text.replace(CONTROL_CHARACTERS, "")
+}
+
 function titleSequence(title: string): string {
-	return `\x1b]2;${title.replace(CONTROL_CHARACTERS, "")}${ST}`
+	return `\x1b]2;${withoutControls(title)}${ST}`
 }
 
 export type TabTitle = {
@@ -66,6 +70,12 @@ export function createTabTitle({
 	}
 }
 
+export function projectName({
+	root,
+}: Pick<CLIContext["configuration"], "root">): string {
+	return path.basename(root ?? process.cwd())
+}
+
 // A failure leads with its count, since a narrow tab cuts off the end. The name
 // is that of the project's folder, which tells two sessions apart.
 export function watchTitle(
@@ -78,6 +88,7 @@ export function watchTitle(
 ): string {
 	let { bullet, error, success, warning } = theme.symbols
 	let command = `${programName} watch`
+	let project = projectName(configuration)
 
 	switch (verdict) {
 		case "failed":
@@ -87,8 +98,6 @@ export function watchTitle(
 		case "lookHere":
 			return `${warning} ${pluralise(warnings, "warning")} ${bullet} ${command} ${bullet} ${path.basename(configuration.root ?? process.cwd())}`
 		case "worked":
-			return `${success} ${command} ${bullet} ${path.basename(
-				configuration.root ?? process.cwd(),
-			)}`
+			return `${success} ${command} ${bullet} ${project}`
 	}
 }

@@ -281,6 +281,46 @@ describe("terminal capabilities", () => {
 		})
 	})
 
+	describe("notifications", () => {
+		it("take the protocol the terminal is known to show", () => {
+			for (let [env, protocol] of [
+				[{ TERM_PROGRAM: "iTerm.app" }, "osc9"],
+				[{ TERM_PROGRAM: "WezTerm" }, "osc9"],
+				[{ TERM_PROGRAM: "ghostty" }, "osc777"],
+				[{ TERM: "rxvt-unicode-256color" }, "osc777"],
+				[{ TERM: "foot" }, "osc777"],
+				// OSC 9 is the progress bar in these two.
+				[{ WT_SESSION: "x" }, "bell"],
+				[{ ConEmuANSI: "ON" }, "bell"],
+				[{ TERM_PROGRAM: "vscode" }, "bell"],
+				[{ TERM_PROGRAM: "iTerm.app", TERM: "screen" }, "bell"],
+				[{}, "bell"],
+				[{ TERM: "dumb" }, null],
+				[{ CI: "true" }, null],
+			] as Array<[NodeJS.ProcessEnv, string | null]>) {
+				expect({
+					env,
+					protocol: detect(env).notifications as string | null,
+				}).toEqual({ env, protocol })
+			}
+		})
+
+		it("follow the switch, but never into a pipe", () => {
+			let switched = (value: string, env: NodeJS.ProcessEnv = {}) =>
+				detect({ ...env, ESSENCE_NOTIFICATIONS: value }).notifications
+
+			expect(switched("osc777")).toBe("osc777")
+			expect(switched("bell", { TERM_PROGRAM: "WezTerm" })).toBe("bell")
+			expect(switched("off")).toBe(null)
+			expect(switched("1", { TERM_PROGRAM: "WezTerm" })).toBe("osc9")
+			expect(switched("")).toBe("bell")
+			expect(
+				detect({ ESSENCE_NOTIFICATIONS: "osc9" }, { stderr: pipe })
+					.notifications,
+			).toBe(null)
+		})
+	})
+
 	describe("pager", () => {
 		let short = { isTTY: true, rows: 3 }
 

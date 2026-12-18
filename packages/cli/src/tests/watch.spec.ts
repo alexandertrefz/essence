@@ -10,6 +10,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import type { NotificationProtocol } from "../capabilities"
+import { createNotifier, notificationSequence } from "../notifications"
 import {
 	attributeDiagnostics,
 	type CompileOutcome,
@@ -653,6 +655,130 @@ describe("the verdict in the tab's title", () => {
 			"⚠ 1 warning · essence watch · league",
 		)
 		expect(titleOf("worked", 0, 0, false)).toBe("+ essence watch * league")
+	})
+})
+
+describe("desktop notifications", () => {
+	// The texts of every OSC 9 that is not the progress bar's.
+	function notificationsIn(output: string): Array<string> {
+		return [
+			...output.matchAll(
+				// oxlint-disable-next-line no-control-regex
+				/\x1b\]9;(?!4;)(.*?)\x1b\\/g,
+			),
+		].map((match) => match[1]!)
+	}
+
+	// Breaks a working build twice over, repairs it twice over, and quits.
+	async function session(flags: Array<string>): Promise<{
+		output: string
+		project: string
+	}> {
+		return withFiles(files, (directory) =>
+			onTerminal(
+				[process.execPath, binary, "watch", "Main.es", ...flags],
+				{
+					cwd: directory,
+					columns: 120,
+					env: {
+						ESSENCE_CLI_CACHE: path.join(caches, "bundles"),
+						TERM_PROGRAM: "WezTerm",
+					},
+				},
+				async (screen) => {
+					await screen.until(FOOTER)
+
+					for (let rows of ["missing", "absent", "2", "3"]) {
+						save(directory, table(rows), "Table.es")
+						await screen.until(FOOTER)
+					}
+
+					screen.type("q")
+					await screen.exitCode
+
+					return {
+						output: screen.text(),
+						project: path.basename(directory),
+					}
+				},
+			),
+		)
+	}
+
+	it("sends one when the build breaks and one when it works again", async () => {
+		let { output, project } = await session(["--notify"])
+
+		expect(notificationsIn(output)).toEqual([
+			`essence watch · ${project}: Build failed, 1 error`,
+			`essence watch · ${project}: Build successful`,
+		])
+	})
+
+	it("sends none unless it is asked to", async () => {
+		expect(notificationsIn((await session([])).output)).toEqual([])
+	})
+
+	it("sends none into a pipe, even when it is asked to", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es", "--notify"],
+			async ({ directory, stdout, stderr, waiting, end }) => {
+				await waiting(1)
+				save(directory, table("missing"), "Table.es")
+				await waiting(2)
+				await end()
+
+				expect(stdout() + stderr()).not.toMatch(
+					// oxlint-disable-next-line no-control-regex
+					/[\x07\x1b]/,
+				)
+			},
+			{ ESSENCE_NOTIFICATIONS: "bell" },
+		)
+	})
+
+	it("stays silent while the result repeats, and after the first build", () => {
+		let sent = (verdicts: Array<"worked" | "failed" | "lookHere">) => {
+			let count = 0
+			let notify = createNotifier({
+				capabilities: { notifications: "bell" },
+				configuration: { root: "/work/league" },
+				options: { notify: true },
+				programName: "essence",
+				terminal: { stderr: { write: () => (count += 1) } },
+				theme: createTheme(false, true),
+			} as unknown as Parameters<typeof createNotifier>[0])
+
+			return verdicts.map((verdict, index) => {
+				let before = count
+
+				// Another number of errors is still the same result.
+				notify({ verdict, errors: index, warnings: 0 })
+
+				return count - before
+			})
+		}
+
+		expect(sent(["failed", "failed", "worked", "worked"])).toEqual([
+			0, 0, 1, 0,
+		])
+		expect(sent(["worked", "lookHere", "failed", "lookHere"])).toEqual([
+			0, 0, 1, 1,
+		])
+	})
+
+	it("keeps a folder's name from breaking a sequence", () => {
+		let sequence = (protocol: NotificationProtocol) =>
+			notificationSequence(protocol, {
+				title: "watch · a;b\x07\x1b",
+				body: "Build failed",
+			})
+
+		expect(sequence("osc9")).toBe("\x1b]9;watch · a;b: Build failed\x1b\\")
+		expect(sequence("osc777")).toBe(
+			"\x1b]777;notify;watch · a,b;Build failed\x1b\\",
+		)
+		expect(sequence("bell")).toBe("\x07")
 	})
 })
 

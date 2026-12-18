@@ -58,6 +58,7 @@ export type OptionValues = {
 	watch: boolean
 	execute: boolean
 	clear: boolean
+	notify: boolean
 	// Flags a project may also set, each with its negation. `resolveProjectOptions`
 	// combines them with the settings and refuses both twins at once.
 	sourcemap: boolean
@@ -136,6 +137,7 @@ export const emptyOptions: OptionValues = {
 	watch: false,
 	execute: false,
 	clear: false,
+	notify: false,
 	sourcemap: false,
 	noSourcemap: false,
 	minify: false,
@@ -601,6 +603,7 @@ export function parseArguments(
 			watch: values.watch === true,
 			execute: values.execute === true,
 			clear: values.clear === true,
+			notify: values.notify === true,
 			sourcemap: values.sourcemap === true,
 			noSourcemap: values["no-sourcemap"] === true,
 			minify: values.minify === true,

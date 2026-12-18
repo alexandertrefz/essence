@@ -11,6 +11,11 @@ export type ColorChoice = (typeof colorChoices)[number]
 // The levels `FORCE_COLOR` names: none, the 16 named colours, 256 and 24-bit.
 export type ColorLevel = 0 | 1 | 2 | 3
 
+// How a terminal is asked for a desktop notification. Every terminal has a bell.
+export const notificationProtocols = ["osc9", "osc777", "bell"] as const
+
+export type NotificationProtocol = (typeof notificationProtocols)[number]
+
 type Streams = {
 	stdin: NodeJS.ReadStream
 	stdout: NodeJS.WriteStream
@@ -30,6 +35,8 @@ export type Capabilities = {
 	tabTitle: boolean
 	// OSC 9;4, a progress bar in the tab or the taskbar.
 	tabProgress: boolean
+	// What `watch --notify` sends, or `null` for nothing.
+	notifications: NotificationProtocol | null
 	pager: boolean
 	// Single keypresses. Without them only Ctrl+C works, so no key hint is shown.
 	keys: boolean
@@ -210,6 +217,39 @@ function knowsTabProgress(env: NodeJS.ProcessEnv): boolean {
 	}
 }
 
+// tmux and screen keep an OSC they do not know to themselves, and may pass on the
+// variables of the terminal around them.
+function knownNotifications(env: NodeJS.ProcessEnv): NotificationProtocol {
+	let term = env.TERM ?? ""
+
+	if (/^(screen|tmux)/.test(term)) {
+		return "bell"
+	}
+
+	if (env.TERM_PROGRAM === "iTerm.app" || env.TERM_PROGRAM === "WezTerm") {
+		return "osc9"
+	}
+
+	return env.TERM_PROGRAM === "ghostty" || /^(rxvt|foot)/.test(term)
+		? "osc777"
+		: "bell"
+}
+
+// `ESSENCE_NOTIFICATIONS` names a protocol or turns them off. Any other value asks
+// for the one the terminal is known to take.
+function notificationsFor(
+	env: NodeJS.ProcessEnv,
+	readsSequences: boolean,
+): NotificationProtocol | null {
+	let value = env.ESSENCE_NOTIFICATIONS
+	let named = notificationProtocols.find((name) => name === value)
+
+	return (
+		named ??
+		((switchFor(value) ?? readsSequences) ? knownNotifications(env) : null)
+	)
+}
+
 // The variable that names the pager, or `null` when neither is set. An empty
 // value turns paging off, as it does for Git.
 export function pagerVariable(
@@ -279,6 +319,10 @@ export function detectCapabilities(
 		tabProgress:
 			switchFor(env.ESSENCE_TAB_PROGRESS) ??
 			(readsSequences && knowsTabProgress(env)),
+		notifications:
+			stderr.isTTY === true
+				? notificationsFor(env, readsSequences)
+				: null,
 		// Either variable names a pager, so no word such as `off` is read as a switch.
 		pager:
 			choices.pager !== false &&

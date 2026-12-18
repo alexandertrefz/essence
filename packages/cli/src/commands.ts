@@ -526,6 +526,17 @@ export const commands: Array<CommandSpec> = [
 				type: "boolean",
 				summary: "Clear the screen before each rebuild",
 			},
+			{
+				name: "notify",
+				type: "boolean",
+				summary:
+					"Notify the desktop when the build breaks or works again",
+				details:
+					"A build that repeats the last result never notifies, and " +
+					"neither does the first one. iTerm2, WezTerm, Ghostty, foot " +
+					"and rxvt-unicode show a notification; any other terminal " +
+					"rings its bell.",
+			},
 			sourcemapOption,
 			noSourcemapOption,
 			minifyOption,
