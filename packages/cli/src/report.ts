@@ -4,6 +4,7 @@ import {
 } from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
 
+import type { LocationTarget } from "./editor"
 import { bar, columns, link, padEnd, padStart, widest } from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
@@ -21,6 +22,8 @@ export type ReportContext = {
 	theme: Theme
 	palette: Palette
 	hyperlinks: boolean
+	// Where a click on a location leads, in a terminal that draws links.
+	locationTarget: LocationTarget
 	verbose: boolean
 	quiet: boolean
 }
@@ -84,10 +87,18 @@ export function pluralise(
 }
 
 // What the shared renderer takes from the terminal a report is printed on.
-export function diagnosticOptions(context: ReportContext): RenderOptions {
+// `filePath` is the file the Diagnostics are about, where it is known.
+export function diagnosticOptions(
+	context: ReportContext,
+	filePath: string | null,
+): RenderOptions {
 	return {
 		color: context.theme.color,
 		link: (url, text) => link(context, url, text),
+		locationUrl: ({ line, column }) =>
+			filePath === null
+				? null
+				: context.locationTarget(filePath, line, column),
 	}
 }
 
@@ -110,7 +121,7 @@ export function renderDiagnosticsFor(
 				module.diagnostics,
 				module.sourceText,
 				shownPath(module.fileName),
-				diagnosticOptions(context),
+				diagnosticOptions(context, module.fileName),
 			),
 		)
 	}
@@ -123,7 +134,7 @@ export function renderDiagnosticsFor(
 				own,
 				outcome.sourceText,
 				outcome.inputFileName,
-				diagnosticOptions(context),
+				diagnosticOptions(context, outcome.inputFileName),
 			),
 		)
 	}

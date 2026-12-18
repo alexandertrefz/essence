@@ -1796,6 +1796,7 @@ function plainReport() {
 		theme,
 		palette: createPalette(theme),
 		hyperlinks: false,
+		locationTarget: () => null,
 		verbose: false,
 		quiet: false,
 	}

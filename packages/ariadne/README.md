@@ -71,6 +71,8 @@ new Config({ colors: { margin: Colors.dim, unimportant: null } })
   styling, `stripAnsi: true` additionally strips codes embedded in messages).
 - A `Report`'s `code` can stand behind the kind, through `codePosition`.
   Upstream always puts it in front.
+- `wrapLocation` wraps the `file:line:column` over an excerpt, such as in a
+  terminal link. Upstream has no such hook.
 - A source's `displayLineOffset` shifts the line numbers in the gutter as well
   as the header location; upstream shifts only the header.
 - A multi-line label never elides a single middle line, since the `┆` row

@@ -158,7 +158,7 @@ function printDiagnostics(
 					module.diagnostics,
 					module.sourceText,
 					shownPath(module.filePath),
-					diagnosticOptions(context.report),
+					diagnosticOptions(context.report, module.filePath),
 				),
 			)
 		}

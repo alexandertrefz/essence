@@ -428,7 +428,7 @@ export function renderTestFailures(
 					diagnostic,
 					new Source(sourceText),
 					moduleLabel(test.module),
-					diagnosticOptions(context),
+					diagnosticOptions(context, test.module),
 				).replace(/\n$/, ""),
 			)
 		}
@@ -531,7 +531,7 @@ export function renderFocusedTests(
 				diagnostic,
 				new Source(sourceText),
 				moduleLabel(module),
-				diagnosticOptions(context),
+				diagnosticOptions(context, module),
 			).replace(/\n$/, ""),
 		)
 	}

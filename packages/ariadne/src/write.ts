@@ -418,7 +418,7 @@ export function writeReport<Id>(report: Report<Id>, cache: Cache<Id>): string {
 		}
 
 		w.writeLine(
-			`${paint(" ".repeat(lineNumberWidth + 2), config.marginColor())}${marginCharacter(cornerCharacter)}${marginCharacter(draw.hbar)}${marginCharacter(draw.lbox)} ${locationText} ${marginCharacter(draw.rbox)}`,
+			`${paint(" ".repeat(lineNumberWidth + 2), config.marginColor())}${marginCharacter(cornerCharacter)}${marginCharacter(draw.hbar)}${marginCharacter(draw.lbox)} ${report.wrapLocation(locationText)} ${marginCharacter(draw.rbox)}`,
 		)
 
 		if (!config.compact) {

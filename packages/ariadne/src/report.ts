@@ -50,6 +50,9 @@ export interface ReportOptions<Id = unknown> {
 	// header. See `codePosition`.
 	code?: string
 	message?: string
+	// Wraps each `file:line:column` over an excerpt, such as in a link. It may
+	// add escape codes, but no visible text.
+	wrapLocation?: (text: string) => string
 	labels?: Array<Label<Id>>
 	notes?: Array<string>
 	helps?: Array<string>
@@ -62,6 +65,7 @@ export class Report<Id = unknown> {
 	readonly span: Span<Id>
 	readonly code: string | null
 	readonly message: string | null
+	readonly wrapLocation: (text: string) => string
 	readonly labels: Array<Label<Id>>
 	readonly notes: Array<string>
 	readonly helps: Array<string>
@@ -72,6 +76,7 @@ export class Report<Id = unknown> {
 		this.span = options.span
 		this.code = options.code ?? null
 		this.message = options.message ?? null
+		this.wrapLocation = options.wrapLocation ?? ((text) => text)
 		this.labels = options.labels ?? []
 		this.notes = options.notes ?? []
 		this.helps = options.helps ?? []

@@ -7,6 +7,7 @@ import manifest from "../package.json" with { type: "json" }
 import type { OptionValues } from "./args"
 import { type Capabilities, detectCapabilities } from "./capabilities"
 import { DEFAULT_PROGRAM_NAME } from "./commands"
+import { locationTarget } from "./editor"
 import type { HelpContext } from "./help"
 import type { ReportContext } from "./report"
 import { createTerminal, type Terminal } from "./terminal"
@@ -72,6 +73,7 @@ export function createContext(
 			theme,
 			palette,
 			hyperlinks: capabilities.hyperlinks,
+			locationTarget: locationTarget(),
 			verbose: options.verbose,
 			quiet: options.quiet,
 		},

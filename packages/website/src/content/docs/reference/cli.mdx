@@ -918,8 +918,25 @@ The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under 
 | `CI` | Turns off the progress display and the `watch` keys |
 | `ESSENCE_KEYS` | Turns the `watch` keys on or off. They always need a terminal on stdin |
 | `ESSENCE_UNICODE` | Turns Unicode symbols on or off, whatever the locale says |
+| `FORCE_HYPERLINK` | Turns links on or off, whatever the terminal says about itself |
+| `ESSENCE_EDITOR` | The editor a click on a Diagnostic's location opens |
 | `COLUMNS` | The width to use when neither stdout nor stderr is a terminal. It is 80 without it |
 
 </div>
 
-`0`, `off`, `false` or `no` turns one of the first three off, and any other value turns it on. An empty value counts as unset.
+`0`, `off`, `false` or `no` turns one of the first four off, and any other value turns it on. An empty value counts as unset.
+
+In a terminal that draws links, a Diagnostic's code opens its entry in the [Diagnostics reference](/docs/reference/diagnostics), and its location, such as `greeting.es:3:27`, opens the file. iTerm2, WezTerm, Ghostty, kitty, Konsole, Windows Terminal, VS Code and the terminals built on VTE draw links. A pipe, CI and any other terminal get the same text without the link.
+
+`ESSENCE_EDITOR` says which editor the location opens. It takes one of two forms:
+
+<div class="table-scroll">
+
+| Value | Example |
+| --- | --- |
+| The scheme of the editor's links, where they have the form `scheme://file/path:line:column` | `vscode`, `vscode-insiders`, `vscodium`, `cursor`, `windsurf`, `zed` |
+| A whole link with `{path}`, `{line}` and `{column}` to fill in | `idea://open?file={path}&line={line}&column={column}` |
+
+</div>
+
+Without it, the terminal inside VS Code, VS Code Insiders or Cursor opens that editor. Any other terminal opens a `file://` link, which the system hands to its default application and which carries no line. `file` asks for that form everywhere. Over SSH, and in a remote window of VS Code, the files are on another machine than the terminal, so a location is a link only where `ESSENCE_EDITOR` is set.

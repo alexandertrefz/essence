@@ -90,6 +90,7 @@ const reportContext: ReportContext = {
 	theme: createTheme(false, true),
 	palette: createPalette(createTheme(false, true)),
 	hyperlinks: false,
+	locationTarget: () => null,
 	verbose: false,
 	quiet: false,
 }

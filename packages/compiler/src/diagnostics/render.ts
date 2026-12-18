@@ -21,6 +21,9 @@ export interface RenderOptions {
 	// Makes a text open `url` when clicked. Whoever prints the report knows
 	// whether its terminal draws links. Without this, every text is plain.
 	link?: (url: URL, text: string) => string
+	// Where a click on the `file:line:column` of a report leads. `null` leaves
+	// it plain text.
+	locationUrl?: (start: common.Cursor) => URL | null
 }
 
 // Every color is the terminal's own: its default text, dim, or a named color.
@@ -137,6 +140,17 @@ function linkedCode(
 	return link === undefined || page === null ? code : link(page, code)
 }
 
+// The location of a Diagnostic as a link into the file.
+function linkedLocation(
+	text: string,
+	{ position }: common.Diagnostic,
+	{ link, locationUrl }: RenderOptions,
+): string {
+	let url = position === null ? null : (locationUrl?.(position.start) ?? null)
+
+	return link === undefined || url === null ? text : link(url, text)
+}
+
 export function renderDiagnostic(
 	diagnostic: common.Diagnostic,
 	source: Source,
@@ -176,6 +190,7 @@ export function renderDiagnostic(
 		kind: { name: diagnostic.severity, color: severityColor },
 		span: { start: primaryOffset, end: primaryOffset },
 		code: linkedCode(diagnostic.code, options),
+		wrapLocation: (text) => linkedLocation(text, diagnostic, options),
 		message: diagnostic.message,
 		labels,
 		notes: diagnostic.notes,
