@@ -1,13 +1,13 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { findParserChild, type ParserNode } from "../visitor/index"
+import type { HoistedTypes } from "./enrichers"
+import type { Enrichment } from "./enrichment"
 import type {
 	HoistDiagnosticSink,
 	HoistableTypeNode,
 	PendingDeclaration,
-} from "./enrich"
-import type { HoistedTypes } from "./enrichers"
-import type { Enrichment } from "./enrichment"
+} from "./hoist"
 import { derivePredicateAliases } from "./predicateAliases"
 import { writtenProtocolNames } from "./protocolArguments"
 import { resolveProtocolDeclarationStatementType } from "./protocolDeclarations"

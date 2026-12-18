@@ -6,10 +6,10 @@ export {
 	enrichPrograms,
 	type EnrichProgramsOptions,
 	enrichTestsSection,
-	type HoistPass,
 	type ShadowedBuiltins,
 	topLevelScope,
 	type TopLevelScopeOptions,
 } from "./enrich"
+export type { HoistPass } from "./hoist"
 export type { LateNames } from "./turns"
 export { capabilityNames, capabilityTypeName } from "./capabilities"

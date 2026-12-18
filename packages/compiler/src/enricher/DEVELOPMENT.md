@@ -2025,7 +2025,7 @@ hoisted (`isHoistable`). Its Type reaches Scope before the in-order enrichment, 
 each other in any order. Functions may call each other recursively. Any other Declaration is in scope inside its
 block, from its own position on.
 
-`hoistDeclarations` resolves the hoistable declarations in rounds. A round tries every declaration still pending, each
+`hoistDeclarations` (`hoist.ts`) resolves the hoistable declarations in rounds. A round tries every declaration still pending, each
 in a collector of its own. A resolution without an Error enters Scope, unless the name is taken already. One with
 an Error, or one that throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. A round
 that makes no progress, where nothing hoisted, no import was seeded and no predicate filled, is followed by one that

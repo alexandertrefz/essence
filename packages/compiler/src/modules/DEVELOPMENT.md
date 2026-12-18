@@ -12,7 +12,7 @@ one group at a time with `linkGroup`, so every Module outside the group is alrea
 cycle can not: an entry naming a Module of the same group names a declaration that has not hoisted yet.
 
 So the linker hands the enricher a `seedRound` callback. It runs once before the hoist and at the start of every hoist
-round in `enricher/enrich.ts`. It runs once more with `final` set after the last round. Each call runs `seedImports`
+round in `enricher/hoist.ts`. It runs once more with `final` set after the last round. Each call runs `seedImports`
 over every Module of the group, which binds whatever entries can be bound now. A round that bound something counts as
 progress, so the hoist keeps going while a cycle still feeds it names. The final call also runs
 `refuseUnboundImports`, which binds the name of every entry still pending to an Error. Such an entry names an export

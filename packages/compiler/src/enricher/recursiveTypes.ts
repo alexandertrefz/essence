@@ -3,7 +3,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 import { Diagnostics, primary } from "../diagnostics/index"
 import { choiceIdentity, describeType } from "../helpers/describe"
 import { typeWalkFinds } from "../types/walks"
-import type { HoistableTypeNode, HoistDiagnosticSink } from "./enrich"
+import type { HoistableTypeNode, HoistDiagnosticSink } from "./hoist"
 import { bindType, childScope, modulePathOf } from "./scope"
 
 // A cycle of Type declarations resolves as one group. Each member resolves in
