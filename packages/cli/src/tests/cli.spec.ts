@@ -90,6 +90,8 @@ import {
 	renderDiagnosticsFor,
 	renderSingleReport,
 	renderWatchFooter,
+	type VerdictWords,
+	verdicts,
 } from "../report"
 import { createCompileSession, groupEntries } from "../session"
 import type { Terminal } from "../terminal"
@@ -1286,6 +1288,106 @@ describe("CLI", () => {
 		})
 	})
 
+	describe("the report of a failed batch", () => {
+		let { report } = createContext(
+			testOptions({ color: "never" }),
+			"essence",
+		)
+		let error = testDiagnostic({ severity: "error", message: "m" })
+		let warning = testDiagnostic({ severity: "warning", message: "m" })
+		let clean = outcome({ outputFileName: null, bytes: null })
+		let broken = (diagnostics: Array<common.Diagnostic>) =>
+			outcome({
+				ok: false,
+				outputFileName: null,
+				bytes: null,
+				diagnostics,
+			})
+		let failed = (
+			outcomes: Array<CompileOutcome>,
+			context = report,
+			verdict: VerdictWords | null = verdicts.check,
+		) =>
+			renderBatchReport(outcomes, context, {
+				workers: 1,
+				duration: 113,
+				verdict,
+			})
+
+		it("leads with the failure and ends with the verdict", () => {
+			let lines = failed([
+				clean,
+				broken([error, error]),
+				{ ...clean, diagnostics: [warning] },
+			]).split("\n")
+
+			expect(lines[0]).toBe(
+				"  ✖ 1 failed  ·  ✔ 2 files checked  ·  ⚠ 1 warning",
+			)
+			expect(lines.at(-1)).toBe(
+				"  CHECK FAILED  2 errors in 1 of 3 files · 113 ms",
+			)
+		})
+
+		it("is the verdict alone under --quiet", () => {
+			expect(
+				failed([clean, broken([error])], { ...report, quiet: true }),
+			).toBe("  CHECK FAILED  1 error in 1 of 2 files · 113 ms")
+		})
+
+		it("has a mark in place of the badge where no verdict is given", () => {
+			expect(failed([clean, broken([error])], report, null)).toEndWith(
+				"\n  ✖ 1 error in 1 of 2 files · 113 ms",
+			)
+		})
+
+		// A module two entries share is reported under one of them, so the other can
+		// fail with no error of its own.
+		it("says a file failed where it has no error to count", () => {
+			expect(failed([clean, broken([])])).toEndWith(
+				"\n  CHECK FAILED  failed in 1 of 2 files · 113 ms",
+			)
+		})
+
+		it("draws the badge in the colour of a failure", () => {
+			let theme = createTheme(true, true)
+			let palette = createPalette(theme)
+
+			expect(
+				failed([clean, broken([error])], { ...report, theme, palette }),
+			).toContain(palette.badge.failed("CHECK FAILED"))
+		})
+
+		it("goes to stderr with its Diagnostics", () =>
+			withFiles(
+				{
+					"Broken.es":
+						'implementation {\n\tconstant a: Integer = "a"\n}\n',
+					"Clean.es": "implementation {}\n",
+				},
+				async (directory) => {
+					let files = path.join(directory, "*.es")
+
+					for (let [command, words] of [
+						["check", "CHECK FAILED"],
+						["build", "BUILD FAILED"],
+					]) {
+						let { code, out, err } = await capture(() =>
+							run([command, "--color", "never", files], PROGRAM),
+						)
+
+						expect(code).toBe(EXIT_FAILURE)
+						expect(out).toBe("")
+						expect(err).toMatch(
+							new RegExp(
+								`\\n  ${words}  1 error in 1 of 2 files · .*\\n$`,
+							),
+						)
+					}
+				},
+			))
+	})
+
 	describe("the line a Help asks for", () => {
 		let misspelled = {
 			"Broken.es":
@@ -1384,8 +1486,12 @@ describe("CLI", () => {
 
 				let two = await check([broken, path.join(directory, "Fine.es")])
 
-				expect(two.err).toEndWith("─── 1 error")
-				expect(two.out).toContain("1 failed")
+				expect(two.err).toContain("─── 1 error\n")
+				expect(two.err).toMatch(
+					/ CHECK FAILED {2}1 error in 1 of 2 files · .*$/,
+				)
+				expect(two.err).toContain("1 failed")
+				expect(two.out).toBe("")
 			},
 		)
 	})

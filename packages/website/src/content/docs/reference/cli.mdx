@@ -127,7 +127,7 @@ Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
-Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The stage timings, the per-file table, the output sizes and the progress display are left out. One file leaves the line that names it, `✔ greeting.es → greeting.js`. Several files leave the line that counts them, `✔ 2 files checked`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
+Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The stage timings, the per-file table, the output sizes and the progress display are left out. One file leaves the line that names it, `✔ greeting.es → greeting.js`. Several files leave the line that counts them, `✔ 2 files checked`, or the result when one of them failed. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
 
 ### <span id="global--json">`--json`</span>
 
@@ -460,6 +460,22 @@ Every stage ran, so the report is the whole of what is wrong with the file. The 
 </div>
 
 `essence build` ends with `BUILD FAILED` in the same way. It writes nothing for a file that does not compile, and says `stopped before building` below the counts. The line goes to stderr with the Diagnostics it counts, so `essence check greeting.es > report.txt` still shows the whole report, and leaves `report.txt` empty when the check fails. `--quiet` leaves out the count per code.
+
+Given several files, the report names each one, and its last line counts the errors and the files that have them. When one fails, the whole report goes to stderr:
+
+<div class="error-output">
+
+```
+  ✖ 1 failed  ·  ✔ 2 files checked
+
+    ✔ Settings.es    31 ms
+    ✖ greeting.es    1 error
+    ✔ numbers.es     31 ms
+
+  CHECK FAILED  1 error in 1 of 3 files · 33 ms
+```
+
+</div>
 
 `essence check greeting.es` exits with 1, and `essence build greeting.es` still writes `greeting.js` and exits with 0.
 

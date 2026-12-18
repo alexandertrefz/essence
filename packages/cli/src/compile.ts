@@ -26,6 +26,7 @@ import {
 	renderBatchReport,
 	renderDiagnosticsFor,
 	renderSingleReport,
+	type VerdictWords,
 } from "./report"
 import { Progress, type Task } from "./spinner"
 
@@ -213,8 +214,8 @@ export function printCountedDiagnostics(
 }
 
 // `print` is stderr where a program is about to own stdout. See `execute`.
-// `verdict` is the badge of a single file that failed. It closes the Diagnostics
-// it counts, so it goes to stderr with them.
+// A command that ends here names its badge in `verdict`. The report of a failure
+// closes the Diagnostics it counts, so it goes to stderr with them.
 export function printCompilationResult(
 	context: CLIContext,
 	result: CompilationResult,
@@ -225,23 +226,24 @@ export function printCompilationResult(
 	}: {
 		print?: (text: string) => void
 		outputInCache?: boolean
-		verdict?: string | null
+		verdict?: VerdictWords | null
 	} = {},
 ): void {
 	if (context.options.json) {
 		return
 	}
 
+	let close =
+		hasFailures(result) && verdict !== null ? context.terminal.err : print
+
 	if (result.outcomes.length === 1) {
 		let outcome = result.outcomes[0]
-		let close =
-			outcome.ok || verdict === null ? print : context.terminal.err
 
 		printCountedDiagnostics(context, outcome)
 		close(
 			renderSingleReport(outcome, context.report, {
 				outputInCache,
-				verdict,
+				verdict: verdict?.failed ?? null,
 			}),
 		)
 
@@ -249,10 +251,11 @@ export function printCompilationResult(
 	}
 
 	printDiagnostics(context, result)
-	print(
+	close(
 		renderBatchReport(result.outcomes, context.report, {
 			workers: result.workers,
 			duration: result.duration,
+			verdict,
 		}),
 	)
 }

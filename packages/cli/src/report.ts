@@ -31,6 +31,15 @@ export type ReportContext = {
 	diagnostics: DiagnosticFormat
 }
 
+// The words of the badge a command ends with. A command that goes on to something
+// else, as `run` and `watch` do, has none.
+export type VerdictWords = { worked: string; failed: string }
+
+export const verdicts = {
+	build: { worked: "BUILD SUCCESSFUL", failed: "BUILD FAILED" },
+	check: { worked: "CHECK PASSED", failed: "CHECK FAILED" },
+} as const satisfies Record<string, VerdictWords>
+
 export function formatBytes(bytes: number): string {
 	if (bytes < 1000) {
 		return `${bytes} B`
@@ -478,11 +487,42 @@ function stageVerb(stage: StageName): string {
 	return verbs[stage]
 }
 
+// The line a failed batch ends with. It counts the errors, and the files they
+// stopped.
+function batchFailure(
+	outcomes: Array<CompileOutcome>,
+	context: ReportContext,
+	verdict: VerdictWords | null,
+	duration: number,
+): string {
+	let { palette, theme } = context
+	let { errors } = countDiagnostics(
+		outcomes.flatMap((outcome) => outcome.diagnostics),
+	)
+	let failed = outcomes.filter((outcome) => !outcome.ok).length
+	let lead =
+		verdict === null
+			? palette.failed(theme.symbols.error)
+			: `${palette.badge.failed(verdict.failed)} `
+	let count = errors === 0 ? "failed" : pluralise(errors, "error")
+
+	return (
+		`${INDENT}${lead} ${palette.failed(count)} ` +
+		`in ${failed} of ${pluralise(outcomes.length, "file")} ` +
+		`${palette.chrome(theme.symbols.bullet)} ` +
+		palette.measure(formatDuration(duration))
+	)
+}
+
 // The per-file table for a batch, aligned so a large or slow file stands out.
 export function renderBatchReport(
 	outcomes: Array<CompileOutcome>,
 	context: ReportContext,
-	details: { workers: number; duration: number },
+	details: {
+		workers: number
+		duration: number
+		verdict?: VerdictWords | null
+	},
 ): string {
 	let { palette, theme } = context
 	let succeeded = outcomes.filter((outcome) => outcome.ok)
@@ -492,10 +532,29 @@ export function renderBatchReport(
 			total + countDiagnostics(outcome.diagnostics).warnings,
 		0,
 	)
+	let failure =
+		failed.length === 0
+			? null
+			: batchFailure(
+					outcomes,
+					context,
+					details.verdict ?? null,
+					details.duration,
+				)
+
+	if (context.quiet && failure !== null) {
+		return failure
+	}
 
 	// `check` writes no output, so the output columns are dropped.
 	let emits = outcomes.some((outcome) => outcome.outputFileName !== null)
 	let summary: Array<string> = []
+
+	if (failed.length > 0) {
+		summary.push(
+			`${palette.failed(theme.symbols.error)} ${failed.length} failed`,
+		)
+	}
 
 	if (succeeded.length > 0) {
 		summary.push(
@@ -503,12 +562,6 @@ export function renderBatchReport(
 				succeeded.length,
 				"file",
 			)} ${emits ? "compiled" : "checked"}`,
-		)
-	}
-
-	if (failed.length > 0) {
-		summary.push(
-			`${palette.failed(theme.symbols.error)} ${failed.length} failed`,
 		)
 	}
 
@@ -585,6 +638,12 @@ export function renderBatchReport(
 	)
 
 	lines.push("")
+
+	if (failure !== null) {
+		lines.push(failure)
+
+		return lines.join("\n")
+	}
 
 	// The parts stand side by side, since bold inside dim text ends the dim early.
 	let files = pluralise(succeeded.length, "file")

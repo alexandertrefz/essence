@@ -12,6 +12,7 @@ import {
 import type { CLIContext } from "./context"
 import { execute } from "./execute"
 import { toJSONReport } from "./json"
+import { verdicts } from "./report"
 
 export const EXIT_SUCCESS = 0
 export const EXIT_FAILURE = 1
@@ -79,7 +80,7 @@ export async function runBuild(
 		print: context.options.execute
 			? context.terminal.err
 			: context.terminal.out,
-		verdict: "BUILD FAILED",
+		verdict: verdicts.build,
 	})
 
 	if (context.options.json) {
@@ -129,7 +130,7 @@ export async function runCheck(
 		tests: true,
 	})
 
-	printCompilationResult(context, result, { verdict: "CHECK FAILED" })
+	printCompilationResult(context, result, { verdict: verdicts.check })
 
 	if (context.options.json) {
 		emitJSON(context, result, "check")
