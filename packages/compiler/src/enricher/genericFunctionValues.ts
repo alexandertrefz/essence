@@ -2,6 +2,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { hasLazyParameter } from "../helpers/lazyParameters"
 import { matchesType } from "../types/index"
+import { bindsName } from "./declarationDemand"
 
 // A generic, lazy or overloaded Function named where a Function Type is
 // expected is read as a Function literal that calls it. The call solves the
@@ -43,7 +44,9 @@ function memberOf(name: string, scope: enricher.Scope): common.Type | null {
 		searchScope !== null;
 		searchScope = searchScope.parent
 	) {
-		let member = searchScope.members[name]
+		let member = bindsName(searchScope, "value", name)
+			? searchScope.members[name]
+			: null
 
 		if (member != null) {
 			return member

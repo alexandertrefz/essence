@@ -1032,7 +1032,7 @@ function boundOutsideTheParameterList(
 	let searchScope: enricher.Scope | null = scope
 
 	while (searchScope !== null) {
-		if (Object.hasOwn(searchScope.members, name)) {
+		if (bindsName(searchScope, "value", name)) {
 			return true
 		}
 
@@ -1112,10 +1112,7 @@ function reportProvidedMethodOutOfReach(
 		searchScope !== null;
 		searchScope = searchScope.parent
 	) {
-		if (
-			declaringScope === null &&
-			Object.hasOwn(searchScope.members, name)
-		) {
+		if (declaringScope === null && bindsName(searchScope, "value", name)) {
 			// Bound at or inside the body, so emitted with it.
 			if (protocolName === null) {
 				return
@@ -1286,10 +1283,7 @@ function programNamespaceScope(
 		searchScope !== null;
 		searchScope = searchScope.parent
 	) {
-		if (
-			declaringScope === null &&
-			Object.hasOwn(searchScope.members, name)
-		) {
+		if (declaringScope === null && bindsName(searchScope, "value", name)) {
 			declaringScope = searchScope
 		}
 

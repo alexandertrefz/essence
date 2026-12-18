@@ -2056,12 +2056,12 @@ written read carries it as its `declaration`, which the language server checks i
 ### Declarations on demand
 
 A declaration names others, which have to hoist before it can. So while the hoist reads its declarations, each unit
-Scope holds a demand (`withDeclarationDemands` in `declarationDemand.ts`). The lookups
-`findTypeInScope`, `protocolNamed`, `findVariableOrBarredName` and the named branch of `getAllNamespacesInScope` ask
-`bindsName`. When the Scope's own table misses the name, it asks the Scope's demand, then reads the table again. The
-demand hoists the Scope's pending declaration of the name there and then, inside the reading that missed it. A
-member of a recursive group binds only once every member has settled (see "Recursive declarations"), so a demand for
-one hoists the whole group.
+Scope holds a demand (`withDeclarationDemands` in `declarationDemand.ts`). Every walk that asks where a name is bound
+asks `bindsName`: `findTypeInScope`, `protocolNamed`, `findVariableOrBarredName`, the named branch of
+`getAllNamespacesInScope`, and the smaller ones such as `isPreludeName`. When the Scope's own table misses the name, it
+asks the Scope's demand, then reads the table again. The demand hoists the Scope's pending declaration of the name there
+and then, inside the reading that missed it. A member of a recursive group binds only once every member has settled (see
+"Recursive declarations"), so a demand for one hoists the whole group.
 
 A name the Scope declares nowhere may come from another Module of the group through an import. The demand then hoists
 every pending declaration of the name in the group. Each time one more of them has hoisted, it seeds the imports
@@ -2070,6 +2070,11 @@ every pending declaration of the name in the group. Each time one more of them h
 A demand never enters a declaration being read already (`Hoist.reading`), so a cycle misses as it would without
 demands. A declaration kept back is not demanded again (`Hoist.demanded`), though its own turn in source order still
 reads it.
+
+A walk over every Namespace or Protocol in Scope names nothing, so it demands nothing. A Method call finds its Namespace
+that way (`resolveMethodLookupNamespacesForReceiverType`), and may miss one still to hoist. What it misses has hoisted
+by the settling pass (see "Static Properties while hoisting"), by the predicates' fill once every declaration has been
+read, and by the second reading of unread predicate aliases.
 
 ### Seeding imports while hoisting
 

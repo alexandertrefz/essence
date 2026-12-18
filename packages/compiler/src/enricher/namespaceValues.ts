@@ -9,6 +9,7 @@ import {
 	genericNamesMentioned,
 	isBoundFunctionType,
 } from "../types/walks"
+import { bindsName } from "./declarationDemand"
 import type { NameContext } from "./unknownNames"
 
 // A name read as a value. A declaration's own name and an assignment's target
@@ -100,7 +101,7 @@ export function isPreludeName(name: string, scope: enricher.Scope): boolean {
 		searchScope !== null;
 		searchScope = searchScope.parent
 	) {
-		if (Object.hasOwn(searchScope.members, name)) {
+		if (bindsName(searchScope, "value", name)) {
 			return searchScope.preludeNames?.has(name) === true
 		}
 	}

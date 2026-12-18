@@ -47,6 +47,7 @@ import {
 	solveConformance,
 	withoutRepeatedHead,
 } from "./conformanceSolving"
+import { bindsName } from "./declarationDemand"
 import { choiceCasesArePayloadFree } from "./derivedConformances"
 import type { Enrichment } from "./enrichment"
 import { getAllNamespacesInScope } from "./namespacesInScope"
@@ -319,11 +320,11 @@ function bindingKindNamed(name: string, scope: enricher.Scope): string | null {
 	) {
 		// A Type Parameter of the name can take the Protocol as its bound,
 		// as the Help says, so it is no misreading.
-		if (Object.hasOwn(current.types, name)) {
+		if (bindsName(current, "type", name)) {
 			return current.types[name]!.kind === "GenericUse" ? null : "a Type"
 		}
 
-		if (Object.hasOwn(current.members, name)) {
+		if (bindsName(current, "value", name)) {
 			let member = current.members[name]!
 
 			return member.kind === "Namespace"
