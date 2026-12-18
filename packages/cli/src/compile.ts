@@ -250,7 +250,10 @@ export function printCompilationResult(
 		return
 	}
 
-	printDiagnostics(context, result)
+	for (let outcome of result.outcomes) {
+		printCountedDiagnostics(context, outcome)
+	}
+
 	close(
 		renderBatchReport(result.outcomes, context.report, {
 			workers: result.workers,

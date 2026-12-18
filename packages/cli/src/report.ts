@@ -7,11 +7,11 @@ import {
 	renderDiagnosticFiles,
 } from "./diagnosticFormats"
 import type { LocationTarget } from "./editor"
-import { bar, columns, link, padEnd, padStart, widest } from "./layout"
+import { bar, columns, link, padEnd } from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
-import type { Palette, Theme } from "./theme"
+import type { Palette, Theme, Verdict } from "./theme"
 
 // Every line the CLI prints about a finished compilation, rendered as strings so
 // specs can assert on it without a terminal.
@@ -487,185 +487,144 @@ function stageVerb(stage: StageName): string {
 	return verbs[stage]
 }
 
-// The line a failed batch ends with. It counts the errors, and the files they
-// stopped.
-function batchFailure(
-	outcomes: Array<CompileOutcome>,
-	context: ReportContext,
-	verdict: VerdictWords | null,
-	duration: number,
-): string {
-	let { palette, theme } = context
-	let { errors } = countDiagnostics(
-		outcomes.flatMap((outcome) => outcome.diagnostics),
-	)
-	let failed = outcomes.filter((outcome) => !outcome.ok).length
-	let lead =
-		verdict === null
-			? palette.failed(theme.symbols.error)
-			: `${palette.badge.failed(verdict.failed)} `
-	let count = errors === 0 ? "failed" : pluralise(errors, "error")
-
-	return (
-		`${INDENT}${lead} ${palette.failed(count)} ` +
-		`in ${failed} of ${pluralise(outcomes.length, "file")} ` +
-		`${palette.chrome(theme.symbols.bullet)} ` +
-		palette.measure(formatDuration(duration))
-	)
+// A file with nothing to report. `check` folds these into one line, and a build
+// still says what it wrote.
+function isClean(outcome: CompileOutcome): boolean {
+	return outcome.ok && outcome.diagnostics.length === 0
 }
 
-// The per-file table for a batch, aligned so a large or slow file stands out.
-export function renderBatchReport(
+// One file of a batch, as the cells `columns` aligns.
+function batchRow(
+	outcome: CompileOutcome,
+	context: ReportContext,
+): Array<string> {
+	let { palette, theme } = context
+	let name = `${outcomeSymbol(outcome, context)} ${palette.path(
+		shownPath(outcome.inputFileName),
+	)}`
+	let counts = renderCounts(outcome.diagnostics, context)
+
+	if (!outcome.ok) {
+		return [name, counts === "" ? palette.failed("failed") : counts]
+	}
+
+	let duration = palette.context(formatDuration(outcome.duration))
+
+	if (outcome.outputFileName === null) {
+		return [name, counts, duration]
+	}
+
+	let output = palette.path(shownPath(outcome.outputFileName))
+
+	return [
+		name,
+		`${palette.context(theme.symbols.arrow)} ${output}`,
+		palette.measure(
+			outcome.bytes === null ? "" : formatBytes(outcome.bytes),
+		),
+		duration,
+		counts,
+	]
+}
+
+// The rows of a batch: every file of a build, and the files of a `check` that
+// failed or have something to say. The clean files of a `check` share the last.
+function batchRows(
 	outcomes: Array<CompileOutcome>,
 	context: ReportContext,
-	details: {
-		workers: number
-		duration: number
-		verdict?: VerdictWords | null
-	},
-): string {
+): Array<string> {
 	let { palette, theme } = context
-	let succeeded = outcomes.filter((outcome) => outcome.ok)
-	let failed = outcomes.filter((outcome) => !outcome.ok)
-	let warnings = outcomes.reduce(
-		(total, outcome) =>
-			total + countDiagnostics(outcome.diagnostics).warnings,
-		0,
-	)
-	let failure =
-		failed.length === 0
-			? null
-			: batchFailure(
-					outcomes,
-					context,
-					details.verdict ?? null,
-					details.duration,
-				)
-
-	if (context.quiet && failure !== null) {
-		return failure
-	}
-
-	// `check` writes no output, so the output columns are dropped.
 	let emits = outcomes.some((outcome) => outcome.outputFileName !== null)
-	let summary: Array<string> = []
+	let named = outcomes.filter((outcome) => emits || !isClean(outcome))
+	let folded = outcomes.length - named.length
 
-	if (failed.length > 0) {
-		summary.push(
-			`${palette.failed(theme.symbols.error)} ${failed.length} failed`,
-		)
+	// Without a file to set them against, the verdict counts the clean ones.
+	if (named.length === 0) {
+		return []
 	}
 
-	if (succeeded.length > 0) {
-		summary.push(
-			`${palette.worked(theme.symbols.success)} ${pluralise(
-				succeeded.length,
-				"file",
-			)} ${emits ? "compiled" : "checked"}`,
-		)
-	}
+	let rows = columns(
+		named.map((outcome) => batchRow(outcome, context)),
+		{ alignEnd: emits ? [2, 3] : [2] },
+	)
 
-	if (warnings > 0) {
-		summary.push(
-			`${palette.lookHere(theme.symbols.warning)} ${pluralise(
-				warnings,
-				"warning",
+	if (folded > 0) {
+		rows.push(
+			`${palette.worked(theme.symbols.success)} ${palette.context(
+				pluralise(folded, "clean file"),
 			)}`,
 		)
 	}
 
-	let lines: Array<string> = [
-		`${INDENT}${summary.join(`  ${palette.chrome(theme.symbols.bullet)}  `)}`,
-	]
+	return rows.map((row) => `${INDENT}${INDENT}${row}`)
+}
 
-	if (context.quiet) {
-		return lines.join("\n")
-	}
-
-	lines.push("")
-
-	let inputTexts = outcomes.map((outcome) => shownPath(outcome.inputFileName))
-	let inputWidth = widest(inputTexts)
-	let outputTexts = outcomes.map((outcome) =>
-		outcome.ok && outcome.outputFileName !== null
-			? shownPath(outcome.outputFileName)
-			: "",
-	)
-	let outputWidth = widest(outputTexts)
-	let sizeTexts = outcomes.map((outcome) =>
-		outcome.bytes === null ? "" : formatBytes(outcome.bytes),
-	)
-	let sizeWidth = widest(sizeTexts)
-
-	for (let [index, outcome] of outcomes.entries()) {
-		let symbol = outcomeSymbol(outcome, context)
-		let input = padEnd(palette.path(inputTexts[index]), inputWidth)
-		let duration = padStart(formatDuration(outcome.duration), 8)
-
-		if (!outcome.ok) {
-			let { errors } = countDiagnostics(outcome.diagnostics)
-
-			lines.push(
-				`${INDENT}${INDENT}${symbol} ${input}    ${palette.failed(
-					errors === 0 ? "failed" : pluralise(errors, "error"),
-				)}`,
-			)
-
-			continue
-		}
-
-		if (!emits) {
-			lines.push(
-				`${INDENT}${INDENT}${symbol} ${input}  ${palette.context(duration)}`,
-			)
-
-			continue
-		}
-
-		let output = padEnd(palette.path(outputTexts[index]), outputWidth)
-		let size = padStart(palette.measure(sizeTexts[index]), sizeWidth)
-
-		lines.push(
-			`${INDENT}${INDENT}${symbol} ${input} ${palette.context(
-				theme.symbols.arrow,
-			)} ${output}  ${size}  ${palette.context(duration)}`,
-		)
-	}
-
-	let totalBytes = outcomes.reduce(
+// The line a batch ends with, and all that `--quiet` prints. A failure counts
+// the errors and the files they are in.
+function batchVerdict(
+	outcomes: Array<CompileOutcome>,
+	context: ReportContext,
+	{ duration, verdict = null, workers }: BatchDetails,
+): string {
+	let { palette, theme } = context
+	let diagnostics = outcomes.flatMap((outcome) => outcome.diagnostics)
+	let { errors, warnings } = countDiagnostics(diagnostics)
+	let failed = outcomes.filter((outcome) => !outcome.ok).length
+	let bytes = outcomes.reduce(
 		(total, outcome) => total + (outcome.bytes ?? 0),
 		0,
 	)
-
-	lines.push("")
-
-	if (failure !== null) {
-		lines.push(failure)
-
-		return lines.join("\n")
-	}
-
-	// The parts stand side by side, since bold inside dim text ends the dim early.
-	let files = pluralise(succeeded.length, "file")
-	let tally =
-		totalBytes > 0
-			? `${palette.measure(formatBytes(totalBytes))} ${palette.context(
-					`emitted across ${files} in`,
-				)}`
-			: palette.context(`${files} checked in`)
-
-	let workers =
-		details.workers > 1
-			? ` ${palette.chrome(
-					`${theme.symbols.bullet} ${details.workers} workers`,
-				)}`
-			: ""
-
-	lines.push(
-		`${INDENT}${INDENT}${tally} ${palette.measure(
-			formatDuration(details.duration),
-		)}${workers}`,
+	let files = pluralise(outcomes.length, "file")
+	let result: Verdict =
+		failed > 0 ? "failed" : warnings > 0 ? "lookHere" : "worked"
+	let mark = {
+		worked: theme.symbols.success,
+		lookHere: theme.symbols.warning,
+		failed: theme.symbols.error,
+	}[result]
+	let lead =
+		verdict === null
+			? palette[result](mark)
+			: `${palette.badge[result](
+					failed > 0 ? verdict.failed : verdict.worked,
+				)} `
+	let failure = palette.failed(
+		errors === 0 ? "failed" : pluralise(errors, "error"),
 	)
 
-	return lines.join("\n")
+	let parts = [
+		failed > 0 ? `${failure} in ${failed} of ${files}` : files,
+		failed > 0 || bytes === 0 ? "" : palette.measure(formatBytes(bytes)),
+		palette.measure(formatDuration(duration)),
+		context.verbose && workers > 1
+			? palette.context(pluralise(workers, "worker"))
+			: "",
+		renderCounts(
+			diagnostics.filter(({ severity }) => severity !== "error"),
+			context,
+		),
+	].filter((part) => part !== "")
+
+	return `${INDENT}${lead} ${parts.join(
+		` ${palette.chrome(theme.symbols.bullet)} `,
+	)}`
+}
+
+type BatchDetails = {
+	workers: number
+	duration: number
+	// The badge. Without one a mark takes its place.
+	verdict?: VerdictWords | null
+}
+
+// The report of a batch: the files that need a look, then the verdict.
+export function renderBatchReport(
+	outcomes: Array<CompileOutcome>,
+	context: ReportContext,
+	details: BatchDetails,
+): string {
+	let verdict = batchVerdict(outcomes, context, details)
+	let rows = context.quiet ? [] : batchRows(outcomes, context)
+
+	return (rows.length === 0 ? [verdict] : [...rows, "", verdict]).join("\n")
 }

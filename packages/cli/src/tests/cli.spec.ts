@@ -1023,25 +1023,6 @@ describe("CLI", () => {
 			expect(palette.measure("1.2 kB")).toBe("\x1b[1m1.2 kB\x1b[22m")
 		})
 
-		// Bold and dim share one closing escape, so a bold number inside dim words
-		// would leave the words after it at full strength.
-		it("keeps the words around a batch's measurements dim", () => {
-			let { report } = createContext(
-				testOptions({ color: "always" }),
-				"essence",
-			)
-			let rendered = renderBatchReport([outcome(), outcome()], report, {
-				workers: 1,
-				duration: 99,
-			})
-
-			expect(rendered).toEndWith(
-				"    \x1b[1m4.1 kB\x1b[22m " +
-					"\x1b[2memitted across 2 files in\x1b[22m " +
-					"\x1b[1m99 ms\x1b[22m",
-			)
-		})
-
 		// Magenta is a value from the reader's program, which no report prints yet.
 		it("leaves magenta to the program's values", () => {
 			let magenta = Object.entries(namedColorTable)
@@ -1288,77 +1269,160 @@ describe("CLI", () => {
 		})
 	})
 
-	describe("the report of a failed batch", () => {
+	describe("the report of a batch", () => {
 		let { report } = createContext(
 			testOptions({ color: "never" }),
 			"essence",
 		)
 		let error = testDiagnostic({ severity: "error", message: "m" })
 		let warning = testDiagnostic({ severity: "warning", message: "m" })
-		let clean = outcome({ outputFileName: null, bytes: null })
-		let broken = (diagnostics: Array<common.Diagnostic>) =>
+		let checked = (
+			inputFileName: string,
+			overrides: Partial<CompileOutcome> = {},
+		) =>
 			outcome({
-				ok: false,
+				inputFileName,
 				outputFileName: null,
 				bytes: null,
-				diagnostics,
+				gzipBytes: null,
+				...overrides,
 			})
-		let failed = (
+		let broken = (
+			inputFileName: string,
+			diagnostics: Array<common.Diagnostic>,
+		) => checked(inputFileName, { ok: false, diagnostics })
+		let render = (
 			outcomes: Array<CompileOutcome>,
-			context = report,
-			verdict: VerdictWords | null = verdicts.check,
+			{
+				context = report,
+				verdict = verdicts.check,
+				workers = 1,
+			}: {
+				context?: typeof report
+				verdict?: VerdictWords | null
+				workers?: number
+			} = {},
 		) =>
 			renderBatchReport(outcomes, context, {
-				workers: 1,
+				workers,
 				duration: 113,
 				verdict,
-			})
+			}).split("\n")
 
-		it("leads with the failure and ends with the verdict", () => {
-			let lines = failed([
-				clean,
-				broken([error, error]),
-				{ ...clean, diagnostics: [warning] },
-			]).split("\n")
+		it("is one line for a check that found nothing", () => {
+			expect(render([checked("A.es"), checked("B.es")])).toEqual([
+				"  CHECK PASSED  2 files · 113 ms",
+			])
+		})
 
-			expect(lines[0]).toBe(
-				"  ✖ 1 failed  ·  ✔ 2 files checked  ·  ⚠ 1 warning",
-			)
-			expect(lines.at(-1)).toBe(
-				"  CHECK FAILED  2 errors in 1 of 3 files · 113 ms",
-			)
+		it("names the files that need a look and folds the clean ones", () => {
+			expect(
+				render([
+					checked("Clean.es"),
+					broken("Broken.es", [error, error, warning]),
+					checked("Other.es"),
+					checked("Warned.es", { diagnostics: [warning] }),
+				]),
+			).toEqual([
+				"    ✖ Broken.es  2 errors, 1 warning",
+				"    ⚠ Warned.es  1 warning            12 ms",
+				"    ✔ 2 clean files",
+				"",
+				"  CHECK FAILED  2 errors in 1 of 4 files · 113 ms · 2 warnings",
+			])
+		})
+
+		it("names every file a build wrote", () => {
+			expect(
+				render(
+					[
+						outcome(),
+						outcome({
+							inputFileName: "Other.es",
+							outputFileName: "Other.js",
+							bytes: 12_345,
+							diagnostics: [warning],
+						}),
+					],
+					{ verdict: verdicts.build },
+				),
+			).toEqual([
+				"    ✔ Source.es  → Source.js   2.0 kB  12 ms",
+				"    ⚠ Other.es   → Other.js   12.3 kB  12 ms  1 warning",
+				"",
+				"  BUILD SUCCESSFUL  2 files · 14.4 kB · 113 ms · 1 warning",
+			])
 		})
 
 		it("is the verdict alone under --quiet", () => {
 			expect(
-				failed([clean, broken([error])], { ...report, quiet: true }),
-			).toBe("  CHECK FAILED  1 error in 1 of 2 files · 113 ms")
+				render([checked("A.es"), broken("B.es", [error])], {
+					context: { ...report, quiet: true },
+				}),
+			).toEqual(["  CHECK FAILED  1 error in 1 of 2 files · 113 ms"])
+		})
+
+		it("counts the workers under --verbose", () => {
+			let outcomes = [checked("A.es"), checked("B.es")]
+			let context = { ...report, verbose: true }
+
+			expect(render(outcomes, { context, workers: 2 })).toEqual([
+				"  CHECK PASSED  2 files · 113 ms · 2 workers",
+			])
+			expect(render(outcomes, { context })).toEqual([
+				"  CHECK PASSED  2 files · 113 ms",
+			])
+			expect(render(outcomes, { workers: 2 })).toEqual([
+				"  CHECK PASSED  2 files · 113 ms",
+			])
 		})
 
 		it("has a mark in place of the badge where no verdict is given", () => {
-			expect(failed([clean, broken([error])], report, null)).toEndWith(
-				"\n  ✖ 1 error in 1 of 2 files · 113 ms",
+			let last = (outcomes: Array<CompileOutcome>) =>
+				render(outcomes, { verdict: null }).at(-1)
+
+			expect(last([checked("A.es"), checked("B.es")])).toBe(
+				"  ✔ 2 files · 113 ms",
+			)
+			expect(last([checked("A.es"), broken("B.es", [error])])).toBe(
+				"  ✖ 1 error in 1 of 2 files · 113 ms",
 			)
 		})
 
 		// A module two entries share is reported under one of them, so the other can
 		// fail with no error of its own.
 		it("says a file failed where it has no error to count", () => {
-			expect(failed([clean, broken([])])).toEndWith(
-				"\n  CHECK FAILED  failed in 1 of 2 files · 113 ms",
+			let lines = render([checked("A.es"), broken("B.es", [])])
+
+			expect(lines[0]).toBe("    ✖ B.es  failed")
+			expect(lines.at(-1)).toBe(
+				"  CHECK FAILED  failed in 1 of 2 files · 113 ms",
 			)
 		})
 
-		it("draws the badge in the colour of a failure", () => {
+		it("draws the badge in the colour of the result", () => {
 			let theme = createTheme(true, true)
 			let palette = createPalette(theme)
+			let last = (outcomes: Array<CompileOutcome>) =>
+				render(outcomes, {
+					context: { ...report, theme, palette },
+				}).at(-1)
 
+			expect(last([checked("A.es"), checked("B.es")])).toContain(
+				palette.badge.worked("CHECK PASSED"),
+			)
 			expect(
-				failed([clean, broken([error])], { ...report, theme, palette }),
-			).toContain(palette.badge.failed("CHECK FAILED"))
+				last([
+					checked("A.es"),
+					checked("B.es", { diagnostics: [warning] }),
+				]),
+			).toContain(palette.badge.lookHere("CHECK PASSED"))
+			expect(last([checked("A.es"), broken("B.es", [error])])).toContain(
+				palette.badge.failed("CHECK FAILED"),
+			)
 		})
 
-		it("goes to stderr with its Diagnostics", () =>
+		it("goes to stderr with its Diagnostics when a file failed", () =>
 			withFiles(
 				{
 					"Broken.es":
@@ -1486,11 +1550,10 @@ describe("CLI", () => {
 
 				let two = await check([broken, path.join(directory, "Fine.es")])
 
-				expect(two.err).toContain("─── 1 error\n")
+				expect(two.err).not.toContain("─── 1 error")
 				expect(two.err).toMatch(
-					/ CHECK FAILED {2}1 error in 1 of 2 files · .*$/,
+					/╯\n\n +✖ \S*Broken\.es +1 error\n +✔ 1 clean file\n\n +CHECK FAILED +1 error in 1 of 2 files · .*$/,
 				)
-				expect(two.err).toContain("1 failed")
 				expect(two.out).toBe("")
 			},
 		)
@@ -3722,7 +3785,7 @@ describe("a path that can not be read", () => {
 						"not-a-file",
 					)
 					expect(code).toBe(EXIT_SUCCESS)
-					expect(`${out}${err}`).toContain("2 files checked")
+					expect(`${out}${err}`).toContain("CHECK PASSED  2 files")
 				},
 			))
 	})
