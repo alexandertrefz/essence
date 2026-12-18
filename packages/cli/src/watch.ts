@@ -13,14 +13,24 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { startProgram } from "./execute"
+import { truncate } from "./layout"
 import { createNotifier } from "./notifications"
-import { renderChangeLine, renderWatchFooter, renderWatchLine } from "./report"
+import {
+	renderChangeLine,
+	renderWatchFooter,
+	renderWatchLine,
+	renderWatchStatus,
+} from "./report"
 import { createTabTitle, watchTitle } from "./tabTitle"
 import { clearScreen } from "./terminal"
 import { createDependentsIndex, createSourceWatcher } from "./watcher"
 import { createSessionRecord } from "./watchState"
 
 const CTRL_C = "\u0003"
+
+// How long quitting waits for the program to end, in milliseconds. One that cleans
+// up for longer is left to it.
+const PROGRAM_END_LIMIT = 2000
 
 function timestamp(): string {
 	let now = new Date()
@@ -29,6 +39,60 @@ function timestamp(): string {
 	return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(
 		now.getSeconds(),
 	)}`
+}
+
+type ProgramRunner = {
+	readonly isRunning: boolean
+	// `onEnd` is for a program that ends by itself, not one that was stopped.
+	start(fileName: string, onEnd: () => void): void
+	stop(): void
+	// Resolves once every program has ended, one that was stopped among them.
+	ended(): Promise<void>
+}
+
+// The program of `--execute`, of which one runs at a time.
+function createProgramRunner(sourceMaps: boolean): ProgramRunner {
+	let running: ChildProcess | null = null
+	let ends = new Map<ChildProcess, Promise<void>>()
+
+	return {
+		get isRunning() {
+			return running !== null
+		},
+		start(fileName, onEnd) {
+			let program = startProgram(fileName, [], sourceMaps)
+			let end = Promise.withResolvers<void>()
+			let settle = (): void => {
+				ends.delete(program)
+				end.resolve()
+
+				if (running === program) {
+					running = null
+					onEnd()
+				}
+			}
+
+			program.once("exit", settle)
+			program.once("error", settle)
+			ends.set(program, end.promise)
+			running = program
+		},
+		stop() {
+			running?.kill()
+			running = null
+		},
+		async ended() {
+			let limit: ReturnType<typeof setTimeout> | undefined
+
+			await Promise.race([
+				Promise.all(ends.values()),
+				new Promise((resolve) => {
+					limit = setTimeout(resolve, PROGRAM_END_LIMIT)
+				}),
+			])
+			clearTimeout(limit)
+		},
+	}
 }
 
 export async function runWatch(
@@ -46,25 +110,72 @@ export async function runWatch(
 		emit: options.emit,
 	})
 
-	let running: ChildProcess | null = null
+	let programs = createProgramRunner(context.options.sourcemap)
 	// What was asked for while a build ran: the entries, and the saved files behind
 	// them.
 	let pending = { entries: new Set<string>(), changed: new Set<string>() }
 	let building = false
-	let stopped = false
+	// Aborted when the session ends, which ends the progress of a running build too.
+	let ended = new AbortController()
+	// What the status line says, once there has been a build.
+	let status: string | null = null
 
 	let dependents = createDependentsIndex()
 	let session = createSessionRecord()
 	let title = createTabTitle(context)
 	let notify = createNotifier(context)
 
-	let showVerdict = (result: CompilationResult): void => {
+	let recordVerdict = (result: CompilationResult): void => {
 		session.record(result.outcomes)
 
 		let state = session.state()
 
+		status = renderWatchStatus(
+			{ verdict: state.verdict, builtAt: timestamp() },
+			context.report,
+			capabilities.keys,
+		)
 		title.set(watchTitle(state, context))
 		notify(state)
+	}
+
+	// Keeps the status under the log. A running program writes to the same screen and
+	// would write over it, so it is then a line of the log.
+	let showStatus = (): void => {
+		if (
+			status === null ||
+			!capabilities.liveRegion ||
+			ended.signal.aborted
+		) {
+			return
+		}
+
+		if (!programs.isRunning) {
+			terminal.live.pin(["", truncate(status, terminal.width)])
+		} else {
+			logStatus(status)
+		}
+	}
+
+	let logStatus = (line: string): void => {
+		terminal.live.pin([])
+		log("")
+		log(line)
+	}
+
+	// A line is cut to the width the window had, so a resize draws it again.
+	let onResize = (): void => {
+		if (!programs.isRunning) {
+			showStatus()
+		}
+	}
+
+	// What a log that is not on a terminal gets instead, once: from here on a save is
+	// seen.
+	let sayReady = (): void => {
+		if (!capabilities.liveRegion) {
+			log(renderWatchFooter(context.report, "rebuild", capabilities.keys))
+		}
 	}
 
 	// One mistake in a shared file counts once, however many files import it.
@@ -75,7 +186,12 @@ export async function runWatch(
 		runCompilation(
 			context,
 			{ ...plan, inputFileNames },
-			{ ...options, foldsFollowOn: true },
+			{
+				...options,
+				foldsFollowOn: true,
+				hidesProgress: programs.isRunning,
+				signal: ended.signal,
+			},
 		)
 
 	let recordGraphs = (result: CompilationResult): void => {
@@ -98,27 +214,41 @@ export async function runWatch(
 		]),
 	]
 
-	let stopProgram = () => {
-		if (running !== null && running.exitCode === null) {
-			running.kill()
-		}
+	// The program to run after a build: the output of one that compiled one entry.
+	let programOf = ({ outcomes }: CompilationResult): string | null =>
+		context.options.execute && outcomes.length === 1 && outcomes[0]!.ok
+			? outcomes[0]!.outputFileName
+			: null
 
-		running = null
+	let onProgramEnd = (): void => {
+		if (capabilities.liveRegion) {
+			// It may have ended in the middle of a line.
+			log("")
+			showStatus()
+		}
 	}
 
-	let maybeExecute = (outputFileName: string | null) => {
-		if (!context.options.execute || outputFileName === null) {
+	// Ends a build. The status is printed before the program starts, so the program
+	// never writes over it.
+	let finish = (result: CompilationResult): void => {
+		recordVerdict(result)
+
+		let program = programOf(result)
+
+		if (program === null) {
+			showStatus()
+
 			return
 		}
 
-		stopProgram()
-		log("")
-		running = startProgram(outputFileName, [], context.options.sourcemap)
-	}
+		programs.stop()
 
-	let footer = () => {
+		if (status !== null && capabilities.liveRegion) {
+			logStatus(status)
+		}
+
 		log("")
-		log(renderWatchFooter(context.report, "rebuild", capabilities.keys))
+		programs.start(program, onProgramEnd)
 	}
 
 	// `changed` is empty for the `r` key, which rebuilds without a save.
@@ -141,7 +271,7 @@ export async function runWatch(
 		building = true
 
 		if (context.options.clear) {
-			clearScreen(logStream)
+			terminal.live.hold(() => clearScreen(logStream))
 		}
 
 		// Before the compile, so a slow one is explained while it runs.
@@ -151,25 +281,20 @@ export async function runWatch(
 
 		let result = await compile(targets)
 
-		// The session may have ended during the build.
-		if (stopped) {
-			return
-		}
-
 		recordGraphs(result)
 		await watchGraph()
+
+		// The session may have ended in the meantime.
+		if (ended.signal.aborted) {
+			return
+		}
 
 		for (let outcome of result.outcomes) {
 			printCountedDiagnostics(context, outcome)
 			log(renderWatchLine(outcome, context.report, timestamp()))
 		}
 
-		if (result.outcomes.length === 1 && result.outcomes[0].ok) {
-			maybeExecute(result.outcomes[0].outputFileName)
-		}
-
-		showVerdict(result)
-		footer()
+		finish(result)
 
 		building = false
 
@@ -228,40 +353,41 @@ export async function runWatch(
 
 	printCompilationResult(context, initial, { print: log })
 
-	// Before the footer says so, since a save made on reading it has to be seen.
+	// Before the session says that it is ready, since a save made on reading that has
+	// to be seen.
 	recordGraphs(initial)
 	await watchGraph()
 
-	if (initial.outcomes.length === 1 && initial.outcomes[0].ok) {
-		maybeExecute(initial.outcomes[0].outputFileName)
-	}
-
-	showVerdict(initial)
-	footer()
-
 	return new Promise<number>((resolve) => {
-		// What the session changed outside itself, undone at once.
-		let release = () => {
-			stopped = true
+		// What the session changed outside itself, undone. A program puts back the mode
+		// it found the terminal in when it ends, so the input is restored after that.
+		let release = async () => {
+			ended.abort()
 			watcher.close()
-			stopProgram()
-			restoreInput()
+			programs.stop()
+			terminal.stderr.off("resize", onResize)
+			terminal.live.pin([])
 			title.restore()
+			await programs.ended()
+			restoreInput()
 		}
 
 		let shutdown = async () => {
-			if (stopped) {
+			if (ended.signal.aborted) {
 				return
 			}
 
-			release()
+			await release()
 			await plan.dispatcher.dispose()
-			log("")
 			resolve(EXIT_SUCCESS)
 		}
 
 		let onKey = (chunk: Buffer) => {
 			let key = chunk.toString()
+
+			if (ended.signal.aborted) {
+				return
+			}
 
 			if (key === "q" || key === CTRL_C) {
 				void shutdown()
@@ -276,8 +402,14 @@ export async function runWatch(
 			}
 
 			if (key === "c") {
-				clearScreen(logStream)
-				footer()
+				terminal.live.hold(() => clearScreen(logStream))
+
+				sayReady()
+
+				// The clear took the line that stood for it.
+				if (programs.isRunning) {
+					showStatus()
+				}
 			}
 		}
 
@@ -305,9 +437,16 @@ export async function runWatch(
 		// With the status a shell reports for the signal.
 		for (let signal of ["SIGTERM", "SIGHUP"] as const) {
 			process.on(signal, () => {
-				release()
-				process.exit(128 + constants.signals[signal])
+				void release().finally(() => {
+					process.exit(128 + constants.signals[signal])
+				})
 			})
 		}
+
+		// Last, so the first program finds the terminal in raw mode too. Otherwise the
+		// keys would stop working once it ends.
+		sayReady()
+		finish(initial)
+		terminal.stderr.on("resize", onResize)
 	})
 }

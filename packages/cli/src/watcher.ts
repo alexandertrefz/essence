@@ -225,6 +225,11 @@ export function createSourceWatcher(
 				// the timer finds.
 				directorySignatures.set(directory, await signature(directory))
 
+				// A watcher made after `close` would keep the process alive.
+				if (closed) {
+					return
+				}
+
 				try {
 					let watcher = watchDirectory(directory, () => {
 						void checkForChanges(true)

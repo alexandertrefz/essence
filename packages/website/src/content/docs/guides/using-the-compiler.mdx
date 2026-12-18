@@ -210,20 +210,26 @@ $ essence watch greeting.es --execute
   essence watch · greeting.es
   ✔ greeting.es → greeting.js · 7.2 kB · 2.3 kB gzip · 99 ms
 
+  BUILD SUCCESSFUL  00:50:07  r rebuild · c clear · q quit
 
-  · watching for changes  r rebuild · c clear · q quit
 Hello, world!
+
+  BUILD SUCCESSFUL  00:50:07  r rebuild · c clear · q quit
 ```
 
-`watch` compiles the source, runs it because of [`--execute`](/docs/reference/cli#watch--execute), and stays running. Change `"world"` to `"Essence"` in `Settings.es` and save it:
+`watch` compiles the source, runs it because of [`--execute`](/docs/reference/cli#watch--execute), and stays running. The last line is the status line. It says whether everything builds, when the last build ended, and which keys work. It stays at the bottom, and whatever comes next is printed above it. While a program runs there is no such line, so the status is also printed before the program starts.
+
+Change `"world"` to `"Essence"` in `Settings.es` and save it:
 
 ```
   ✎ Settings.es changed → rebuilding greeting.es
   ✔ 00:50:18  greeting.es → greeting.js  7.2 kB  15 ms
 
+  BUILD SUCCESSFUL  00:50:18  r rebuild · c clear · q quit
 
-  · watching for changes  r rebuild · c clear · q quit
 Hello, Essence!
+
+  BUILD SUCCESSFUL  00:50:18  r rebuild · c clear · q quit
 ```
 
 The first line says which file was saved and which sources that rebuilds: `greeting.es` imports `Settings.es`. Then `watch` ran the program again. `--execute`, or `-e`, runs the output after every successful rebuild. With it, stdout holds only the program's output, and everything `watch` says goes to stderr, as under `run`. [`--clear`](/docs/reference/cli#watch--clear) clears the screen before each rebuild.
@@ -233,7 +239,7 @@ Now save a mistake. Change the line in `Settings.es` to `constant name: Integer 
 ```
   ✖ 00:50:20  greeting.es  1 error · Settings.es did not compile
 
-  · watching for changes  r rebuild · c clear · q quit
+  BUILD FAILED  00:50:20  r rebuild · c clear · q quit
 ```
 
 `check` counts 2 errors here, since it also reports [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) on the import in `greeting.es`. `watch` counts only the mistake, and names the file that stopped the build. Nothing runs, and `greeting.js` keeps the last build that compiled. Change the line back and save, and `watch` rebuilds and runs the program again.

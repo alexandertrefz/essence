@@ -527,13 +527,46 @@ export function renderWatchFooter(
 	again: string,
 	keys: boolean,
 ): string {
-	let hint = keys
-		? `  ${palette.chrome(`r ${again} · c clear · q quit`)}`
-		: ""
+	let hint = keys ? `  ${renderKeyHints(again, { palette, theme })}` : ""
 
 	return `${INDENT}${palette.chrome(theme.symbols.bullet)} ${palette.context(
 		"watching for changes",
 	)}${hint}`
+}
+
+function renderKeyHints(
+	again: string,
+	{ palette, theme }: Pick<ReportContext, "palette" | "theme">,
+): string {
+	return [
+		["r", again],
+		["c", "clear"],
+		["q", "quit"],
+	]
+		.map(
+			([key, action]) =>
+				`${palette.typeable(key!)} ${palette.context(action!)}`,
+		)
+		.join(` ${palette.chrome(theme.symbols.bullet)} `)
+}
+
+// The line `watch` keeps under its log: how the session stands, when it last built
+// and the keys. It opens with the badge, since a narrow window cuts off the end.
+export function renderWatchStatus(
+	{ verdict, builtAt }: { verdict: Verdict; builtAt: string },
+	context: ReportContext,
+	keys: boolean,
+): string {
+	let { palette } = context
+	let { failed, worked } = verdicts.build
+
+	return [
+		`${INDENT}${palette.badge[verdict](
+			verdict === "failed" ? failed : worked,
+		)}`,
+		palette.context(builtAt),
+		...(keys ? [renderKeyHints("rebuild", context)] : []),
+	].join("  ")
 }
 
 // What a failed compile stopped short of. A stage is named only where it refused

@@ -226,6 +226,31 @@ describe("The source watcher", () => {
 		on() {},
 	})
 
+	it("starts no directory watcher once it is closed", async () => {
+		let directory = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
+		let started = 0
+		let watcher = createSourceWatcher({
+			onChange: () => {},
+			watchDirectory: () => {
+				started += 1
+
+				return silent()
+			},
+		})
+
+		try {
+			// It reads signatures first, so the close lands before it has a watcher.
+			let watching = watcher.watch([path.join(directory, "Watched.es")])
+
+			watcher.close()
+			await watching
+
+			expect(started).toBe(0)
+		} finally {
+			rmSync(directory, { recursive: true, force: true })
+		}
+	})
+
 	it("finds a change its directory watcher never reported", async () => {
 		let directory = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
 		let changed = path.join(directory, "Changed.es")

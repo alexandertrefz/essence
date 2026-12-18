@@ -46,6 +46,8 @@ type CompileProgressOptions = {
 	// Which file each Diagnostic is reported under, `attributeDiagnostics` when
 	// absent. It has to be what the report does, so that a row never changes.
 	arrange?: (outcomes: Array<CompileOutcome>) => Array<CompileOutcome>
+	// Whether the run draws nothing at all.
+	isHidden?: boolean
 	pace?: Pace
 }
 
@@ -101,7 +103,10 @@ export class CompileProgress {
 		this.progress = new Progress({
 			terminal: context.terminal,
 			theme: context.theme,
-			enabled: !context.options.json && !context.options.quiet,
+			enabled:
+				!context.options.json &&
+				!context.options.quiet &&
+				options.isHidden !== true,
 			tab:
 				context.capabilities.tabProgress && options.isInWorkers
 					? {

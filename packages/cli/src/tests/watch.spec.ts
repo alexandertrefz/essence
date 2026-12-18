@@ -10,7 +10,12 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { modeOf } from "@essence-lang/compiler/compileMode"
+
+import { emptyOptions } from "../args"
 import type { NotificationProtocol } from "../capabilities"
+import { runCompilation } from "../compile"
+import { createContext } from "../context"
 import { createNotifier, notificationSequence } from "../notifications"
 import {
 	attributeDiagnostics,
@@ -18,9 +23,10 @@ import {
 	compileFile,
 	foldFollowOnErrors,
 } from "../pipeline"
+import { type ReportContext, renderWatchStatus } from "../report"
 import { createTabTitle, watchTitle } from "../tabTitle"
-import { clearScreen } from "../terminal"
-import { createTheme } from "../theme"
+import { clearScreen, createTerminal } from "../terminal"
+import { createPalette, createTheme } from "../theme"
 import { createSessionRecord } from "../watchState"
 import { emulateTerminal, onTerminal, type Screen, withFiles } from "./harness"
 
@@ -35,7 +41,13 @@ afterAll(() => {
 })
 
 const CLEAR = "\x1b[2J"
+// What a log that is not on a terminal says once a save is seen, and what
+// `test --watch` ends every cycle with.
 const FOOTER = "watching for changes"
+// The end of the status line, which a terminal shows once a save is seen.
+const KEYS = "q quit"
+// How the line of a rebuild names its file. Every other line has one space there.
+const REBUILT = "  Main.es"
 
 // Under the per-test budget, so a session that never answers names what it owed.
 const DEADLINE = 40_000
@@ -112,8 +124,9 @@ type PipedSession = {
 	directory: string
 	stdout: () => string
 	stderr: () => string
-	// Waits for the session to say, for the given time, that it is watching.
-	waiting: (count: number) => Promise<void>
+	ready: () => Promise<void>
+	// Waits until the log has that many lines of rebuilt entries.
+	rebuilt: (count: number) => Promise<void>
 	// Ends the session with a signal, and answers with its exit code.
 	signal: (name: NodeJS.Signals) => Promise<number>
 	// Ends the session with Ctrl+C's signal and reads both streams to their end.
@@ -150,10 +163,18 @@ async function inPipes<Value>(
 				directory,
 				stdout: () => stdout,
 				stderr: () => stderr,
-				waiting: (count) =>
+				ready: () =>
 					until(
-						() => countOf(stdout + stderr, FOOTER) >= count,
-						`build ${count} of \`${commandLine.join(" ")}\``,
+						() => (stdout + stderr).includes(FOOTER),
+						`the first build of \`${commandLine.join(" ")}\``,
+					),
+				rebuilt: (count) =>
+					until(
+						() =>
+							(stdout + stderr).split(
+								/\d\d:\d\d:\d\d {2}\S+\.es.*\n/,
+							).length > count,
+						`rebuild ${count} of \`${commandLine.join(" ")}\``,
 					),
 				signal: (name) => {
 					child.kill(name)
@@ -185,18 +206,18 @@ async function pipedSession(
 	return inPipes(
 		{ "Main.es": program("first") },
 		[...commandLine, "Main.es"],
-		async ({ directory, stdout, stderr, waiting, end }) => {
-			let built = async (count: number, line: string) => {
-				await waiting(count)
-				await until(
+		async ({ directory, stdout, stderr, ready, rebuilt, end }) => {
+			let said = (line: string) =>
+				until(
 					() => !executes || stdout().includes(line),
 					`the line "${line}"`,
 				)
-			}
 
-			await built(1, "first")
+			await ready()
+			await said("first")
 			save(directory, program("the second"))
-			await built(2, "the second")
+			await rebuilt(1)
+			await said("the second")
 
 			let code = await end()
 
@@ -244,22 +265,39 @@ async function terminalSession(
 			},
 		)
 		let piped = () => (pipedStdout ? readFileSync(pipe, "utf8") : "")
+		let isWatch = commandLine[0] === "watch"
 		// A save stops the running program, so its line is waited for as well.
-		let answered = (count: number, line: string) =>
+		let built = (count: number, line: string) =>
 			until(
 				() =>
-					countOf(screen + piped(), FOOTER) >= count &&
+					(isWatch
+						? screen.includes(KEYS) &&
+							countOf(screen + piped(), "Main.es → Main.js") >=
+								count
+						: countOf(screen + piped(), FOOTER) >= count) &&
 					(!commandLine.includes("--execute") ||
 						(screen + piped()).includes(line)),
-				`footer ${count} of \`${commandLine.join(" ")}\``,
+				`build ${count} of \`${commandLine.join(" ")}\``,
 			)
 
 		try {
-			await answered(1, "first")
+			await built(1, "first")
 			save(directory, program("the second"))
-			await answered(2, "the second")
+			await built(2, "the second")
+
+			let before = screen.length
+
 			child.terminal!.write("c")
-			await answered(3, "the second")
+			// A log in a pipe is not cleared, and only the status line is drawn again.
+			await until(
+				() =>
+					!isWatch
+						? countOf(screen + piped(), FOOTER) >= 3
+						: pipedStdout && !commandLine.includes("--execute")
+							? screen.length > before
+							: countOf(screen, CLEAR) >= 2,
+				"the answer to `c`",
+			)
 			child.terminal!.write("q")
 			await child.exited
 
@@ -283,7 +321,7 @@ describe("the streams of a watching command", () => {
 			expect(stdout).toBe("first\nthe second\n")
 			expect(stderr).toContain("essence watch")
 			expect(countOf(stderr, "Main.es → Main.js")).toBe(2)
-			expect(countOf(stderr, FOOTER)).toBe(2)
+			expect(countOf(stderr, FOOTER)).toBe(1)
 			expect(code).toBe(0)
 		})
 	}
@@ -292,7 +330,7 @@ describe("the streams of a watching command", () => {
 		let { stdout, stderr, code } = await pipedSession(["watch"], false)
 
 		expect(countOf(stdout, "Main.es → Main.js")).toBe(2)
-		expect(countOf(stdout, FOOTER)).toBe(2)
+		expect(countOf(stdout, FOOTER)).toBe(1)
 		expect(stderr).toBe("")
 		expect(code).toBe(0)
 	})
@@ -327,12 +365,12 @@ describe("errors that follow from a broken import", () => {
 		await inPipes(
 			files,
 			["watch", "Main.es", "Other.es"],
-			async ({ directory, stdout, stderr, waiting, end }) => {
-				await waiting(1)
+			async ({ directory, stdout, stderr, ready, rebuilt, end }) => {
+				await ready()
 				save(directory, table("missing"), "Table.es")
-				await waiting(2)
+				await rebuilt(2)
 				save(directory, table("2"), "Table.es")
-				await waiting(3)
+				await rebuilt(4)
 				await end()
 
 				expect(stdout()).toMatch(
@@ -353,8 +391,8 @@ describe("errors that follow from a broken import", () => {
 			await inPipes(
 				{ ...files, "Table.es": table("missing") },
 				["watch", ...entries],
-				async ({ stdout, stderr, waiting, end }) => {
-					await waiting(1)
+				async ({ stdout, stderr, ready, end }) => {
+					await ready()
 					await end()
 
 					expect(stdout()).toContain(
@@ -441,14 +479,14 @@ describe("why a rebuild starts", () => {
 		await inPipes(
 			files,
 			["watch", "Main.es", "Other.es"],
-			async ({ directory, stdout, waiting, end }) => {
-				await waiting(1)
+			async ({ directory, stdout, ready, rebuilt, end }) => {
+				await ready()
 				expect(stdout()).not.toContain("changed →")
 
 				save(directory, table("2"), "Table.es")
-				await waiting(2)
+				await rebuilt(2)
 				save(directory, `${files["Other.es"]}\n`, "Other.es")
-				await waiting(3)
+				await rebuilt(3)
 				await end()
 
 				expect(stdout()).toMatch(
@@ -466,15 +504,15 @@ describe("why a rebuild starts", () => {
 		await inPipes(
 			files,
 			["watch", "Main.es", "Other.es"],
-			async ({ directory, stdout, waiting, end }) => {
-				await waiting(1)
+			async ({ directory, stdout, ready, rebuilt, end }) => {
+				await ready()
 				save(directory, table("2"), "Table.es")
 				await until(
 					() => stdout().includes("Table.es changed"),
 					"the first change",
 				)
 				save(directory, `${files["Other.es"]}\n`, "Other.es")
-				await waiting(3)
+				await rebuilt(3)
 				await end()
 
 				expect(stdout()).toMatch(/✎ Other\.es changed\n/)
@@ -486,10 +524,10 @@ describe("why a rebuild starts", () => {
 		await inPipes(
 			files,
 			["watch", "Main.es", "--quiet"],
-			async ({ directory, stdout, waiting, end }) => {
-				await waiting(1)
+			async ({ directory, stdout, ready, rebuilt, end }) => {
+				await ready()
 				save(directory, table("2"), "Table.es")
-				await waiting(2)
+				await rebuilt(1)
 				await end()
 
 				expect(stdout()).not.toContain("✎")
@@ -497,6 +535,8 @@ describe("why a rebuild starts", () => {
 		)
 	})
 })
+
+const watching = [process.execPath, binary, "watch", "--color", "never"]
 
 describe("the verdict in the tab's title", () => {
 	// Every title a tab was given, and the one it is left with. The tab starts out
@@ -523,7 +563,6 @@ describe("the verdict in the tab's title", () => {
 		return { given, last }
 	}
 
-	const watching = [process.execPath, binary, "watch", "--color", "never"]
 	const env = { ESSENCE_CLI_CACHE: path.join(caches, "bundles") }
 
 	for (let [name, leave, status] of [
@@ -540,9 +579,9 @@ describe("the verdict in the tab's title", () => {
 						[...watching, "Main.es"],
 						{ cwd: directory, columns: 120, env },
 						async (screen) => {
-							await screen.until(FOOTER)
+							await screen.until(KEYS)
 							save(directory, table("1"), "Table.es")
-							await screen.until(FOOTER)
+							await screen.until(REBUILT)
 							leave(screen)
 
 							expect(await screen.exitCode).toBe(status)
@@ -592,8 +631,8 @@ describe("the verdict in the tab's title", () => {
 		await inPipes(
 			files,
 			["watch", "Main.es"],
-			async ({ stdout, stderr, waiting, end }) => {
-				await waiting(1)
+			async ({ stdout, stderr, ready, end }) => {
+				await ready()
 				await end()
 
 				expect(stdout() + stderr()).not.toContain("\x1b")
@@ -676,7 +715,7 @@ describe("desktop notifications", () => {
 	}> {
 		return withFiles(files, (directory) =>
 			onTerminal(
-				[process.execPath, binary, "watch", "Main.es", ...flags],
+				[...watching, "Main.es", ...flags],
 				{
 					cwd: directory,
 					columns: 120,
@@ -686,11 +725,11 @@ describe("desktop notifications", () => {
 					},
 				},
 				async (screen) => {
-					await screen.until(FOOTER)
+					await screen.until(KEYS)
 
 					for (let rows of ["missing", "absent", "2", "3"]) {
 						save(directory, table(rows), "Table.es")
-						await screen.until(FOOTER)
+						await screen.until(REBUILT)
 					}
 
 					screen.type("q")
@@ -722,10 +761,10 @@ describe("desktop notifications", () => {
 		await inPipes(
 			files,
 			["watch", "Main.es", "--notify"],
-			async ({ directory, stdout, stderr, waiting, end }) => {
-				await waiting(1)
+			async ({ directory, stdout, stderr, ready, rebuilt, end }) => {
+				await ready()
 				save(directory, table("missing"), "Table.es")
-				await waiting(2)
+				await rebuilt(1)
 				await end()
 
 				expect(stdout() + stderr()).not.toMatch(
@@ -875,6 +914,387 @@ describe("ending a session with SIGTERM", () => {
 	})
 })
 
+describe("the status line", () => {
+	const SIZE = { rows: 24, columns: 90 }
+	const WORKED = "BUILD SUCCESSFUL"
+	const FAILED = "BUILD FAILED"
+
+	type Session = Screen & {
+		directory: string
+		// What a terminal shows of all that was written.
+		lines: () => Array<string>
+		window: () => Array<string>
+		// Resizes the window and the terminal that shows it.
+		turn: (size: typeof SIZE) => Promise<void>
+		// Resolves once the last line is the status with these words.
+		shows: (words: string) => Promise<void>
+	}
+
+	async function session<Value>(
+		sources: Record<string, string>,
+		commandLine: Array<string>,
+		body: (session: Session) => Promise<Value>,
+		size = SIZE,
+	): Promise<Value> {
+		return withFiles(sources, (directory) =>
+			onTerminal(
+				[process.execPath, binary, ...commandLine, "--color", "never"],
+				{
+					...size,
+					cwd: directory,
+					env: { ESSENCE_CLI_CACHE: path.join(caches, "bundles") },
+				},
+				(screen) => {
+					let resized: { at: number; to: typeof SIZE } | null = null
+					let shown = () => {
+						let terminal = emulateTerminal(size)
+						let text = screen.text()
+
+						terminal.write(text.slice(0, resized?.at))
+
+						if (resized !== null) {
+							terminal.resize(resized.to)
+							terminal.write(text.slice(resized.at))
+						}
+
+						return terminal
+					}
+
+					return body({
+						...screen,
+						directory,
+						lines: () => shown().lines(),
+						window: () => shown().window(),
+						turn: async (to) => {
+							let at = screen.text().length
+
+							resized = { at, to }
+							screen.resize(to)
+							await screen.when(() =>
+								screen.text().slice(at).includes("\x1b[?2026l"),
+							)
+						},
+						shows: (words) =>
+							screen.when(() =>
+								(shown().lines().at(-1) ?? "").includes(words),
+							),
+					})
+				},
+			),
+		)
+	}
+
+	const badges = (lines: Array<string>): Array<string> =>
+		lines.filter((line) => /BUILD (SUCCESSFUL|FAILED)/.test(line))
+
+	it("says how the session stands, when it built, and the keys", () => {
+		let status = (
+			verdict: "worked" | "failed" | "lookHere",
+			keys: boolean,
+			unicode = true,
+		) => {
+			let theme = createTheme(false, unicode)
+
+			return renderWatchStatus(
+				{ verdict, builtAt: "10:43:35" },
+				{ theme, palette: createPalette(theme) } as ReportContext,
+				keys,
+			)
+		}
+
+		expect(status("worked", true)).toBe(
+			"  BUILD SUCCESSFUL  10:43:35  r rebuild · c clear · q quit",
+		)
+		expect(status("lookHere", false)).toBe("  BUILD SUCCESSFUL  10:43:35")
+		expect(status("failed", true, false)).toBe(
+			"  BUILD FAILED  10:43:35  r rebuild * c clear * q quit",
+		)
+	})
+
+	it("stays one line under the log, and leaves the log behind", async () => {
+		await session(files, ["watch", "Main.es"], async (shown) => {
+			await shown.shows(WORKED)
+			expect(shown.lines().at(-1)).toMatch(
+				/^ +BUILD SUCCESSFUL +\d\d:\d\d:\d\d {2}r rebuild · c clear · q quit$/,
+			)
+			expect(shown.lines().at(-2)).toBe("")
+
+			save(shown.directory, table("missing"), "Table.es")
+			await shown.shows(FAILED)
+			save(shown.directory, table("2"), "Table.es")
+			await shown.shows(WORKED)
+
+			let lines = shown.lines()
+
+			expect(badges(lines)).toHaveLength(1)
+			expect(lines.join("\n")).not.toContain(FOOTER)
+			expect(lines.join("\n")).toMatch(
+				/✖ \S+ {2}Main\.es {2}1 error · Table\.es did not compile\n {2}✎ Table\.es changed → rebuilding Main\.es\n {2}✔ \S+ {2}Main\.es → Main\.js .*\n\n +BUILD SUCCESSFUL/,
+			)
+
+			shown.type("q")
+			expect(await shown.exitCode).toBe(0)
+			expect(badges(shown.lines())).toEqual([])
+			expect(shown.lines().at(-1)).toContain("Main.es → Main.js")
+		})
+	})
+
+	it("fits a window that is resized, and takes no line of the log", async () => {
+		await session(files, ["watch", "Main.es"], async (shown) => {
+			await shown.shows(WORKED)
+
+			let log = shown.lines().slice(0, 3).join("")
+
+			await shown.turn({ rows: 24, columns: 40 })
+
+			let lines = shown.lines()
+
+			expect(badges(lines)).toHaveLength(1)
+			expect(lines.at(-1)!.length).toBe(40)
+			expect(lines.at(-1)).toEndWith("…")
+			expect(lines.slice(0, -2).join("")).toBe(log)
+
+			save(shown.directory, table("missing"), "Table.es")
+			await shown.shows(FAILED)
+			expect(badges(shown.lines())).toHaveLength(1)
+		})
+	})
+
+	it("stays whole under a report taller than the screen", async () => {
+		await session(
+			files,
+			["watch", "Main.es"],
+			async (shown) => {
+				await shown.shows(WORKED)
+				save(
+					shown.directory,
+					table("[one, two, three, four]"),
+					"Table.es",
+				)
+				await shown.shows(FAILED)
+
+				let lines = shown.lines()
+
+				expect(badges(lines)).toHaveLength(1)
+				expect(shown.window()).toHaveLength(8)
+
+				for (let name of ["one", "two", "three", "four"]) {
+					expect(
+						countOf(lines.join("\n"), `'${name}' is not declared`),
+					).toBe(1)
+				}
+			},
+			{ rows: 8, columns: 90 },
+		)
+	})
+
+	it("comes back after a clear", async () => {
+		await session(files, ["watch", "--clear", "Main.es"], async (shown) => {
+			await shown.shows(WORKED)
+			save(shown.directory, table("missing"), "Table.es")
+			await shown.shows(FAILED)
+			expect(shown.window().join("\n")).not.toContain("essence watch")
+			expect(badges(shown.window())).toHaveLength(1)
+
+			// The log goes, and the status line is all that is left.
+			shown.type("c")
+			await shown.when(
+				() => shown.window().filter((line) => line !== "").length === 1,
+			)
+			expect(badges(shown.window())).toHaveLength(1)
+		})
+	})
+
+	// A program that writes without ending its line, until a signal ends it.
+	const staying = {
+		"forever.js":
+			"export function stay() { setInterval(() => {}, 1000); process.stdout.write(`id ${process.pid}.`); return 0 }\n",
+		"Main.es": [
+			"import {",
+			'\tfrom javascript "./forever.js" {',
+			"\t\tstay() -> Integer",
+			"\t}",
+			"}",
+			"",
+			"implementation {",
+			"\tconstant started = stay()",
+			"}",
+			"",
+			"export {",
+			"\tstarted",
+			"}",
+			"",
+		].join("\n"),
+	}
+
+	it("is a line of the log while a program runs, and then comes back", async () => {
+		await session(staying, ["watch", "-e", "Main.es"], async (shown) => {
+			let running = /^id (\d+)\.$/
+			let runs = () => running.test(shown.lines().at(-1) ?? "")
+
+			await shown.when(runs)
+
+			let lines = shown.lines()
+
+			// The badge, a blank line, and the output of the program.
+			expect(lines.at(-3)).toContain(WORKED)
+			expect(lines.at(-2)).toBe("")
+			expect(badges(lines)).toHaveLength(1)
+
+			// The program goes on when a build fails, so the status is no fixed line.
+			save(shown.directory, `${staying["Main.es"]}broken\n`)
+			await shown.shows(FAILED)
+			save(shown.directory, staying["Main.es"])
+			await shown.when(runs)
+			expect(badges(shown.lines())).toHaveLength(3)
+
+			let id = Number(running.exec(shown.lines().at(-1)!)![1])
+
+			process.kill(id, "SIGTERM")
+			await shown.shows(WORKED)
+			expect(shown.lines()).toContain(`id ${id}.`)
+			expect(badges(shown.lines())).toHaveLength(4)
+
+			shown.type("q")
+			expect(await shown.exitCode).toBe(0)
+			expect(badges(shown.lines())).toHaveLength(3)
+		})
+	})
+
+	// A runtime that ends puts back the terminal mode it started in, which is the raw
+	// mode of the session. This one takes a moment, so it could end after `watch`.
+	it("leaves the shell a terminal that reads lines after SIGTERM", async () => {
+		let sources = {
+			...staying,
+			"forever.js": staying["forever.js"].replace(
+				"setInterval(() => {}, 1000);",
+				'setInterval(() => {}, 1000); process.on("SIGTERM", () => setTimeout(() => process.exit(), 300));',
+			),
+		}
+
+		await withFiles(sources, (directory) =>
+			onTerminal(
+				[
+					"/bin/sh",
+					"-c",
+					// The mode is read once the program is gone.
+					'"$@"; while kill -0 "$(cat program.txt)" 2>/dev/null; do sleep 0.05; done; stty -a',
+					"sh",
+					...watching,
+					"-e",
+					"Main.es",
+				],
+				{
+					...SIZE,
+					cwd: directory,
+					env: { ESSENCE_CLI_CACHE: path.join(caches, "bundles") },
+				},
+				async (screen) => {
+					let running = () => /id (\d+)\./.exec(screen.text())
+
+					await screen.when(() => running() !== null)
+
+					let id = running()![1]!
+					// The shell started `watch`, so its id is known only to its program.
+					let parent = Bun.spawnSync(["ps", "-o", "ppid=", "-p", id])
+
+					writeFileSync(path.join(directory, "program.txt"), id)
+					process.kill(Number(parent.stdout.toString()), "SIGTERM")
+					await screen.exitCode
+
+					expect(screen.text()).toMatch(/\sicanon\b/)
+					expect(screen.text()).not.toContain("-icanon")
+				},
+			),
+		)
+	})
+
+	it("is not in a pipe, which gets the log alone", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es"],
+			async ({ directory, stdout, stderr, ready, rebuilt, end }) => {
+				await ready()
+				save(directory, table("2"), "Table.es")
+				await rebuilt(1)
+				await end()
+
+				expect(stderr()).toBe("")
+				expect(
+					stdout()
+						.replace(/\d\d:\d\d:\d\d/, "TIME")
+						.replace(/(→ Main\.js).*/g, "$1"),
+				).toBe(
+					[
+						"",
+						"  essence watch · Main.es",
+						"  ✔ Main.es → Main.js",
+						"  · watching for changes",
+						"  ✎ Table.es changed → rebuilding Main.es",
+						"  ✔ TIME  Main.es → Main.js",
+						"",
+					].join("\n"),
+				)
+			},
+		)
+	})
+})
+
+describe("giving up a build that runs in workers", () => {
+	it("takes its progress off the screen and out of the tab", async () => {
+		let screen = emulateTerminal({ rows: 24, columns: 80 })
+		let written = ""
+		let stream = {
+			isTTY: true,
+			rows: 24,
+			columns: 80,
+			write: (text: string) => {
+				written += text
+				screen.write(text)
+
+				return true
+			},
+		} as unknown as NodeJS.WriteStream
+		let context = createContext(
+			{ ...emptyOptions, color: "never" },
+			"essence",
+			createTerminal(stream, stream, {}),
+		)
+		let session = new AbortController()
+		let before = process.listenerCount("SIGTERM")
+
+		// Workers that are gone never answer, so the run does not settle.
+		void runCompilation(
+			{
+				...context,
+				capabilities: { ...context.capabilities, tabProgress: true },
+			},
+			{
+				...modeOf({}),
+				inputFileNames: ["A.es", "B.es"],
+				outputs: null,
+				dispatcher: {
+					begin: () => {},
+					compile: () => new Promise(() => {}),
+					dispose: async () => {},
+					size: 2,
+					groups: [["A.es"], ["B.es"]],
+				},
+			},
+			{ signal: session.signal },
+		)
+
+		await until(() => screen.lines().length > 0, "the progress")
+		expect(written).toContain("\x1b]9;4;1;0")
+		expect(process.listenerCount("SIGTERM")).toBe(before + 1)
+
+		session.abort()
+		expect(screen.lines()).toEqual([])
+		expect(written).toContain("\x1b]9;4;0;0")
+		expect(process.listenerCount("SIGTERM")).toBe(before)
+	})
+})
+
 describe("clearing the screen", () => {
 	function streamOf(isTTY: boolean): {
 		stream: NodeJS.WriteStream
@@ -932,7 +1352,9 @@ describe("clearing the screen", () => {
 				pipedStdout: true,
 			})
 
-			expect(countOf(piped, FOOTER)).toBe(3)
+			expect(countOf(piped, FOOTER)).toBe(
+				commandLine[0] === "test" ? 3 : 0,
+			)
 			expect(piped).not.toContain("\x1b")
 		})
 

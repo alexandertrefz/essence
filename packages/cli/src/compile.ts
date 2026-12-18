@@ -116,6 +116,12 @@ export async function runCompilation(
 		// Whether an error that only follows from a broken import is left out. See
 		// `foldFollowOnErrors`.
 		foldsFollowOn?: boolean
+		// Whether nothing is drawn while it runs, as for a program that writes to the
+		// same screen.
+		hidesProgress?: boolean
+		// Ends the progress of a run that is given up. The run itself then may never
+		// settle, since its workers are gone.
+		signal?: AbortSignal
 	},
 ): Promise<CompilationResult> {
 	let started = performance.now()
@@ -136,7 +142,11 @@ export async function runCompilation(
 		heading,
 		isInWorkers: plan.dispatcher.groups !== null,
 		arrange,
+		isHidden: options?.hidesProgress === true,
 	})
+	let giveUp = () => progress.stop()
+
+	options?.signal?.addEventListener("abort", giveUp)
 
 	// All entries begin before any request, since overlapping graphs decide how
 	// often each file is read.
@@ -173,11 +183,15 @@ export async function runCompilation(
 
 			return outcome
 		}),
-	).catch((error: unknown) => {
-		progress.stop()
+	)
+		.catch((error: unknown) => {
+			progress.stop()
 
-		throw error
-	})
+			throw error
+		})
+		.finally(() => {
+			options?.signal?.removeEventListener("abort", giveUp)
+		})
 
 	if (options?.report === undefined) {
 		progress.stop()

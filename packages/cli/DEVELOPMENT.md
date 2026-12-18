@@ -178,11 +178,22 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
   adopting it as the baseline would wait for a change that already happened.
 - A directory watcher is not armed when `fs.watch` returns, and a busy machine can lose an event outright. So the
   signatures are also read on a timer, every `DEFAULT_POLL` milliseconds, and the events stay because they are faster.
-- The watch starts before the footer says `watching for changes`. A save made on reading that line would otherwise
-  become the baseline and never be reported.
+- The watch starts before the status line appears, or before a log in a pipe says `watching for changes`. A save made on
+  reading that would otherwise become the baseline and never be reported.
 
 In `src/testWatch.ts`, everything a test watch session keeps between cycles is a `WatchSession` record. The cycle, the
 watcher's callbacks and the key handler are functions that take it.
+
+In `src/watch.ts`, the status line is pinned under the log, see "Live output". `src/watchState.ts` keeps the last
+outcome of every entry, and the status line, the tab's title and the notifications all read it, so they always agree.
+A program that `--execute` started writes to the same screen, so nothing is pinned and no progress is drawn while one
+runs.
+
+One function, `release`, undoes what a session changed outside itself, for `q` and for every signal. It aborts a
+signal that ends the progress of a running build as well, since a build whose workers are gone never settles.
+
+Bun and Node put back the terminal mode they started in when they end. So the keys are switched on before the first
+program starts, and `release` restores the terminal only after the program has ended.
 
 ## Explaining a code
 

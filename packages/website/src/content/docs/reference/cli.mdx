@@ -608,7 +608,15 @@ essence watch <file...> [options]
 essence build <file...> --watch
 ```
 
-`watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. A line says why a rebuild starts, such as `✎ Table.es changed → rebuilding Main.es`. It is left out under [`--quiet`](/docs/reference/cli#global--quiet) and after `r`. The `build` settings in `essence.json` apply as they do for `build`. The status line lists the keys, `r rebuild · c clear · q quit`: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C. When stdin is not a terminal, or in CI, the keys are off and not listed, and only Ctrl+C quits.
+`watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. A line says why a rebuild starts, such as `✎ Table.es changed → rebuilding Main.es`. It is left out under [`--quiet`](/docs/reference/cli#global--quiet) and after `r`. The `build` settings in `essence.json` apply as they do for `build`.
+
+In a terminal, one line stays at the bottom, under everything that is printed:
+
+```
+  BUILD SUCCESSFUL  10:43:35  r rebuild · c clear · q quit
+```
+
+It says how the session stands, when the last build ended, and the keys: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C. It covers every source you watch, so it stays `BUILD FAILED` until the last broken one builds. When stdin is not a terminal, or in CI, the keys are off and not listed, and only Ctrl+C quits. A pipe, a CI log and a terminal with `TERM=dumb` get the log without the status line. After the first build that log says `watching for changes`, once, and from then on no save is missed.
 
 In a terminal, the title of the tab shows how the session stands, so you can read it from another tab: `✔ essence watch · league`, or `✖ 1 error · essence watch · league`. `league` is the project's folder. It covers every source you watch, so it stays `✖` until the last broken one builds. Quitting gives the tab its old title back. `ESSENCE_TAB_TITLE=0` turns the title off.
 
@@ -621,6 +629,8 @@ Where to write the JavaScript, as for `build`.
 ### <span id="watch--execute">`-e`, `--execute`</span>
 
 Runs the output after the first build and after each successful rebuild, and stops the program the previous build started, as `node --watch` restarts a script. It runs a build's output only when that build compiled one source. When you watch several sources, the first build runs nothing, and a save that rebuilds one of them runs that one.
+
+While the program runs, the screen is its own: the status is printed as a line of the log before it starts, and comes back to the bottom when it ends.
 
 Stdout then holds only what the program prints. Everything `watch` says goes to stderr, as under [`run`](/docs/reference/cli#run). Without `--execute`, the log goes to stdout and only Diagnostics go to stderr.
 

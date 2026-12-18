@@ -79,7 +79,10 @@ export type Screen = {
 	text: () => string
 	// Resolves once the text appears after what the last call found.
 	until: (text: string) => Promise<void>
+	// Resolves once something holds, asked again after all that is written.
+	when: (holds: () => boolean) => Promise<void>
 	type: (keys: string) => void
+	resize: (size: { rows: number; columns: number }) => void
 	signal: (name: NodeJS.Signals) => void
 	exitCode: Promise<number>
 }
@@ -144,26 +147,33 @@ export async function onTerminal<Value>(
 		},
 	)
 
+	let when = async (holds: () => boolean, wanted: string): Promise<void> => {
+		while (!holds()) {
+			if (hasEnded) {
+				throw new Error(
+					`The command ended before it wrote ${wanted}:\n${text}`,
+				)
+			}
+
+			await new Promise<void>((resolve) => {
+				wake = resolve
+			})
+		}
+	}
+
 	try {
 		return await body({
 			text: () => text,
 			until: async (wanted) => {
-				let found = text.indexOf(wanted, read)
-
-				while (found === -1) {
-					if (hasEnded) {
-						throw new Error(
-							`The command ended before it wrote ${JSON.stringify(wanted)}:\n${text}`,
-						)
-					}
-
-					await new Promise<void>((resolve) => {
-						wake = resolve
-					})
-					found = text.indexOf(wanted, read)
-				}
-
-				read = found + wanted.length
+				await when(
+					() => text.includes(wanted, read),
+					JSON.stringify(wanted),
+				)
+				read = text.indexOf(wanted, read) + wanted.length
+			},
+			when: (holds) => when(holds, "what was waited for"),
+			resize: (size) => {
+				child.terminal?.resize(size.columns, size.rows)
 			},
 			type: (keys) => {
 				child.terminal?.write(keys)
@@ -186,6 +196,8 @@ export type Emulator = {
 	lines: () => Array<string>
 	// The rows the window shows now.
 	window: () => Array<string>
+	// Wraps every line again at the new width, as most terminals do.
+	resize: (size: { rows: number; columns: number }) => void
 }
 
 // The part of a terminal that live output depends on. Lines wrap and scroll, and
@@ -198,6 +210,8 @@ export function emulateTerminal({
 	columns: number
 }): Emulator {
 	let lines = [""]
+	// The rows that continue a full row.
+	let wrapped = new Set<number>()
 	let row = 0
 	let column = 0
 	// What the window shows while a synchronized frame is being written.
@@ -220,16 +234,24 @@ export function emulateTerminal({
 		} else if (sequence === "\x1b[J") {
 			lines[row] = lines[row]!.slice(0, column)
 			lines.fill("", row + 1)
+			wrapped = new Set([...wrapped].filter((each) => each <= row))
 		} else if (sequence === "\x1b[?2026h") {
 			frozen = [...lines]
 		} else if (sequence === "\x1b[?2026l") {
 			frozen = null
 		} else if (sequence === "\x1b[2J") {
 			lines.fill("", top())
+			wrapped = new Set([...wrapped].filter((each) => each < top()))
 		} else if (sequence === "\x1b[H") {
 			row = top()
 			column = 0
-		} else if (!sequence.endsWith("m") && !sequence.startsWith("\x1b]")) {
+		} else if (
+			!sequence.endsWith("m") &&
+			!sequence.startsWith("\x1b]") &&
+			// The title of the tab, which is saved and given back.
+			sequence !== "\x1b[22;0t" &&
+			sequence !== "\x1b[23;0t"
+		) {
 			throw new Error(`Unknown sequence ${JSON.stringify(sequence)}`)
 		}
 	}
@@ -250,6 +272,7 @@ export function emulateTerminal({
 					// A full row wraps only once another character follows.
 					if (column === columns) {
 						newLine()
+						wrapped.add(row)
 					}
 
 					let line = lines[row]!.padEnd(column)
@@ -271,5 +294,52 @@ export function emulateTerminal({
 		},
 		window: () =>
 			(frozen ?? lines).slice(-rows).map((line) => line.trimEnd()),
+		resize: (size) => {
+			let again: Array<string> = []
+			let wrappedAgain = new Set<number>()
+			let at = { row: 0, column: 0 }
+
+			for (let first = 0; first < lines.length;) {
+				let end = first + 1
+
+				while (wrapped.has(end)) {
+					end += 1
+				}
+
+				let line = lines
+					.slice(first, end)
+					.map((part, index) =>
+						index < end - first - 1 ? part.padEnd(columns) : part,
+					)
+					.join("")
+
+				if (row >= first && row < end) {
+					let offset = (row - first) * columns + column
+
+					at = {
+						row: again.length + Math.floor(offset / size.columns),
+						column: offset % size.columns,
+					}
+				}
+
+				for (let start = 0; start === 0 || start < line.length;) {
+					if (start > 0) {
+						wrappedAgain.add(again.length)
+					}
+
+					again.push(line.slice(start, start + size.columns))
+					start += size.columns
+				}
+
+				first = end
+			}
+
+			lines = again
+			wrapped = wrappedAgain
+			rows = size.rows
+			columns = size.columns
+			row = at.row
+			column = at.column
+		},
 	}
 }
