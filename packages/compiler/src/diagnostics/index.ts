@@ -3,6 +3,7 @@ import type { common } from "@essence-lang/interfaces"
 export {
 	buildDiagnostic,
 	internalError,
+	traceOf,
 	placelessDiagnostic,
 	primary,
 	recordedValue,

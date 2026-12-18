@@ -137,7 +137,7 @@ Prints the compiler's version, such as `0.5.0`, and exits with 0.
 
 ### <span id="global--verbose">`--verbose`</span>
 
-Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, every table test lists its rows, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. With `--coverage`, every line and branch that did not run is listed. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When the compiler itself crashes, `--verbose` prints its stack trace. Under `build`, `run` and `check`, a single file that compiles shows how long each stage took, above the line that says it worked.
+Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, every table test lists its rows, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. With `--coverage`, every line and branch that did not run is listed. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When [the compiler itself crashes](/docs/reference/cli#when-the-compiler-crashes), `--verbose` prints the whole trace under the report. Under `build`, `run` and `check`, a single file that compiles shows how long each stage took, above the line that says it worked.
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
@@ -1059,7 +1059,7 @@ The first three codes mean the same thing under every command.
 | Code | Meaning |
 | --- | --- |
 | `0` | The command succeeded. |
-| `1` | The command ran and failed: an Error was reported, a file was not found, a test failed, or `format --check` found an unformatted file. |
+| `1` | The command ran and failed: an Error was reported, a file was not found, a test failed, `format --check` found an unformatted file, or the compiler itself crashed. |
 | `2` | The command line was refused: an unknown command or option, a bad value, a missing file argument, contradictory flags, or a glob that matched nothing. The same holds for `--` given to a command other than `run`, `--execute` with several files, and `init` over an existing `essence.json`. `test` also exits with 2 for a leftover `focused` test. |
 | `3` | Only under `test`: every test passed, and the coverage is below `test.coverage.minimum`. |
 
@@ -1068,6 +1068,30 @@ The first three codes mean the same thing under every command.
 A glob that matches nothing is refused by `build`, `run`, `check`, `watch` and `test`, so a mistyped pattern does not exit with 0. `format` reads its own arguments, and reports the same case as a failure, with 1.
 
 `run` and `build --execute` exit with the program's own exit code once the build succeeds. A program that crashes, for example with a stack overflow, exits with 1. A program killed by a signal makes `essence` exit with 128 plus the signal's number, as a shell reports it: 137 for `SIGKILL`, and 143 for `SIGTERM`. `essence` passes on a `SIGINT`, `SIGTERM` or `SIGHUP` it receives itself, waits for the program to end, and then ends by that signal too. So Ctrl+C also ends a shell loop over several runs.
+
+## When the compiler crashes
+
+A crash is a bug in the toolchain and not in your program. The command says so in place of its usual last line, and exits with 1:
+
+<div class="error-output">
+
+```
+error[internal-error]: Internal Compiler Error: undefined is not an object (evaluating 'type.kind')
+
+Note: This is a bug in the Compiler, not in the Program.
+
+  COMPILER CRASHED  while generating JavaScript for greeting.es
+    at generateModules (compiler/dist/embed/emit.js:62:9)
+    full report  ~/Library/Caches/essence/cli/crashes/crash-9df20582.txt
+```
+
+</div>
+
+It names what the compiler was doing, the file, and the place in the toolchain that threw. The report file has the whole trace, the version, the platform and the command line, without the arguments after `--`. The other files of a batch still compile, the other tests of `test` still run, and `watch` and `test --watch` go on.
+
+The reports are in the `crashes` folder of the [CLI cache](/docs/reference/cli#caches-and-environment-variables), also where `ESSENCE_CLI_CACHE` turns the cache off. The same crash is kept once, and the newest 20 reports stay. Where the file cannot be written, the trace is printed instead.
+
+A full disk, a folder that cannot be written to, and an error that your own JavaScript throws are no crashes. They fail the command with a message of their own.
 
 ## The JSON report
 
@@ -1129,10 +1153,11 @@ A glob that matches nothing is refused by `build`, `run`, `check`, `watch` and `
 | `files[].durationMs` | number | Wall time for this file |
 | `files[].stages` | object | Milliseconds per stage that ran, keyed by stage name. No field names a stage that refused the file: the four stages that read the source all run, and the five that produce the output run only when none of them reported an Error. A build that reuses a cached bundle leaves out `simplify` to `bundle`. |
 | `files[].diagnostics` | array | Each entry has `file`, `severity`, `message`, `code`, `line`, `column`, `endLine` and `endColumn`. The position fields are `null` for a Diagnostic with no place in a file, such as `file-not-found`. |
-| `error` | string | Only on a refused command line: the message |
+| `error` | string | Only where nothing was compiled, because the command line was refused or the command itself failed: the message |
 | `suggestion` | string or `null` | Only on a refused command line: the advice that goes with the message |
 | `wrong` | array | Only on a refused command line: the wrong arguments, empty when none can be named. `argument` is the position, counted from 0 after the program's name. `text` is the word, or `null` when it could be a secret |
 | `corrected` | string or `null` | Only on a refused command line: the command that was probably meant, quoted for a Unix shell |
+| `crash` | object | Only when [the compiler crashed](/docs/reference/cli#when-the-compiler-crashes). `report` is the path of the report file, or `null` if it could not be written. `places` has `file`, `stage`, `message` and `frame` for each crash. `file` and `stage` are `null` for a crash outside of a compile. |
 
 </div>
 
@@ -1185,6 +1210,7 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 | `results-cached` | An entry's results are replayed from the result cache | `entry`, `tests` |
 | `coverage` | Under `--coverage`, once per module | `module`, `points`, `choices`, `loaded` |
 | `coverage-total` | Under `--coverage`, once before `run-end` | `lines`, `branches` and `cases`, each with `covered` and `total`; `minimum`; `result` (`met`, `short`, `not-checked`, or null without a minimum); `short`, what is below its minimum and how many are `missing` |
+| `crash` | The compiler crashed. Where the whole run did, no `run-end` follows | `report`, `places`, as in [the JSON report](/docs/reference/cli#the-json-report) |
 | `run-end` | The run ends | `passed`, `failed`, `skipped`, `deselected`, `duration`, `focused` |
 
 </div>
@@ -1197,7 +1223,7 @@ The toolchain keeps four caches. One variable moves each cache or turns it off:
 
 | Variable | What it holds | Can be turned off |
 | --- | --- | --- |
-| `ESSENCE_CLI_CACHE` | The bundles that `build`, `run`, `watch` and `test` emitted, and the last size of each output | Yes |
+| `ESSENCE_CLI_CACHE` | The bundles that `build`, `run`, `watch` and `test` emitted, the last size of each output, and [crash reports](/docs/reference/cli#when-the-compiler-crashes) | Yes |
 | `ESSENCE_COMPILER_CACHE` | Snapshots of the standard library, so that each process skips rebuilding it | Yes |
 | `ESSENCE_RESULTS_CACHE` | The results of test entries, for replay | Yes |
 | `ESSENCE_CLIENT_CACHE` | The bundles `@essence-lang/client` compiled for a JavaScript program | No |

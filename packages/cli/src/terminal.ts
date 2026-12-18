@@ -106,6 +106,10 @@ export type Screen = {
 // The cursor stays visible. Hiding it would need a signal handler to bring it
 // back, and one can not run while the main thread compiles, so Ctrl+C would wait.
 export class LiveRegion {
+	// The regions that show something now, for a process that ends without its usual
+	// way out.
+	static readonly active = new Set<LiveRegion>()
+
 	private screen: Screen
 	private lines: Array<string> = []
 	private pinned: Array<string> = []
@@ -221,6 +225,24 @@ export class LiveRegion {
 		}
 
 		this.drawn = lines
+
+		if (this.isActive) {
+			LiveRegion.active.add(this)
+		} else {
+			LiveRegion.active.delete(this)
+		}
+	}
+
+	// Takes away everything it shows, for good.
+	private takeDown(): void {
+		this.pinned = []
+		this.clear()
+	}
+
+	static clearAll(): void {
+		for (let region of LiveRegion.active) {
+			region.takeDown()
+		}
 	}
 
 	// The last lines that fit, since one that scrolls away can not be erased.

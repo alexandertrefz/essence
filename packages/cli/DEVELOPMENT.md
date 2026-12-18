@@ -304,6 +304,29 @@ A spec that starts a session has to end it even where the spec fails or its runn
 everything that was started on its terminal, and a killed runner closes the terminal. A session on pipes gets no
 signal then, so it is started with `endWithRunner.ts`, which ends it with its stdin.
 
+## Crash reports
+
+A throw of the toolchain takes one of two ways. A stage that throws becomes an `internal-error` Diagnostic with a
+`stack` and a `stage`, so that the rest of a batch still compiles. `crashesOf` in `src/crash.ts` reads the crashes of
+a run off its Diagnostics. Anything else comes to `reportFailure` in `src/failure.ts`, from the `catch` in `run` or
+from the handlers that `main` installs for what nobody caught.
+
+`src/trace.ts` decides whose fault a throw is, and only the toolchain's is a crash:
+
+- A refusal of the machine, such as a full disk, is told by the error's code. `ENOENT` and its like count only for a
+  path outside the toolchain, since a missing file of its own is a bug. In a compile it is a `file-system-error`.
+- A throw in the project's JavaScript has its innermost frames in a bundle. A thrown text has no frame, so it counts
+  as the project's once `loadBundles` has run.
+
+The report is named by a hash of the version and the crashes, so a session that crashes at every save writes one file.
+It is written at once, since the process may be about to end. A report that can not be written is printed.
+
+A worker that dies without an `error` event fails its job through `exit`. Without that the batch would never end. A
+crash on a mutant leaves it `invalid`, and the run names the report under its score.
+
+`crashing.ts` in the specs makes the toolchain throw. It is a preload that changes a source file as Bun loads it, so
+the shipped command has no switch for it.
+
 ## Explaining a code
 
 `essence explain` prints an entry of the website's Diagnostics page. `src/explain.ts` reads the page itself, so there

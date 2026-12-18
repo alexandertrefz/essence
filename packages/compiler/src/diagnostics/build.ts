@@ -80,6 +80,8 @@ export function placelessDiagnostic(
 	}
 }
 
+const NOT_THE_PROGRAM = "This is a bug in the Compiler, not in the Program."
+
 // A throw inside a stage is a Compiler bug. It becomes an `internal-error`, so
 // the rest of the Program is still checked, and it keeps the stack.
 export function internalError(error: unknown): common.Diagnostic {
@@ -89,7 +91,8 @@ export function internalError(error: unknown): common.Diagnostic {
 			internalErrorMessage(error),
 			"internal-error",
 		),
-		...stackOf(error),
+		notes: [NOT_THE_PROGRAM],
+		stack: traceOf(error),
 	}
 }
 
@@ -101,8 +104,8 @@ export function internalErrorAt(
 	return buildDiagnostic("error", internalErrorMessage(error), position, {
 		code: "internal-error",
 		labels: [primary(position, "the Compiler threw here")],
-		notes: ["This is a bug in the Compiler, not in the Program."],
-		...stackOf(error),
+		notes: [NOT_THE_PROGRAM],
+		stack: traceOf(error),
 	})
 }
 
@@ -112,8 +115,25 @@ function internalErrorMessage(error: unknown): string {
 	}`
 }
 
-function stackOf(error: unknown): { stack?: string } {
-	return error instanceof Error && error.stack !== undefined
-		? { stack: error.stack }
-		: {}
+// How many causes of causes are followed, since an Error can be its own.
+const CAUSE_DEPTH = 5
+
+// A thrown value as text: the stack of an Error with those of its causes, or the
+// value itself.
+export function traceOf(error: unknown, depth = CAUSE_DEPTH): string {
+	if (!(error instanceof Error)) {
+		return String(error)
+	}
+
+	let causes = [
+		...(error.cause === undefined ? [] : [error.cause]),
+		...(error instanceof AggregateError ? error.errors : []),
+	]
+
+	return [
+		error.stack || `${error.name}: ${error.message}`,
+		...(depth === 0
+			? []
+			: causes.map((cause) => `Caused by: ${traceOf(cause, depth - 1)}`)),
+	].join("\n")
 }

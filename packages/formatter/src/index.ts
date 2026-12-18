@@ -1,3 +1,4 @@
+import { traceOf } from "@essence-lang/compiler/diagnostics"
 import { parseDocument } from "@essence-lang/compiler/documents"
 import type { common, parser } from "@essence-lang/interfaces"
 
@@ -21,6 +22,8 @@ export type Refusal = {
 	kind: "syntax" | "unsupported" | "unsafe"
 	message: string
 	diagnostics: Array<common.Diagnostic>
+	// Where the formatter threw, on an `unsafe` refusal that a throw caused.
+	trace?: string
 }
 
 export type FormatResult = {
@@ -128,8 +131,15 @@ export function guarded(
 		return work()
 	} catch (error) {
 		let reason = error instanceof Error ? error.message : String(error)
+		let result = unsafe(
+			source,
+			`Formatting failed unexpectedly (${reason}).`,
+		)
 
-		return unsafe(source, `Formatting failed unexpectedly (${reason}).`)
+		return {
+			...result,
+			refusal: { ...result.refusal!, trace: traceOf(error) },
+		}
 	}
 }
 

@@ -12,6 +12,7 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
+import { crashesOf, printCrashes } from "./crash"
 import {
 	endingOf,
 	renderEnding,
@@ -246,6 +247,7 @@ export async function runWatch(
 		for (let outcome of result.outcomes) {
 			printCountedDiagnostics(context, outcome)
 			log(renderWatchLine(outcome, context.report, timestamp()))
+			printCrashes(context, crashesOf([outcome]), { print: log })
 		}
 
 		finish(result)
@@ -298,7 +300,7 @@ export async function runWatch(
 		report: { heading: null },
 	})
 
-	printCompilationResult(context, initial, { print: log })
+	printCompilationResult(context, initial, { print: log, isSession: true })
 
 	// Before the session says that it is ready, since a save made on reading that has
 	// to be seen.

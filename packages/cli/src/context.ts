@@ -32,6 +32,8 @@ export type CLIContext = {
 	help: HelpContext
 	version: string
 	programName: string
+	// The command line as typed, which a crash report quotes.
+	argv: Array<string>
 }
 
 export function createContext(
@@ -39,6 +41,7 @@ export function createContext(
 	programName: string = DEFAULT_PROGRAM_NAME,
 	terminal: Terminal = createTerminal(),
 	configuration: ProjectConfiguration = defaultConfiguration(),
+	argv: Array<string> = [],
 ): CLIContext {
 	let capabilities = detectCapabilities(
 		{
@@ -68,6 +71,7 @@ export function createContext(
 		configuration,
 		version,
 		programName,
+		argv,
 		report: {
 			terminal,
 			theme,

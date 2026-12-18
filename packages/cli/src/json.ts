@@ -1,6 +1,8 @@
 import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
 
+import type { CLIContext } from "./context"
+import type { JSONCrash } from "./crash"
 import { type CompileOutcome, ownDiagnostics } from "./pipeline"
 
 // The machine-readable form of a run. Positions are plain line and column
@@ -36,6 +38,8 @@ export type JSONReport = {
 	warnings: number
 	durationMs: number
 	files: Array<JSONFile>
+	// Only where the toolchain itself crashed.
+	crash?: JSONCrash
 }
 
 function toJSONDiagnostic(
@@ -60,7 +64,12 @@ function round(value: number): number {
 
 export function toJSONReport(
 	outcomes: Array<CompileOutcome>,
-	details: { command: string; version: string; duration: number },
+	details: {
+		command: string
+		version: string
+		duration: number
+		crash?: JSONCrash | null
+	},
 ): JSONReport {
 	let errors = 0
 	let warnings = 0
@@ -114,6 +123,7 @@ export function toJSONReport(
 		warnings,
 		durationMs: round(details.duration),
 		files,
+		...(details.crash ? { crash: details.crash } : {}),
 	}
 }
 
@@ -127,13 +137,10 @@ export type JSONUsageError = JSONReport & {
 	corrected: string | null
 }
 
-export function toJSONUsageError(
-	message: string,
-	details: { command: string; version: string } & Pick<
-		JSONUsageError,
-		"suggestion" | "wrong" | "corrected"
-	>,
-): JSONUsageError {
+// The report of a command that failed before it compiled anything.
+function nothingCompiled(
+	details: Pick<JSONReport, "command" | "version">,
+): JSONReport {
 	return {
 		version: details.version,
 		command: details.command,
@@ -142,6 +149,36 @@ export function toJSONUsageError(
 		warnings: 0,
 		durationMs: 0,
 		files: [],
+	}
+}
+
+// The document of a command that threw.
+export function toJSONFailure(
+	{ programName, version }: Pick<CLIContext, "programName" | "version">,
+	message: string,
+	command: string | null,
+	crash: JSONCrash | null = null,
+): string {
+	return JSON.stringify(
+		{
+			...nothingCompiled({ command: command ?? programName, version }),
+			error: message,
+			...(crash === null ? {} : { crash }),
+		},
+		null,
+		2,
+	)
+}
+
+export function toJSONUsageError(
+	message: string,
+	details: { command: string; version: string } & Pick<
+		JSONUsageError,
+		"suggestion" | "wrong" | "corrected"
+	>,
+): JSONUsageError {
+	return {
+		...nothingCompiled(details),
 		error: message,
 		suggestion: details.suggestion,
 		wrong: details.wrong,

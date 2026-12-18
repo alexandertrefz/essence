@@ -56,6 +56,7 @@ import {
 } from "./cache"
 import { recordOutputSize } from "./outputSizes"
 import { type CompileSession, createCompileSession } from "./session"
+import { systemFailureOf } from "./trace"
 
 // The Compiler pipeline for both the in-process and the worker path, so both
 // report the same timings, sizes and stopping stages. The Bundler and the
@@ -297,7 +298,7 @@ function bundleOutputs(
 }
 
 export function ownDiagnostics(
-	outcome: CompileOutcome,
+	outcome: Pick<CompileOutcome, "modules" | "diagnostics">,
 ): Array<common.Diagnostic> {
 	return outcome.diagnostics.slice(
 		outcome.modules.reduce(
@@ -409,6 +410,8 @@ export function foldFollowOnErrors<
 }
 
 class Timeline {
+	// The stage that threw, or null for a throw between two stages.
+	failed: StageName | null = null
 	private timings: Array<StageTiming> = []
 	private report: ProgressReporter | undefined
 
@@ -423,6 +426,10 @@ class Timeline {
 
 		try {
 			return await work()
+		} catch (error) {
+			this.failed = stage
+
+			throw error
 		} finally {
 			this.timings.push({
 				name: stage,
@@ -516,6 +523,44 @@ function readError(error: unknown, fileName: string): common.Diagnostic {
 	}
 }
 
+// What stopped a compile that threw. A refusal of the machine, such as a full disk,
+// is the reader's to mend, and everything else is a Compiler bug.
+export function thrownDiagnostic(
+	error: unknown,
+	stage: StageName | null,
+): common.Diagnostic {
+	let failure = systemFailureOf(error)
+
+	return failure === null
+		? { ...internalError(error), ...(stage === null ? {} : { stage }) }
+		: {
+				...placelessDiagnostic(
+					"error",
+					failure.message,
+					"file-system-error",
+				),
+				helps: [failure.help],
+			}
+}
+
+// Says which stage threw on each `internal-error` of a Module. The Enricher's are
+// in `enriched`, and the Validator reports the others.
+export function withStages(
+	diagnostics: Array<common.Diagnostic>,
+	enriched: ReadonlyArray<common.Diagnostic>,
+): Array<common.Diagnostic> {
+	return diagnostics.map((diagnostic) =>
+		diagnostic.stack === undefined
+			? diagnostic
+			: {
+					...diagnostic,
+					stage: (enriched.includes(diagnostic)
+						? "enrich"
+						: "validate") satisfies StageName,
+				},
+	)
+}
+
 // What the front of the pipeline produced. `programs` has one typed Program per
 // Module, in Module order, and is null exactly when nothing may be emitted.
 type Front = {
@@ -591,9 +636,12 @@ async function linkGraph(
 			: { javascript: module.module.javascript }),
 		diagnostics: underPolicy(
 			[
-				...(analyses?.get(module.module.filePath) ?? [
-					...module.diagnostics,
-				]),
+				...withStages(
+					analyses?.get(module.module.filePath) ?? [
+						...module.diagnostics,
+					],
+					module.diagnostics,
+				),
 				...(missing.get(module.module.filePath) ?? []),
 			],
 			request.diagnosticPolicy ?? defaultPolicy,
@@ -713,7 +761,7 @@ async function enrichDeclarations(
 				fileName: read.filePath,
 				sourceText: read.sourceText,
 				diagnostics: underPolicy(
-					analysed.diagnostics,
+					withStages(analysed.diagnostics, enriched.diagnostics),
 					request.diagnosticPolicy ?? defaultPolicy,
 				),
 			},
@@ -994,10 +1042,11 @@ export async function compileFile(
 			...(request.enumerateMutations === true ? { mutations } : {}),
 		})
 	} catch (error) {
-		// A throw here is a Compiler bug. As a Diagnostic it lets a batch go on,
-		// and it keeps the stack for `--verbose`.
-		own.push(internalError(error))
+		// As a Diagnostic, a throw lets a batch go on.
+		let thrown = thrownDiagnostic(error, timeline.failed)
 
-		return failed(null)
+		own.push(thrown)
+
+		return failed(thrown.stack === undefined ? timeline.failed : null)
 	}
 }

@@ -5,13 +5,13 @@ import {
 	type CompileMode,
 	completeMode,
 } from "@essence-lang/compiler/compileMode"
-import { internalError } from "@essence-lang/compiler/diagnostics"
 
 import {
 	type CompileOutcome,
 	type CompileRequest,
 	compileFile,
 	type StageName,
+	thrownDiagnostic,
 } from "./pipeline"
 import {
 	type CompileSession,
@@ -98,6 +98,8 @@ export function createInlineDispatcher(): CompileDispatcher {
 type Job = {
 	request: CompileRequest
 	onStage: ((stage: StageName) => void) | undefined
+	// The last one the worker said it began.
+	stage: StageName | null
 	resolve: (outcome: CompileOutcome) => void
 }
 
@@ -113,7 +115,7 @@ type Slot = {
 // A worker crash is a Compiler bug, reported as a failed compile of its file
 // so the rest of the batch still finishes.
 function workerFailure(
-	request: CompileRequest,
+	{ request, stage }: Pick<Job, "request" | "stage">,
 	error: unknown,
 ): CompileOutcome {
 	return {
@@ -122,7 +124,7 @@ function workerFailure(
 		ok: false,
 		sourceText: "",
 		modules: [],
-		diagnostics: [internalError(error)],
+		diagnostics: [thrownDiagnostic(error, stage)],
 		timings: [],
 		duration: 0,
 		bytes: null,
@@ -203,7 +205,13 @@ export function createWorkerPool(size: number): CompileDispatcher {
 
 		worker.on("message", (message: WorkerResponse) => {
 			if (message.type === "progress") {
-				inFlight.get(message.id)?.onStage?.(message.stage as StageName)
+				let job = inFlight.get(message.id)
+				let stage = message.stage as StageName
+
+				if (job !== undefined) {
+					job.stage = stage
+					job.onStage?.(stage)
+				}
 
 				return
 			}
@@ -222,15 +230,20 @@ export function createWorkerPool(size: number): CompileDispatcher {
 			pump()
 		})
 
-		// A dead worker fails only its own job, as a failed compile.
-		worker.on("error", (error) => {
+		// A dead worker fails only its own job, as a failed compile. Its exit comes after
+		// the error, when the slot may have another worker already.
+		let fail = (error: unknown): void => {
+			if (slot.worker !== worker) {
+				return
+			}
+
 			let id = slot.jobId
 
 			if (id !== null) {
 				let job = inFlight.get(id)
 
 				inFlight.delete(id)
-				job?.resolve(workerFailure(job.request, error))
+				job?.resolve(workerFailure(job, error))
 			}
 
 			slot.busy = false
@@ -239,6 +252,14 @@ export function createWorkerPool(size: number): CompileDispatcher {
 
 			if (!disposed) {
 				pump()
+			}
+		}
+
+		worker.on("error", fail)
+		// Some ends have no error, such as a crash of the engine.
+		worker.on("exit", (code) => {
+			if (!disposed) {
+				fail(new Error(`A compile worker ended with exit code ${code}`))
 			}
 		})
 
@@ -318,7 +339,7 @@ export function createWorkerPool(size: number): CompileDispatcher {
 		},
 		compile: (request, onStage) =>
 			new Promise<CompileOutcome>((resolve) => {
-				queue.push({ request, onStage, resolve })
+				queue.push({ request, onStage, stage: null, resolve })
 				pump()
 			}),
 		dispose: async () => {

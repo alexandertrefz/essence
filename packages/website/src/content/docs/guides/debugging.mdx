@@ -505,4 +505,4 @@ diff with.js without.js
 
 When no pass is at fault, `essence dump --stage typed` and `--stage simplified` show what the compiler made of the source before any pass ran.
 
-An error that reads `Internal Compiler Error` is a compiler bug as well. [`--verbose`](/docs/reference/cli#global--verbose) prints where the compiler threw, which is the part of the report a bug needs.
+A run that ends in `COMPILER CRASHED` has met a compiler bug as well. It names [a report file](/docs/reference/cli#when-the-compiler-crashes) with the whole trace, which is what a bug report needs.

@@ -107,8 +107,10 @@ export type Diagnostic = {
 	// The facts a mechanical Quick Fix needs, so it reads no sentence. See
 	// "Diagnostic data" in DEVELOPMENT.md.
 	data?: DiagnosticData
-	// Where the Compiler threw, on an `internal-error`. `--verbose` prints it.
+	// Where the Compiler threw, on an `internal-error`, and the stage it was in.
+	// The crash report of the command line holds both.
 	stack?: string
+	stage?: string
 } & (
 	| {
 			// What the language server underlines and deduplicates on. The
@@ -551,6 +553,7 @@ export type DiagnosticCode =
 	| "file-not-found"
 	| "not-a-file"
 	| "unreadable-file"
+	| "file-system-error"
 	| "bundle-failed"
 	| "javascript-export-missing"
 	| "bundler-warning"

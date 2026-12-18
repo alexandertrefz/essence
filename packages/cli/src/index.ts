@@ -1,11 +1,4 @@
-import {
-	EXIT_FAILURE,
-	EXIT_SUCCESS,
-	EXIT_USAGE,
-	runBuild,
-	runCheck,
-	runRun,
-} from "./actions"
+import { EXIT_SUCCESS, EXIT_USAGE, runBuild, runCheck, runRun } from "./actions"
 import {
 	closestCommand,
 	type Invocation,
@@ -15,6 +8,7 @@ import {
 } from "./args"
 import { DEFAULT_PROGRAM_NAME, findCommand } from "./commands"
 import { type CLIContext, createContext, version } from "./context"
+import { catchEverything, endWith, reportFailure, setRunning } from "./failure"
 import { renderCommandHelp, renderOverview } from "./help"
 import { runInit } from "./init"
 import { printLong } from "./pager"
@@ -262,11 +256,19 @@ export async function run(
 			programName,
 			undefined,
 			configuration,
+			argv,
 		)
+		setRunning(context, invocation.command.name)
 	} catch (error) {
 		// The arguments could not be used. `--json` and `--color` are read from them as
 		// typed, so the error still looks the way the run asked for.
-		let fallback = createContext(readReportingOptions(argv), programName)
+		let fallback = createContext(
+			readReportingOptions(argv),
+			programName,
+			undefined,
+			undefined,
+			argv,
+		)
 
 		if (error instanceof UsageError) {
 			printUsageError(fallback, error, argv)
@@ -274,7 +276,7 @@ export async function run(
 			return EXIT_USAGE
 		}
 
-		throw error
+		return reportFailure(fallback, error)
 	}
 
 	if (invocation.options.version) {
@@ -303,30 +305,17 @@ export async function run(
 			return EXIT_USAGE
 		}
 
-		let { palette, terminal, theme } = context
+		return reportFailure(context, error, invocation.command.name)
+	}
+}
 
-		terminal.err("")
-		terminal.err(
-			`  ${palette.failed(theme.symbols.error)} ${palette.failed(
-				"Internal Compiler Error",
-			)}`,
-		)
-		terminal.err(
-			`  ${palette.context(
-				error instanceof Error ? error.message : String(error),
-			)}`,
-		)
+// The whole process of an executable in `bin/`.
+export async function main(programName: string): Promise<void> {
+	catchEverything()
 
-		if (error instanceof Error && error.stack !== undefined) {
-			terminal.err("")
-
-			for (let line of error.stack.split("\n").slice(1)) {
-				terminal.err(palette.chrome(line))
-			}
-		}
-
-		terminal.err("")
-
-		return EXIT_FAILURE
+	try {
+		process.exitCode = await run(process.argv.slice(2), programName)
+	} catch (error) {
+		endWith(error)
 	}
 }

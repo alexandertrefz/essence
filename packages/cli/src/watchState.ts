@@ -1,3 +1,4 @@
+import { crashesOf } from "./crash"
 import { type CompileOutcome, ownDiagnostics } from "./pipeline"
 import {
 	countDiagnostics,
@@ -14,6 +15,8 @@ export type SessionState = {
 	verdict: Verdict
 	errors: number
 	warnings: number
+	// Set where the toolchain crashed on one of them.
+	hasCrashed?: true
 }
 
 export type SessionRecord = {
@@ -80,6 +83,7 @@ export function createSessionRecord(): SessionRecord {
 						: "worked",
 				errors,
 				warnings,
+				...(crashesOf(outcomes).length > 0 ? { hasCrashed: true } : {}),
 			}
 		},
 	}
@@ -96,11 +100,25 @@ export type WatchResult = {
 	words?: VerdictWords
 }
 
+// The result of any session in which the toolchain crashed, since nothing else that it
+// says is whole.
+const crashResult: WatchResult = {
+	verdict: "failed",
+	count: "compiler crashed",
+	summary: "The compiler crashed",
+	words: verdicts.crash,
+}
+
 export function buildResult({
 	verdict,
 	errors,
 	warnings,
+	hasCrashed,
 }: SessionState): WatchResult {
+	if (hasCrashed) {
+		return crashResult
+	}
+
 	switch (verdict) {
 		case "failed": {
 			let count = errors === 0 ? null : pluralise(errors, "error")
@@ -128,9 +146,13 @@ export function buildResult({
 // project's minimum fails what else would have worked.
 export function testResult(
 	{ passed, failed }: { passed: number; failed: number },
-	{ verdict, errors }: SessionState,
+	{ verdict, errors, hasCrashed }: SessionState,
 	isUncovered = false,
 ): WatchResult {
+	if (hasCrashed) {
+		return crashResult
+	}
+
 	let compiles = verdict !== "failed"
 	let result = testVerdict({ passed, failed }, !compiles)
 

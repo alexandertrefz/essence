@@ -26,6 +26,13 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
+import {
+	type Crash,
+	crashesOf,
+	crashEvent,
+	crashForJSON,
+	printCrashes,
+} from "./crash"
 import { discoverTestFiles } from "./discovery"
 import { GLOB_PATTERN } from "./inputs"
 import type {
@@ -43,6 +50,7 @@ import {
 } from "./mutationReport"
 import type { CompileOutcome } from "./pipeline"
 import { workerFileName } from "./pool"
+import { pluralise, verdicts } from "./report"
 import { redirectOutput, redirectStdout, rendered } from "./running"
 import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
@@ -56,6 +64,7 @@ import {
 	runSuites,
 } from "./test"
 import { collectTestRun, renderFocusedTests, renderNoTests } from "./testReport"
+import { MachineRefusal } from "./trace"
 
 // The driver of `essence test --mutate`. Coverage says a line ran; a mutation
 // run says whether a bug there would be caught. See "Mutation runs" in
@@ -444,6 +453,24 @@ export async function runMutation(
 
 		printDiagnostics(context, compilation)
 
+		let crashed = crashesOf(compilation.outcomes)
+
+		if (crashed.length > 0) {
+			let { palette } = context
+
+			if (json) {
+				writeEvent(`${crashEvent(crashForJSON(context, crashed)!)}\n`)
+			} else {
+				context.terminal.err("")
+				context.terminal.err(
+					`  ${palette.badge.failed(verdicts.crash.failed)}  a mutation run needs a project that compiles`,
+				)
+				printCrashes(context, crashed)
+			}
+
+			return stopEarly(EXIT_FAILURE)
+		}
+
 		if (isBroken) {
 			context.terminal.err(
 				`  ${context.palette.failed(
@@ -581,6 +608,7 @@ export async function runMutation(
 		let sites = collectSites(compilation.outcomes, scope)
 		let mutants: Array<MutantRecord> = []
 		let compiled = 0
+		let crashes: Array<Crash> = []
 		// Each verdict is streamed as it is reached. The human report reads
 		// `mutants` once at the end.
 		let record = (mutant: MutantRecord): void => {
@@ -624,6 +652,7 @@ export async function runMutation(
 					durations,
 					timeoutFor,
 					contracts,
+					crashes,
 				})
 
 				record(verdict)
@@ -667,6 +696,19 @@ export async function runMutation(
 					context.terminal.out(rest)
 				}
 			})
+		}
+
+		// The mutants count as invalid, so the score stands. The crash is still a bug.
+		if (crashes.length > 0) {
+			let { palette, terminal, theme } = context
+
+			terminal.err("")
+			terminal.err(
+				`  ${palette.lookHere(
+					theme.symbols.warning,
+				)} the compiler crashed on ${pluralise(crashes.length, "mutant")}`,
+			)
+			printCrashes(context, crashes)
 		}
 
 		return hasFailed ? EXIT_FAILURE : EXIT_SUCCESS
@@ -733,6 +775,8 @@ async function judge(work: {
 	timeoutFor: (baselineMilliseconds: number) => number
 	// Must match the baseline, whose covering tests may be generated goals.
 	contracts: boolean
+	// Where the compiler threw on a mutant, added to.
+	crashes: Array<Crash>
 }): Promise<MutantRecord> {
 	let byEntry = new Map<string, Array<string>>()
 
@@ -790,6 +834,20 @@ async function judge(work: {
 		// A mutant that does not compile is invalid, not killed: the tests never
 		// saw it.
 		if (!outcome.ok || outcome.outputFileName === null) {
+			let refused = outcome.diagnostics.find(
+				({ code }) => code === "file-system-error",
+			)
+
+			// No mutant can be judged on a full disk, for example.
+			if (refused !== undefined) {
+				throw new MachineRefusal({
+					message: refused.message,
+					help: refused.helps.join(" "),
+				})
+			}
+
+			work.crashes.push(...crashesOf([outcome]))
+
 			return verdict("invalid")
 		}
 

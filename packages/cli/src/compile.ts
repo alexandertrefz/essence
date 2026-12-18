@@ -4,6 +4,7 @@ import { optimiserOptionsFor } from "./args"
 import type { CommandSpec } from "./commands"
 import { CompileProgress } from "./compileProgress"
 import type { CLIContext } from "./context"
+import { crashesOf, printCrashes } from "./crash"
 import {
 	resolveInputFiles,
 	resolveOutputFiles,
@@ -27,6 +28,7 @@ import {
 	renderDiagnosticsFor,
 	renderSingleReport,
 	type VerdictWords,
+	verdicts,
 } from "./report"
 
 // build, check and watch differ only in what they do with the result, so the
@@ -262,14 +264,24 @@ export function printCompilationResult(
 		print = context.terminal.out,
 		outputInCache = false,
 		verdict = null,
+		isSession = false,
 	}: {
 		print?: (text: string) => void
 		outputInCache?: boolean
 		verdict?: VerdictWords | null
+		// Whether the command goes on after a failure, and has its badge elsewhere.
+		isSession?: boolean
 	} = {},
 ): void {
 	if (context.options.json) {
 		return
+	}
+
+	let crashes = crashesOf(result.outcomes)
+
+	// A crash ends a command that would have gone on, such as `run`.
+	if (crashes.length > 0 && !isSession) {
+		verdict = verdicts.crash
 	}
 
 	let close =
@@ -288,6 +300,7 @@ export function printCompilationResult(
 					verdict,
 				}),
 			)
+			printCrashes(context, crashes, { print: close, isNamed: true })
 
 			return
 		}
@@ -317,6 +330,7 @@ export function printCompilationResult(
 		}
 
 		close(closing)
+		printCrashes(context, crashes, { print: close, isNamed: true })
 	}
 
 	if (result.progress === null) {

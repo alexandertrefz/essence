@@ -4,6 +4,17 @@ import { format } from "node:util"
 // what it throws. A leaf, so the mutant Worker can use it without importing
 // `test.ts`.
 
+let hasLoaded = false
+
+// Whether code of the project may be running in this process. `loadBundles` says so.
+export function hasProjectCode(): boolean {
+	return hasLoaded
+}
+
+export function noteProjectCode(): void {
+	hasLoaded = true
+}
+
 // While bundles load and run, stdout is pointed at stderr. A Module's top-level
 // output belongs to no test, and stdout carries the report or the events.
 // `console.log` is redirected too, because under Bun it writes straight to the

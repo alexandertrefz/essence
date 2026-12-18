@@ -1,6 +1,7 @@
 import { referencePage } from "@essence-lang/compiler/diagnostics/reference"
 import type { common } from "@essence-lang/interfaces"
 
+import { type Crash, crashesOf, renderCrashPlace } from "./crash"
 import {
 	type DiagnosticFile,
 	type DiagnosticFormat,
@@ -61,6 +62,8 @@ export const verdicts = {
 	},
 	// Of a run whose tests passed, where `test.coverage.minimum` was not reached.
 	coverage: { worked: "TESTS PASSED", failed: "COVERAGE TOO LOW" },
+	// Of any run in which the toolchain itself threw.
+	crash: { worked: "COMPILER CRASHED", failed: "COMPILER CRASHED" },
 } as const satisfies Record<string, VerdictWords>
 
 // The result of the tests. `hasFailed` is for what fails a run without a failed
@@ -203,6 +206,16 @@ export function nameFiles(names: Array<string>): string {
 	return `${names[0]} and ${names.length - 1} more`
 }
 
+function isCrash({ stack }: common.Diagnostic): boolean {
+	return stack !== undefined
+}
+
+function withoutCrashes(
+	diagnostics: Array<common.Diagnostic>,
+): Array<common.Diagnostic> {
+	return diagnostics.filter((diagnostic) => !isCrash(diagnostic))
+}
+
 // What a failed file's line says: its counts, and which imports did not compile
 // where that was folded. An entry can be left with no error of its own, so it
 // then says that it was not built, or not checked.
@@ -211,8 +224,15 @@ export function renderFailureDetail(
 	context: ReportContext,
 ): string {
 	let { palette, theme } = context
-	let { brokenBy = [], diagnostics } = outcome
+	let { brokenBy = [] } = outcome
+	let diagnostics = withoutCrashes(outcome.diagnostics)
 	let counts = renderCounts(diagnostics, context)
+
+	if (diagnostics.length < outcome.diagnostics.length) {
+		let crash = palette.failed("compiler crashed")
+
+		return counts === "" ? crash : `${crash}, ${counts}`
+	}
 
 	if (brokenBy.length === 0) {
 		return counts === "" ? palette.failed("failed") : counts
@@ -234,7 +254,7 @@ export function renderFailureDetail(
 // The warning of a command that goes on without a file that did not compile. It
 // names the imports that stopped it, where that error was folded.
 export function renderNotCompiled(
-	{ inputFileName, brokenBy = [] }: CompileOutcome,
+	{ inputFileName, diagnostics, brokenBy = [] }: CompileOutcome,
 	consequence: string,
 	{ palette, theme }: ReportContext,
 ): string {
@@ -243,8 +263,13 @@ export function renderNotCompiled(
 			? ""
 			: `, because of ${nameFiles(brokenBy.map(shownPath))}`
 
+	let file = shownPath(inputFileName)
+	let claim = diagnostics.some(isCrash)
+		? `the compiler crashed on ${file}`
+		: `${file} did not compile${reason}`
+
 	return `${INDENT}${palette.lookHere(theme.symbols.warning)} ${palette.context(
-		`${shownPath(inputFileName)} did not compile${reason} — ${consequence}`,
+		`${claim} — ${consequence}`,
 	)}`
 }
 
@@ -369,6 +394,25 @@ function outcomeSymbol(
 		: palette.worked(theme.symbols.success)
 }
 
+// What the line of a crash opens with, as `outcomeLead` does for any other.
+function crashLead(
+	{ palette, theme }: ReportContext,
+	verdict: VerdictWords | null,
+): string {
+	return verdict === null
+		? `${palette.failed(theme.symbols.error)} compiler crashed`
+		: `${palette.badge.failed(verdicts.crash.failed)} `
+}
+
+// Where the crashes of a run were. `total` is how many files it compiled.
+function renderCrashed(crashes: Array<Crash>, total: number): string {
+	let files = [...new Set(crashes.map(({ fileName }) => fileName ?? ""))]
+
+	return files.length === 1
+		? renderCrashPlace(crashes[0]!.stage, files)
+		: `in ${files.length} of ${pluralise(total, "file")}`
+}
+
 // The line a failed compile ends with. Its counts are the only ones, and those of
 // each code follow where there is more than one Diagnostic to count.
 function renderFailure(
@@ -377,13 +421,16 @@ function renderFailure(
 	verdict: VerdictWords | null,
 ): Array<string> {
 	let { palette } = context
-	let { diagnostics } = outcome
+	let diagnostics = withoutCrashes(outcome.diagnostics)
 	let lead = outcomeLead(outcome, context, verdict)
 	let input = palette.path(shownPath(outcome.inputFileName))
 	let detail = renderFailureDetail(outcome, context)
+	let crashes = crashesOf([outcome])
 
 	return [
-		`${INDENT}${lead} ${input} ${detail}`,
+		crashes.length > 0
+			? `${INDENT}${crashLead(context, verdict)} ${renderCrashed(crashes, 1)}`
+			: `${INDENT}${lead} ${input} ${detail}`,
 		...(diagnostics.length > 1 &&
 		!context.quiet &&
 		context.diagnostics === "full"
@@ -496,21 +543,12 @@ export function renderSingleReport(
 		return lines.join("\n")
 	}
 
-	let stopped = stoppedLine(outcome)
+	let stopped = outcome.diagnostics.some(isCrash)
+		? null
+		: stoppedLine(outcome)
 
 	if (stopped !== null) {
 		lines.push(`${INDENT}${INDENT}${palette.context(stopped)}`)
-	}
-
-	// Where the Compiler threw, for an `internal-error`.
-	for (let { stack } of context.verbose ? outcome.diagnostics : []) {
-		if (stack !== undefined) {
-			lines.push("")
-
-			for (let line of stack.split("\n")) {
-				lines.push(`${INDENT}${INDENT}${palette.chrome(line)}`)
-			}
-		}
 	}
 
 	return lines.join("\n")
@@ -870,27 +908,44 @@ function batchVerdict(
 	{ duration, verdict = null, workers }: BatchDetails,
 ): string {
 	let { palette, theme } = context
-	let diagnostics = outcomes.flatMap((outcome) => outcome.diagnostics)
+	let crashes = crashesOf(outcomes)
+	let diagnostics = withoutCrashes(
+		outcomes.flatMap((outcome) => outcome.diagnostics),
+	)
 	let { errors, warnings } = countDiagnostics(diagnostics)
-	let failed = outcomes.filter((outcome) => !outcome.ok).length
+	// The files that a crash alone stopped are counted apart.
+	let failed = outcomes.filter(
+		(outcome) =>
+			!outcome.ok &&
+			(crashes.length === 0 ||
+				(outcome.brokenBy ?? []).length > 0 ||
+				countDiagnostics(withoutCrashes(outcome.diagnostics)).errors >
+					0),
+	).length
 	let bytes = outcomes.reduce(
 		(total, outcome) => total + (outcome.bytes ?? 0),
 		0,
 	)
 	let files = pluralise(outcomes.length, "file")
-	let result: Verdict =
-		failed > 0 ? "failed" : warnings > 0 ? "lookHere" : "worked"
+	let hasFailed = failed > 0 || crashes.length > 0
+	let result: Verdict = hasFailed
+		? "failed"
+		: warnings > 0
+			? "lookHere"
+			: "worked"
 	let mark = {
 		worked: theme.symbols.success,
 		lookHere: theme.symbols.warning,
 		failed: theme.symbols.error,
 	}[result]
 	let lead =
-		verdict === null
-			? palette[result](mark)
-			: `${palette.badge[result](
-					failed > 0 ? verdict.failed : verdict.worked,
-				)} `
+		crashes.length > 0
+			? crashLead(context, verdict)
+			: verdict === null
+				? palette[result](mark)
+				: `${palette.badge[result](
+						failed > 0 ? verdict.failed : verdict.worked,
+					)} `
 	let failure = palette.failed(
 		errors === 0 ? "failed" : pluralise(errors, "error"),
 	)
@@ -903,8 +958,11 @@ function batchVerdict(
 		: [`${failure} in ${failed} of ${files}`]
 
 	let parts = [
-		...(failed > 0 ? failureParts : [files]),
-		failed > 0 || bytes === 0 ? "" : palette.measure(formatBytes(bytes)),
+		...(crashes.length > 0
+			? [renderCrashed(crashes, outcomes.length)]
+			: []),
+		...(failed > 0 ? failureParts : hasFailed ? [] : [files]),
+		hasFailed || bytes === 0 ? "" : palette.measure(formatBytes(bytes)),
 		palette.measure(formatDuration(duration)),
 		context.verbose && workers > 1
 			? palette.context(pluralise(workers, "worker"))

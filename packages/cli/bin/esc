@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
 
-import { run } from "../src/index"
+import { main } from "../src/index"
 
-process.exitCode = await run(process.argv.slice(2), "esc")
+await main("esc")

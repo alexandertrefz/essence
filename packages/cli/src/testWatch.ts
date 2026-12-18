@@ -17,6 +17,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { coverageOfRun, coverageTotalEvent } from "./coverageMinimum"
+import { crashesOf, crashEvent, crashForJSON } from "./crash"
 import { searchForTestFiles, type TestSearch } from "./discovery"
 import { type Key, type KeyInput, readKeys } from "./keyInput"
 import { LinePrompt } from "./linePrompt"
@@ -1088,6 +1089,15 @@ async function testAndReport(
 
 	if (context.options.json) {
 		problems()
+
+		let crash = crashForJSON(
+			context,
+			crashesOf(compilation?.outcomes ?? []),
+		)
+
+		if (crash !== null) {
+			session.writeEvent(`${crashEvent(crash)}\n`)
+		}
 	}
 
 	// Before the cycle says it has ended, so that a key or a signal sent
@@ -1133,6 +1143,7 @@ async function testAndReport(
 				isLog: true,
 				// The badge of a session is in the status line under its log.
 				verdict: session.display.isLive ? null : result.verdict,
+				crashes: crashesOf(attributeDiagnostics(broken)),
 			})
 		}
 

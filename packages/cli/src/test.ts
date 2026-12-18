@@ -59,6 +59,13 @@ import {
 	shortfallWords,
 } from "./coverageMinimum"
 import { renderCoverage } from "./coverageReport"
+import {
+	type Crash,
+	crashesOf,
+	crashEvent,
+	crashForJSON,
+	printCrashes,
+} from "./crash"
 import { discoverTestFiles } from "./discovery"
 import { shownPath } from "./paths"
 import { renderNotCompiled, testVerdict, verdicts } from "./report"
@@ -75,7 +82,7 @@ import {
 	resultKey,
 	writeResult,
 } from "./resultCache"
-import { redirectOutput, redirectStdout } from "./running"
+import { noteProjectCode, redirectOutput, redirectStdout } from "./running"
 import { createStagingDirectory } from "./staging"
 import { createOwnTerminal } from "./terminal"
 import { type PlannedTest, TestProgress, testsIn } from "./testProgress"
@@ -256,6 +263,8 @@ export async function loadBundles(
 	held: Array<{ inputFileName: string; bundle: string }>,
 ): Promise<Array<LoadedBundle>> {
 	let bundles: Array<LoadedBundle> = []
+
+	noteProjectCode()
 
 	for (let { inputFileName, bundle } of held) {
 		let loaded = (await import(
@@ -723,8 +732,11 @@ export function printReport(
 		around = REPORT_ROWS,
 		isLog = false,
 		verdict,
+		crashes = [],
 	}: {
 		verdict: Verdict | null
+		// Where the toolchain threw on one of the files.
+		crashes?: Array<Crash>
 		isLog?: boolean
 		// Prints why files did not compile.
 		problems?: () => void
@@ -775,13 +787,16 @@ export function printReport(
 			rerun: rerunOptionsOf(context),
 			shortfalls: coverage?.check.shortfalls.map(shortfallWords),
 			words:
-				coverage?.isOnlyFault === true
-					? verdicts.coverage
-					: testWords(run, {
-							recorded: baselines.recorded,
-							hasOtherFailure:
-								notCompiled.length > 0 || focused.length > 0,
-						}),
+				crashes.length > 0
+					? verdicts.crash
+					: coverage?.isOnlyFault === true
+						? verdicts.coverage
+						: testWords(run, {
+								recorded: baselines.recorded,
+								hasOtherFailure:
+									notCompiled.length > 0 ||
+									focused.length > 0,
+							}),
 		},
 	)
 	let benchmarks = quiet ? [] : renderBenchmarks(run, context.report)
@@ -845,10 +860,11 @@ export function printReport(
 	}
 
 	// Last, since it says how the run ended. Nothing else tells a quiet run that its
-	// coverage failed it.
-	if (!quiet || coverage?.isOnlyFault === true) {
+	// coverage or a crash failed it.
+	if (!quiet || coverage?.isOnlyFault === true || crashes.length > 0) {
 		print("")
 		print(summary)
+		printCrashes(context, crashes, { print })
 
 		if (isLog) {
 			print("")
@@ -1249,8 +1265,16 @@ async function testFiles(
 			context.options.diagnostics === "full" || run.tests.length > 0,
 		)
 
+	let crashes = crashesOf(compilation.outcomes)
+
 	if (json) {
 		printProblems()
+
+		let crash = crashForJSON(context, crashes)
+
+		if (crash !== null) {
+			writeEvent(`${crashEvent(crash)}\n`)
+		}
 	}
 
 	let sources = new Map<string, string>()
@@ -1564,6 +1588,7 @@ async function testFiles(
 				printed,
 				focused: isLeftFocused ? focusedTests(suites) : [],
 				verdict,
+				crashes,
 			}),
 		)
 	}

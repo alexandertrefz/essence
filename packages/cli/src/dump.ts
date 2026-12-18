@@ -14,10 +14,12 @@ import { EXIT_FAILURE, EXIT_SUCCESS } from "./actions"
 import { optimiserOptionsFor, UsageError } from "./args"
 import type { CommandSpec, DumpStage } from "./commands"
 import type { CLIContext } from "./context"
+import { crashesOf, printCrashes } from "./crash"
 import { renderDiagnosticFiles } from "./diagnosticFormats"
 import { resolveInputFiles } from "./inputs"
 import { shownPath } from "./paths"
-import { type CompiledModule, foldFollowOnErrors } from "./pipeline"
+import { type CompiledModule, foldFollowOnErrors, withStages } from "./pipeline"
+import { verdicts } from "./report"
 import { createCompileSession } from "./session"
 
 // `essence dump`: what one stage makes of one source, so a miscompile can be
@@ -68,11 +70,15 @@ export async function runDump(
 	let modules = linked.map((module) => ({
 		fileName: module.module.filePath,
 		sourceText: module.module.sourceText,
-		diagnostics:
-			analyses?.get(module.module.filePath) ?? module.diagnostics,
+		diagnostics: withStages(
+			analyses?.get(module.module.filePath) ?? [...module.diagnostics],
+			module.diagnostics,
+		),
 	}))
 	let diagnostics = modules.flatMap((module) => module.diagnostics)
 	let entry = linked.at(-1)!
+
+	let crashes = crashesOf([{ inputFileName: fileName, modules, diagnostics }])
 
 	// As in every command, `--json` keeps the errors that follow from an import.
 	printDiagnostics(
@@ -82,10 +88,22 @@ export async function runDump(
 			: foldFollowOnErrors([{ modules, diagnostics }])[0]!.modules,
 	)
 
+	// What was made before the crash is still printed, since it may show the cause.
+	let exitCode = crashes.length > 0 ? EXIT_FAILURE : EXIT_SUCCESS
+
+	if (crashes.length > 0) {
+		let { palette, terminal } = context
+
+		terminal.err(
+			`  ${palette.badge.failed(verdicts.crash.failed)}  while dumping ${shownPath(fileName)}`,
+		)
+		printCrashes(context, crashes)
+	}
+
 	if (stage === "typed") {
 		context.terminal.out(stageJSON(entry.program))
 
-		return EXIT_SUCCESS
+		return exitCode
 	}
 
 	if (containsErrors(diagnostics)) {

@@ -11,6 +11,7 @@ import {
 	runCompilation,
 } from "./compile"
 import type { CLIContext } from "./context"
+import { crashesOf, crashForJSON } from "./crash"
 import { execute } from "./execute"
 import { toJSONReport } from "./json"
 import { verdicts } from "./report"
@@ -39,6 +40,7 @@ function emitJSON(
 				command,
 				version: context.version,
 				duration: result.duration,
+				crash: crashForJSON(context, crashesOf(result.outcomes)),
 			}),
 			null,
 			2,
