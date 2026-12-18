@@ -3,6 +3,7 @@ import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import {
+	benchmarkOrigin,
 	type BenchmarkStore,
 	type BenchmarkWrites,
 	collectBenchmarks,
@@ -497,6 +498,7 @@ export async function runSuites(
 			coverageByTest: byTest,
 			snapshots: snapshots.stored,
 			benchmarks,
+			origin: chosen.bench ? benchmarkOrigin() : undefined,
 			update: snapshots.update,
 			seed: properties.seed,
 			cases: properties.cases ?? undefined,

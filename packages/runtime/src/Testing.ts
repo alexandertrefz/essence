@@ -353,8 +353,18 @@ export type RecordedSnapshot = {
 	recorded: string | null
 }
 
+// Where a time was measured, in words for a reader: the machine, such as `Apple M3
+// Max (darwin arm64)`, and the JavaScript runtime with its version.
+export type BenchmarkOrigin = { machine: string; runtime: string }
+
+// What a benchmark is held to. A baseline recorded before origins were has none.
+export type StoredBenchmark = {
+	nanoseconds: number
+	origin: BenchmarkOrigin | null
+}
+
 // One Module's stored benchmark baselines, by test key.
-export type BenchmarkStore = Record<string, number>
+export type BenchmarkStore = Record<string, StoredBenchmark>
 
 // `regressed` fails. `written` and `improved` pass.
 export type BenchmarkStatus = "written" | "matched" | "regressed" | "improved"
@@ -369,6 +379,10 @@ export type BenchmarkResult = {
 	baseline: number | null
 	ratio: number | null
 	status: BenchmarkStatus
+	// Where this run measured, and where the baseline was recorded. Each is null
+	// where nobody said.
+	origin: BenchmarkOrigin | null
+	baselineOrigin: BenchmarkOrigin | null
 }
 
 export type TestContext = {
@@ -387,6 +401,7 @@ export type TestContext = {
 	// "What a test keeps beside its file" in DEVELOPMENT.md.
 	stored: SnapshotStore
 	benchStored: BenchmarkStore
+	origin: BenchmarkOrigin | null
 	updating: boolean
 	row: number | null
 	key: string
@@ -458,6 +473,7 @@ export function createContext(
 	options: {
 		stored?: SnapshotStore
 		benchmarks?: BenchmarkStore
+		origin?: BenchmarkOrigin
 		updating?: boolean
 		row?: number | null
 		key?: string
@@ -475,6 +491,7 @@ export function createContext(
 		snapshots: [],
 		stored: options.stored ?? {},
 		benchStored: options.benchmarks ?? {},
+		origin: options.origin ?? null,
 		updating: options.updating ?? false,
 		row: options.row ?? null,
 		key: options.key ?? "",
@@ -982,6 +999,28 @@ const BENCHMARK_SLOW_BATCH_MILLISECONDS = 1000
 // The band a measurement may move in before it is reported.
 export const REGRESSION_RATIO = 1.25
 export const IMPROVEMENT_RATIO = 0.8
+// The band of a baseline from elsewhere, either way. Two machines differ by less than
+// this, and an algorithm that went wrong by more.
+export const ELSEWHERE_RATIO = 4
+
+// How a time was recorded elsewhere, or null where it was not. A baseline that does not
+// say where it comes from is held to as one from here.
+export function differenceOf({
+	origin,
+	baselineOrigin,
+}: Pick<BenchmarkResult, "origin" | "baselineOrigin">): {
+	machine: boolean
+	runtime: boolean
+} | null {
+	if (origin === null || baselineOrigin === null) {
+		return null
+	}
+
+	let machine = origin.machine !== baselineOrigin.machine
+	let runtime = origin.runtime !== baselineOrigin.runtime
+
+	return machine || runtime ? { machine, runtime } : null
+}
 
 function runBenchmark(context: TestContext, run: () => void): void {
 	// A coverage run takes the body once, unmeasured.
@@ -1042,18 +1081,15 @@ function runBenchmark(context: TestContext, run: () => void): void {
 	let storedKey = context.key
 	let stored = context.benchStored[storedKey]
 	// A stored zero can only be a damaged file, so it is recorded again.
-	let baseline = stored !== undefined && stored > 0 ? stored : null
+	let baseline =
+		stored !== undefined && stored.nanoseconds > 0
+			? stored.nanoseconds
+			: null
 	let ratio = baseline === null ? null : nanoseconds / baseline
-	let status: BenchmarkStatus =
-		ratio === null
-			? "written"
-			: ratio <= REGRESSION_RATIO && ratio >= IMPROVEMENT_RATIO
-				? "matched"
-				: context.updating
-					? "written"
-					: ratio > REGRESSION_RATIO
-						? "regressed"
-						: "improved"
+	let origins = {
+		origin: context.origin,
+		baselineOrigin: baseline === null ? null : (stored?.origin ?? null),
+	}
 
 	context.benchmarkResult = {
 		key: storedKey,
@@ -1062,12 +1098,39 @@ function runBenchmark(context: TestContext, run: () => void): void {
 		samples,
 		baseline,
 		ratio,
-		status,
+		status: statusOf(ratio, origins, context.updating),
+		...origins,
 	}
 
 	// The unguarded run the report is built from.
 	rewind(context, mark)
 	run()
+}
+
+function statusOf(
+	ratio: number | null,
+	origins: Pick<BenchmarkResult, "origin" | "baselineOrigin">,
+	updating: boolean,
+): BenchmarkStatus {
+	if (ratio === null) {
+		return "written"
+	}
+
+	let isFromElsewhere = differenceOf(origins) !== null
+	let slowest = isFromElsewhere ? ELSEWHERE_RATIO : REGRESSION_RATIO
+	let fastest = isFromElsewhere ? 1 / ELSEWHERE_RATIO : IMPROVEMENT_RATIO
+	let isWithin = ratio <= slowest && ratio >= fastest
+
+	// An update also takes over a time that does not say that it is from here.
+	if (updating) {
+		let isFromHere =
+			origins.origin === null ||
+			(origins.baselineOrigin !== null && !isFromElsewhere)
+
+		return isWithin && isFromHere ? "matched" : "written"
+	}
+
+	return isWithin ? "matched" : ratio > slowest ? "regressed" : "improved"
 }
 
 // One batch, timed, with the context rewound before the clock starts.
@@ -1632,6 +1695,9 @@ export type TestEvent =
 			baseline: number | null
 			ratio: number | null
 			status: BenchmarkStatus
+			// Where this run measured, and where the baseline was recorded.
+			origin: BenchmarkOrigin | null
+			baselineOrigin: BenchmarkOrigin | null
 	  }
 	| {
 			schema: 1
@@ -1960,6 +2026,8 @@ export type RunOptions = {
 	// test keeps beside its file" in DEVELOPMENT.md.
 	snapshots?: Record<string, SnapshotStore>
 	benchmarks?: Record<string, BenchmarkStore>
+	// Where this run measures, which a recorded baseline keeps.
+	origin?: BenchmarkOrigin
 	// `performance.now` unless a spec measures without the machine.
 	clock?: () => number
 	counterexamples?: Record<string, CorpusStore>
@@ -2163,6 +2231,7 @@ async function runOne(
 	let context = createContext(test.index, {
 		stored: (options.snapshots ?? {})[test.module.module ?? ""] ?? {},
 		benchmarks: (options.benchmarks ?? {})[test.module.module ?? ""] ?? {},
+		origin: options.origin,
 		clock: options.clock,
 		updating: options.update ?? false,
 		row: entry.row,
@@ -2330,6 +2399,8 @@ async function runOne(
 			baseline: measured.baseline,
 			ratio: measured.ratio,
 			status: measured.status,
+			origin: measured.origin,
+			baselineOrigin: measured.baselineOrigin,
 		})
 	}
 

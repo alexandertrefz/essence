@@ -19,6 +19,8 @@ import {
 	type writeText,
 } from "../Terminal"
 import {
+	type BenchmarkOrigin,
+	type StoredBenchmark,
 	beginCoverageRun,
 	benchmark,
 	benchmarkRows,
@@ -1193,12 +1195,25 @@ function workClock(milliseconds: number): {
 
 type BenchmarkEvent = Extract<TestEvent, { kind: "benchmark" }>
 
+const here: BenchmarkOrigin = {
+	machine: "Apple M3 Max (darwin arm64)",
+	runtime: "Bun 1.4.5",
+}
+
+function from(
+	nanoseconds: number,
+	origin: BenchmarkOrigin | null = null,
+): StoredBenchmark {
+	return { nanoseconds, origin }
+}
+
 async function measure(
 	registry: ReturnType<typeof registryOf>,
 	options: {
 		clock: () => number
 		filters?: Parameters<typeof runTests>[1]["filters"]
 		benchmarks?: Parameters<typeof runTests>[1]["benchmarks"]
+		origin?: BenchmarkOrigin
 		update?: boolean
 		coverage?: boolean
 	},
@@ -1214,6 +1229,7 @@ async function measure(
 		clock: options.clock,
 		filters: options.filters,
 		benchmarks: options.benchmarks,
+		origin: options.origin,
 		update: options.update,
 		coverage: options.coverage,
 	})
@@ -1324,6 +1340,8 @@ describe("Benchmarks", () => {
 			baseline: null,
 			ratio: null,
 			status: "written",
+			origin: null,
+			baselineOrigin: null,
 		})
 	})
 
@@ -1345,7 +1363,7 @@ describe("Benchmarks", () => {
 			{
 				clock,
 				filters: { bench: true },
-				benchmarks: { "/Season.es": { doubling: 500_000 } },
+				benchmarks: { "/Season.es": { doubling: from(500_000) } },
 			},
 		)
 
@@ -1376,7 +1394,7 @@ describe("Benchmarks", () => {
 			{
 				clock,
 				filters: { bench: true },
-				benchmarks: { "/Season.es": { doubling: 2_000_000 } },
+				benchmarks: { "/Season.es": { doubling: from(2_000_000) } },
 			},
 		)
 
@@ -1392,7 +1410,7 @@ describe("Benchmarks", () => {
 			{
 				clock,
 				filters: { bench: true },
-				benchmarks: { "/Season.es": { doubling: 900_000 } },
+				benchmarks: { "/Season.es": { doubling: from(900_000) } },
 			},
 		)
 
@@ -1407,13 +1425,78 @@ describe("Benchmarks", () => {
 			{
 				clock,
 				filters: { bench: true },
-				benchmarks: { "/Season.es": { doubling: 500_000 } },
+				benchmarks: { "/Season.es": { doubling: from(500_000) } },
 				update: true,
 			},
 		)
 
 		expect(measured[0]).toMatchObject({ status: "written", ratio: 2 })
 		expect(summary.failed).toBe(0)
+	})
+
+	describe("against a baseline that says where it is from", () => {
+		// The body takes a million nanoseconds.
+		let judged = async (
+			nanoseconds: number,
+			origin: BenchmarkOrigin | null,
+			update = false,
+		): Promise<[status: string | undefined, failed: number]> => {
+			let { clock, tick } = workClock(1)
+			let { measured, summary } = await measure(
+				registryOf([benchmarkModule(tick)]),
+				{
+					clock,
+					filters: { bench: true },
+					origin: here,
+					benchmarks: {
+						"/Season.es": { doubling: from(nanoseconds, origin) },
+					},
+					update,
+				},
+			)
+
+			expect(measured[0]).toMatchObject({
+				origin: here,
+				baselineOrigin: origin,
+			})
+
+			return [measured[0]?.status, summary.failed]
+		}
+		let elsewhere = [
+			{ ...here, machine: "Intel Xeon (linux x64)" },
+			{ ...here, runtime: "Bun 1.4.4" },
+		]
+
+		test("is as strict with one from here as with one that does not say", async () => {
+			for (let origin of [here, null]) {
+				expect(await judged(900_000, origin)).toEqual(["matched", 0])
+				expect(await judged(500_000, origin)).toEqual(["regressed", 1])
+				expect(await judged(2_000_000, origin)).toEqual(["improved", 0])
+			}
+		})
+
+		test("fails one from elsewhere only where it is far slower", async () => {
+			for (let origin of elsewhere) {
+				expect(await judged(500_000, origin)).toEqual(["matched", 0])
+				expect(await judged(250_000, origin)).toEqual(["matched", 0])
+				expect(await judged(240_000, origin)).toEqual(["regressed", 1])
+				expect(await judged(2_000_000, origin)).toEqual(["matched", 0])
+				expect(await judged(5_000_000, origin)).toEqual(["improved", 0])
+			}
+		})
+
+		// So that one update is enough to be held to the times of this machine.
+		test("takes over every baseline that is not from here in an update", async () => {
+			for (let origin of [null, ...elsewhere]) {
+				expect(await judged(1_000_000, origin, true)).toEqual([
+					"written",
+					0,
+				])
+			}
+
+			expect(await judged(1_000_000, here, true)).toEqual(["matched", 0])
+			expect(await judged(500_000, here, true)).toEqual(["written", 0])
+		})
 	})
 
 	// Timing a failing body would put a meaningless number in the baseline. The
@@ -1554,7 +1637,7 @@ describe("Benchmarks", () => {
 			clock,
 			filters: { bench: true },
 			benchmarks: {
-				"/Season.es": { "sorts {size} rows/1": 500_000 },
+				"/Season.es": { "sorts {size} rows/1": from(500_000) },
 			},
 		})
 

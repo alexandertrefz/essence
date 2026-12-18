@@ -596,8 +596,11 @@ to it. One a quarter slower fails the test, as a regression should. One a fifth
 faster passes and offers `--bench --update`. With more than one benchmark, the
 table also draws a bar for each time, on a log scale.
 
-A baseline is a statement about one machine, so this example does not commit
-its own: the directory is ignored, and your first `--bench` run records yours.
+A baseline is a statement about one machine, so each says which processor and
+which Bun version it was measured with. Against one from elsewhere, only a time
+over four times slower fails, and the table marks it. A project whose CI measures
+records its baselines there. This example does not commit its own: the directory
+is ignored, and your first `--bench` run records yours.
 
 ## Break it yourself
 

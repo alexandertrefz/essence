@@ -1,5 +1,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { cpus } from "node:os"
 import path from "node:path"
+
+import type {
+	BenchmarkOrigin,
+	BenchmarkStore,
+} from "@essence-lang/runtime/Testing"
 
 import type { BenchmarkRecord } from "./index"
 
@@ -17,9 +23,29 @@ export function benchmarkFileOf(modulePath: string): string {
 	)
 }
 
-// One file's baselines in nanoseconds, keyed by identity without the Module
-// path, with a table row's number after it.
-export type BenchmarkStore = Record<string, number>
+// One file's baselines, keyed by identity without the Module path, with a table
+// row's number after it.
+export type { BenchmarkStore }
+
+// Where this process measures. The file is committed and read in reviews, so it names
+// what explains a speed, and never a computer or a person.
+export function benchmarkOrigin(
+	model: string = cpus()[0]?.model ?? "",
+): BenchmarkOrigin {
+	let { arch, platform, versions } = process
+	let processor = model.trim().replaceAll(/\s+/g, " ")
+	let { bun, node } = versions
+
+	return {
+		// Some virtual machines do not say what they run on.
+		machine: `${
+			processor === "" || processor === "unknown"
+				? "unknown processor"
+				: processor
+		} (${platform} ${arch})`,
+		runtime: bun === undefined ? `Node ${node}` : `Bun ${bun}`,
+	}
+}
 
 const HEADER = [
 	"// Baselines recorded by `essence test --bench`. They are read back on every",
@@ -29,12 +55,17 @@ const HEADER = [
 
 const ENTRY = /^benchmark "((?:[^"\\]|\\.)*)"$/
 const VALUE = /^\t(\d+) ns$/
+// Read from the end, since the name of a processor may hold any word.
+const ORIGIN = /^\ton (.+) with (\S+ \S+)$/
 
-// The `.bench` format: a header comment, then entries in name order, each a
-// `benchmark "key"` line and one tab-indented time in whole nanoseconds.
+// The `.bench` format: a header comment, then entries in name order. Each is a
+// `benchmark "key"` line, a tab-indented time in whole nanoseconds, and its origin.
+// The origin has its own line, so a new time changes one line, and people who record
+// on two machines change different ones.
 export function parseBenchmarkFile(text: string): BenchmarkStore {
 	let entries: BenchmarkStore = {}
 	let key: string | null = null
+	let latest: BenchmarkStore[string] | null = null
 
 	for (let line of text.split("\n")) {
 		// A trailing `\r` is a line ending's, since no line holds printed text.
@@ -43,6 +74,18 @@ export function parseBenchmarkFile(text: string): BenchmarkStore {
 
 		if (opening !== null) {
 			key = unescapeKey(opening[1] as string)
+			latest = null
+
+			continue
+		}
+
+		let origin = ORIGIN.exec(read)
+
+		if (origin !== null && latest !== null) {
+			latest.origin = {
+				machine: origin[1] as string,
+				runtime: origin[2] as string,
+			}
 
 			continue
 		}
@@ -53,7 +96,8 @@ export function parseBenchmarkFile(text: string): BenchmarkStore {
 			continue
 		}
 
-		entries[key] = Number(value[1])
+		latest = { nanoseconds: Number(value[1]), origin: null }
+		entries[key] = latest
 		key = null
 	}
 
@@ -66,11 +110,18 @@ export function printBenchmarkFile(entries: BenchmarkStore): string {
 	return [
 		...HEADER,
 		"",
-		...keys.flatMap((key) => [
-			`benchmark "${escapeKey(key)}"`,
-			`\t${entries[key] as number} ns`,
-			"",
-		]),
+		...keys.flatMap((key) => {
+			let { nanoseconds, origin } = entries[key]!
+
+			return [
+				`benchmark "${escapeKey(key)}"`,
+				`\t${nanoseconds} ns`,
+				...(origin === null
+					? []
+					: [`\ton ${origin.machine} with ${origin.runtime}`]),
+				"",
+			]
+		}),
 	].join("\n")
 }
 
@@ -175,7 +226,9 @@ async function writeStored(
 	let entries: BenchmarkStore = { ...previous }
 
 	for (let benchmark of benchmarks) {
-		entries[benchmark.key] = benchmark.nanoseconds
+		let { key, nanoseconds, origin } = benchmark
+
+		entries[key] = { nanoseconds, origin }
 	}
 
 	let filePath = benchmarkFileOf(module)

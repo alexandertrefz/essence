@@ -893,7 +893,12 @@ export const commands: Array<CommandSpec> = [
 					"of a single run is compared against the baseline in " +
 					"__benchmarks__ beside the source — a quarter slower fails " +
 					"the test, a fifth faster passes and says so, and a " +
-					"benchmark nothing has recorded records one and passes.",
+					"benchmark nothing has recorded records one and passes. A " +
+					"baseline keeps the processor and the Bun version it was " +
+					"measured with. One from elsewhere is marked in the table " +
+					"and fails only what is over four times slower, since the " +
+					"code is not all that differs. `--bench --update` records " +
+					"it here.",
 			},
 			{
 				name: "contracts",

@@ -1425,6 +1425,15 @@ A measurement within `REGRESSION_RATIO` and `IMPROVEMENT_RATIO` of its baseline 
 which fails, or improved, which passes. An updating run writes either down instead. After the measurement the body
 runs once more, unguarded, and the report is built from that run.
 
+A baseline carries its origin, and the run is handed its own. `differenceOf` compares them, and where they differ the band
+is `ELSEWHERE_RATIO` either way. The machine that checks a project is seldom the one that recorded its baselines, so the
+usual band would fail code that did not change. No band at all would let a sort turn quadratic. The wide one is past what
+two current machines differ by, and well under what a wrong algorithm costs. The verdict is the runner's alone, so the
+badge and the exit code can not disagree about it. A baseline without an origin has the usual band.
+
+An updating run also writes down a time that matched, where its baseline is not from here. One update is then enough to be
+held to the times of one machine, and a second one there changes nothing.
+
 ### The event stream
 
 A run reports as one stream of newline-delimited JSON, and every event carries `schema` and `kind`. A consumer

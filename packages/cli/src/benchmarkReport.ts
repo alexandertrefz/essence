@@ -1,6 +1,8 @@
 import { printableText } from "@essence-lang/compiler/helpers"
 import {
 	type BenchmarkRecord,
+	differenceOf,
+	ELSEWHERE_RATIO,
 	formatNanoseconds,
 	formatTimes,
 	IMPROVEMENT_RATIO,
@@ -12,6 +14,7 @@ import {
 } from "@essence-lang/compiler/testing"
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 
+import { wrap } from "./help"
 import { bar, columns, padEnd, visibleLength, widest } from "./layout"
 import { shownPath } from "./paths"
 import {
@@ -106,6 +109,12 @@ function timeCells(
 	)
 }
 
+function percentOf(ratio: number): string {
+	let percent = Math.round((ratio - 1) * 100)
+
+	return `${percent > 0 ? "+" : ""}${percent}%`
+}
+
 // How far a time is from its baseline. Within the band it is a percentage, and past
 // it a verdict in words, so the two differ without colour too.
 function changeCell(
@@ -117,17 +126,18 @@ function changeCell(
 	}
 
 	if (status === "matched") {
-		let percent = Math.round((ratio - 1) * 100)
-
-		return palette.context(
-			percent === 0 ? "0%" : `${percent > 0 ? "+" : ""}${percent}%`,
-		)
+		return palette.context(percentOf(ratio))
 	}
 
 	let words =
 		ratio > 1
 			? `${formatTimes(ratio)} slower`
 			: `${formatTimes(1 / ratio)} faster`
+
+	// A time within the band is only recorded to say where it is from.
+	if (ratio <= REGRESSION_RATIO && ratio >= IMPROVEMENT_RATIO) {
+		words = percentOf(ratio)
+	}
 
 	switch (status) {
 		case "regressed":
@@ -255,6 +265,7 @@ export function renderBenchmarks(
 	}
 
 	let results = tests.map(({ benchmark }) => benchmark)
+	let origins = foreignOrigins(results, theme)
 	let times = results.map(({ nanoseconds }) => nanoseconds)
 	let names = tests.map((test) => nameCell(test, context))
 	let numbers = [
@@ -264,7 +275,9 @@ export function renderBenchmarks(
 			...timeCells(
 				results.map(({ baseline }) => baseline),
 				theme,
-			).map(palette.context),
+			).map((time, index) =>
+				palette.context(`${time}${origins.marks[index]}`),
+			),
 		],
 		["Change", ...results.map((result) => changeCell(result, context))],
 	]
@@ -309,7 +322,7 @@ export function renderBenchmarks(
 				row,
 			]
 		}),
-		...renderLegend(results, scale !== null, context),
+		...renderLegend(results, origins, scale !== null, context),
 		...renderComparisons(run, context),
 	]
 }
@@ -340,29 +353,107 @@ function headingsOf(
 	)
 }
 
+// The baselines that were recorded elsewhere. Each such place has a mark, which stands
+// after its times and before its name under the table. So a table without any has no
+// mark and no column for one.
+type Origins = { marks: Array<string>; places: Array<string> }
+
+function foreignOrigins(
+	results: Array<BenchmarkRecord>,
+	{ unicode }: Theme,
+): Origins {
+	let places: Array<string> = []
+	let found = results.map((result) => {
+		let difference = differenceOf(result)
+		let { baselineOrigin } = result
+
+		// One that this run replaced is from here now.
+		if (
+			difference === null ||
+			baselineOrigin === null ||
+			result.status === "written"
+		) {
+			return null
+		}
+
+		let { machine, runtime } = baselineOrigin
+		let place = !difference.runtime
+			? `another machine: ${machine}`
+			: !difference.machine
+				? `another version: ${runtime}`
+				: `another machine and version: ${machine} with ${runtime}`
+
+		if (!places.includes(place)) {
+			places.push(place)
+		}
+
+		return places.indexOf(place)
+	})
+	let markOf = (index: number): string => markNumber(index + 1, unicode)
+	let width = widest(places.map((_, index) => markOf(index)))
+
+	return {
+		marks: found.map((index) =>
+			places.length === 0
+				? ""
+				: ` ${padEnd(index === null ? "" : markOf(index), width)}`,
+		),
+		places: places.map((place, index) => `${markOf(index)} from ${place}`),
+	}
+}
+
+function markNumber(number: number, unicode: boolean): string {
+	return unicode
+		? [...String(number)]
+				.map((digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(digit)])
+				.join("")
+		: `[${number}]`
+}
+
 // How to read the table. The band is the runner's own.
 function renderLegend(
 	results: Array<BenchmarkRecord>,
+	{ places }: Origins,
 	hasBars: boolean,
-	{ palette }: ReportContext,
+	{ palette, terminal }: ReportContext,
 ): Array<string> {
-	let percent = (ratio: number): number => Math.round((ratio - 1) * 100)
 	let improved = results.filter(({ status }) => status === "improved").length
 	let notes = [
-		...(results.some(({ ratio }) => ratio !== null)
+		...(results.some(
+			(result) => result.ratio !== null && differenceOf(result) === null,
+		)
 			? [
-					`A change from ${percent(IMPROVEMENT_RATIO)}% to +${percent(
+					`A change from ${percentOf(IMPROVEMENT_RATIO)} to ${percentOf(
 						REGRESSION_RATIO,
-					)}% counts as noise.`,
+					)} counts as noise.`,
 				]
 			: []),
+		...places,
+		...(places.length === 0
+			? []
+			: [
+					`Against a baseline from elsewhere, only over ${ELSEWHERE_RATIO}× slower fails.`,
+				]),
 		...(hasBars
 			? ["The bars are on a log scale: each step is 10× the time."]
 			: []),
-	].map((note) => `${INDENT}${palette.context(note)}`)
+	]
+		.flatMap((note) =>
+			wrap(note, terminal.width - GAP, INDENT).map((line, index) =>
+				index === 0 ? line : `${INDENT}${line}`,
+			),
+		)
+		.map((line) => palette.context(line))
 	let hint =
 		improved === 0
-			? []
+			? places.length === 0
+				? []
+				: [
+						`${INDENT}${palette.context(
+							"To record the times of this machine instead, run",
+						)}`,
+						`${INDENT}${palette.typeable("essence test --bench --update")}`,
+					]
 			: [
 					`${INDENT}${palette.context(
 						`${pluralise(improved, "benchmark")} got faster. To hold ${

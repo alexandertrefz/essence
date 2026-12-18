@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 
-import type { TestEvent } from "@essence-lang/runtime/Testing"
+import type { BenchmarkOrigin, TestEvent } from "@essence-lang/runtime/Testing"
 
 import {
 	compareBenchmarks,
@@ -28,6 +28,12 @@ type Entry = {
 	time: number | null
 	baseline?: number | null
 	status?: "written" | "matched" | "regressed" | "improved"
+	from?: BenchmarkOrigin | null
+}
+
+const here: BenchmarkOrigin = {
+	machine: "Apple M3 Max (darwin arm64)",
+	runtime: "Bun 1.4.5",
 }
 
 function eventsOf(entries: Array<Entry>): Array<TestEvent> {
@@ -57,6 +63,8 @@ function eventsOf(entries: Array<Entry>): Array<TestEvent> {
 									? null
 									: entry.time / baseline,
 							status,
+							origin: here,
+							baselineOrigin: entry.from ?? null,
 						},
 					]),
 			status === "regressed"
@@ -330,6 +338,105 @@ describe("the table of the benchmarks", () => {
 	})
 })
 
+describe("a baseline from elsewhere", () => {
+	const server = {
+		machine: "Intel Xeon 8370C (linux x64)",
+		runtime: "Bun 1.4.5",
+	}
+	const foreign: Array<Entry> = [
+		{ name: "reads", time: 1_800, baseline: 1_000, from: server },
+		{
+			name: "counts",
+			time: 5_000,
+			baseline: 1_000,
+			from: server,
+			status: "regressed",
+		},
+		{
+			name: "sets",
+			time: 1_000,
+			baseline: 1_000,
+			from: { ...here, runtime: "Bun 1.4.4" },
+		},
+		{ name: "walks", time: 1_000, baseline: 1_000, from: here },
+		{ name: "prints", time: 1_000, baseline: 1_000 },
+	]
+
+	it("is marked, and the mark is explained under the table", () => {
+		expect(renderBenchmarks(runOf(foreign), contextOf())).toEqual([
+			"  Benchmark   This run   Baseline       Change  1 µs",
+			"  /Store.es",
+			"    ✓ reads    1.80 µs  1.00 µs ¹         +80%  █▌",
+			"    ✗ counts   5.00 µs  1.00 µs ¹  5.0× slower  ████▎",
+			"    ✓ sets     1.00 µs  1.00 µs ²           0%  ▏",
+			"    ✓ walks    1.00 µs  1.00 µs             0%  ▏",
+			"    ✓ prints   1.00 µs  1.00 µs             0%  ▏",
+			"",
+			"  A change from -20% to +25% counts as noise.",
+			"  ¹ from another machine: Intel Xeon 8370C (linux x64)",
+			"  ² from another version: Bun 1.4.4",
+			"  Against a baseline from elsewhere, only over 4× slower fails.",
+			"  The bars are on a log scale: each step is 10× the time.",
+			"  To record the times of this machine instead, run",
+			"  essence test --bench --update",
+		])
+	})
+
+	it("is not marked where it is from here or does not say", () => {
+		let lines = renderBenchmarks(runOf(foreign.slice(3)), contextOf())
+
+		expect(lines.slice(2, 4)).toEqual([
+			"    ✓ walks    1.00 µs   1.00 µs      0%  ▏",
+			"    ✓ prints   1.00 µs   1.00 µs      0%  ▏",
+		])
+		expect(lines.join("\n")).not.toContain("elsewhere")
+	})
+
+	it("is not marked once an update has replaced it", () => {
+		let lines = renderBenchmarks(
+			runOf([
+				{
+					name: "reads",
+					time: 1_100,
+					baseline: 1_000,
+					from: server,
+					status: "written",
+				},
+			]),
+			contextOf(),
+		)
+
+		expect(lines).toEqual([
+			"  Benchmark  This run  Baseline          Change",
+			"  /Store.es",
+			"    ✓ reads   1.10 µs   1.00 µs  +10%, recorded",
+		])
+	})
+
+	it("fits 60 columns, and reads without Unicode", () => {
+		let elsewhere = { ...server, runtime: "Bun 1.4.4" }
+		let lines = renderBenchmarks(
+			runOf([
+				{
+					name: "reads",
+					time: 1_800,
+					baseline: 1_000,
+					from: elsewhere,
+				},
+			]),
+			contextOf({ width: 60, unicode: false }),
+		)
+
+		expect(lines.filter((line) => line.length > 60)).toEqual([])
+		expect(lines[2]).toBe(
+			"    ✓ reads   1.80 µs  1.00 µs [1]    +80%".replace("✓", "+"),
+		)
+		expect(lines.join(" ").replaceAll(/\s+/g, " ")).toContain(
+			"[1] from another machine and version: Intel Xeon 8370C (linux x64) with Bun 1.4.4",
+		)
+	})
+})
+
 describe("the badge of a run with benchmarks", () => {
 	const test: Entry = { name: "adds", time: null }
 	const held: Entry = { name: "reads", time: 1_000, baseline: 1_000 }
@@ -509,6 +616,8 @@ describe("the same benchmark in several suites", () => {
 						baseline: null,
 						ratio: null,
 						status: "written" as const,
+						origin: here,
+						baselineOrigin: null,
 					},
 					{
 						...head,

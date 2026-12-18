@@ -1,6 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 import type { OutputStream } from "@essence-lang/runtime/Terminal"
 import type {
+	BenchmarkOrigin,
 	BenchmarkStatus,
 	FailureEvent,
 	ProbedValue,
@@ -10,7 +11,7 @@ import type {
 	StoredValue,
 	TestEvent,
 } from "@essence-lang/runtime/Testing"
-import { DEFAULT_CASES } from "@essence-lang/runtime/Testing"
+import { DEFAULT_CASES, differenceOf } from "@essence-lang/runtime/Testing"
 
 import { primary, recordedValue, secondary } from "../diagnostics/index"
 import { samePosition } from "../helpers/positions"
@@ -96,6 +97,9 @@ export type BenchmarkRecord = {
 	baseline: number | null
 	ratio: number | null
 	status: BenchmarkStatus
+	// Where the run measured, and where the baseline was recorded.
+	origin: BenchmarkOrigin | null
+	baselineOrigin: BenchmarkOrigin | null
 }
 
 // Every measurement a run took, in test order. The CLI writes baselines from
@@ -137,6 +141,8 @@ function benchmarkRecordOf(
 		baseline: event.baseline,
 		ratio: event.ratio,
 		status: event.status,
+		origin: event.origin,
+		baselineOrigin: event.baselineOrigin,
 	}
 }
 
@@ -583,8 +589,16 @@ export function benchmarkNotes(test: TestRecord): Array<string> {
 	}
 
 	let change = benchmarkChange(benchmark)
+	let { baselineOrigin } = benchmark
 
-	return change === null ? [] : [change]
+	return [
+		...(change === null ? [] : [change]),
+		...(baselineOrigin === null || differenceOf(benchmark) === null
+			? []
+			: [
+					`The baseline was recorded on ${baselineOrigin.machine} with ${baselineOrigin.runtime}`,
+				]),
+	]
 }
 
 // A regression is a bug or an intended change, and the Help gives the command
@@ -698,11 +712,14 @@ export {
 export {
 	IMPROVEMENT_RATIO,
 	REGRESSION_RATIO,
+	differenceOf,
+	ELSEWHERE_RATIO,
 } from "@essence-lang/runtime/Testing"
 // Benchmark baselines, read and written as snapshots are.
 export {
 	BENCHMARK_DIRECTORY,
 	benchmarkFileOf,
+	benchmarkOrigin,
 	type BenchmarkStore,
 	type BenchmarkWrites,
 	noBenchmarkWrites,

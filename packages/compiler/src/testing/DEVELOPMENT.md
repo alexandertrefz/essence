@@ -148,6 +148,12 @@ line, then one tab-indented line with a single run's time in whole nanoseconds. 
 be, line breaks included, since the format is line-oriented. A trailing `\r` is always a line ending's here, since
 no line holds text a value printed.
 
+A third line says where the time was measured, as in `on Apple M3 Max (darwin arm64) with Bun 1.4.5`. An entry recorded
+before that has none, and still reads. `benchmarkOrigin` names the processor, the platform and the runtime, which explain
+a speed. The file is committed, so nothing in it may name a computer or a person. Each entry has an origin of its own,
+for the reviews and merges of the file: a new time changes one line, and two people who record different benchmarks
+change different lines.
+
 `writeBenchmarks` writes only `written` measurements. A `matched` one changed nothing, and a `regressed` one is
 the failure. An `improved` one is news in the report, not a baseline anybody asked to move. An entry no benchmark
 names is kept, since a narrowed run has not measured everything.

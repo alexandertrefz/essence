@@ -483,6 +483,8 @@ the report only shows that status. Never compare a time here: the limits in the 
 
 - The tree leaves out every benchmark in the table, which stands under each reporter. A benchmark whose body failed has no
   time, so it stays in the tree.
+- A baseline from another machine or Bun version has a mark behind its time, and a line under the table says where it is
+  from. It names only what differs. A table without such a baseline has no mark and no room for one.
 - A change within the limits is a percentage, and one past them a multiple in words. They differ without colour too.
 - The bar has one step for each power of ten, and the axis over it names where a step starts. That is how a reader can tell
   that the scale is not linear.

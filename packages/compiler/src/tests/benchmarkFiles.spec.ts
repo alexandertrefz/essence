@@ -1,11 +1,18 @@
 import { describe, expect, it } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { mkdirSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { homedir, hostname, tmpdir, userInfo } from "node:os"
 import path from "node:path"
+
+import { fixturePath } from "@essence-lang/fixtures"
+import type {
+	BenchmarkOrigin,
+	StoredBenchmark,
+} from "@essence-lang/runtime/Testing"
 
 import {
 	benchmarkFileOf,
+	benchmarkOrigin,
 	parseBenchmarkFile,
 	printBenchmarkFile,
 	readBenchmarks,
@@ -15,6 +22,22 @@ import { type BenchmarkRecord, collectBenchmarks } from "../testing/index"
 
 // Where a measurement is kept between two runs, and what survives the round
 // trip. `snapshotFiles.spec.ts` asks the same questions of the snapshot file.
+
+const laptop: BenchmarkOrigin = {
+	machine: "Apple M3 Max (darwin arm64)",
+	runtime: "Bun 1.4.5",
+}
+const server: BenchmarkOrigin = {
+	machine: "Intel(R) Xeon(R) with Turbo @ 2.80GHz (linux x64)",
+	runtime: "Bun 1.4.4",
+}
+
+function at(
+	nanoseconds: number,
+	origin: BenchmarkOrigin | null = null,
+): StoredBenchmark {
+	return { nanoseconds, origin }
+}
 
 function record(
 	overrides: Partial<BenchmarkRecord> & { key: string },
@@ -28,6 +51,8 @@ function record(
 		baseline: null,
 		ratio: null,
 		status: "written",
+		origin: null,
+		baselineOrigin: null,
 		...overrides,
 	}
 }
@@ -52,21 +77,73 @@ describe("The benchmark companion file", () => {
 	})
 
 	it("reads back what it wrote", () => {
-		let entries = { "ranks the table": 1234567, sorting: 42 }
+		let entries = { "ranks the table": at(1234567), sorting: at(42) }
 
 		expect(parseBenchmarkFile(printBenchmarkFile(entries))).toEqual(entries)
 	})
 
 	it("writes the entries in name order", () => {
-		let written = printBenchmarkFile({ b: 2, a: 1 })
+		let written = printBenchmarkFile({ b: at(2), a: at(1) })
 
 		expect(written.indexOf('benchmark "a"')).toBeLessThan(
 			written.indexOf('benchmark "b"'),
 		)
 	})
 
+	it("says under a time where it was measured", () => {
+		let entries = {
+			ranking: at(20, laptop),
+			sorting: at(42, server),
+			walking: at(7),
+		}
+		let written = printBenchmarkFile(entries)
+
+		expect(written).toEndWith(
+			[
+				"",
+				'benchmark "ranking"',
+				"\t20 ns",
+				"\ton Apple M3 Max (darwin arm64) with Bun 1.4.5",
+				"",
+				'benchmark "sorting"',
+				"\t42 ns",
+				"\ton Intel(R) Xeon(R) with Turbo @ 2.80GHz (linux x64) with Bun 1.4.4",
+				"",
+				'benchmark "walking"',
+				"\t7 ns",
+				"",
+			].join("\n"),
+		)
+		expect(parseBenchmarkFile(written)).toEqual(entries)
+	})
+
+	it("changes one line for one new time", () => {
+		let before = printBenchmarkFile({
+			ranking: at(20, laptop),
+			sorting: at(42, laptop),
+		}).split("\n")
+		let after = printBenchmarkFile({
+			ranking: at(20, laptop),
+			sorting: at(43, laptop),
+		}).split("\n")
+
+		expect(after.filter((line, index) => line !== before[index])).toEqual([
+			"\t43 ns",
+		])
+	})
+
+	// The fixture was recorded before baselines said where they are from.
+	it("prints a file without any origin as it was", () => {
+		let text = readFileSync(
+			benchmarkFileOf(fixturePath("DictionaryBenchmarks.es")),
+			"utf8",
+		)
+
+		expect(printBenchmarkFile(parseBenchmarkFile(text))).toBe(text)
+	})
+
 	it("escapes a quote in a key and reads it back", () => {
-		let entries = { 'a "quoted" key': 7, "a \\ key": 8 }
+		let entries = { 'a "quoted" key': at(7), "a \\ key": at(8) }
 
 		expect(parseBenchmarkFile(printBenchmarkFile(entries))).toEqual(entries)
 	})
@@ -74,7 +151,7 @@ describe("The benchmark companion file", () => {
 	// The format is one entry per line, so a line break in a key escapes the
 	// way it does in a String Literal.
 	it("escapes a line break in a key and reads it back", () => {
-		let entries = { "first\nsecond": 7, "returns\rcarried": 8 }
+		let entries = { "first\nsecond": at(7), "returns\rcarried": at(8) }
 		let written = printBenchmarkFile(entries)
 
 		expect(written).toContain('benchmark "first\\nsecond"')
@@ -83,15 +160,15 @@ describe("The benchmark companion file", () => {
 
 	it("reads a row's numbered entry as the key it is", () => {
 		let entries = {
-			"sorts {size} rows/0": 10,
-			"sorts {size} rows/1": 20,
+			"sorts {size} rows/0": at(10),
+			"sorts {size} rows/1": at(20),
 		}
 
 		expect(parseBenchmarkFile(printBenchmarkFile(entries))).toEqual(entries)
 	})
 
 	it("reads a file whose line endings were rewritten", () => {
-		let entries = { sorting: 42 }
+		let entries = { sorting: at(42) }
 		let rewritten = printBenchmarkFile(entries).replaceAll("\n", "\r\n")
 
 		expect(parseBenchmarkFile(rewritten)).toEqual(entries)
@@ -111,7 +188,26 @@ describe("The benchmark companion file", () => {
 					"\n",
 				),
 			),
-		).toEqual({ kept: 9 })
+		).toEqual({ kept: at(9) })
+	})
+})
+
+describe("Where a run measures", () => {
+	it("is a processor and a runtime, on one line", () => {
+		expect(benchmarkOrigin("  Apple   M3\nMax ")).toEqual({
+			machine: `Apple M3 Max (${process.platform} ${process.arch})`,
+			runtime: `Bun ${process.versions.bun}`,
+		})
+		expect(benchmarkOrigin("").machine).toStartWith("unknown processor (")
+	})
+
+	// The file is committed, so it must not say whose computer it was.
+	it("names no computer and no person", () => {
+		let { machine, runtime } = benchmarkOrigin()
+
+		for (let name of [hostname(), userInfo().username, homedir()]) {
+			expect(`${machine} ${runtime}`).not.toContain(name)
+		}
 	})
 })
 
@@ -136,7 +232,7 @@ describe("Reading and writing what a run measured", () => {
 
 			expect(written).toEqual({ recorded: 1, files: 1, problems: [] })
 			expect(await readBenchmarks([module])).toEqual({
-				[module]: { sorting: 4321 },
+				[module]: { sorting: at(4321) },
 			})
 		})
 	})
@@ -165,7 +261,38 @@ describe("Reading and writing what a run measured", () => {
 			})
 
 			expect(await readBenchmarks([module])).toEqual({
-				[module]: { sorting: 30, ranking: 20 },
+				[module]: { sorting: at(30), ranking: at(20) },
+			})
+		})
+	})
+
+	it("records the origin of what it writes, and keeps that of the rest", async () => {
+		await withDirectory(async (directory) => {
+			let module = path.join(directory, "Season.es")
+
+			await writeBenchmarks({
+				benchmarks: [
+					record({
+						key: "sorting",
+						module,
+						nanoseconds: 30,
+						origin: laptop,
+						baselineOrigin: server,
+					}),
+				],
+				stored: {
+					[module]: {
+						sorting: at(10, server),
+						ranking: at(20, server),
+					},
+				},
+			})
+
+			expect(await readBenchmarks([module])).toEqual({
+				[module]: {
+					sorting: at(30, laptop),
+					ranking: at(20, server),
+				},
 			})
 		})
 	})
@@ -224,7 +351,7 @@ describe("Reading and writing what a run measured", () => {
 			)
 
 			expect(await readBenchmarks([module])).toEqual({
-				[module]: { sorting: 99 },
+				[module]: { sorting: at(99) },
 			})
 
 			await writeBenchmarks({
@@ -255,6 +382,8 @@ describe("Collecting what a run measured", () => {
 		baseline: null,
 		ratio: null,
 		status: "written" as const,
+		origin: null,
+		baselineOrigin: null,
 	}
 
 	it("keeps a measurement whose test passed", () => {

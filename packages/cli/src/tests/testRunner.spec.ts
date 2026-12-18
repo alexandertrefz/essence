@@ -2435,6 +2435,8 @@ describe("the test reporter", () => {
 				baseline,
 				ratio: baseline === null ? null : nanoseconds / baseline,
 				status,
+				origin: null,
+				baselineOrigin: null,
 			},
 			status === "regressed"
 				? {
@@ -3889,13 +3891,22 @@ describe("essence test — benchmarks", () => {
 	}
 
 	// A baseline the spec chose, far from anything a real body measures.
-	function recordBaseline(directory: string, nanoseconds: number): void {
+	function recordBaseline(
+		directory: string,
+		nanoseconds: number,
+		origin?: string,
+	): void {
 		let filePath = baselineFile(directory)
 
 		mkdirSync(path.dirname(filePath), { recursive: true })
 		writeFileSync(
 			filePath,
-			['benchmark "doubling"', `\t${nanoseconds} ns`, ""].join("\n"),
+			[
+				'benchmark "doubling"',
+				`\t${nanoseconds} ns`,
+				...(origin === undefined ? [] : [`\ton ${origin}`]),
+				"",
+			].join("\n"),
 		)
 	}
 
@@ -3921,7 +3932,9 @@ describe("essence test — benchmarks", () => {
 			let written = readFileSync(baselineFile(directory), "utf8")
 
 			expect(written).toContain('benchmark "doubling"')
-			expect(written).toMatch(/\n\t\d+ ns\n/)
+			expect(written).toMatch(
+				/\n\t\d+ ns\n\ton .+ \(\w+ \w+\) with Bun [\d.]+.*\n/,
+			)
 		})
 	})
 
@@ -3939,6 +3952,48 @@ describe("essence test — benchmarks", () => {
 			expect(readFileSync(baselineFile(directory), "utf8")).toContain(
 				"\t1 ns",
 			)
+		})
+	})
+
+	// No real body takes a nanosecond, and none is within a factor of it.
+	it("fails for a baseline from elsewhere only where it is far slower", async () => {
+		await withFiles({ "Doubling.es": benchmarks }, async (directory) => {
+			let elsewhere = "a slide rule (attic brass) with Bun 0.0.1"
+
+			recordBaseline(directory, 1, elsewhere)
+
+			let far = await runTests(directory, ["--bench"])
+
+			expect(far.code).toBe(EXIT_FAILURE)
+			expect(far.err).toContain("BENCHMARKS FAILED")
+			expect(far.err).toContain(
+				"The baseline was recorded on a slide rule (attic brass) with Bun 0.0.1",
+			)
+
+			await runTests(directory, ["--bench", "--update"])
+
+			let recorded = readFileSync(baselineFile(directory), "utf8")
+			let time = Number(/\t(\d+) ns/.exec(recorded)?.[1])
+
+			expect(recorded).not.toContain("slide rule")
+
+			// Twice as fast as here, which a baseline from here would fail.
+			recordBaseline(directory, Math.ceil(time / 2), elsewhere)
+
+			let { out } = await runTests(directory, ["--bench", "--json"])
+			let measured = out
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line) as TestEvent)
+				.find((event) => event.kind === "benchmark")
+
+			expect(measured).toMatchObject({
+				origin: { runtime: `Bun ${process.versions.bun}` },
+				baselineOrigin: {
+					machine: "a slide rule (attic brass)",
+					runtime: "Bun 0.0.1",
+				},
+			})
 		})
 	})
 
