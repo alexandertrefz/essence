@@ -7,15 +7,7 @@ import {
 	renderDiagnosticFiles,
 } from "./diagnosticFormats"
 import type { LocationTarget } from "./editor"
-import {
-	bar,
-	columns,
-	link,
-	padEnd,
-	truncate,
-	visibleLength,
-	widest,
-} from "./layout"
+import { bar, columns, link, truncate, visibleLength, widest } from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
@@ -248,6 +240,28 @@ function renderStageBreakdown(
 	).map((line) => `${INDENT}${INDENT}${line}`)
 }
 
+// What a file's line opens with: the badge of a command that ends there, or a mark.
+// A warning turns either yellow.
+function outcomeLead(
+	outcome: CompileOutcome,
+	context: ReportContext,
+	verdict: VerdictWords | null,
+): string {
+	if (verdict === null) {
+		return outcomeSymbol(outcome, context)
+	}
+
+	let { badge } = context.palette
+
+	if (!outcome.ok) {
+		return `${badge.failed(verdict.failed)} `
+	}
+
+	let { warnings } = countDiagnostics(outcome.diagnostics)
+
+	return `${(warnings > 0 ? badge.lookHere : badge.worked)(verdict.worked)} `
+}
+
 function outcomeSymbol(
 	outcome: CompileOutcome,
 	context: ReportContext,
@@ -266,19 +280,15 @@ function outcomeSymbol(
 }
 
 // The line a failed compile ends with. Its counts are the only ones, and those of
-// each code follow where there is more than one Diagnostic to count. `verdict` is
-// the badge, which a command that goes on to something else leaves out.
+// each code follow where there is more than one Diagnostic to count.
 function renderFailure(
 	outcome: CompileOutcome,
 	context: ReportContext,
-	verdict: string | null,
+	verdict: VerdictWords | null,
 ): Array<string> {
-	let { palette, theme } = context
+	let { palette } = context
 	let { diagnostics } = outcome
-	let lead =
-		verdict === null
-			? palette.failed(theme.symbols.error)
-			: `${palette.badge.failed(verdict)} `
+	let lead = outcomeLead(outcome, context, verdict)
 	let input = palette.path(shownPath(outcome.inputFileName))
 	let counts = renderCounts(diagnostics, context)
 	let detail = counts === "" ? palette.failed("failed") : counts
@@ -293,123 +303,105 @@ function renderFailure(
 	]
 }
 
-function headline(outcome: CompileOutcome, context: ReportContext): string {
-	let { palette, theme } = context
-	let symbol = outcomeSymbol(outcome, context)
-	let input = palette.path(shownPath(outcome.inputFileName))
-	let counts = renderCounts(outcome.diagnostics, context)
-
-	if (outcome.outputFileName === null) {
-		let detail = counts === "" ? palette.context("no errors") : counts
-
-		return `${INDENT}${symbol} ${input} ${detail}`
-	}
-
-	let output = palette.path(shownPath(outcome.outputFileName))
-	let detail = counts === "" ? "" : `  ${counts}`
-
-	return `${INDENT}${symbol} ${input} ${palette.context(theme.symbols.arrow)} ${output}${detail}`
-}
-
-// A bundle in the cache is named by a hash nobody asked for. So `run` names the
-// source instead, and says when the bundle was already there.
-function cachedHeadline(
+// The one line of a compile that worked. A bundle in the cache is named by a hash
+// nobody asked for, so `run` names only the source and says nothing of a size.
+function renderSuccess(
 	outcome: CompileOutcome,
 	context: ReportContext,
+	{
+		outputInCache,
+		verdict,
+	}: { outputInCache: boolean; verdict: VerdictWords | null },
 ): string {
 	let { palette, theme } = context
-	let symbol = outcomeSymbol(outcome, context)
+	let lead = outcomeLead(outcome, context, verdict)
 	let input = palette.path(shownPath(outcome.inputFileName))
-	let reused = outcome.cached
-		? ` ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-				"bundle reused",
-			)}`
-		: ""
-	let counts = renderCounts(outcome.diagnostics, context)
-	let detail = counts === "" ? "" : `  ${counts}`
+	let file = outputInCache
+		? `${palette.context("compiled")} ${input}`
+		: outcome.outputFileName === null
+			? input
+			: `${input} ${palette.context(theme.symbols.arrow)} ${palette.path(
+					shownPath(outcome.outputFileName),
+				)}`
+	let parts = [file]
 
-	return `${INDENT}${symbol} ${palette.context("compiled")} ${input}${reused}${detail}`
-}
-
-function sizeLine(
-	outcome: CompileOutcome,
-	context: ReportContext,
-): string | null {
-	if (outcome.bytes === null) {
-		return null
+	if (outputInCache && outcome.cached) {
+		parts.push(palette.context("bundle reused"))
 	}
 
-	let { palette, theme } = context
-	let size = palette.measure(formatBytes(outcome.bytes))
-	let gzip =
-		outcome.gzipBytes === null
-			? ""
-			: ` ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-					`${formatBytes(outcome.gzipBytes)} gzipped`,
-				)}`
+	if (!context.quiet) {
+		if (!outputInCache && outcome.bytes !== null) {
+			parts.push(palette.measure(formatBytes(outcome.bytes)))
 
-	return `${INDENT}${INDENT}${palette.context(padEnd("output", 8))}${size}${gzip}`
+			if (outcome.gzipBytes !== null) {
+				parts.push(
+					palette.context(`${formatBytes(outcome.gzipBytes)} gzip`),
+				)
+			}
+		}
+
+		parts.push(palette.measure(formatDuration(outcome.duration)))
+	}
+
+	let counts = renderCounts(outcome.diagnostics, context)
+
+	if (counts !== "") {
+		parts.push(counts)
+	}
+
+	return `${INDENT}${lead} ${parts.join(
+		` ${palette.chrome(theme.symbols.bullet)} `,
+	)}`
 }
 
-// The full report for a single file. Its stage breakdown is the only place the
-// Compiler's own stage costs show.
+// The report of a single file. A compile that worked is one line, and `--verbose`
+// puts the time of each stage above it. `verdict` is null for a command that goes
+// on to something else.
 export function renderSingleReport(
 	outcome: CompileOutcome,
 	context: ReportContext,
 	{
 		outputInCache = false,
 		verdict = null,
-	}: { outputInCache?: boolean; verdict?: string | null } = {},
+	}: { outputInCache?: boolean; verdict?: VerdictWords | null } = {},
 ): string {
 	let { palette } = context
-	let lines: Array<string> = !outcome.ok
-		? renderFailure(outcome, context, verdict)
-		: [
-				outputInCache
-					? cachedHeadline(outcome, context)
-					: headline(outcome, context),
-			]
+
+	if (outcome.ok) {
+		let stages =
+			context.verbose && !context.quiet
+				? renderStageBreakdown(outcome, context)
+				: []
+
+		return [
+			...stages,
+			...(stages.length > 0 ? [""] : []),
+			renderSuccess(outcome, context, { outputInCache, verdict }),
+		].join("\n")
+	}
+
+	let lines = renderFailure(outcome, context, verdict)
 
 	if (context.quiet) {
 		return lines.join("\n")
 	}
 
-	if (!outcome.ok) {
-		let stopped = stoppedLine(outcome)
+	let stopped = stoppedLine(outcome)
 
-		if (stopped !== null) {
-			lines.push(`${INDENT}${INDENT}${palette.context(stopped)}`)
-		}
+	if (stopped !== null) {
+		lines.push(`${INDENT}${INDENT}${palette.context(stopped)}`)
+	}
 
-		// Where the Compiler threw, for an `internal-error`.
-		for (let { stack } of context.verbose ? outcome.diagnostics : []) {
-			if (stack !== undefined) {
-				lines.push("")
+	// Where the Compiler threw, for an `internal-error`.
+	for (let { stack } of context.verbose ? outcome.diagnostics : []) {
+		if (stack !== undefined) {
+			lines.push("")
 
-				for (let line of stack.split("\n")) {
-					lines.push(`${INDENT}${INDENT}${palette.chrome(line)}`)
-				}
+			for (let line of stack.split("\n")) {
+				lines.push(`${INDENT}${INDENT}${palette.chrome(line)}`)
 			}
 		}
-
-		return lines.join("\n")
 	}
-
-	lines.push("")
-	lines.push(...renderStageBreakdown(outcome, context))
-	lines.push("")
-
-	let size = sizeLine(outcome, context)
-
-	if (size !== null) {
-		lines.push(size)
-	}
-
-	lines.push(
-		`${INDENT}${INDENT}${palette.context(padEnd("total", 8))}${palette.measure(
-			formatDuration(outcome.duration),
-		)}`,
-	)
 
 	return lines.join("\n")
 }

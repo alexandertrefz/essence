@@ -135,7 +135,7 @@ describe("paths", () => {
 		it("name a built file without colouring it", () => {
 			expect(renderSingleReport(outcome, reportIn("always"))).toStartWith(
 				"  \x1b[32m✔\x1b[39m \x1b[2m~/essence-nowhere/src/\x1b[22mMain.es " +
-					"\x1b[2m→\x1b[22m \x1b[2m~/essence-nowhere/dist/\x1b[22mMain.js\n",
+					"\x1b[2m→\x1b[22m \x1b[2m~/essence-nowhere/dist/\x1b[22mMain.js ",
 			)
 		})
 

@@ -37,17 +37,10 @@ implementation {
 
 ```sh
 $ essence check greeting.es
-  ✔ greeting.es no errors
-
-    read      0.11 ms  ▏
-    parse      1.1 ms  █▍
-    enrich      19 ms  ████████████████████████
-    validate  0.46 ms  ▋
-
-    total   22 ms
+  CHECK PASSED  greeting.es · 65 ms
 ```
 
-The first line says the file has no errors. Each row below it is a stage of the compiler, with the time it took. Timings vary from run to run. A check runs four stages, in this order:
+A check runs four stages, in this order:
 
 | Stage | What it does |
 | --- | --- |
@@ -55,6 +48,19 @@ The first line says the file has no errors. Each row below it is a stage of the 
 | `parse` | Turns the text into a syntax tree, and refuses text that is not Essence. |
 | `enrich` | Resolves every name and infers the type of every expression. |
 | `validate` | Checks the typed program against the language's rules, such as whether a value fits its declared type. |
+
+[`--verbose`](/docs/reference/cli#global--verbose) puts the time each stage took above that line. Timings vary from run to run:
+
+```sh
+$ essence check greeting.es --verbose
+  no essence.json governs the working directory
+    read      0.23 ms  ▏
+    parse      2.0 ms  ▉
+    enrich      52 ms  ████████████████████████
+    validate   3.2 ms  █▌
+
+  CHECK PASSED  greeting.es · 58 ms
+```
 
 Now give `name` a type it does not have. Change line 7 to `constant name: Integer = "world"` and check again:
 
@@ -103,27 +109,14 @@ Put line 7 back to `constant name = "world"` before the next step.
 
 ```sh
 $ essence build greeting.es
-  ✔ greeting.es → greeting.js
-
-    read      0.09 ms  ▏
-    parse      1.2 ms  █▌
-    enrich      19 ms  ████████████████████████
-    validate  0.85 ms  █▏
-    simplify  0.21 ms  ▎
-    optimise   1.1 ms  █▍
-    generate    19 ms  ████████████████████████
-    bundle      14 ms  █████████████████▋
-    write      2.7 ms  ███▍
-
-    output  2.3 kB · 873 B gzipped
-    total   62 ms
+  BUILD SUCCESSFUL  greeting.es → greeting.js · 7.2 kB · 2.3 kB gzip · 104 ms
 ```
 
-`build` is the default command, so `essence greeting.es` does the same thing. The five new rows are the stages that turn the checked program into a file. The `output` row gives the size of the file, as written and gzipped.
+The line gives the file it wrote, its size as written and gzipped, and the time the build took. `build` is the default command, so `essence greeting.es` does the same thing. Under `--verbose`, the five stages that turn the checked program into a file are `simplify`, `optimise`, `generate`, `bundle` and `write`.
 
 `greeting.js` is one self-contained ES module. It carries the parts of Essence's runtime library that the program uses, and it imports nothing. `node greeting.js` and `bun greeting.js` both print `Hello, world!`, with no package installed beside it and no `"type": "module"` in a `package.json`. Each file you name on the command line is an entry. Every module an entry imports goes into its file, so each entry becomes exactly one bundle.
 
-Build it a second time without changing it, and the rows from `simplify` to `bundle` are gone. The CLI keeps each bundle it emits in a cache, so the second build checks the unchanged source and writes the cached bundle. Step 3 says where the cache lives.
+Build it a second time without changing it, and the stages from `simplify` to `bundle` do not run. The CLI keeps each bundle it emits in a cache, so the second build checks the unchanged source and writes the cached bundle. Step 3 says where the cache lives.
 
 [`-o`](/docs/reference/cli#build--out) says where the output goes. Without it, each output lands beside its source. With one entry, `-o` names a file, unless the path ends in `/` or is a directory that already exists. With several, it names a directory, and each output keeps its source's name. Missing parent directories are created:
 
@@ -137,7 +130,7 @@ The second command makes every `.es` file directly in `src/` an entry. A module 
 A few flags change what gets written:
 
 - [`--sourcemap`](/docs/reference/cli#build--sourcemap) writes a source map, `greeting.js.map`, beside the output.
-- [`--minify`](/docs/reference/cli#build--minify) minifies the JavaScript. `greeting.js` drops from 2.3 kB to 976 B.
+- [`--minify`](/docs/reference/cli#build--minify) minifies the JavaScript. `greeting.js` drops from 7.2 kB to 3.2 kB.
 - [`--no-sourcemap`](/docs/reference/cli#build--no-sourcemap), [`--no-minify`](/docs/reference/cli#build--no-minify) and [`--no-embed`](/docs/reference/cli#build--no-embed) turn a setting off for one run when the project file, [`essence.json`](/docs/guides/projects), turns it on. Step 5 has the rule.
 - [`--embed`](/docs/reference/cli#build--embed) builds a bundle that a JavaScript program can load and call, with `greeting.descriptor.json` beside it, as [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) explains.
 - [`--tests`](/docs/reference/cli#build--tests) compiles the `tests { … }` block into the bundle, which exports it as `$tests`. Loading the bundle runs none of the tests. The flag exists for the debugger. To run tests, use [`essence test`](/docs/reference/cli#test).
@@ -152,15 +145,7 @@ A few flags change what gets written:
 
 ```sh
 $ essence run greeting.es
-  ✔ compiled greeting.es · bundle reused
-
-    read      0.08 ms  ▏
-    parse      1.1 ms  █▌
-    enrich      18 ms  ████████████████████████
-    validate  0.85 ms  █▏
-
-    output  2.3 kB · 873 B gzipped
-    total   21 ms
+  ✔ compiled greeting.es · bundle reused · 65 ms
 
   ─── program output ───────────────────────────────────────────────────────────
 Hello, world!
@@ -173,7 +158,7 @@ Everything between the two horizontal lines is the program's own output. The las
 
 Only the program's own output goes to stdout. The report, the two lines and the exit code go to stderr, so `essence run greeting.es | wc -l` counts the program's lines and nothing else.
 
-The report says `bundle reused` and stops at `validate` because step 2 already emitted this bundle, and `run` takes it from the cache. Without `-o`, `run` writes nothing beside your source. Its bundle goes into the CLI's cache, named by a hash: `~/Library/Caches/essence/cli/<sha256>.mjs` on macOS. On Linux the cache is `~/.cache/essence/cli/`, and `XDG_CACHE_HOME` moves it on either system. The report leaves the path out, and [`--json`](/docs/reference/cli#global--json) gives it as `output`. The file stays after the program exits, and the next run of an unchanged file reuses it.
+The report says `bundle reused` because step 2 already emitted this bundle, and `run` takes it from the cache. Without `-o`, `run` writes nothing beside your source. Its bundle goes into the CLI's cache, named by a hash: `~/Library/Caches/essence/cli/<sha256>.mjs` on macOS. On Linux the cache is `~/.cache/essence/cli/`, and `XDG_CACHE_HOME` moves it on either system. The report leaves the path out, and [`--json`](/docs/reference/cli#global--json) gives it as `output`. The file stays after the program exits, and the next run of an unchanged file reuses it.
 
 `ESSENCE_CLI_CACHE=off` turns that cache off, so every build and run compiles from the start. `ESSENCE_CLI_CACHE=<directory>` moves it to that directory.
 
@@ -216,20 +201,7 @@ The `export` block makes `name` visible to other modules, and the `import` block
 $ essence watch greeting.es --execute
 
   essence watch · greeting.es
-  ✔ greeting.es → greeting.js
-
-    read      0.10 ms  ▏
-    parse      1.6 ms  █▉
-    enrich      20 ms  ████████████████████████
-    validate  0.39 ms  ▌
-    simplify  0.22 ms  ▎
-    optimise   1.1 ms  █▍
-    generate    19 ms  ██████████████████████▊
-    bundle      14 ms  ████████████████▊
-    write      2.8 ms  ███▍
-
-    output  2.4 kB · 879 B gzipped
-    total   65 ms
+  ✔ greeting.es → greeting.js · 7.2 kB · 2.3 kB gzip · 99 ms
 
 
   · watching for changes  r rebuild · c clear · q quit
@@ -239,7 +211,7 @@ Hello, world!
 `watch` compiles the source, runs it because of [`--execute`](/docs/reference/cli#watch--execute), and stays running. Change `"world"` to `"Essence"` in `Settings.es` and save it:
 
 ```
-  ✔ 00:50:18  greeting.es → greeting.js  2.4 kB  15 ms
+  ✔ 00:50:18  greeting.es → greeting.js  7.2 kB  15 ms
 
 
   · watching for changes  r rebuild · c clear · q quit
@@ -274,7 +246,7 @@ essence test
 
 Keep the quotes. With them, `essence` expands the glob itself, and `**` reaches every directory under `src/`. Without them, the shell expands the glob before `essence` sees it, and bash then skips the files directly in `src/`. `check` does not take a directory: `essence check src` is refused with a [`not-a-file`](/docs/reference/diagnostics#not-a-file) error.
 
-[`essence format --check`](/docs/reference/cli#format--check) is `prettier --check`: it changes nothing, prints the name of each file that is not formatted, and exits with 1 if there is one. [Formatting](/docs/guides/formatting) covers the formatter. [`--quiet`](/docs/reference/cli#global--quiet) makes `check` print its Errors and Warnings without the stage table or progress. A clean run prints one line, such as `✔ 3 files checked`. `essence test` finds the tests in the project and runs them, as [Running tests](/docs/guides/running-tests) explains.
+[`essence format --check`](/docs/reference/cli#format--check) is `prettier --check`: it changes nothing, prints the name of each file that is not formatted, and exits with 1 if there is one. [Formatting](/docs/guides/formatting) covers the formatter. [`--quiet`](/docs/reference/cli#global--quiet) makes `check` print its Errors and Warnings without the per-file table or progress. A clean run prints one line, such as `✔ 3 files checked`. `essence test` finds the tests in the project and runs them, as [Running tests](/docs/guides/running-tests) explains.
 
 Every command reports through its exit code:
 

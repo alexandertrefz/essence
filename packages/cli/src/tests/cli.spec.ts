@@ -1154,7 +1154,7 @@ describe("CLI", () => {
 					},
 					false,
 				),
-			).toBe("  ! compiled Source.es * bundle reused  1 warning")
+			).toBe("  ! compiled Source.es * bundle reused * 1 warning")
 		})
 
 		it("still says that a compile failed", () => {
@@ -1185,7 +1185,7 @@ describe("CLI", () => {
 		let failed = (
 			overrides: Partial<CompileOutcome> = {},
 			context = report,
-			verdict: string | null = "CHECK FAILED",
+			verdict: VerdictWords | null = verdicts.check,
 		) =>
 			renderSingleReport(
 				outcome({
@@ -1213,7 +1213,7 @@ describe("CLI", () => {
 				failed(
 					{ outputFileName: "Source.js" },
 					report,
-					"BUILD FAILED",
+					verdicts.build,
 				).split("\n"),
 			).toContain("    stopped before building")
 		})
@@ -1254,18 +1254,69 @@ describe("CLI", () => {
 			)
 			expect(stripAnsi(drawn)).toContain("\n    2  missing-case\n")
 		})
+	})
 
-		it("counts the warnings of a file that compiled", () => {
-			let warned = (overrides: Partial<CompileOutcome>) =>
-				renderSingleReport(
-					outcome({ diagnostics: [many[0]], ...overrides }),
-					{ ...report, quiet: true },
-				)
+	describe("the line of a file that compiled", () => {
+		let { report } = createContext(
+			testOptions({ color: "never" }),
+			"essence",
+		)
+		let worked = (
+			overrides: Partial<CompileOutcome> = {},
+			context = report,
+			verdict: VerdictWords | null = verdicts.build,
+		) => renderSingleReport(outcome(overrides), context, { verdict })
+		let warned = {
+			diagnostics: [testDiagnostic({ severity: "warning", message: "" })],
+		}
+		let checked = { outputFileName: null, bytes: null, gzipBytes: null }
 
-			expect(warned({ outputFileName: null })).toEndWith(
-				"Source.es 1 warning",
+		it("is the whole report", () => {
+			expect(worked()).toBe(
+				"  BUILD SUCCESSFUL  Source.es → Source.js · 2.0 kB · 512 B gzip · 12 ms",
 			)
-			expect(warned({})).toEndWith("Source.js  1 warning")
+			expect(worked(checked, report, verdicts.check)).toBe(
+				"  CHECK PASSED  Source.es · 12 ms",
+			)
+		})
+
+		it("has a mark in place of the badge where no verdict is given", () => {
+			expect(worked({}, report, null)).toBe(
+				"  ✔ Source.es → Source.js · 2.0 kB · 512 B gzip · 12 ms",
+			)
+		})
+
+		it("counts the warnings, and turns the badge yellow", () => {
+			let palette = createPalette(createTheme(true, true))
+			let colored = { ...report, palette }
+
+			expect(worked(warned)).toEndWith(" · 12 ms · 1 warning")
+			expect(worked(warned, colored)).toContain(
+				palette.badge.lookHere("BUILD SUCCESSFUL"),
+			)
+			expect(worked({}, colored)).toContain(
+				palette.badge.worked("BUILD SUCCESSFUL"),
+			)
+		})
+
+		it("comes last under --verbose, below the time of each stage", () => {
+			let lines = worked({}, { ...report, verbose: true }).split("\n")
+
+			expect(lines).toHaveLength(3)
+			expect(lines[0]).toStartWith("    parse  1.5 ms  █")
+			expect(lines[1]).toBe("")
+			expect(lines[2]).toBe(worked())
+		})
+
+		it("leaves out the sizes, the time and the stages under --quiet", () => {
+			let quiet = { ...report, quiet: true, verbose: true }
+
+			expect(worked(warned, quiet)).toBe(
+				"  BUILD SUCCESSFUL  Source.es → Source.js · 1 warning",
+			)
+			expect(worked(checked, quiet, verdicts.check)).toBe(
+				"  CHECK PASSED  Source.es",
+			)
 		})
 	})
 

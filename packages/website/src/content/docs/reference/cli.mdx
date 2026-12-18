@@ -37,7 +37,7 @@ tests {
 
 ```sh
 $ essence greeting.es --quiet
-  ✔ greeting.es → greeting.js
+  BUILD SUCCESSFUL  greeting.es → greeting.js
 $ node greeting.js
 Hello, world!
 $ essence test greeting.es
@@ -49,7 +49,7 @@ Hello, world!
  1 passed  ·  0.45 ms
 ```
 
-`essence greeting.es` names no command, so it runs `build`, which writes `greeting.js` beside the source. [`--quiet`](/docs/reference/cli#global--quiet) keeps the report to its last line. `essence test` compiles the file's [`tests { … }`](/docs/language/tests) block and runs it. Its first line of output comes from the module's top-level statement, which runs when the module loads.
+`essence greeting.es` names no command, so it runs `build`, which writes `greeting.js` beside the source. [`--quiet`](/docs/reference/cli#global--quiet) leaves the sizes and the time out of the report. `essence test` compiles the file's [`tests { … }`](/docs/language/tests) block and runs it. Its first line of output comes from the module's top-level statement, which runs when the module loads.
 
 Every flag below appears in its command's `essence help <command>` screen.
 
@@ -123,11 +123,11 @@ Prints the compiler's version, such as `0.5.0`, and exits with 0.
 
 ### <span id="global--verbose">`--verbose`</span>
 
-Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When the compiler itself crashes, `--verbose` prints its stack trace. The stage timings, described under [`build`](/docs/reference/cli#build), print with or without it.
+Adds detail to the report. Under `build`, `run`, `watch`, `test` and `init`, the report opens with the project file that applies to the run, described under Flags and essence.json. It prints `settings read from essence.json`, or `no essence.json governs the working directory`. Under `test`, each test shows its time, and each test the run left out is listed with its reason: `filtered out`, `left out by tag` or `not focused`. A test that stopped with an error keeps the JavaScript stack trace under it. A batch that compiled in workers says how many it used. With [`--jobs`](/docs/reference/cli#build--jobs) as well, it also gives the time of each module graph, the files that import one another or share a module. When the compiler itself crashes, `--verbose` prints its stack trace. Under `build`, `run` and `check`, a single file that compiles shows how long each stage took, above the line that says it worked.
 
 ### <span id="global--quiet">`-q`, `--quiet`</span>
 
-Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The stage timings, the per-file table, the output sizes and the progress display are left out. One file leaves the line that names it, `✔ greeting.es → greeting.js`. Several files leave the line with the result, `CHECK PASSED  2 files · 22 ms`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
+Prints only Diagnostics, the errors and warnings the run reports, and the report's last line. The per-file table, the output sizes and the progress display are left out. One file leaves the line that names it, without its time: `BUILD SUCCESSFUL  greeting.es → greeting.js`. Several files leave the line with the result, `CHECK PASSED  2 files · 22 ms`. Under `run`, the program's output is printed without the lines around it. Under `test`, only Diagnostics and printed output appear: each failed test with what it printed, and what a module prints when it loads. There is no summary line.
 
 ### <span id="global--json">`--json`</span>
 
@@ -238,9 +238,18 @@ Each source becomes one self-contained ES module. The parts of Essence's runtime
 
 Every module a source imports is compiled into the same file. A module named on the command line as well as imported gets an output of its own.
 
-A build runs nine stages, and the report times each one: `read`, `parse`, `enrich`, `validate`, `simplify`, `optimise`, `generate`, `bundle` and `write`. `enrich` is the stage that infers types. The four that read the source all run, whatever the ones before them found, so one report holds every mistake in the file; the five that produce the output run only when none of them reported an Error. Warnings never stop a build. `build` drops the `tests { … }` block, so an error inside a test does not stop it either; [`check`](/docs/reference/cli#check) reports it.
+A source that builds gets one line: the file written, its size as written and gzipped, and the time it took.
 
-Building an unchanged source again reuses the bundle it emitted last time, from the cache described under Caches and environment variables. The report then leaves out the rows from `simplify` to `bundle`.
+```sh
+$ essence build greeting.es
+  BUILD SUCCESSFUL  greeting.es → greeting.js · 7.2 kB · 2.3 kB gzip · 111 ms
+```
+
+With warnings the line counts them, and the badge is yellow rather than green.
+
+A build runs nine stages, and [`--verbose`](/docs/reference/cli#global--verbose) times each one: `read`, `parse`, `enrich`, `validate`, `simplify`, `optimise`, `generate`, `bundle` and `write`. `enrich` is the stage that infers types. The four that read the source all run, whatever the ones before them found, so one report holds every mistake in the file; the five that produce the output run only when none of them reported an Error. Warnings never stop a build. `build` drops the `tests { … }` block, so an error inside a test does not stop it either; [`check`](/docs/reference/cli#check) reports it.
+
+Building an unchanged source again reuses the bundle it emitted last time, from the cache described under Caches and environment variables. The stages from `simplify` to `bundle` then do not run.
 
 Given several files, the report has a row for each output, with its size, and one line for the whole build:
 
@@ -362,20 +371,7 @@ essence run <file> [options] [-- <program arguments...>]
 
 ```sh
 $ essence run greeting.es
-  ✔ compiled greeting.es
-
-    read      0.10 ms  ▏
-    parse      1.7 ms  ██
-    enrich      20 ms  ██████████████████████▉
-    validate  0.43 ms  ▌
-    simplify  0.30 ms  ▍
-    optimise   1.1 ms  █▎
-    generate    21 ms  ████████████████████████
-    bundle      20 ms  ██████████████████████▉
-    write      2.5 ms  ██▉
-
-    output  2.4 kB · 893 B gzipped
-    total   75 ms
+  ✔ compiled greeting.es · 110 ms
 
   ─── program output ───────────────────────────────────────────────────────────
 Hello, world!
@@ -384,7 +380,7 @@ Hello, world!
   ✔ program exited with code 0 after 14 ms
 ```
 
-`run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it, and the report's first line then reads `compiled greeting.es · bundle reused`. `--out` or `build.out` keeps the file at a path you choose instead, and the report names that path.
+`run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it, and the report then reads `compiled greeting.es · bundle reused`. `--out` or `build.out` keeps the file at a path you choose instead, and the report names that path.
 
 The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. Without `--quiet` or `--json`, a line marks where the program's output starts and another where it ends. A last line gives its exit code, and `essence` then exits with that code.
 
@@ -435,6 +431,13 @@ essence check <file...> [options]
 ```
 
 `check` parses, type-checks and validates each source, reports every Diagnostic, and writes nothing, as `tsc --noEmit` does. Every module a source imports is checked with it. A file named on the command line and also imported by another is checked and reported once. `check` is the command for editors, pre-commit hooks and CI.
+
+A file without an Error gets one line:
+
+```sh
+$ essence check greeting.es
+  CHECK PASSED  greeting.es · 65 ms
+```
 
 `check` also checks the `tests { … }` block, which `build` and `run` drop. Change the test in `greeting.es` to `expect greeting(to "Ada")::is(42)`, and `check` fails:
 

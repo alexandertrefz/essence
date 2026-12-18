@@ -506,6 +506,7 @@ export {
 			"-o",
 			bundle,
 			"--embed",
+			"--verbose",
 		)
 
 		expect(run.code).toBe(0)

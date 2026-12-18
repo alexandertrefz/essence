@@ -243,7 +243,7 @@ export function printCompilationResult(
 			close(
 				renderSingleReport(outcome, context.report, {
 					outputInCache,
-					verdict: verdict?.failed ?? null,
+					verdict,
 				}),
 			)
 
