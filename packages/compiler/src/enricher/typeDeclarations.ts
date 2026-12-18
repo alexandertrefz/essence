@@ -482,9 +482,9 @@ export type HoistRound = {
 	// The Protocols of the Scope not hoisted yet. A clause naming one throws,
 	// for a later round.
 	pendingProtocols: ReadonlySet<string>
-	// In a settling round, the Modules hoisted together. See "Static
-	// Properties while hoisting" in DEVELOPMENT.md.
-	settling: ReadonlySet<string | null> | null
+	// The Modules hoisted together, which a static Property left untyped
+	// records. See "Static Properties while hoisting" in DEVELOPMENT.md.
+	group: ReadonlySet<string | null>
 	// The Namespaces whose clauses named a Protocol that had not arrived.
 	// `settleConformanceClauses` reads them again after the rounds.
 	unsettled: Set<common.NamespaceType>

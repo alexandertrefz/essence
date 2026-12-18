@@ -2028,10 +2028,9 @@ block, from its own position on.
 `hoistDeclarations` (`hoist.ts`) resolves the hoistable declarations in rounds. A round tries every declaration
 still pending, each in a collector of its own. A declaration it names hoists first, on demand (see "Declarations on
 demand"). A resolution without an Error enters Scope, unless the name is taken already. One with an Error, or one that
-throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. A round
-that makes no progress, where nothing hoisted, no import was seeded and no predicate filled, is followed by one that
-settles (see "Static Properties while hoisting"). The rounds stop when that one makes no progress either. A
-declaration that never hoists is left to the in-order enrichment, which reports it, apart from those of
+throws `NotHoistedYet`, waits for a later round, by when what it names may have hoisted. The rounds stop at the
+first that makes no progress, where nothing hoisted, no import was seeded and no predicate filled. A declaration
+that never hoists is left to the in-order enrichment, which reports it, apart from those of
 "Declarations that never resolve".
 
 Only an Error keeps a declaration back. A Warning, such as one about its documentation, says nothing about
@@ -2137,11 +2136,10 @@ Constant never resolves there, since a Constant does not hoist. Left alone, such
 until the in-order enrichment reaches it. A body written above it can not call its Methods then, and another Module
 of a cycle never binds it.
 
-The rounds give the hoist one more once a round makes no progress. Its `HoistRound` carries `settling`, the
-Modules hoisted together, which `typeBodiedProperties` reads. In that settling round a Property
-whose value does not resolve takes its annotation, and its Namespace hoists. One without an annotation is left
-untyped, and its Namespace hoists all the same. Only a stuck hoist settles, so a value that waits for something
-still to hoist keeps its own Type. Once the in-order enrichment reaches the value, `settleProperty` gives the
+So the hoist settles such a Property at once (`typeBodiedProperties`). A Property whose value does not resolve while
+hoisting takes its annotation, and its Namespace hoists. One without an annotation is left untyped, and its Namespace
+hoists all the same. A value reading a declaration still to hoist demands it (see "Declarations on demand"), so it
+keeps its own Type wherever that declaration can hoist. Once the in-order enrichment reaches the value, `settleProperty` gives the
 Property the value's Type. Code below the Namespace reads the Type it would read from a Namespace resolved in order.
 A Property of another Namespace whose value read a settled one while hoisting holds the annotation's Type too, so it
 is settled with it and given its value's Type the same way.
@@ -2161,8 +2159,8 @@ refuses the Namespace's name there.
 While hoisting, a Property value that reads such a Property must not take that Error as its Type, or code above its
 Namespace reads an Error nothing reports. So under the `typingHoistedValue` mode the read throws instead
 (`UntypedPropertyPending`), and
-`typeBodiedProperties` counts the value as unresolved, as it does one whose Type holds an Error. Outside the
-settling round its Namespace waits. In the settling round it takes its annotation or is left untyped too.
+`typeBodiedProperties` counts the value as unresolved, as it does one whose Type holds an Error. It takes its
+annotation or is left untyped too.
 
 The validator reports these reads in `validator/untypedReads.ts`, once its order check has run. It walks every
 Program, its tests section too, which costs well under one percent of a compile. Two reads are left

@@ -962,9 +962,8 @@ type Hoist = {
 	// before the next round. The same for the names whose imports it seeded.
 	demanded: Set<PendingDeclaration>
 	seededFor: Set<string>
-	// Set for the round after one that made no progress, which settles. See
-	// "Static Properties while hoisting" in DEVELOPMENT.md.
-	settling: ReadonlySet<string | null> | null
+	// The Modules hoisted together.
+	group: ReadonlySet<string | null>
 	unsettled: Set<common.NamespaceType>
 }
 
@@ -1041,7 +1040,9 @@ function hoistInRounds(
 		reading: new Set(),
 		demanded: new Set(),
 		seededFor: new Set(),
-		settling: null,
+		group: new Set(
+			units.map((unit) => modulePathOf(unit.enrichment.scope)),
+		),
 		unsettled: new Set(),
 	}
 	let { hoistedTypes, pendingPredicates, aliases } = hoist
@@ -1049,7 +1050,7 @@ function hoistInRounds(
 	try {
 		pendingNodes = withDeclarationDemands(
 			declarationDemands(hoist, units, pendingNodes),
-			() => hoistRounds(hoist, units, pendingNodes),
+			() => hoistRounds(hoist, pendingNodes),
 		)
 	} finally {
 		// Past the rounds, a reader meeting an unread predicate is refused.
@@ -1164,11 +1165,10 @@ function hoistInRounds(
 	return hoistedTypes
 }
 
-// The rounds, until every declaration hoists or the settling round makes no
-// progress either. Answers the declarations that never hoisted.
+// The rounds, until every declaration hoists or a round makes no progress.
+// Answers the declarations that never hoisted.
 function hoistRounds(
 	hoist: Hoist,
-	units: Array<HoistUnit>,
 	pendingNodes: Array<PendingDeclaration>,
 ): Array<PendingDeclaration> {
 	let { aliases, pendingPredicates } = hoist
@@ -1217,21 +1217,14 @@ function hoistRounds(
 			hoist.unhoisted.has(pending),
 		)
 		// A stall may only wait on a group that a member never settles.
-		let stuck =
+		if (
 			remainingNodes.length === pendingNodes.length &&
 			!seeded &&
 			!filled &&
 			!releaseStalledGroups(hoist.groups)
-
-		// The first round that makes no progress is followed by one that
-		// settles, and a second ends the hoist.
-		if (stuck && hoist.settling !== null) {
+		) {
 			break
 		}
-
-		hoist.settling = stuck
-			? new Set(units.map((unit) => modulePathOf(unit.enrichment.scope)))
-			: null
 
 		pendingNodes = remainingNodes
 	}
@@ -1260,7 +1253,7 @@ function hoistDeclaration(hoist: Hoist, pending: PendingDeclaration): boolean {
 			{
 				pendingProtocols:
 					hoist.pendingProtocols.get(scope) ?? new Set(),
-				settling: hoist.settling,
+				group: hoist.group,
 				unsettled: hoist.unsettled,
 			},
 			hoist.cyclicProtocols,

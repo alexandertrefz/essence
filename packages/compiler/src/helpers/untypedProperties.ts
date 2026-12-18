@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-// A static Property a settling hoist left without a Type. The enricher types
+// A static Property the hoist left without a Type. The enricher types
 // it where it is read, and the validator reports the reads that could not. See
 // "Static Properties while hoisting" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.

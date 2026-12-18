@@ -16,16 +16,16 @@ import { resolveType } from "./resolvers"
 import { modulePathOf } from "./scope"
 import type { HoistRound } from "./typeDeclarations"
 
-// The Properties a settling hoist typed by their annotations or left untyped,
-// keyed by the Property map of their Namespace's Type.
+// The Properties the hoist typed by their annotations or left untyped, keyed
+// by the Property map of their Namespace's Type.
 const settled = new WeakMap<Record<string, common.Type>, Set<string>>()
 
 class UntypedPropertyPending extends NotHoistedYet {}
 
-// Types each bodied static Property of a Namespace by its value. While a
-// hoist settles, a Property whose value does not resolve yet takes its
-// annotation, since the value may read a Constant, which never hoists. One
-// without an annotation is left untyped until it is read.
+// Types each bodied static Property of a Namespace by its value. While
+// hoisting, a Property whose value does not resolve takes its annotation,
+// since the value may read a Constant, which never hoists. One without an
+// annotation is left untyped until it is read.
 export function typeBodiedProperties(
 	node: parser.NamespaceDefinitionStatementNode,
 	properties: Record<string, common.Type>,
@@ -33,10 +33,6 @@ export function typeBodiedProperties(
 	enrichment: Enrichment,
 	round: HoistRound | null,
 ): void {
-	let { scope } = enrichment
-	// In a settling round, the Modules hoisted together.
-	let group = round?.settling ?? null
-
 	for (let [memberKey, memberValue] of Object.entries(node.properties)) {
 		let value = memberValue.value
 
@@ -45,15 +41,23 @@ export function typeBodiedProperties(
 		}
 
 		let trial = enrichment.within(selfScope).trial()
-		let result = enrichValue(value, trial, round !== null)
+
+		if (round === null) {
+			properties[memberKey] = enrichExpression(value, trial).type
+			enrichment.diagnostics.keep(trial.diagnostics)
+
+			continue
+		}
+
+		let result = enrichHoistedValue(value, trial)
+
 		// A value that reads an Error unreported counts as unresolved too, or
 		// code above the Namespace would read that Error.
-		let unresolved =
+		if (
 			result === null ||
 			trial.diagnostics.containsErrors() ||
-			(round !== null && typeContainsError(result.type))
-
-		if (group !== null && unresolved) {
+			typeContainsError(result.type)
+		) {
 			if (memberValue.type === null) {
 				properties[memberKey] = { kind: "Error" }
 				recordUntypedProperty(properties, {
@@ -62,8 +66,8 @@ export function typeBodiedProperties(
 					value,
 					selfScope,
 					name: memberValue.name.position,
-					modulePath: modulePathOf(scope),
-					group,
+					modulePath: modulePathOf(enrichment.scope),
+					group: round.group,
 					typing: false,
 					typedOnRead: null,
 					settledType: null,
@@ -82,21 +86,12 @@ export function typeBodiedProperties(
 			continue
 		}
 
-		if (
-			result === null ||
-			(unresolved && !trial.diagnostics.containsErrors())
-		) {
-			throw new UntypedPropertyPending(
-				`Property '${node.name.content}.${memberKey}' reads one not typed yet`,
-			)
-		}
-
 		enrichment.diagnostics.keep(trial.diagnostics)
 		properties[memberKey] = result.type
 
 		// A Type read off a settled Property may be the annotation's, so the
 		// Property reading it is settled again with it.
-		if (round !== null && readsSettled(result)) {
+		if (readsSettled(result)) {
 			settle(properties, memberKey)
 		}
 	}
@@ -104,15 +99,10 @@ export function typeBodiedProperties(
 
 // Enriching an Expression declares nothing, so this is safe while hoisting.
 // The value is null where it read an untyped Property that can not be typed.
-function enrichValue(
+function enrichHoistedValue(
 	value: parser.ExpressionNode,
 	enrichment: Enrichment,
-	hoisting: boolean,
 ): common.typed.ExpressionNode | null {
-	if (!hoisting) {
-		return enrichExpression(value, enrichment)
-	}
-
 	try {
 		return enrichExpression(value, enrichment.forHoistedValue())
 	} catch (error) {
