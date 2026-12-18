@@ -158,15 +158,13 @@ function renderCounts(
 	return counts.join(", ")
 }
 
-// The files that stopped an entry, such as `Table.es and 2 more`.
-function nameBroken(fileNames: Array<string>): string {
-	let [first, second] = fileNames.map(shownPath)
+// A few names as a phrase, such as `Table.es and 2 more`.
+function nameFiles(names: Array<string>): string {
+	if (names.length < 3) {
+		return names.join(" and ")
+	}
 
-	return fileNames.length === 1
-		? first!
-		: fileNames.length === 2
-			? `${first} and ${second}`
-			: `${first} and ${fileNames.length - 1} more`
+	return `${names[0]} and ${names.length - 1} more`
 }
 
 // What a failed file's line says: its counts, and which imports did not compile
@@ -191,7 +189,7 @@ export function renderFailureDetail(
 	].join(", ")
 
 	return `${verdict} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-		`${nameBroken(brokenBy)} did not compile`,
+		`${nameFiles(brokenBy.map(shownPath))} did not compile`,
 	)}`
 }
 
@@ -461,6 +459,27 @@ export function renderSingleReport(
 	}
 
 	return lines.join("\n")
+}
+
+// Why a rebuild starts: the files that were saved, and the entries they reach. The
+// entries are left out where they are the very files that were saved.
+export function renderChangeLine(
+	changed: Array<string>,
+	entries: Array<string>,
+	{ palette, theme }: ReportContext,
+): string {
+	let saved = changed.map(shownPath)
+	let rebuilt = entries.map(shownPath)
+	let name = (names: Array<string>) => nameFiles(names.map(palette.path))
+	let change = `${INDENT}${palette.chrome(theme.symbols.changed)} ${name(
+		saved,
+	)} ${palette.context("changed")}`
+
+	return rebuilt.every((entry) => saved.includes(entry))
+		? change
+		: `${change} ${palette.context(
+				`${theme.symbols.arrow} rebuilding`,
+			)} ${name(rebuilt)}`
 }
 
 // While watching, a rebuild is one line, so earlier rebuilds and their

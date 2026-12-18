@@ -34,6 +34,7 @@ export type Theme = {
 		warning: string
 		info: string
 		pending: string
+		changed: string
 		// A test's marks are lighter than a compilation's, so a tree of many tests reads
 		// by shape.
 		pass: string
@@ -58,6 +59,7 @@ const unicodeSymbols: Theme["symbols"] = {
 	warning: "⚠",
 	info: "ℹ",
 	pending: "◌",
+	changed: "✎",
 	pass: "✓",
 	fail: "✗",
 	skip: "–",
@@ -77,6 +79,7 @@ const asciiSymbols: Theme["symbols"] = {
 	warning: "!",
 	info: "i",
 	pending: "-",
+	changed: "~",
 	pass: "+",
 	fail: "x",
 	skip: "-",

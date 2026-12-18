@@ -12,7 +12,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { startProgram } from "./execute"
-import { renderWatchFooter, renderWatchLine } from "./report"
+import { renderChangeLine, renderWatchFooter, renderWatchLine } from "./report"
 import { clearScreen } from "./terminal"
 import { createDependentsIndex, createSourceWatcher } from "./watcher"
 const CTRL_C = "\u0003"
@@ -42,7 +42,9 @@ export async function runWatch(
 	})
 
 	let running: ChildProcess | null = null
-	let pending = new Set<string>()
+	// What was asked for while a build ran: the entries, and the saved files behind
+	// them.
+	let pending = { entries: new Set<string>(), changed: new Set<string>() }
 	let building = false
 
 	let dependents = createDependentsIndex()
@@ -101,10 +103,18 @@ export async function runWatch(
 		log(renderWatchFooter(context.report, "rebuild", capabilities.keys))
 	}
 
-	let rebuild = async (targets: Array<string>) => {
+	// `changed` is empty for the `r` key, which rebuilds without a save.
+	let rebuild = async (
+		targets: Array<string>,
+		changed: Array<string> = [],
+	) => {
 		if (building) {
 			for (let target of targets) {
-				pending.add(target)
+				pending.entries.add(target)
+			}
+
+			for (let fileName of changed) {
+				pending.changed.add(fileName)
 			}
 
 			return
@@ -114,6 +124,11 @@ export async function runWatch(
 
 		if (context.options.clear) {
 			clearScreen(logStream)
+		}
+
+		// Before the compile, so a slow one is explained while it runs.
+		if (changed.length > 0 && !context.options.quiet) {
+			log(renderChangeLine(changed, targets, context.report))
 		}
 
 		let result = await compile(targets)
@@ -134,21 +149,26 @@ export async function runWatch(
 
 		building = false
 
-		if (pending.size > 0) {
-			let next = [...pending]
+		if (pending.entries.size > 0) {
+			let entries = [...pending.entries]
+			let saved = [...pending.changed]
 
-			pending.clear()
+			pending.entries.clear()
+			pending.changed.clear()
 
-			await rebuild(next)
+			await rebuild(entries, saved)
 		}
 	}
 
 	let watcher = createSourceWatcher({
 		onChange: (changed) => {
-			let targets = dependents.entriesFor(changed)
+			// A file stays watched after its last import is deleted.
+			let reaching = changed.filter(
+				(fileName) => dependents.entriesFor([fileName]).length > 0,
+			)
 
-			if (targets.length > 0) {
-				void rebuild(targets)
+			if (reaching.length > 0) {
+				void rebuild(dependents.entriesFor(reaching), reaching)
 			}
 		},
 		onError: (directory, error) => {

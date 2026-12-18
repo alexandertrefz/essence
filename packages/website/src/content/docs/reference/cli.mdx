@@ -608,7 +608,7 @@ essence watch <file...> [options]
 essence build <file...> --watch
 ```
 
-`watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. The `build` settings in `essence.json` apply as they do for `build`. The status line lists the keys, `r rebuild · c clear · q quit`: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C. When stdin is not a terminal, or in CI, the keys are off and not listed, and only Ctrl+C quits.
+`watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. A line says why a rebuild starts, such as `✎ Table.es changed → rebuilding Main.es`. It is left out under [`--quiet`](/docs/reference/cli#global--quiet) and after `r`. The `build` settings in `essence.json` apply as they do for `build`. The status line lists the keys, `r rebuild · c clear · q quit`: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C. When stdin is not a terminal, or in CI, the keys are off and not listed, and only Ctrl+C quits.
 
 One mistake in a module can stop every source that imports it. `watch` reports and counts the mistake once, and leaves out the [`dependency-has-errors`](/docs/reference/diagnostics#dependency-has-errors) Errors that follow from it. The line of each source names the module instead: `✖ 10:38:55  Main.es  1 error · Table.es did not compile`. A source with no Error left to count says `not built` in place of the count.
 

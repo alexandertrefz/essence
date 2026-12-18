@@ -89,6 +89,7 @@ import {
 	formatDuration,
 	pluralise,
 	renderBatchReport,
+	renderChangeLine,
 	renderDiagnosticsFor,
 	renderSingleReport,
 	renderWatchFooter,
@@ -1117,6 +1118,50 @@ describe("CLI", () => {
 			expect(renderWatchFooter(report, "rebuild", false)).toEndWith(
 				"watching for changes",
 			)
+		})
+	})
+
+	describe("the line that says why a rebuild starts", () => {
+		let { report } = createContext(testOptions(), "essence")
+		let changed = (files: Array<string>, entries: Array<string>) =>
+			renderChangeLine(
+				files.map((fileName) => path.resolve(fileName)),
+				entries,
+				report,
+			)
+
+		it("names the saved files and the entries they reach", () => {
+			expect(changed(["Table.es"], ["Main.es"])).toBe(
+				"  ✎ Table.es changed → rebuilding Main.es",
+			)
+			expect(changed(["A.es", "B.es"], ["Main.es", "Other.es"])).toBe(
+				"  ✎ A.es and B.es changed → rebuilding Main.es and Other.es",
+			)
+			expect(
+				changed(["A.es", "B.es", "C.es"], ["D.es", "E.es", "F.es"]),
+			).toBe("  ✎ A.es and 2 more changed → rebuilding D.es and 2 more")
+		})
+
+		it("leaves out entries that are the saved files themselves", () => {
+			expect(changed(["Main.es"], ["Main.es"])).toBe(
+				"  ✎ Main.es changed",
+			)
+			expect(changed(["Main.es", "Table.es"], ["./Main.es"])).toBe(
+				"  ✎ Main.es and Table.es changed",
+			)
+			// The other entry would be a surprise without its name.
+			expect(changed(["Main.es"], ["Main.es", "Other.es"])).toBe(
+				"  ✎ Main.es changed → rebuilding Main.es and Other.es",
+			)
+		})
+
+		it("keeps to ASCII where the terminal does", () => {
+			expect(
+				renderChangeLine(["A.es"], ["B.es"], {
+					...report,
+					theme: createTheme(false, false),
+				}),
+			).toBe("  ~ A.es changed -> rebuilding B.es")
 		})
 	})
 

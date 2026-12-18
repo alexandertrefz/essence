@@ -285,30 +285,31 @@ describe("the streams of a watching command", () => {
 	})
 })
 
-describe("errors that follow from a broken import", () => {
-	const table = (rows: string): string =>
-		`implementation {\n\tconstant rows = ${rows}\n}\n\nexport {\n\trows\n}\n`
-	const reader = (from: string, name: string, exported: string): string =>
-		[
-			"import {",
-			`\tfrom "./${from}" { ${name} }`,
-			"}",
-			"",
-			"implementation {",
-			`\tconstant ${exported} = ${name}`,
-			"}",
-			"",
-			"export {",
-			`\t${exported}`,
-			"}",
-			"",
-		].join("\n")
-	const files = {
-		"Table.es": table("1"),
-		"Main.es": reader("Table.es", "rows", "main"),
-		"Other.es": reader("Main.es", "main", "other"),
-	}
+// `Other.es` imports `Main.es`, which imports `Table.es`.
+const table = (rows: string): string =>
+	`implementation {\n\tconstant rows = ${rows}\n}\n\nexport {\n\trows\n}\n`
+const reader = (from: string, name: string, exported: string): string =>
+	[
+		"import {",
+		`\tfrom "./${from}" { ${name} }`,
+		"}",
+		"",
+		"implementation {",
+		`\tconstant ${exported} = ${name}`,
+		"}",
+		"",
+		"export {",
+		`\t${exported}`,
+		"}",
+		"",
+	].join("\n")
+const files = {
+	"Table.es": table("1"),
+	"Main.es": reader("Table.es", "rows", "main"),
+	"Other.es": reader("Main.es", "main", "other"),
+}
 
+describe("errors that follow from a broken import", () => {
 	it("counts the mistake once, and says what stopped every other file", async () => {
 		await inPipes(
 			files,
@@ -417,6 +418,68 @@ describe("errors that follow from a broken import", () => {
 				}
 
 				expect(foldFollowOnErrors([alone])).toEqual([alone])
+			},
+		)
+	})
+})
+
+describe("why a rebuild starts", () => {
+	it("names the saved file before the builds it causes", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es", "Other.es"],
+			async ({ directory, stdout, waiting, end }) => {
+				await waiting(1)
+				expect(stdout()).not.toContain("changed →")
+
+				save(directory, table("2"), "Table.es")
+				await waiting(2)
+				save(directory, `${files["Other.es"]}\n`, "Other.es")
+				await waiting(3)
+				await end()
+
+				expect(stdout()).toMatch(
+					/✎ Table\.es changed → rebuilding Main\.es and Other\.es\n {2}✔ \S+ {2}Main\.es/,
+				)
+				expect(stdout()).toMatch(
+					/✎ Other\.es changed\n {2}✔ \S+ {2}Other\.es/,
+				)
+			},
+		)
+	})
+
+	// The second save lands while the first one builds, or right after it.
+	it("names a file that is saved during a build", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es", "Other.es"],
+			async ({ directory, stdout, waiting, end }) => {
+				await waiting(1)
+				save(directory, table("2"), "Table.es")
+				await until(
+					() => stdout().includes("Table.es changed"),
+					"the first change",
+				)
+				save(directory, `${files["Other.es"]}\n`, "Other.es")
+				await waiting(3)
+				await end()
+
+				expect(stdout()).toMatch(/✎ Other\.es changed\n/)
+			},
+		)
+	})
+
+	it("says nothing about it under `--quiet`", async () => {
+		await inPipes(
+			files,
+			["watch", "Main.es", "--quiet"],
+			async ({ directory, stdout, waiting, end }) => {
+				await waiting(1)
+				save(directory, table("2"), "Table.es")
+				await waiting(2)
+				await end()
+
+				expect(stdout()).not.toContain("✎")
 			},
 		)
 	})
