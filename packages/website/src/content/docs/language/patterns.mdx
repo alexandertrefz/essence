@@ -468,9 +468,9 @@ Error: This alternative does not bind 'length'
     │
  10 │          case #Circle(length) | #Point { <- length }
     │                       ───┬──    ───┬──
-    │                          ╰─────────│──── 'length' is bound here
-    │                                    │
-    │                                    ╰──── this binds no 'length'
+    │                          │         ╰──── this binds no 'length'
+    │                          │
+    │                          ╰────────────── 'length' is bound here
     │
     │ Help: Bind 'length' in this alternative too, or in none of them.
     │
@@ -716,9 +716,9 @@ Error: 'width' is bound by a Pattern and can not be read by a default
    │
  4 │     function frame(_ { width, height }: Size, border: Integer = width) -> Integer {
    │                        ──┬──                                    ──┬──
-   │                          ╰────────────────────────────────────────│──── bound by this Pattern
-   │                                                                   │
-   │                                                                   ╰──── read here
+   │                          │                                        ╰──── read here
+   │                          │
+   │                          ╰───────────────────────────────────────────── bound by this Pattern
    │
    │ Help: Read the member off the Parameter itself, or write the value out.
    │

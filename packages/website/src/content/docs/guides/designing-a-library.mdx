@@ -398,9 +398,9 @@ Error: No overload of 'split' accepts these Arguments
    │
  9 │     terminal::print(bill::split(into guests))
    │                          ──┬──      ───┬──
-   │                            ╰───────────│──── 'Money::split' takes a PositiveInteger as Parameter 'into'
-   │                                        │
-   │                                        ╰──── this is an Integer
+   │                            │           ╰──── this is an Integer
+   │                            │
+   │                            ╰──────────────── 'Money::split' takes a PositiveInteger as Parameter 'into'
    │
    │ Note: 'Money::split' takes 1 Argument: Parameter 'into' is PositiveInteger.
 ───╯

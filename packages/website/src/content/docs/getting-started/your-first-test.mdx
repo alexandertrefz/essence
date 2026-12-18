@@ -126,9 +126,9 @@ Error: 'thirds add to one' failed
     │
  12 │        expect sum::is(2)
     │               ─┬───┬────
-    │                ╰───│────── 1/1
-    │                    │
-    │                    ╰────── this expect failed
+    │                │   ╰────── this expect failed
+    │                │
+    │                ╰────────── 1/1
     │
     │ Note: `is` compared 1/1 with 2
 ────╯
@@ -162,9 +162,9 @@ Error: 'thirds add to one' failed
     │
  12 │        expect oneThird::add(twoThirds)::is(2)
     │               ────────────┬──┬───────────────
-    │                           ╰──│───────────────── 1/1
-    │                              │
-    │                              ╰───────────────── this expect failed
+    │                           │  ╰───────────────── this expect failed
+    │                           │
+    │                           ╰──────────────────── 1/1
     │
     │ Note: `is` compared 1/1 with 2
 ────╯
@@ -255,11 +255,11 @@ Error: 'three thirds make one' failed
     │
  20 │        constant #Value(count) = Integer.parse("three")
     │                 ───────────────────┬──┬────┬──────────
-    │                                    ╰──│────│──────────── this constant failed
-    │                                       │    │
-    │                                       ╰────│──────────── Function
-    │                                            │
-    │                                            ╰──────────── Optional#Empty
+    │                                    │  │    ╰──────────── Optional#Empty
+    │                                    │  │
+    │                                    │  ╰───────────────── Function
+    │                                    │
+    │                                    ╰──────────────────── this constant failed
 ────╯
 
  1 passed  1 failed  ·  0.90 ms

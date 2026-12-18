@@ -132,13 +132,13 @@ Error: 'a minor bump keeps the patch' failed
     │
  18 │        expect version::bumped(Bump#Minor).patch::is(version.patch)
     │               ─────────────┬──┬─────────┬─────────────────┬───────
-    │                            ╰──│─────────│─────────────────│───────── { major = 1, minor = 3, patch = 0, prerelease = [] }
-    │                               │         │                 │
-    │                               ╰─────────│─────────────────│───────── 0
-    │                                         │                 │
-    │                                         ╰─────────────────│───────── this expect failed
-    │                                                           │
-    │                                                           ╰───────── 3
+    │                            │  │         │                 ╰───────── 3
+    │                            │  │         │
+    │                            │  │         ╰─────────────────────────── this expect failed
+    │                            │  │
+    │                            │  ╰───────────────────────────────────── 0
+    │                            │
+    │                            ╰──────────────────────────────────────── { major = 1, minor = 3, patch = 0, prerelease = [] }
     │
     │ Note: `is` compared 0 with 3
 ────╯
@@ -300,7 +300,7 @@ text does, which is the bug in `versions.sort()`:
 ```
 $ essence test broken/Sorting.es
 
-   ✗ versions rank the way their text does  (2 cases)
+   ✗ versions rank the way their text does  (7 cases)
 
 [test-failed]
 Error: 'versions rank the way their text does' failed
@@ -308,28 +308,28 @@ Error: 'versions rank the way their text does' failed
     │
  30 │ ╭─▶        expect left::compare(to right)
     │ │                 ───────────┬───────────
-    │ │                            ╰───────────── Ordering#Less
+    │ │                            ╰───────────── Ordering#Greater
  31 │ ├─▶          ::is(left::toString()::compare(to right::toString()))
     │ │                 ────────┬──────────────┬─────────────┬─────────
-    │ │                         ╰──────────────│─────────────│───────────── "2.0.0"
-    │ │                                        │             │
-    │ │                                        ╰─────────────│───────────── Ordering#Greater
-    │ │                                                      │
-    │ │                                                      ╰───────────── "10.0.0"
+    │ │                         │              │             ╰───────────── "2.0.0"
+    │ │                         │              │
+    │ │                         │              ╰─────────────────────────── Ordering#Less
+    │ │                         │
+    │ │                         ╰────────────────────────────────────────── "10.0.0"
     │ │
     │ ╰──────────────────────────────────────────────────────────────────── this expect failed
     │
     │ Help: Run it again: essence test --seed 5e37e2 -f "versions rank the way their text does"
     │
-    │ Note 1: after 2 cases, shrunk to: a = 2  b = 10
-    │ Note 2: `is` compared Ordering#Less with Ordering#Greater
+    │ Note 1: after 7 cases, shrunk to: a = 10  b = 2
+    │ Note 2: `is` compared Ordering#Greater with Ordering#Less
 ────╯
 ```
 
 The runner found a pair, then shrank it: it tried smaller values and kept the
-smallest that still fail. `2` against `10` is the textbook case, and nobody
+smallest that still fail. `10` against `2` is the textbook case, and nobody
 typed it. A run picks its own seed, so yours prints its own and may land on
-`10` against `2`; the `Help` line is the command that draws the same values
+`2` against `10`; the `Help` line is the command that draws the same values
 again.
 
 ### A failure is remembered
@@ -338,7 +338,7 @@ Run it a second time:
 
 ```
    ✗ versions rank the way their text does  (0 cases · 1 replayed)
-    │ Note 1: failed on a stored counterexample (1 re-run): a = 2  b = 10
+    │ Note 1: failed on a stored counterexample (1 re-run): a = 10  b = 2
 ```
 
 The first run wrote the pair to `broken/__counterexamples__/Sorting.es.json`.

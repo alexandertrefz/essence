@@ -34,18 +34,22 @@ const reportColors: ReportColors = {
 	note: null,
 }
 
-// Each secondary Label gets its own color, since crossing arrows of one color
-// can not be followed. None is a verdict's color. Blue comes last because many
+// Each secondary Label gets its own color, so an arrow can be followed from its
+// span to its message. None is a verdict's color. Blue comes last because many
 // dark themes draw it faintly.
 const secondaryColors = [Colors.cyan, Colors.magenta, Colors.blue]
 
 // Compiler Positions are 1-based with exclusive end columns, counted in UTF-16
 // code units, so the report's Config reads offsets as "utf16".
+//
+// Of the Labels on one line, the rightmost hangs first, so no arrow crosses
+// another. Their messages then read right to left.
 function createConfig(options: RenderOptions): Config {
 	return new Config({
 		color: options.color ?? true,
 		colors: reportColors,
 		indexType: "utf16",
+		minimiseCrossings: true,
 	})
 }
 
@@ -147,10 +151,6 @@ export function renderDiagnostic(
 			new Label(toSpan(source, label.position), {
 				message: label.message,
 				color: labelColors.get(label) ?? severityColor ?? undefined,
-				// Ariadne groups Labels into one excerpt only while their order
-				// agrees with their line order, so the array index would split
-				// a report.
-				order: label.order ?? 0,
 				// The primary Label wins where spans overlap.
 				priority: isPrimary ? 1 : 0,
 			}),

@@ -334,9 +334,9 @@ Error: No Method named 'uppercase' for this value
    │
  8 │     terminal::print(nickname::uppercase())
    │                    ────┬───  ────┬────
-   │                        ╰─────────│────── this is an Optional<String>
-   │                                  │
-   │                                  ╰────── no Method of this name
+   │                        │         ╰────── no Method of this name
+   │                        │
+   │                        ╰──────────────── this is an Optional<String>
    │
    │ Help 1: Read the value out with '::value(defaultingTo …)' and call '::uppercase()' on it, or reach through it with '::map((value) { <- value::uppercase() })'.
    │ Help 2: Or take it apart with a 'match', and call '::uppercase()' on the payload.
@@ -445,9 +445,9 @@ Warning: This Argument fits the receiver and what it holds
    │
  4 │     Terminal.inspect(nested::is(#Empty))
    │                              ─┐ ───┬──
-   │                               ╰────│──── this takes an Optional<Integer> as well
-   │                                    │
-   │                                    ╰──── read as an Optional<Optional<Integer>> here
+   │                               │    ╰──── read as an Optional<Optional<Integer>> here
+   │                               │
+   │                               ╰───────── this takes an Optional<Integer> as well
    │
    │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
    │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.

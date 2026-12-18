@@ -354,9 +354,9 @@ Error: No Method named 'plus' for this value
    │
  2 │     terminal::print(1999::plus(1))
    │                    ──┬─  ──┬─  
-   │                      ╰─────│─── this is a PositiveInteger
-   │                            │   
-   │                            ╰─── no Method of this name
+   │                      │     ╰─── no Method of this name
+   │                      │         
+   │                      ╰───────── this is a PositiveInteger
    │ 
    │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number'.
 ───╯
@@ -377,9 +377,9 @@ Error: No overload of 'clamp' accepts these Arguments
    │
  4 │     terminal::print(temperature::clamp(0, and 100))
    │                                 ──┬── ▲  
-   │                                   ╰───│── 'Integer::clamp' takes Parameter 'between' here
-   │                                       │  
-   │                                       ╰── this Argument carries no label
+   │                                   │   ╰── this Argument carries no label
+   │                                   │      
+   │                                   ╰────── 'Integer::clamp' takes Parameter 'between' here
    │ 
    │ Help: Write 'between' before the value.
    │ 

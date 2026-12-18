@@ -441,13 +441,13 @@ Error: 'the lions lead by two points' failed
     │
  10 │        expect lions.points::subtract(tigers.points)::is(2)
     │               ──────┬───────────┬───┬──────┬──────────────
-    │                     ╰───────────│───│──────│──────────────── 4
-    │                                 │   │      │
-    │                                 ╰───│──────│──────────────── 3
-    │                                     │      │
-    │                                     ╰──────│──────────────── this expect failed
-    │                                            │
-    │                                            ╰──────────────── 1
+    │                     │           │   │      ╰──────────────── 1
+    │                     │           │   │
+    │                     │           │   ╰─────────────────────── this expect failed
+    │                     │           │
+    │                     │           ╰─────────────────────────── 3
+    │                     │
+    │                     ╰─────────────────────────────────────── 4
     │
     │ Note: `is` compared 3 with 2
 ────╯
@@ -457,11 +457,11 @@ Error: 'the lions lead by two points' failed
     │
  11 │        expect tigers.points::isGreaterThan(lions.points)
     │               ──────┬──────────────┬─────────────┬──────
-    │                     ╰──────────────│─────────────│──────── 1
-    │                                    │             │
-    │                                    ╰─────────────│──────── this expect failed
-    │                                                  │
-    │                                                  ╰──────── 4
+    │                     │              │             ╰──────── 4
+    │                     │              │
+    │                     │              ╰────────────────────── this expect failed
+    │                     │
+    │                     ╰───────────────────────────────────── 1
 ────╯
   output
     comparing Lions with Tigers
@@ -745,9 +745,9 @@ Error: 'nobody scores more than seven' failed
     │
  25 │        expect score.goals::isLessThanOrEqualTo(7)
     │               ─────┬───────────┬─────────────────
-    │                    ╰───────────│─────────────────── 8
-    │                                │
-    │                                ╰─────────────────── this expect failed
+    │                    │           ╰─────────────────── this expect failed
+    │                    │
+    │                    ╰─────────────────────────────── 8
     │
     │ Help: Run it again: essence test --seed f214becd -f "nobody scores more than seven"
     │

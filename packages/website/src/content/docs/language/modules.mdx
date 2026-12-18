@@ -441,9 +441,9 @@ Error: No Method named 'format' for this value
     │
  13 │     terminal::print(sale::format())
     │                    ──┬─  ───┬──
-    │                      ╰──────│──── this is a Money
-    │                             │
-    │                             ╰──── no Method of this name
+    │                      │      ╰──── no Method of this name
+    │                      │
+    │                      ╰─────────── this is a Money
     │
     │ Help: 'MoneyFormatting' in ./Catalogue.es declares 'format' for Money — import it.
     │
@@ -593,9 +593,9 @@ Error: A conformance may only be declared beside its Type or its Protocol
    │
  6 │     namespace Loud for Purse is Printable {
    │                        ──┬── ──────┬─────  
-   │                          ╰─────────│─────── Purse is declared in ./Coins.es
-   │                                    │       
-   │                                    ╰─────── neither Purse nor 'Printable' is declared in this Module
+   │                          │         ╰─────── neither Purse nor 'Printable' is declared in this Module
+   │                          │                 
+   │                          ╰───────────────── Purse is declared in ./Coins.es
    │ 
    │ Help 1: Declare it in ./Coins.es, which declares Purse, or in the standard library, which declares 'Printable'.
    │ Help 2: Or wrap Purse in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.

@@ -72,9 +72,9 @@ Error: No overload of 'character' accepts these Arguments
    │
  4 │     terminal::print(word::character(at 9, defaultingTo ""))
    │                          ────┬────                    ─┐
-   │                              ╰─────────────────────────│── 'String::character' takes a Character as Parameter 'defaultingTo'
-   │                                                        │
-   │                                                        ╰── this is a String
+   │                              │                         ╰── this is a String
+   │                              │
+   │                              ╰──────────────────────────── 'String::character' takes a Character as Parameter 'defaultingTo'
    │
    │ Note 1: 'String::character' takes 1 Argument: Parameter 'at' is Integer.
    │ Note 2: 'String::character' takes 2 Arguments: Parameter 'at' is Integer, Parameter 'defaultingTo' is Character.
@@ -198,9 +198,9 @@ Error: No Method named 'isBetween' for this value
    │
  4 │     terminal::print(fruit::isBetween("apple", and "pear"))
    │                    ──┬──  ────┬────
-   │                      ╰────────│────── this is a String
-   │                               │
-   │                               ╰────── no Method of this name
+   │                      │        ╰────── no Method of this name
+   │                      │
+   │                      ╰─────────────── this is a String
    │
    │ Note: Searched Namespace 'String'.
 ───╯

@@ -77,8 +77,6 @@ export type DiagnosticLabel = {
 	position: Position
 	message: string
 	kind?: "primary" | "secondary"
-	// Lower orders render first, for two Labels starting at one place.
-	order?: number
 }
 
 // `code`, `notes` and `helps` are required, and a positioned Diagnostic

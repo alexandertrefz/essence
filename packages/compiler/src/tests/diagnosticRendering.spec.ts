@@ -335,6 +335,47 @@ describe("diagnostic rendering", () => {
 		expect(output).toContain(' 2 │ x = "ten"')
 	})
 
+	test("hangs the rightmost Label of a line first, so no arrow crosses", () => {
+		let label = (column: number, width: number, message: string) => ({
+			position: {
+				start: { line: 1, column },
+				end: { line: 1, column: column + width },
+			},
+			message,
+		})
+		let output = renderDiagnostic(
+			testDiagnostic({
+				severity: "error",
+				message: "Two values do not fit",
+				code: "argument-type-mismatch",
+				position: label(5, 3, "").position,
+				labels: [
+					{ ...label(5, 3, "the first"), kind: "primary" },
+					{ ...label(10, 3, "the second"), kind: "secondary" },
+				],
+			}),
+			new Source("add(one, two)\n"),
+			"Test.es",
+			{ color: false },
+		)
+
+		expectOutput(
+			output,
+			`
+			[argument-type-mismatch]
+			Error: Two values do not fit
+			   ╭─┤ Test.es:1:5 │
+			   │
+			 1 │ add(one, two)
+			   │     ─┬─  ─┬─
+			   │      │    ╰─── the second
+			   │      │
+			   │      ╰──────── the first
+			───╯
+			`,
+		)
+	})
+
 	test("renders notes and helps below the source", () => {
 		let output = renderDiagnostic(
 			testDiagnostic({

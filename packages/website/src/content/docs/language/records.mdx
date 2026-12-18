@@ -362,9 +362,9 @@ Error: This is not a Partial of the value it updates
    │
  5 │     constant shipped = { order with shipped = true }
    │                          ──┬──                ──┬─
-   │                            ╰────────────────────│─── this is an Order
-   │                                                 │
-   │                                                 ╰─── 'shipped' is not a member of Order
+   │                            │                    ╰─── 'shipped' is not a member of Order
+   │                            │
+   │                            ╰──────────────────────── this is an Order
    │
    │ Note: An update may only set members the original already has, with the Types it declared for them.
 ───╯

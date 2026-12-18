@@ -268,9 +268,9 @@ Error: This String Literal is never closed
    │
  2 │     constant label = "a } b { c"
    │                             ▲  ▲  
-   │                             ╰──│── this '{' opens a hole
-   │                                │  
-   │                                ╰── and this quote opens a String inside it
+   │                             │  ╰── and this quote opens a String inside it
+   │                             │     
+   │                             ╰───── this '{' opens a hole
    │ 
  4 │ }
    │  │ 
@@ -1137,9 +1137,9 @@ Error: Two Statements stand on one line
    │
  3 │     constant doubled = total::multiply(with 2) terminal::print(doubled)
    │                                              ▲ ────┬───  
-   │                                              ╰─────│───── that Statement ends here
-   │                                                    │     
-   │                                                    ╰───── this starts on the line of the Statement before it
+   │                                              │     ╰───── this starts on the line of the Statement before it
+   │                                              │           
+   │                                              ╰─────────── that Statement ends here
    │ 
    │ Help: Move it onto a line of its own.
    │ 
@@ -1405,9 +1405,9 @@ Error: Type Parameter 'Item' is declared twice
    │
  2 │     function described<Item is Comparable, Item is Printable>(_ items: List<Item>) -> String {
    │                        ─────────┬────────  ────────┬────────  
-   │                                 ╰──────────────────│────────── first declared here
-   │                                                    │          
-   │                                                    ╰────────── this bound replaces the one above
+   │                                 │                  ╰────────── this bound replaces the one above
+   │                                 │                             
+   │                                 ╰───────────────────────────── first declared here
    │ 
    │ Help: Bound it once by both: write '<Item is Comparable, is Printable>'.
    │ 
@@ -1444,9 +1444,9 @@ Error: 'Named' and 'Tagged' both declare 'label'
     │
  10 │     function describe<Item is Named, is Tagged>(_ item: Item) -> String {
     │                               ──┬──     ───┬──  
-    │                                 ╰──────────│──── declares 'label'
-    │                                            │    
-    │                                            ╰──── declares 'label' too
+    │                                 │          ╰──── declares 'label' too
+    │                                 │               
+    │                                 ╰─────────────── declares 'label'
     │ 
     │ Help: Keep one of 'Named' and 'Tagged'.
     │ 
@@ -1729,9 +1729,9 @@ Error: Member 'x' is already defined
    │
  2 │     constant point = { x = 1, x = 2 }
    │                        ▲      ▲  
-   │                        ╰──────│── first defined here
-   │                               │  
-   │                               ╰── defined a second time here
+   │                        │      ╰── defined a second time here
+   │                        │         
+   │                        ╰───────── first defined here
    │ 
    │ Help: Remove the second 'x', or give it a name of its own.
 ───╯
@@ -1907,9 +1907,9 @@ Error: 'end' is declared after the Parameter whose default reads it
    │
  2 │     function span(from start: Integer = end, to end: Integer) -> Integer {
    │                                         ─┬─     ─┬─  
-   │                                          ╰───────│─── read here
-   │                                                  │   
-   │                                                  ╰─── declared here
+   │                                          │       ╰─── declared here
+   │                                          │           
+   │                                          ╰─────────── read here
    │ 
    │ Help: Move 'end' before the Parameter whose default reads it, or write the value out.
    │ 
@@ -1936,9 +1936,9 @@ Error: 'times' is the Parameter its own default is written on
    │
  2 │     function repeat(_ text: String, times: Integer = times) -> String {
    │                                     ──┬──            ──┬──  
-   │                                       ╰────────────────│──── this is the Parameter
-   │                                                        │    
-   │                                                        ╰──── read here
+   │                                       │                ╰──── read here
+   │                                       │                     
+   │                                       ╰───────────────────── this is the Parameter
    │ 
    │ Help: Write the value out.
    │ 
@@ -1965,9 +1965,9 @@ Error: 'width' is bound by a Pattern and can not be read by a default
    │
  2 │     function area(of { width, height }: { width: Integer, height: Integer }, scale: Integer = width) -> Integer {
    │                        ──┬──                                                                  ──┬──  
-   │                          ╰──────────────────────────────────────────────────────────────────────│──── bound by this Pattern
-   │                                                                                                 │    
-   │                                                                                                 ╰──── read here
+   │                          │                                                                      ╰──── read here
+   │                          │                                                                           
+   │                          ╰─────────────────────────────────────────────────────────────────────────── bound by this Pattern
    │ 
    │ Help: Read the member off the Parameter itself, or write the value out.
    │ 
@@ -2134,9 +2134,9 @@ Error: 'length' is a Method, not a member
    │
  4 │     terminal::print(text.length)
    │                     ──┬─ ───┬──  
-   │                       ╰─────│──── this is a String
-   │                             │    
-   │                             ╰──── a Method is reached with '::'
+   │                       │     ╰──── a Method is reached with '::'
+   │                       │          
+   │                       ╰────────── this is a String
    │ 
    │ Help: Write '::length()' in place of '.length' — a Method is called, never read.
    │ 
@@ -2938,9 +2938,9 @@ Error: This key is written twice
    │
  2 │     constant ages = ["kim" = 7, "kim" = 8]
    │                      ──┬──      ──┬──  
-   │                        ╰──────────│──── first written here
-   │                                   │    
-   │                                   ╰──── written a second time here
+   │                        │          ╰──── written a second time here
+   │                        │               
+   │                        ╰─────────────── first written here
    │ 
    │ Help: Keep one entry for the key.
    │ 
@@ -2969,9 +2969,9 @@ Error: This is not a Partial of the value it updates
    │
  3 │     constant moved = { point with x = "one" }
    │                        ──┬──          ──┬──  
-   │                          ╰──────────────│──── this is a { x: Integer, y: Integer }
-   │                                         │    
-   │                                         ╰──── this is a String, and the value it updates declares an Integer
+   │                          │              ╰──── this is a String, and the value it updates declares an Integer
+   │                          │                   
+   │                          ╰─────────────────── this is a { x: Integer, y: Integer }
    │ 
    │ Note: An update may only set members the original already has, with the Types it declared for them.
 ───╯
@@ -3205,9 +3205,9 @@ Error: No overload of 'add' accepts these Arguments
    │
  2 │     terminal::print(5::add("one"))
    │                        ─┬─ ──┬──  
-   │                         ╰────│──── 'Integer::add' takes an Integer as Parameter 1
-   │                              │    
-   │                              ╰──── this is a String
+   │                         │    ╰──── this is a String
+   │                         │         
+   │                         ╰───────── 'Integer::add' takes an Integer as Parameter 1
    │ 
    │ Note 1: 'Integer::add' takes 1 Argument: Parameter 1 is Integer.
    │ Note 2: 'Integer::add' takes 1 Argument: Parameter 1 is Rational.
@@ -3233,9 +3233,9 @@ Error: No overload of 'isLessThan' accepts a String for Integer
     │
  42 │     constant ordered = left::isLessThan(right)
     │                        ──┬─             ──┬──  
-    │                          ╰────────────────│──── when this Integer | String is an Integer
-    │                                           │    
-    │                                           ╰──── this is an Integer | String; no 'isLessThan' takes its String member here
+    │                          │                ╰──── this is an Integer | String; no 'isLessThan' takes its String member here
+    │                          │                     
+    │                          ╰───────────────────── when this Integer | String is an Integer
     │ 
     │ Help: Match on 'right' with a Case for each member Type, and call 'isLessThan' only in the Cases an overload takes.
     │ 
@@ -3301,9 +3301,9 @@ Error: 'tag' is called on a value whose Type is not fully known here
     │
  14 │     terminal::print([]::tag())
     │                     ─┐  ─┬─  
-    │                      ╰───│─── this is a List<Unknown>
-    │                          │   
-    │                          ╰─── 'tag' is looked up in its Namespaces
+    │                      │   ╰─── 'tag' is looked up in its Namespaces
+    │                      │       
+    │                      ╰─────── this is a List<Unknown>
     │ 
     │ Help: Annotate what the receiver comes from with 'List<Integer>', for instance, so its Type is decided before the call.
     │ 
@@ -3330,9 +3330,9 @@ Error: No Method named 'shout' for this value
    │
  2 │     terminal::print("hello"::shout())
    │                     ───┬───  ──┬──  
-   │                        ╰───────│──── this is a NonEmptyString
-   │                                │    
-   │                                ╰──── no Method of this name
+   │                        │       ╰──── no Method of this name
+   │                        │            
+   │                        ╰──────────── this is a NonEmptyString
    │ 
    │ Note: Searched Namespaces 'String', 'NonEmptyString'.
 ───╯
@@ -3353,9 +3353,9 @@ Error: No Method named 'add' for this value
    │
  4 │     terminal::print(prices::add(1)::toString())
    │                     ───┬──  ─┬─  
-   │                        ╰─────│─── this is a List<Integer>
-   │                              │   
-   │                              ╰─── no Method of this name
+   │                        │     ╰─── no Method of this name
+   │                        │         
+   │                        ╰───────── this is a List<Integer>
    │ 
    │ Help 1: Call '::add(…)' on each item — '::map((item) { <- item::add(…) })'.
    │ Help 2: Or read one out with '::item(at …, defaultingTo …)' and call '::add(…)' on it.
@@ -3380,9 +3380,9 @@ Error: No Method named 'add' for this value
    │
  8 │     terminal::print(fetched()::add(1)::toString())
    │                     ────┬────  ─┬─  
-   │                         ╰───────│─── this is a Future<Integer>
-   │                                 │   
-   │                                 ╰─── no Method of this name
+   │                         │       ╰─── no Method of this name
+   │                         │           
+   │                         ╰─────────── this is a Future<Integer>
    │ 
    │ Help 1: Wait for it on a line of its own — 'constant answered = complete …' — and call '::add(…)' on 'answered'.
    │ Help 2: Or reach through it with '::map((value) { <- value::add(…) })', which answers another Future.
@@ -3418,9 +3418,9 @@ Error: No Namespace provides Methods for this value
    │
  3 │        <- item::toString()
    │           ──┬─  ────┬───  
-   │             ╰───────│───── this is an Item
-   │                     │     
-   │                     ╰───── 'toString' is looked up in its Namespaces
+   │             │       ╰───── 'toString' is looked up in its Namespaces
+   │             │             
+   │             ╰───────────── this is an Item
    │ 
    │ Help: Bound the Type Parameter by a Protocol that declares 'toString' — '<Item is Printable>' at the Declaration that introduces it.
    │ 
@@ -3480,9 +3480,9 @@ Error: 'Equatable' has no body for 'is'
    │
  2 │     terminal::print("pear"::<Equatable>is("plum"))
    │                              ────┬──── ─┐  
-   │                                  ╰──────│── this picks 'Equatable'
-   │                                         │  
-   │                                         ╰── 'Equatable' declares this without a body
+   │                                  │      ╰── 'Equatable' declares this without a body
+   │                                  │         
+   │                                  ╰───────── this picks 'Equatable'
    │ 
    │ Help: Drop the pick, or pick the Namespace that writes 'is': '::<String>is(…)'.
    │ 
@@ -3557,15 +3557,15 @@ Error: 'spread' would be dispatched over 81 combinations of member Types
     │
  58 │     constant spread = true::spread(n, n, n, n)
     │                             ───┬── ▲  ▲  ▲  ▲  
-    │                                ╰───│──│──│──│── a call is dispatched over at most 64 combinations
-    │                                    │  │  │  │  
-    │                                    ╰──│──│──│── this is an Integer | Rational | String, with 3 members
-    │                                       │  │  │  
-    │                                       ╰──│──│── this is an Integer | Rational | String, with 3 members
-    │                                          │  │  
-    │                                          ╰──│── this is an Integer | Rational | String, with 3 members
-    │                                             │  
-    │                                             ╰── this is an Integer | Rational | String, with 3 members
+    │                                │   │  │  │  ╰── this is an Integer | Rational | String, with 3 members
+    │                                │   │  │  │     
+    │                                │   │  │  ╰───── this is an Integer | Rational | String, with 3 members
+    │                                │   │  │        
+    │                                │   │  ╰──────── this is an Integer | Rational | String, with 3 members
+    │                                │   │           
+    │                                │   ╰─────────── this is an Integer | Rational | String, with 3 members
+    │                                │               
+    │                                ╰─────────────── a call is dispatched over at most 64 combinations
     │ 
     │ Help: Match on one of the Union-typed values first, so that each Case makes a call over fewer combinations.
     │ 
@@ -3619,9 +3619,9 @@ Error: 'origin' is a static Method
     │
  12 │     terminal::print(here::origin())
     │                     ──┬─  ───┬──  
-    │                       ╰──────│──── this is a Point
-    │                              │    
-    │                              ╰──── a static Method is called on its Namespace, not on a value
+    │                       │      ╰──── a static Method is called on its Namespace, not on a value
+    │                       │           
+    │                       ╰─────────── this is a Point
     │ 
     │ Help: Write 'Points.origin(…)' without the value — the signature takes no receiver.
     │ 
@@ -3650,9 +3650,9 @@ Error: This default could not be told apart from the Parameter after it
    │
  2 │     function span(_ start: Integer = 0, _ end: Integer) -> Integer {
    │                                      ▲  ───────┬──────  
-   │                                      ╰─────────│──────── this default
-   │                                                │        
-   │                                                ╰──────── and this Parameter carries no label either
+   │                                      │         ╰──────── and this Parameter carries no label either
+   │                                      │                  
+   │                                      ╰────────────────── this default
    │ 
    │ Help: Give one of them a label, or move the default to the last of them.
    │ 
@@ -3795,9 +3795,9 @@ Warning: This Argument fits the receiver and what it holds
    │
  4 │     terminal::print(nested::is(#Empty))
    │                             ─┐ ───┬──  
-   │                              ╰────│──── this takes an Optional<Integer> as well
-   │                                   │    
-   │                                   ╰──── read as an Optional<Optional<Integer>> here
+   │                              │    ╰──── read as an Optional<Optional<Integer>> here
+   │                              │         
+   │                              ╰───────── this takes an Optional<Integer> as well
    │ 
    │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
    │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
@@ -3827,9 +3827,9 @@ Error: 'is' takes another 'UserId' here
     │
  31 │     constant same = user::is(order)
     │                     ──┬─     ──┬──  
-    │                       ╰────────│──── this is a UserId
-    │                                │    
-    │                                ╰──── this is an OrderId
+    │                       │        ╰──── this is an OrderId
+    │                       │             
+    │                       ╰───────────── this is a UserId
     │ 
     │ Help 1: Build one with its constructor, 'UserId(…)'.
     │ Help 2: Or bind the receiver to a Constant declared 'Integer' first, to compare the two as 'Integer'.
@@ -4463,9 +4463,9 @@ Error: The branch for Logger can never run
     │
  19 │        <- value::describe()
     │           ──┬──  ────┬───  
-    │             ╰────────│───── this is a Handler | Logger
-    │                      │     
-    │                      ╰───── Handler answers for every value it would take
+    │             │        ╰───── Handler answers for every value it would take
+    │             │              
+    │             ╰────────────── this is a Handler | Logger
     │ 
     │ Help: Tell the two member Types apart by something that survives to runtime — a member whose Type is not a Function.
     │ 
@@ -4614,9 +4614,9 @@ Warning: The branch for Right never sees the values Left shares with it
     │
  18 │        <- value::describe()
     │           ──┬──  ────┬───  
-    │             ╰────────│───── this is a Left | Right
-    │                      │     
-    │                      ╰───── a value of both takes the branch for Left, which is tried first
+    │             │        ╰───── a value of both takes the branch for Left, which is tried first
+    │             │              
+    │             ╰────────────── this is a Left | Right
     │ 
     │ Help: Match the receiver with a Case for each member Type, in the order their shared values should go, and call the Method inside each.
     │ 
@@ -4989,9 +4989,9 @@ Error: 'value' has another Type in this alternative
    │
  9 │          case #Count(value) | #Label(value) { <- "{value}" }
    │                      ──┬──           ──┬──  
-   │                        ╰───────────────│──── this is an Integer
-   │                                        │    
-   │                                        ╰──── this is a String
+   │                        │               ╰──── this is a String
+   │                        │                    
+   │                        ╰──────────────────── this is an Integer
    │ 
    │ Help: Give 'value' one Type in every alternative, or write the alternatives as Cases of their own.
    │ 
@@ -5072,9 +5072,9 @@ Error: A List Pattern can hold only one rest
    │
  4 │          case [first, ...middle, ...last] { <- "{first} won" }
    │                       ────┬────  ───┬───  
-   │                           ╰─────────│───── the first rest
-   │                                     │     
-   │                                     ╰───── a second rest
+   │                           │         ╰───── a second rest
+   │                           │               
+   │                           ╰─────────────── the first rest
    │ 
    │ Help: Keep one rest, and match the items around it by position.
    │ 
@@ -5675,9 +5675,9 @@ Warning: A String Interpolation calls 'toString' on its own
    │
  4 │     terminal::print("{count::toString()} items")
    │                       ──┬────────┬─────  
-   │                         ╰────────│─────── this is Integer, which is Printable
-   │                                  │       
-   │                                  ╰─────── this call is redundant
+   │                         │        ╰─────── this call is redundant
+   │                         │                
+   │                         ╰──────────────── this is Integer, which is Printable
    │ 
    │ Help: Drop the '::toString()' and interpolate the value itself.
    │ 
@@ -5824,9 +5824,9 @@ Error: A conformance may only be declared beside its Type or its Protocol
    │
  8 │     namespace Points for Point is Printable {
    │                          ──┬── ──────┬─────  
-   │                            ╰─────────│─────── Point is declared in ./Point.es
-   │                                      │       
-   │                                      ╰─────── neither Point nor 'Printable' is declared in this Module
+   │                            │         ╰─────── neither Point nor 'Printable' is declared in this Module
+   │                            │                 
+   │                            ╰───────────────── Point is declared in ./Point.es
    │ 
    │ Help 1: Declare it in ./Point.es, which declares Point, or in the standard library, which declares 'Printable'.
    │ Help 2: Or wrap Point in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
@@ -6326,9 +6326,9 @@ Error: 'Sized' has no Method named 'toString'
    │
  7 │        <- item::toString()
    │           ──┬─  ────┬───  
-   │             ╰───────│───── 'Item' is only known to conform to 'Sized'
-   │                     │     
-   │                     ╰───── 'Sized' does not declare this Method
+   │             │       ╰───── 'Sized' does not declare this Method
+   │             │             
+   │             ╰───────────── 'Item' is only known to conform to 'Sized'
    │ 
    │ Help: Declare 'toString' on 'Sized', or bound 'Item' by a Protocol that has it.
    │ 
@@ -7618,9 +7618,9 @@ Error: A written value has no parts to name
    │
  8 │        constant 3 = points
    │                 ▲   ───┬──
-   │                 ╰──────│──── this is a value, not a shape
-   │                        │
-   │                        ╰──── the value it asks about
+   │                 │      ╰──── the value it asks about
+   │                 │
+   │                 ╰─────────── this is a value, not a shape
    │
    │ Help: Compare instead: 'require points::is(3)'.
    │
@@ -7737,9 +7737,9 @@ Error: This test is 'tagged' twice
    │
  6 │     test "ranks the table" tagged slow tagged network {
    │                            ─────┬───── ───────┬──────  
-   │                                 ╰─────────────│──────── already written here
-   │                                               │        
-   │                                               ╰──────── written again here
+   │                                 │             ╰──────── written again here
+   │                                 │                      
+   │                                 ╰────────────────────── already written here
    │ 
    │ Help: Write every tag on one 'tagged', separated by commas.
    │ 
@@ -7933,9 +7933,9 @@ Error: This test is skipped and focused
    │
  6 │     test "ranks the table" focused skipped "flaky" {
    │                            ───┬─── ───────┬───────  
-   │                               ╰───────────│───────── this asks for it to run, and alone
-   │                                           │         
-   │                                           ╰───────── this asks for it never to run
+   │                               │           ╰───────── this asks for it never to run
+   │                               │                     
+   │                               ╰───────────────────── this asks for it to run, and alone
    │ 
    │ Help: Remove whichever one you did not mean.
    │ 
@@ -8022,9 +8022,9 @@ Error: 'doubles' failed
    │
  9 │        expect double(3)::is(6)
    │               ────┬───┬───────  
-   │                   ╰───│───────── 5
-   │                       │         
-   │                       ╰───────── this expect failed
+   │                   │   ╰───────── this expect failed
+   │                   │             
+   │                   ╰───────────── 5
    │ 
    │ Note: `is` compared 5 with 6
 ───╯
@@ -8152,9 +8152,9 @@ Error: A table test takes one row at a time
    │
  8 │     test "adds" across [{ a = 1, b = 2 }] (a: Integer, b: Integer) {
    │                 ───┬──                    ────────────┬───────────  
-   │                    ╰──────────────────────────────────│───────────── the rows are here
-   │                                                       │             
-   │                                                       ╰───────────── 2 Parameters for one row
+   │                    │                                  ╰───────────── 2 Parameters for one row
+   │                    │                                                
+   │                    ╰──────────────────────────────────────────────── the rows are here
    │ 
    │ Help: Write one Parameter: '(row: { a: Integer, b: Integer })', or take the row apart where it is bound: '({ a, b }: { a: Integer, b: Integer })'.
    │ 
@@ -8378,9 +8378,9 @@ Error: A test runs written rows or generated values, not both
    │
  8 │     test "doubling" across [1, 2] (number: Integer) for any (other: Integer) {
    │                     ───┬──                          ─┬─  
-   │                        ╰─────────────────────────────│─── and this runs the rows
-   │                                                      │   
-   │                                                      ╰─── this generates a value for every case
+   │                        │                             ╰─── this generates a value for every case
+   │                        │                                 
+   │                        ╰───────────────────────────────── and this runs the rows
    │ 
    │ Help: Keep one of them, or write two tests — one over the rows and one over the generated values.
    │ 

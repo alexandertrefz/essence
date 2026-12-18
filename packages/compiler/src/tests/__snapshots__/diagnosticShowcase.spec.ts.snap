@@ -329,9 +329,9 @@ Error: The Constant 'biggest' does not hold a literal
     │
  25 │     constant biggest = sizes::length()
     │              ───┬───   ───────┬───────  
-    │                 ╰─────────────│───────── 'biggest' is declared here
-    │                               │         
-    │                               ╰───────── this is worked out rather than written down
+    │                 │             ╰───────── this is worked out rather than written down
+    │                 │                       
+    │                 ╰─────────────────────── 'biggest' is declared here
     │ 
  28 │        Get { url: String, retries: Integer } = { retries = biggest },
     │                                                            ───┬───  
@@ -467,9 +467,9 @@ Error: Type Parameter 'Key' is declared twice
     │
  52 │        described<Key is Comparable, Key is Printable>(_ key: Key) -> String {
     │                  ────────┬────────  ────────┬───────  
-    │                          ╰──────────────────│───────── first declared here
-    │                                             │         
-    │                                             ╰───────── this bound replaces the one above
+    │                          │                  ╰───────── this bound replaces the one above
+    │                          │                            
+    │                          ╰──────────────────────────── first declared here
     │ 
     │ Help: Bound it once by both: write '<Key is Comparable, is Printable>'.
     │ 
@@ -540,9 +540,9 @@ Error: 'end' is declared after the Parameter whose default reads it
     │
  15 │     function cut(from start: Integer = end, to end: Integer) -> Integer {
     │                                        ─┬─     ─┬─  
-    │                                         ╰───────│─── read here
-    │                                                 │   
-    │                                                 ╰─── declared here
+    │                                         │       ╰─── declared here
+    │                                         │           
+    │                                         ╰─────────── read here
     │ 
     │ Help: Move 'end' before the Parameter whose default reads it, or write the value out.
     │ 
@@ -555,9 +555,9 @@ Error: 'times' is the Parameter its own default is written on
     │
  21 │     function repeated(_ times: Integer = times) -> Integer {
     │                         ──┬──            ──┬──  
-    │                           ╰────────────────│──── this is the Parameter
-    │                                            │    
-    │                                            ╰──── read here
+    │                           │                ╰──── read here
+    │                           │                     
+    │                           ╰───────────────────── this is the Parameter
     │ 
     │ Help: Write the value out.
     │ 
@@ -570,9 +570,9 @@ Error: 'x' is bound by a Pattern and can not be read by a default
     │
  29 │     function shifted(_ { x, y }: Point, by amount: Integer = x) -> Integer {
     │                          ▲                                   ▲  
-    │                          ╰───────────────────────────────────│── bound by this Pattern
-    │                                                              │  
-    │                                                              ╰── read here
+    │                          │                                   ╰── read here
+    │                          │                                      
+    │                          ╰────────────────────────────────────── bound by this Pattern
     │ 
     │ Help: Read the member off the Parameter itself, or write the value out.
     │ 
@@ -585,9 +585,9 @@ Error: This default could not be told apart from the Parameter after it
     │
  35 │     function pick(_ first: Integer = 1, _ second: String) -> String {
     │                                      ▲  ────────┬───────  
-    │                                      ╰──────────│───────── this default
-    │                                                 │         
-    │                                                 ╰───────── and this Parameter carries no label either
+    │                                      │          ╰───────── and this Parameter carries no label either
+    │                                      │                    
+    │                                      ╰──────────────────── this default
     │ 
     │ Help: Give one of them a label, or move the default to the last of them.
     │ 
@@ -892,9 +892,9 @@ Error: This key is written twice
     │
  12 │     constant twice  = ["alex" = 39, "alex" = 40]
     │                        ───┬──       ───┬──  
-    │                           ╰────────────│──── first written here
-    │                                        │    
-    │                                        ╰──── written a second time here
+    │                           │            ╰──── written a second time here
+    │                           │                 
+    │                           ╰───────────────── first written here
     │ 
     │ Help: Keep one entry for the key.
     │ 
@@ -907,9 +907,9 @@ Error: This key is written twice
     │
  13 │     constant halves = [1/2 = "a", 2/4 = "b"]
     │                        ─┬─        ─┬─  
-    │                         ╰──────────│─── first written here
-    │                                    │   
-    │                                    ╰─── written a second time here
+    │                         │          ╰─── written a second time here
+    │                         │              
+    │                         ╰────────────── first written here
     │ 
     │ Help: Keep one entry for the key.
     │ 
@@ -922,9 +922,9 @@ Error: A Record is updated in braces
     │
  18 │     constant moved  = [config with port = 90]
     │                       ────┬──────┬───────────  
-    │                           ╰──────│───────────── this is a { port: Integer, host: String }
-    │                                  │             
-    │                                  ╰───────────── this update is written in brackets
+    │                           │      ╰───────────── this update is written in brackets
+    │                           │                    
+    │                           ╰──────────────────── this is a { port: Integer, host: String }
     │ 
     │ Help: Write the update in braces: '{ base with member = value }'.
     │ 
@@ -937,9 +937,9 @@ Error: A Dictionary is updated in brackets
     │
  19 │     constant merged = { ages with ages }
     │                       ────┬────┬────────  
-    │                           ╰────│────────── this is a Dictionary<String, Integer>
-    │                                │          
-    │                                ╰────────── this update is written in braces
+    │                           │    ╰────────── this update is written in braces
+    │                           │               
+    │                           ╰─────────────── this is a Dictionary<String, Integer>
     │ 
     │ Help: Write the update in brackets: '[base with "key" = value]'.
     │ 
@@ -952,9 +952,9 @@ Error: This is not a key the Dictionary can hold
     │
  23 │     constant wrongKey   = [ages with 1 = 40]
     │                            ──┬─      ▲  
-    │                              ╰───────│── this is a Dictionary<String, Integer>
-    │                                      │  
-    │                                      ╰── this is an Integer
+    │                              │       ╰── this is an Integer
+    │                              │          
+    │                              ╰────────── this is a Dictionary<String, Integer>
     │ 
     │ Note: An update may only set keys of the Dictionary's key Type, with the Type it declared for its values.
 ────╯
@@ -965,9 +965,9 @@ Error: This is not a value the Dictionary holds
     │
  24 │     constant wrongValue = [ages with "kim" = "seven"]
     │                            ──┬─              ───┬───  
-    │                              ╰──────────────────│───── this is a Dictionary<String, Integer>
-    │                                                 │     
-    │                                                 ╰───── this is a String
+    │                              │                  ╰───── this is a String
+    │                              │                        
+    │                              ╰──────────────────────── this is a Dictionary<String, Integer>
     │ 
     │ Note: An update may only set keys of the Dictionary's key Type, with the Type it declared for its values.
 ────╯
@@ -978,9 +978,9 @@ Error: This is not a Dictionary the update can merge in
     │
  28 │     constant both = [ages with names]
     │                      ──┬─      ──┬──  
-    │                        ╰─────────│──── this is a Dictionary<String, Integer>
-    │                                  │    
-    │                                  ╰──── this is a Dictionary<String, String>
+    │                        │         ╰──── this is a Dictionary<String, String>
+    │                        │              
+    │                        ╰────────────── this is a Dictionary<String, Integer>
     │ 
     │ Help: Write the entries to set instead: '[base with "key" = value]'.
     │ 
@@ -1074,9 +1074,9 @@ Error: No Method named 'lenght' for this value
     │
  16 │     constant length = "essence"::lenght()
     │                       ────┬────  ───┬──  
-    │                           ╰─────────│──── this is a NonEmptyString
-    │                                     │    
-    │                                     ╰──── no Method of this name
+    │                           │         ╰──── no Method of this name
+    │                           │              
+    │                           ╰────────────── this is a NonEmptyString
     │ 
     │ Help: Did you mean 'length'?
     │ 
@@ -1089,9 +1089,9 @@ Error: No Method named 'lenght' for this value
     │
  21 │     constant magnitude = 1::lenght()
     │                          ▲  ───┬──  
-    │                          ╰─────│──── this is a PositiveInteger
-    │                                │    
-    │                                ╰──── no Method of this name
+    │                          │     ╰──── no Method of this name
+    │                          │          
+    │                          ╰────────── this is a PositiveInteger
     │ 
     │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number'.
 ────╯
@@ -1102,9 +1102,9 @@ Error: No overload of 'prepend' accepts these Arguments
     │
  24 │     constant piece = "essence"::prepend(1)
     │                                 ───┬─── ▲  
-    │                                    ╰────│── 'String::prepend' takes a String as Parameter 1
-    │                                         │  
-    │                                         ╰── this is an Integer
+    │                                    │    ╰── this is an Integer
+    │                                    │       
+    │                                    ╰─────── 'String::prepend' takes a String as Parameter 1
     │ 
     │ Note: 'String::prepend' takes 1 Argument: Parameter 1 is String.
 ────╯
@@ -1115,9 +1115,9 @@ Error: No Method named 'describe' for this value
     │
  27 │     constant nowhere = { x = 1 }::describe()
     │                        ────┬────  ────┬───  
-    │                            ╰──────────│───── this is a { x: Integer }
-    │                                       │     
-    │                                       ╰───── no Method of this name
+    │                            │          ╰───── no Method of this name
+    │                            │                
+    │                            ╰──────────────── this is a { x: Integer }
     │ 
     │ Note: Searched Namespace 'Record'.
 ────╯
@@ -1150,9 +1150,9 @@ Error: No overload of 'isLessThan' accepts a String for Integer
     │
  42 │     constant ordered = left::isLessThan(right)
     │                        ──┬─             ──┬──  
-    │                          ╰────────────────│──── when this Integer | String is an Integer
-    │                                           │    
-    │                                           ╰──── this is an Integer | String; no 'isLessThan' takes its String member here
+    │                          │                ╰──── this is an Integer | String; no 'isLessThan' takes its String member here
+    │                          │                     
+    │                          ╰───────────────────── when this Integer | String is an Integer
     │ 
     │ Help: Match on 'right' with a Case for each member Type, and call 'isLessThan' only in the Cases an overload takes.
     │ 
@@ -1166,15 +1166,15 @@ Error: 'spread' would be dispatched over 81 combinations of member Types
     │
  58 │     constant spread = true::spread(n, n, n, n)
     │                             ───┬── ▲  ▲  ▲  ▲  
-    │                                ╰───│──│──│──│── a call is dispatched over at most 64 combinations
-    │                                    │  │  │  │  
-    │                                    ╰──│──│──│── this is an Integer | Rational | String, with 3 members
-    │                                       │  │  │  
-    │                                       ╰──│──│── this is an Integer | Rational | String, with 3 members
-    │                                          │  │  
-    │                                          ╰──│── this is an Integer | Rational | String, with 3 members
-    │                                             │  
-    │                                             ╰── this is an Integer | Rational | String, with 3 members
+    │                                │   │  │  │  ╰── this is an Integer | Rational | String, with 3 members
+    │                                │   │  │  │     
+    │                                │   │  │  ╰───── this is an Integer | Rational | String, with 3 members
+    │                                │   │  │        
+    │                                │   │  ╰──────── this is an Integer | Rational | String, with 3 members
+    │                                │   │           
+    │                                │   ╰─────────── this is an Integer | Rational | String, with 3 members
+    │                                │               
+    │                                ╰─────────────── a call is dispatched over at most 64 combinations
     │ 
     │ Help: Match on one of the Union-typed values first, so that each Case makes a call over fewer combinations.
     │ 
@@ -1220,9 +1220,9 @@ Error: 'is' takes another 'UserId' here
     │
  31 │     constant same = user::is(order)
     │                     ──┬─     ──┬──  
-    │                       ╰────────│──── this is a UserId
-    │                                │    
-    │                                ╰──── this is an OrderId
+    │                       │        ╰──── this is an OrderId
+    │                       │             
+    │                       ╰───────────── this is a UserId
     │ 
     │ Help 1: Build one with its constructor, 'UserId(…)'.
     │ Help 2: Or bind the receiver to a Constant declared 'Integer' first, to compare the two as 'Integer'.
@@ -1236,9 +1236,9 @@ Error: 'is' takes another 'UserId' here
     │
  34 │     constant answer = user::is(42)
     │                       ──┬─     ─┐  
-    │                         ╰───────│── this is a UserId
-    │                                 │  
-    │                                 ╰── this is an Integer
+    │                         │       ╰── this is an Integer
+    │                         │          
+    │                         ╰────────── this is a UserId
     │ 
     │ Help 1: Build one with its constructor, 'UserId(…)'.
     │ Help 2: Or bind the receiver to a Constant declared 'Integer' first, to compare the two as 'Integer'.
@@ -1252,9 +1252,9 @@ Error: 'is' takes another 'Meters' here
     │
  37 │     constant level = Meters({ value = 0 })::is({ value = 0 })
     │                      ──────────┬──────────     ──────┬──────  
-    │                                ╰─────────────────────│──────── this is a Meters
-    │                                                      │        
-    │                                                      ╰──────── this is a { value: Integer }
+    │                                │                     ╰──────── this is a { value: Integer }
+    │                                │                              
+    │                                ╰────────────────────────────── this is a Meters
     │ 
     │ Help: Build one with its constructor, 'Meters(…)'.
     │ 
@@ -1505,9 +1505,9 @@ Error: 'length' is a Method, not a member
     │
  28 │     terminal::print(names.length())
     │                     ──┬── ───┬──  
-    │                       ╰──────│──── this is a List<String>
-    │                              │    
-    │                              ╰──── a Method is reached with '::'
+    │                       │      ╰──── a Method is reached with '::'
+    │                       │           
+    │                       ╰─────────── this is a List<String>
     │ 
     │ Help: Write '::length' in place of '.length'.
     │ 
@@ -1520,9 +1520,9 @@ Error: 'length' is a Method, not a member
     │
  29 │     terminal::print(names.length)
     │                     ──┬── ───┬──  
-    │                       ╰──────│──── this is a List<String>
-    │                              │    
-    │                              ╰──── a Method is reached with '::'
+    │                       │      ╰──── a Method is reached with '::'
+    │                       │           
+    │                       ╰─────────── this is a List<String>
     │ 
     │ Help: Write '::length()' in place of '.length' — a Method is called, never read.
     │ 
@@ -2008,9 +2008,9 @@ Error: No Method named 'add' for this value
     │
  30 │     terminal::print(primes::add(1)::toString())
     │                     ───┬──  ─┬─  
-    │                        ╰─────│─── this is a List<Integer>
-    │                              │   
-    │                              ╰─── no Method of this name
+    │                        │     ╰─── no Method of this name
+    │                        │         
+    │                        ╰───────── this is a List<Integer>
     │ 
     │ Help 1: Call '::add(…)' on each item — '::map((item) { <- item::add(…) })'.
     │ Help 2: Or read one out with '::item(at …, defaultingTo …)' and call '::add(…)' on it.
@@ -2025,9 +2025,9 @@ Error: No Method named 'add' for this value
     │
  34 │     terminal::print(primes::firstItem()::add(1)::toString())
     │                     ─────────┬─────────  ─┬─  
-    │                              ╰────────────│─── this is an Optional<Integer>
-    │                                           │   
-    │                                           ╰─── no Method of this name
+    │                              │            ╰─── no Method of this name
+    │                              │                
+    │                              ╰──────────────── this is an Optional<Integer>
     │ 
     │ Help 1: Read the value out with '::value(defaultingTo …)' and call '::add(…)' on it, or reach through it with '::map((value) { <- value::add(…) })'.
     │ Help 2: Or take it apart with a 'match', and call '::add(…)' on the payload.
@@ -2042,9 +2042,9 @@ Error: No Method named 'add' for this value
     │
  39 │     terminal::print(fetched()::add(1)::toString())
     │                     ────┬────  ─┬─  
-    │                         ╰───────│─── this is a Future<Integer>
-    │                                 │   
-    │                                 ╰─── no Method of this name
+    │                         │       ╰─── no Method of this name
+    │                         │           
+    │                         ╰─────────── this is a Future<Integer>
     │ 
     │ Help 1: Wait for it on a line of its own — 'constant answered = complete …' — and call '::add(…)' on 'answered'.
     │ Help 2: Or reach through it with '::map((value) { <- value::add(…) })', which answers another Future.
@@ -2303,9 +2303,9 @@ Error: This Case names a value and can still decline it
     │
  80 │        case 0 where count::isNot(1) { <- "zero" }
     │             ▲       ───────┬───────  
-    │             ╰──────────────│───────── this Case names the value
-    │                            │         
-    │                            ╰───────── this decides after the value already matched
+    │             │              ╰───────── this decides after the value already matched
+    │             │                        
+    │             ╰──────────────────────── this Case names the value
     │ 
     │ Help: Take the Guard off, and ask its question inside the Handler with an 'if'.
     │ 
@@ -2473,9 +2473,9 @@ Warning: This Argument fits the receiver and what it holds
     │
  24 │     constant isEmpty = nested::is(#Empty)
     │                                ─┐ ───┬──  
-    │                                 ╰────│──── this takes an Optional<Integer> as well
-    │                                      │    
-    │                                      ╰──── read as an Optional<Optional<Integer>> here
+    │                                 │    ╰──── read as an Optional<Optional<Integer>> here
+    │                                 │         
+    │                                 ╰───────── this takes an Optional<Integer> as well
     │ 
     │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
     │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
@@ -2489,9 +2489,9 @@ Warning: This Argument fits the receiver and what it holds
     │
  28 │     constant isNotEmpty = nested::isNot(#Empty)
     │                                   ──┬── ───┬──  
-    │                                     ╰──────│──── this takes an Optional<Integer> as well
-    │                                            │    
-    │                                            ╰──── read as an Optional<Optional<Integer>> here
+    │                                     │      ╰──── read as an Optional<Optional<Integer>> here
+    │                                     │           
+    │                                     ╰─────────── this takes an Optional<Integer> as well
     │ 
     │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
     │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
@@ -2505,9 +2505,9 @@ Warning: This Argument fits the receiver and what it holds
     │
  33 │     constant hasFailed = failed::is(#Failure("gone"))
     │                                  ─┐ ────────┬───────  
-    │                                   ╰─────────│───────── this takes a Result<Integer, String> as well
-    │                                             │         
-    │                                             ╰───────── read as a Result<Result<Integer, String>, String> here
+    │                                   │         ╰───────── read as a Result<Result<Integer, String>, String> here
+    │                                   │                   
+    │                                   ╰─────────────────── this takes a Result<Integer, String> as well
     │ 
     │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
     │ Help 2: Name it in a Constant annotated 'Result<Result<Integer, String>, String>' to go on asking about the receiver.
@@ -2521,9 +2521,9 @@ Warning: This Argument fits the receiver and what it holds
     │
  39 │     constant spelledOut = nested::is(Optional<Optional<Integer>>#Empty)
     │                                   ─┐ ────────────────┬────────────────  
-    │                                    ╰─────────────────│────────────────── this takes an Optional<Integer> as well
-    │                                                      │                  
-    │                                                      ╰────────────────── read as an Optional<Optional<Integer>> here
+    │                                    │                 ╰────────────────── read as an Optional<Optional<Integer>> here
+    │                                    │                                    
+    │                                    ╰──────────────────────────────────── this takes an Optional<Integer> as well
     │ 
     │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
     │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
@@ -2797,9 +2797,9 @@ Error: Variable 'measure' is already declared
     │
  65 │     constant { width as measure, height as measure } = rectangle
     │                         ───┬───            ───┬───  
-    │                            ╰──────────────────│───── first declared here
-    │                                               │     
-    │                                               ╰───── declared a second time here
+    │                            │                  ╰───── declared a second time here
+    │                            │                        
+    │                            ╰──────────────────────── first declared here
 ────╯
 
 [unbindable-case-payload]
@@ -2857,9 +2857,9 @@ Error: 'Sized' has no Method named 'toString'
     │
  19 │          <- @::toString()
     │             ▲  ────┬───  
-    │             ╰──────│───── 'Self' is only known to conform to 'Sized'
-    │                    │     
-    │                    ╰───── 'Sized' does not declare this Method
+    │             │      ╰───── 'Sized' does not declare this Method
+    │             │            
+    │             ╰──────────── 'Self' is only known to conform to 'Sized'
     │ 
     │ Help: Declare 'toString' on 'Sized', or bound 'Self' by a Protocol that has it.
     │ 
@@ -3001,9 +3001,9 @@ Error: A conformance may only be declared beside its Type or its Protocol
      │
  105 │     namespace Shouting for String is Printable {
      │                            ───┬── ──────┬─────  
-     │                               ╰─────────│─────── String is declared in the standard library
-     │                                         │       
-     │                                         ╰─────── neither String nor 'Printable' is declared in this Module
+     │                               │         ╰─────── neither String nor 'Printable' is declared in this Module
+     │                               │                 
+     │                               ╰───────────────── String is declared in the standard library
      │ 
      │ Help: Wrap String in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
      │ 
@@ -3724,9 +3724,9 @@ Error: This test is skipped and focused
     │
  45 │     test "records a win as three points" focused skipped "the redesign" {
     │                                          ───┬─── ───────────┬──────────  
-    │                                             ╰───────────────│──────────── this asks for it to run, and alone
-    │                                                             │            
-    │                                                             ╰──────────── this asks for it never to run
+    │                                             │               ╰──────────── this asks for it never to run
+    │                                             │                            
+    │                                             ╰──────────────────────────── this asks for it to run, and alone
     │ 
     │ Help: Remove whichever one you did not mean.
     │ 
@@ -3765,9 +3765,9 @@ Error: This test is 'focused' twice
     │
  63 │     test "reads the points" focused focused {
     │                             ───┬─── ───┬───  
-    │                                ╰───────│───── already written here
-    │                                        │     
-    │                                        ╰───── written again here
+    │                                │       ╰───── written again here
+    │                                │             
+    │                                ╰───────────── already written here
     │ 
     │ Help: Remove one of them.
     │ 
@@ -3806,9 +3806,9 @@ Error: A table test takes one row at a time
     │
  82 │     test "reads two rows at once" across [1, 2] (a: Integer, b: Integer) {
     │                                   ───┬──        ────────────┬───────────  
-    │                                      ╰──────────────────────│───────────── the rows are here
-    │                                                             │             
-    │                                                             ╰───────────── 2 Parameters for one row
+    │                                      │                      ╰───────────── 2 Parameters for one row
+    │                                      │                                    
+    │                                      ╰──────────────────────────────────── the rows are here
     │ 
     │ Help: Write one Parameter: '(row: Integer)'.
     │ 
@@ -3876,9 +3876,9 @@ Error: A test runs written rows or generated values, not both
      │
  116 │     test "over rows and values" across [1] (row: Integer) for any (n: Integer) {
      │                                 ───┬──                    ─┬─  
-     │                                    ╰───────────────────────│─── and this runs the rows
-     │                                                            │   
-     │                                                            ╰─── this generates a value for every case
+     │                                    │                       ╰─── this generates a value for every case
+     │                                    │                           
+     │                                    ╰─────────────────────────── and this runs the rows
      │ 
      │ Help: Keep one of them, or write two tests — one over the rows and one over the generated values.
      │ 
@@ -3904,9 +3904,9 @@ Error: A benchmark times written work, not generated values
      │
  128 │     benchmark "counting" for any (n: Integer) {
      │     ────┬────            ─┬─  
-     │         ╰─────────────────│─── and this asks for a timing
-     │                           │   
-     │                           ╰─── this asks for a value the runner makes up
+     │         │                 ╰─── this asks for a value the runner makes up
+     │         │                     
+     │         ╰───────────────────── and this asks for a timing
      │ 
      │ Help: Write the inputs: a constant above the benchmark, or the rows to measure — across [ … ].
      │ 
@@ -4040,9 +4040,9 @@ Error: A written value has no parts to name
     │
  60 │        constant 3 = lions.points
     │                 ▲   ──────┬─────  
-    │                 ╰─────────│─────── this is a value, not a shape
-    │                           │       
-    │                           ╰─────── the value it asks about
+    │                 │         ╰─────── the value it asks about
+    │                 │                 
+    │                 ╰───────────────── this is a value, not a shape
     │ 
     │ Help: Compare instead: 'require lions.points::is(3)'.
     │ 
@@ -4515,9 +4515,9 @@ Error: A conformance may only be declared beside its Type or its Protocol
     │
  10 │     namespace Labels for Point is Printable {
     │                          ──┬── ──────┬─────  
-    │                            ╰─────────│─────── Point is declared in ./Point.es
-    │                                      │       
-    │                                      ╰─────── neither Point nor 'Printable' is declared in this Module
+    │                            │         ╰─────── neither Point nor 'Printable' is declared in this Module
+    │                            │                 
+    │                            ╰───────────────── Point is declared in ./Point.es
     │ 
     │ Help 1: Declare it in ./Point.es, which declares Point, or in the standard library, which declares 'Printable'.
     │ Help 2: Or wrap Point in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.

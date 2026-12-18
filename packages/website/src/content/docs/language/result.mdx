@@ -353,9 +353,9 @@ Error: No overload of 'keep' accepts these Arguments
     │
  13 │     Terminal.inspect(parsed::keep(where isSmall, failingWith #TooBig))
     │                              ──┬─                            ───┬───
-    │                                ╰────────────────────────────────│───── 'Result::keep' takes a Problem#NotANumber as Parameter 'failingWith'
-    │                                                                 │
-    │                                                                 ╰───── this is a Problem#TooBig
+    │                                │                                ╰───── this is a Problem#TooBig
+    │                                │
+    │                                ╰────────────────────────────────────── 'Result::keep' takes a Problem#NotANumber as Parameter 'failingWith'
     │
     │ Note: 'Result::keep' takes 2 Arguments: Parameter 'where' is (_: Integer) -> Boolean, Parameter 'failingWith' is Problem#NotANumber.
 ────╯
@@ -478,9 +478,9 @@ Error: No overload of 'andThen' accepts these Arguments
     │
  17 │     Terminal.inspect(readNumber("1")::andThen(seat))
     │                                       ───┬─── ──┬─
-    │                                          ╰──────│─── 'Result::andThen' takes a (_: Integer) -> Result<Other, SeatProblem> as Parameter 1
-    │                                                 │
-    │                                                 ╰─── this is a (_: Integer) -> Result<String, String>
+    │                                          │      ╰─── this is a (_: Integer) -> Result<String, String>
+    │                                          │
+    │                                          ╰────────── 'Result::andThen' takes a (_: Integer) -> Result<Other, SeatProblem> as Parameter 1
     │
     │ Note: 'Result::andThen' takes 1 Argument: Parameter 1 is (_: Integer) -> Result<Other, SeatProblem>.
 ────╯

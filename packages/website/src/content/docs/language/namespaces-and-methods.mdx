@@ -247,9 +247,9 @@ Error: 'of' is a static Method
    │
  8 │     terminal::print(1205::of(euros 12, and 5))
    │                    ──┬─  ─┐  
-   │                      ╰────│── this is a PositiveInteger
-   │                           │  
-   │                           ╰── a static Method is called on its Namespace, not on a value
+   │                      │    ╰── a static Method is called on its Namespace, not on a value
+   │                      │       
+   │                      ╰─────── this is a PositiveInteger
    │ 
    │ Help: Write 'Money.of(…)', passing the value as an Argument if it needs one.
    │ 
@@ -638,9 +638,9 @@ Error: No overload of 'wrap' accepts these Arguments
     │
  18 │     terminal::print("essence"::wrap(around "*"))
     │                               ──┬─        ─┬─  
-    │                                 ╰──────────│─── 'Wrapping::wrap' takes Parameter 'in' here
-    │                                            │   
-    │                                            ╰─── this is labelled 'around'
+    │                                 │          ╰─── this is labelled 'around'
+    │                                 │              
+    │                                 ╰────────────── 'Wrapping::wrap' takes Parameter 'in' here
     │ 
     │ Help: Write 'in' before the value.
     │ 

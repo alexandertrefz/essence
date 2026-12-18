@@ -604,9 +604,9 @@ Error: No overload of 'add' accepts these Arguments
    │
  4 │        <- cents::add("nineteen")
    │                  ─┬─ ─────┬────
-   │                   ╰───────│────── 'Integer::add' takes an Integer as Parameter 1
-   │                           │
-   │                           ╰────── this is a String
+   │                   │       ╰────── this is a String
+   │                   │
+   │                   ╰────────────── 'Integer::add' takes an Integer as Parameter 1
    │
    │ Note 1: 'Integer::add' takes 1 Argument: Parameter 1 is Integer.
    │ Note 2: 'Integer::add' takes 1 Argument: Parameter 1 is Rational.

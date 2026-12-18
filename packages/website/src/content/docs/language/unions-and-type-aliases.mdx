@@ -367,9 +367,9 @@ Error: No Method named 'hasCharacters' for Integer
    │
  6 │     terminal::print(subject::hasCharacters())
    │                    ───┬───  ──────┬──────  
-   │                       ╰───────────│──────── this is a Greetable
-   │                                   │        
-   │                                   ╰──────── Integer has no Method of this name
+   │                       │           ╰──────── Integer has no Method of this name
+   │                       │                    
+   │                       ╰──────────────────── this is a Greetable
    │ 
    │ Note 1: Every member of the Union must provide 'hasCharacters' — the receiver's Type is only known at runtime.
    │ Note 2: 'hasCharacters' answers for String, and not for Integer.
