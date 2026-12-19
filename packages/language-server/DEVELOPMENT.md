@@ -614,6 +614,20 @@ A declaration whose name would only repeat itself answers with what the name sta
 
 Everywhere else a value answers with its Type's name, as `printType` prints it.
 
+## Call Hierarchy
+
+`src/callHierarchy.ts` reads the files a call may cross through `CallFiles`. `callFilesOf` in `src/workspace.ts` answers
+for the component of a file, over one symbol join. `singleDocument` answers for a file the Workspace does not hold,
+such as a standard library source.
+
+An Item is a function, a method or a property initialiser as the Parser AST has it, so it exists where enrichment
+failed. Call sites come from the typed Program. `declarationsBehind` in the join says which declarations the name at a
+site leads to, through import aliases and re-exports, and each is an Item of the file that declares it. A library
+callee has no Item and is left out.
+
+Expanding an Item asks for nothing the Server kept. The Item carries its file and the span of its name, and both are
+resolved again, so a file an Item stands in need not be open.
+
 ## Go to Type Definition
 
 `findTypeDefinitions` in `src/typeDefinitions.ts` takes the Type Hover shows for a place and answers where it is

@@ -9,15 +9,16 @@ import type { common, parser } from "@essence-lang/interfaces"
 import { isAtOrBefore } from "./positions"
 import {
 	buildRenameIndex,
-	type Declaration,
+	declarationsAt,
 	occurrenceAt,
 	type RenameIndex,
 } from "./rename"
 import { programBodies, typedProgramSections } from "./sections"
+import type { WorkspaceDefinition } from "./workspace"
 
-// The Call Hierarchy of one document, stateless: an Item round-trips its
-// `selectionRange`, and each request resolves it again. Callers and callees are
-// rename index Declarations; a callee it lacks, such as a builtin, is skipped.
+// The Call Hierarchy, stateless: an Item round-trips its file and its
+// `selectionRange`, and each request resolves it again. See "Call Hierarchy"
+// in DEVELOPMENT.md.
 
 export type CallHierarchyItemKind =
 	| "function"
@@ -32,6 +33,7 @@ export type CallHierarchyItem = {
 	// The Namespace a Method or Property belongs to; null for a free Function and
 	// the implementation block.
 	container: string | null
+	filePath: string
 	// `range` spans the whole construct, `selectionRange` the name. The Item is
 	// resolved again from `selectionRange`, so it must be the definition.
 	range: common.Position
@@ -50,20 +52,55 @@ export type CallHierarchyCalls = {
 	ranges: Array<common.Position>
 }
 
-// The kinds a call can target. A Constant holding a Function is not one: which
-// Function it holds is a data-flow question a lexical index cannot answer.
-const callableKinds = new Set<Declaration["kind"]>([
-	"function",
-	"method",
-	"staticMethod",
-])
+// What a request reads of the files a call may cross.
+export type CallFiles = {
+	documentOf(filePath: string): CallDocument | null
+	// Every file a caller of something in this one may stand in, itself among
+	// them.
+	callersOf(filePath: string): Array<string>
+	// Every declaration the name at exactly this Position leads to, through any
+	// import. A dispatched call leads to each branch's Method.
+	definitionsAt(
+		filePath: string,
+		position: common.Position,
+	): Array<WorkspaceDefinition>
+}
 
-type Context = {
+export type CallDocument = {
+	program: parser.Program
 	enrichedProgram: common.typed.Program | null
 	index: RenameIndex
-	// Occurrence Position to Declarations, to resolve a call site's callees.
-	// A dispatched call has one for each branch's Method.
-	declarationsAt: Map<string, Array<Declaration>>
+}
+
+// One document on its own, such as a standard library source, which the
+// Workspace does not hold.
+export function singleDocument(
+	filePath: string,
+	program: parser.Program,
+	enrichedProgram: common.typed.Program | null = null,
+): CallFiles {
+	let index = buildRenameIndex(program, enrichedProgram)
+
+	return {
+		documentOf: (asked) =>
+			asked === filePath ? { program, enrichedProgram, index } : null,
+		callersOf: () => [filePath],
+		definitionsAt: (_, position) =>
+			declarationsAt(index, position).flatMap(({ definition }) =>
+				definition === null ? [] : [{ filePath, position: definition }],
+			),
+	}
+}
+
+type Context = {
+	files: CallFiles
+	// Each file read so far, or null for one with nothing to read.
+	read: Map<string, FileItems | null>
+}
+
+type FileItems = {
+	filePath: string
+	document: CallDocument
 	// Definition Position to Item, built from the Parser AST so every Item exists
 	// even when enrichment failed.
 	items: Map<string, CallHierarchyItem>
@@ -74,20 +111,20 @@ type Context = {
 }
 
 export function prepareCallHierarchy(
-	program: parser.Program,
+	files: CallFiles,
+	filePath: string,
 	cursor: common.Cursor,
-	enrichedProgram: common.typed.Program | null = null,
 ): CallHierarchyItem | null {
-	return itemAt(buildContext(program, enrichedProgram), cursor)
+	return itemAt({ files, read: new Map() }, filePath, cursor)
 }
 
 export function findIncomingCalls(
-	program: parser.Program,
+	files: CallFiles,
+	filePath: string,
 	cursor: common.Cursor,
-	enrichedProgram: common.typed.Program | null = null,
 ): Array<CallHierarchyCalls> {
-	let context = buildContext(program, enrichedProgram)
-	let item = itemAt(context, cursor)
+	let context: Context = { files, read: new Map() }
+	let item = itemAt(context, filePath, cursor)
 
 	if (item === null) {
 		return []
@@ -96,18 +133,21 @@ export function findIncomingCalls(
 	let key = itemKey(item)
 
 	return group(
-		collectSites(context).filter((site) => itemKey(site.callee) === key),
+		files
+			.callersOf(item.filePath)
+			.flatMap((caller) => collectSites(context, caller))
+			.filter((site) => itemKey(site.callee) === key),
 		(site) => site.caller,
 	)
 }
 
 export function findOutgoingCalls(
-	program: parser.Program,
+	files: CallFiles,
+	filePath: string,
 	cursor: common.Cursor,
-	enrichedProgram: common.typed.Program | null = null,
 ): Array<CallHierarchyCalls> {
-	let context = buildContext(program, enrichedProgram)
-	let item = itemAt(context, cursor)
+	let context: Context = { files, read: new Map() }
+	let item = itemAt(context, filePath, cursor)
 
 	if (item === null) {
 		return []
@@ -116,86 +156,100 @@ export function findOutgoingCalls(
 	let key = itemKey(item)
 
 	return group(
-		collectSites(context).filter((site) => itemKey(site.caller) === key),
+		collectSites(context, item.filePath).filter(
+			(site) => itemKey(site.caller) === key,
+		),
 		(site) => site.callee,
 	)
 }
 
 export function collectCallSites(
-	program: parser.Program,
-	enrichedProgram: common.typed.Program | null = null,
+	files: CallFiles,
+	filePath: string,
 ): Array<CallSite> {
-	return collectSites(buildContext(program, enrichedProgram))
+	return collectSites({ files, read: new Map() }, filePath)
 }
 
-function buildContext(
-	program: parser.Program,
-	enrichedProgram: common.typed.Program | null,
-): Context {
-	let index = buildRenameIndex(program, enrichedProgram)
-	let declarationsAt = new Map<string, Array<Declaration>>()
+function itemsOf(context: Context, filePath: string): FileItems | null {
+	let known = context.read.get(filePath)
 
-	for (let occurrence of index) {
-		let key = positionKey(occurrence.position)
-		let declarations = declarationsAt.get(key) ?? []
+	if (known !== undefined) {
+		return known
+	}
 
-		if (!declarations.includes(occurrence.declaration)) {
-			declarations.push(occurrence.declaration)
+	let document = context.files.documentOf(filePath)
+	let found: FileItems | null = null
+
+	if (document !== null) {
+		let { program } = document
+		let items = new Map<string, CallHierarchyItem>()
+
+		for (let body of programBodies(program)) {
+			for (let node of body) {
+				collectItems(node, { filePath, items })
+			}
 		}
 
-		declarationsAt.set(key, declarations)
-	}
-
-	let items = new Map<string, CallHierarchyItem>()
-
-	for (let body of programBodies(program)) {
-		for (let node of body) {
-			collectItems(node, items)
+		found = {
+			filePath,
+			document,
+			items,
+			topLevel: topLevelItem(program, filePath),
+			testsLevel: testsItem(program, filePath),
 		}
 	}
 
-	return {
-		enrichedProgram,
-		index,
-		declarationsAt,
-		items,
-		topLevel: topLevelItem(program),
-		testsLevel: testsItem(program),
-	}
+	context.read.set(filePath, found)
+
+	return found
+}
+
+// The Items a name leads to. A Constant holding a Function is none: which
+// Function it holds is a data-flow question an index cannot answer. Nor is a
+// property, or a builtin, which has no definition.
+function calleesAt(
+	context: Context,
+	filePath: string,
+	position: common.Position,
+): Array<CallHierarchyItem> {
+	return context.files
+		.definitionsAt(filePath, position)
+		.flatMap((definition) => {
+			let item = itemsOf(context, definition.filePath)?.items.get(
+				positionKey(definition.position),
+			)
+
+			return item === undefined || item.kind === "property" ? [] : [item]
+		})
 }
 
 function itemAt(
 	context: Context,
+	filePath: string,
 	cursor: common.Cursor,
 ): CallHierarchyItem | null {
-	let occurrence = occurrenceAt(context.index, cursor)
+	let file = itemsOf(context, filePath)
+	let occurrence =
+		file === null ? null : occurrenceAt(file.document.index, cursor)
 
-	if (occurrence === null) {
-		return null
-	}
-
-	let { declaration } = occurrence
-
-	// A builtin has no definition, so it is refused.
-	if (
-		!callableKinds.has(declaration.kind) ||
-		declaration.definition === null
-	) {
-		return null
-	}
-
-	return context.items.get(positionKey(declaration.definition)) ?? null
+	return occurrence === null
+		? null
+		: (calleesAt(context, filePath, occurrence.position)[0] ?? null)
 }
 
 // The made-up caller of every top level Statement. Nothing calls it, so its
 // own callers are an empty list.
-function topLevelItem(program: parser.Program): CallHierarchyItem {
+function topLevelItem(
+	program: parser.Program,
+	filePath: string,
+): CallHierarchyItem {
 	let position = program.implementation.position
 
 	return {
 		name: program.kind,
 		kind: "implementation",
 		container: null,
+		filePath,
 		range: position,
 		selectionRange: {
 			start: position.start,
@@ -208,7 +262,10 @@ function topLevelItem(program: parser.Program): CallHierarchyItem {
 }
 
 // The same for the `tests` block and every test and suite in it.
-function testsItem(program: parser.Program): CallHierarchyItem | null {
+function testsItem(
+	program: parser.Program,
+	filePath: string,
+): CallHierarchyItem | null {
 	if (program.tests === null) {
 		return null
 	}
@@ -219,6 +276,7 @@ function testsItem(program: parser.Program): CallHierarchyItem | null {
 		name: "tests",
 		kind: "implementation",
 		container: null,
+		filePath,
 		range: position,
 		selectionRange: {
 			start: position.start,
@@ -231,7 +289,7 @@ function testsItem(program: parser.Program): CallHierarchyItem | null {
 }
 
 function itemKey(item: CallHierarchyItem): string {
-	return positionKey(item.selectionRange)
+	return `${item.filePath}:${positionKey(item.selectionRange)}`
 }
 
 function positionKey(position: common.Position): string {
@@ -267,7 +325,9 @@ function group(
 // Item geometry comes off the Parser AST, which survives Type errors, so an
 // Item is the same for a prepare and an expansion. A Function declared in a
 // body is a free Function, so only a member has a container.
-function collectItems(node: ParserNode, items: Map<string, CallHierarchyItem>) {
+type ItemWalk = Pick<FileItems, "filePath" | "items">
+
+function collectItems(node: ParserNode, walk: ItemWalk) {
 	switch (node.nodeType) {
 		case "FunctionStatement":
 		case "OverloadedFunctionStatement":
@@ -279,36 +339,33 @@ function collectItems(node: ParserNode, items: Map<string, CallHierarchyItem>) {
 					range: node.position,
 					selectionRange: node.name.position,
 				},
-				items,
+				walk,
 			)
 			break
 		case "NamespaceDefinitionStatement":
-			addNamespaceItems(node, items)
+			addNamespaceItems(node, walk)
 			break
 		case "ProtocolDeclarationStatement":
-			addProtocolItems(node, items)
+			addProtocolItems(node, walk)
 			break
 	}
 
-	forEachParserChild(node, collectItems, items)
+	forEachParserChild(node, collectItems, walk)
 }
 
-function addItem(
-	item: CallHierarchyItem,
-	items: Map<string, CallHierarchyItem>,
-) {
-	let key = itemKey(item)
+function addItem(item: Omit<CallHierarchyItem, "filePath">, walk: ItemWalk) {
+	let key = positionKey(item.selectionRange)
 
 	// A re-declaration shares the first Declaration, so the first Item at a
 	// Position is the one call sites resolve to.
-	if (!items.has(key)) {
-		items.set(key, item)
+	if (!walk.items.has(key)) {
+		walk.items.set(key, { ...item, filePath: walk.filePath })
 	}
 }
 
 function addNamespaceItems(
 	node: parser.NamespaceDefinitionStatementNode,
-	items: Map<string, CallHierarchyItem>,
+	walk: ItemWalk,
 ) {
 	let container = node.name.content
 
@@ -325,7 +382,7 @@ function addNamespaceItems(
 				),
 				selectionRange: property.name.position,
 			},
-			items,
+			walk,
 		)
 	}
 
@@ -363,7 +420,7 @@ function addNamespaceItems(
 				range,
 				selectionRange: member.name.position,
 			},
-			items,
+			walk,
 		)
 	}
 }
@@ -371,7 +428,7 @@ function addNamespaceItems(
 // Only a provided Method is an Item: no call binds to a requirement.
 function addProtocolItems(
 	node: parser.ProtocolDeclarationStatementNode,
-	items: Map<string, CallHierarchyItem>,
+	walk: ItemWalk,
 ) {
 	let container = node.name.content
 
@@ -407,7 +464,7 @@ function addProtocolItems(
 				range,
 				selectionRange: member.name.position,
 			},
-			items,
+			walk,
 		)
 	}
 }
@@ -427,25 +484,28 @@ function spanning(a: common.Position, b: common.Position): common.Position {
 type SiteWalk = {
 	caller: CallHierarchyItem
 	context: Context
+	file: FileItems
 	sites: Array<CallSite>
 }
 
 // A Function value names no caller, so its calls go to the nearest named one;
 // top level Statements go to the implementation caller.
-function collectSites(context: Context): Array<CallSite> {
+function collectSites(context: Context, filePath: string): Array<CallSite> {
 	let sites: Array<CallSite> = []
+	let file = itemsOf(context, filePath)
 
-	if (context.enrichedProgram === null) {
+	if (file === null || file.document.enrichedProgram === null) {
 		return sites
 	}
 
-	for (let section of typedProgramSections(context.enrichedProgram)) {
+	for (let section of typedProgramSections(file.document.enrichedProgram)) {
 		let walk: SiteWalk = {
 			caller:
 				section.kind === "implementation"
-					? context.topLevel
-					: (context.testsLevel ?? context.topLevel),
+					? file.topLevel
+					: (file.testsLevel ?? file.topLevel),
 			context,
+			file,
 			sites,
 		}
 
@@ -462,7 +522,7 @@ function collectSites(context: Context): Array<CallSite> {
 function within(position: common.Position, walk: SiteWalk): SiteWalk {
 	return {
 		...walk,
-		caller: callerFor(position, walk.caller, walk.context),
+		caller: walk.file.items.get(positionKey(position)) ?? walk.caller,
 	}
 }
 
@@ -539,14 +599,6 @@ function visitNamespaceSites(
 	visitNativeShims(node, walk)
 }
 
-function callerFor(
-	position: common.Position,
-	fallback: CallHierarchyItem,
-	context: Context,
-): CallHierarchyItem {
-	return context.items.get(positionKey(position)) ?? fallback
-}
-
 // A native Method's calls live in the frame the Compiler synthesizes for its
 // defaults: `to end: Integer = @::length()` calls `length`.
 function visitNativeShims(
@@ -555,7 +607,7 @@ function visitNativeShims(
 ) {
 	for (let shim of node.nativeShims) {
 		let caller =
-			memberItem(node.name.content, shim.memberName, walk.context) ??
+			memberItem(node.name.content, shim.memberName, walk.file) ??
 			walk.caller
 
 		visitSites(shim, { ...walk, caller })
@@ -566,9 +618,9 @@ function visitNativeShims(
 function memberItem(
 	container: string,
 	name: string,
-	context: Context,
+	file: FileItems,
 ): CallHierarchyItem | null {
-	for (let item of context.items.values()) {
+	for (let item of file.items.values()) {
 		if (item.container === container && item.name === name) {
 			return item
 		}
@@ -577,24 +629,9 @@ function memberItem(
 	return null
 }
 
-// `position` is where the callee's name is written. A name the index does not
-// bind is one this document does not declare.
+// `position` is where the callee's name is written.
 function recordCall(position: common.Position, walk: SiteWalk) {
-	let { caller, context, sites } = walk
-
-	for (let declaration of context.declarationsAt.get(positionKey(position)) ??
-		[]) {
-		if (
-			declaration.definition === null ||
-			!callableKinds.has(declaration.kind)
-		) {
-			continue
-		}
-
-		let callee = context.items.get(positionKey(declaration.definition))
-
-		if (callee !== undefined) {
-			sites.push({ caller, callee, range: position })
-		}
+	for (let callee of calleesAt(walk.context, walk.file.filePath, position)) {
+		walk.sites.push({ caller: walk.caller, callee, range: position })
 	}
 }

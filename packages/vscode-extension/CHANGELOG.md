@@ -658,6 +658,8 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- Call hierarchy crosses files: it lists the callers of a function or method in
+  every module, and what a function calls in other modules.
 - Go to Type Definition leads from a value to the record, choice or alias that
   types it, in any module or the standard library.
 - Format Selection changes only the selected lines. With

@@ -6,37 +6,44 @@ import { enrich } from "@essence-lang/compiler/enricher"
 import { parseWithDiagnostics } from "@essence-lang/compiler/parser"
 import type { common } from "@essence-lang/interfaces"
 import { STDLIB_DIRECTORY } from "@essence-lang/standard-library"
+import {
+	type CallHierarchyIncomingCall,
+	CallHierarchyIncomingCallsRequest,
+	type CallHierarchyOutgoingCall,
+	CallHierarchyOutgoingCallsRequest,
+	CallHierarchyPrepareRequest,
+	type CallHierarchyItem as LspCallHierarchyItem,
+} from "vscode-languageserver/node"
 
+import { uriOf } from "../analyse"
 import {
 	type CallHierarchyCalls,
 	findIncomingCalls,
 	findOutgoingCalls,
 	prepareCallHierarchy,
+	singleDocument,
 } from "../callHierarchy"
+import { makeSessionWorkspace, startSession } from "./lspSession"
+
+const filePath = "/nowhere/Main.es"
 
 function analyse(source: string) {
 	let { program } = parseWithDiagnostics(source)
 	let { program: enrichedProgram } = enrich(program)
 
-	return { program, enrichedProgram }
+	return singleDocument(filePath, program, enrichedProgram)
 }
 
 function prepare(source: string, cursor: common.Cursor) {
-	let { program, enrichedProgram } = analyse(source)
-
-	return prepareCallHierarchy(program, cursor, enrichedProgram)
+	return prepareCallHierarchy(analyse(source), filePath, cursor)
 }
 
 function incoming(source: string, cursor: common.Cursor) {
-	let { program, enrichedProgram } = analyse(source)
-
-	return findIncomingCalls(program, cursor, enrichedProgram)
+	return findIncomingCalls(analyse(source), filePath, cursor)
 }
 
 function outgoing(source: string, cursor: common.Cursor) {
-	let { program, enrichedProgram } = analyse(source)
-
-	return findOutgoingCalls(program, cursor, enrichedProgram)
+	return findOutgoingCalls(analyse(source), filePath, cursor)
 }
 
 // The expectations are about who calls whom and how often. Call Positions
@@ -64,6 +71,7 @@ describe("Call Hierarchy", () => {
 			name: "helper",
 			kind: "function",
 			container: null,
+			filePath,
 			// The whole Statement, so that an Editor can reveal the
 			// Function as it is written.
 			range: {
@@ -706,24 +714,22 @@ describe("Call Hierarchy of a native Method's default", () => {
 		"}",
 	].join("\n")
 
+	let filePath = path.join(STDLIB_DIRECTORY, "Sizes.es")
+
 	function analyseLibrary() {
-		let filePath = path.join(STDLIB_DIRECTORY, "Sizes.es")
 		let { program } = parseDocument(source, filePath)
 		let { program: enrichedProgram } = enrichDocument(program, filePath)
 
-		return { program, enrichedProgram }
+		return singleDocument(filePath, program, enrichedProgram)
 	}
 
 	it("should credit the call to the Method whose default makes it", () => {
-		let { program, enrichedProgram } = analyseLibrary()
-
 		expect(
 			summarise(
-				findIncomingCalls(
-					program,
-					{ line: 3, column: 3 },
-					enrichedProgram,
-				),
+				findIncomingCalls(analyseLibrary(), filePath, {
+					line: 3,
+					column: 3,
+				}),
 			),
 		).toEqual([
 			{ name: "measured", kind: "method", container: "Sizes", calls: 1 },
@@ -731,18 +737,211 @@ describe("Call Hierarchy of a native Method's default", () => {
 	})
 
 	it("should list the call among that Method's outgoing calls", () => {
-		let { program, enrichedProgram } = analyseLibrary()
-
 		expect(
 			summarise(
-				findOutgoingCalls(
-					program,
-					{ line: 5, column: 3 },
-					enrichedProgram,
-				),
+				findOutgoingCalls(analyseLibrary(), filePath, {
+					line: 5,
+					column: 3,
+				}),
 			),
 		).toEqual([
 			{ name: "size", kind: "method", container: "Sizes", calls: 1 },
 		])
+	})
+})
+
+// The real Server over a workspace, since the files a call crosses need not be
+// open.
+describe("Call Hierarchy across files", () => {
+	const shapes = [
+		"implementation {",
+		"\ttype Circle = { radius: Integer }",
+		"\tnamespace Circles for Circle {",
+		"\t\tarea() -> Integer {",
+		"\t\t\t<- square(@.radius)",
+		"\t\t}",
+		"\t}",
+		"\tfunction square(_ side: Integer) -> Integer {",
+		"\t\t<- side::multiply(with side)",
+		"\t}",
+		"}",
+		"",
+		"export {",
+		"\tCircle",
+		"\tCircles",
+		"\tsquare",
+		"}",
+	].join("\n")
+	const files = {
+		"Shapes.es": shapes,
+		"Index.es":
+			'implementation {}\n\nexport {\n\tfrom "./Shapes.es" { square as squared }\n}\n',
+		"Aliased.es": [
+			"import {",
+			'\tfrom "./Shapes.es" { square as power }',
+			"}",
+			"",
+			"implementation {",
+			"\tfunction cube(_ side: Integer) -> Integer {",
+			"\t\t<- power(side)::multiply(with side)",
+			"\t}",
+			"}",
+			"",
+			"export {",
+			"\tcube",
+			"}",
+		].join("\n"),
+		"Forwarded.es": [
+			"import {",
+			'\tfrom "./Index.es" { squared }',
+			"}",
+			"",
+			"implementation {",
+			"\tconstant nine = squared(3)",
+			"\tconstant four = squared(2)",
+			"}",
+			"",
+			"tests {",
+			'\ttest "squares" {',
+			"\t\texpect squared(1)::is(1)",
+			"\t}",
+			"}",
+		].join("\n"),
+		"Methods.es": [
+			"import {",
+			'\tfrom "./Shapes.es" {',
+			"\t\tCircle",
+			"\t\tCircles",
+			"\t}",
+			"}",
+			"",
+			"implementation {",
+			"\tfunction cover(_ circle: Circle) -> Integer {",
+			"\t\t<- circle::area()",
+			"\t}",
+			"}",
+			"",
+			"export {",
+			"\tcover",
+			"}",
+		].join("\n"),
+		// A `square` of its own, which is another Function.
+		"Apart.es": [
+			"implementation {",
+			"\tfunction square(_ side: Integer) -> Integer {",
+			"\t\t<- side",
+			"\t}",
+			"\tconstant one = square(1)",
+			"}",
+		].join("\n"),
+	}
+
+	// The Item where a name is first written in a file, and its calls in one
+	// direction. Each is `File: name` with the text at each call.
+	async function callsOf(
+		fileName: keyof typeof files,
+		name: string,
+		direction: "incoming" | "outgoing",
+	) {
+		let workspace = makeSessionWorkspace(files)
+		let session = startSession()
+		let lines = files[fileName].split("\n")
+		let line = lines.findIndex((each) => each.includes(name))
+
+		try {
+			await session.initialize([workspace.root])
+			await session.open(workspace.pathOf(fileName), files[fileName])
+
+			let { result: items } = await session.request<
+				Array<LspCallHierarchyItem>
+			>(CallHierarchyPrepareRequest.type, {
+				textDocument: { uri: uriOf(workspace.pathOf(fileName)) },
+				position: { line, character: lines[line]!.indexOf(name) },
+			})
+			let [item] = items
+			let { result: calls } = await session.request<
+				Array<CallHierarchyIncomingCall & CallHierarchyOutgoingCall>
+			>(
+				direction === "incoming"
+					? CallHierarchyIncomingCallsRequest.type
+					: CallHierarchyOutgoingCallsRequest.type,
+				{ item },
+			)
+
+			return {
+				item: labelOf(item!),
+				calls: calls
+					.map((call) => {
+						let other =
+							direction === "incoming" ? call.from : call.to
+						let caller = direction === "incoming" ? other : item!
+						let written =
+							files[
+								path.basename(caller.uri) as keyof typeof files
+							].split("\n")
+
+						return [
+							labelOf(other),
+							...call.fromRanges.map(({ start, end }) =>
+								written[start.line]!.slice(
+									start.character,
+									end.character,
+								),
+							),
+						]
+					})
+					.sort((left, right) => left[0]!.localeCompare(right[0]!)),
+			}
+		} finally {
+			await session.dispose()
+			workspace.dispose()
+		}
+	}
+
+	function labelOf({ uri, name }: LspCallHierarchyItem): string {
+		return `${path.basename(uri)}: ${name}`
+	}
+
+	it("should list the callers of an exported Function in other Modules", async () => {
+		expect(await callsOf("Shapes.es", "square(_", "incoming")).toEqual({
+			item: "Shapes.es: square",
+			calls: [
+				["Aliased.es: cube", "power"],
+				["Forwarded.es: implementation", "squared", "squared"],
+				["Forwarded.es: tests", "squared"],
+				["Shapes.es: area", "square"],
+			],
+		})
+	})
+
+	it("should lead from a call to the Function another Module declares", async () => {
+		expect(await callsOf("Forwarded.es", "squared(3)", "incoming")).toEqual(
+			await callsOf("Shapes.es", "square(_", "incoming"),
+		)
+	})
+
+	it("should list what a Function calls in other Modules", async () => {
+		expect(await callsOf("Aliased.es", "cube(", "outgoing")).toEqual({
+			item: "Aliased.es: cube",
+			calls: [["Shapes.es: square", "power"]],
+		})
+	})
+
+	it("should follow a Method through the Namespace that holds it", async () => {
+		expect(await callsOf("Methods.es", "cover(", "outgoing")).toEqual({
+			item: "Methods.es: cover",
+			calls: [["Shapes.es: area", "area"]],
+		})
+		expect(await callsOf("Shapes.es", "area()", "incoming")).toEqual({
+			item: "Shapes.es: area",
+			calls: [["Methods.es: cover", "area"]],
+		})
+	})
+
+	it("should keep a Function of the same name apart", async () => {
+		expect(await callsOf("Apart.es", "square(_", "incoming")).toEqual({
+			item: "Apart.es: square",
+			calls: [["Apart.es: implementation", "square"]],
+		})
 	})
 })

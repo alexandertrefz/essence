@@ -5,7 +5,11 @@ import { parseWithDiagnostics } from "@essence-lang/compiler/parser"
 import { validate } from "@essence-lang/compiler/validator"
 import type { common } from "@essence-lang/interfaces"
 
-import { collectCallSites, prepareCallHierarchy } from "../callHierarchy"
+import {
+	collectCallSites,
+	prepareCallHierarchy,
+	singleDocument,
+} from "../callHierarchy"
 import { findCodeActions } from "../codeActions"
 import { findCompletions } from "../completion"
 import { findDocumentSymbols } from "../documentSymbols"
@@ -442,17 +446,14 @@ describe("Dictionary literals", () => {
 				"}",
 			].join("\n")
 			let { program, enriched } = programs(source)
-			let sites = collectCallSites(program, enriched.program)
+			let files = singleDocument("Main.es", program, enriched.program)
+			let sites = collectCallSites(files, "Main.es")
 
 			expect(sites.map((site) => site.callee.name)).toContain("key")
 			expect(sites.map((site) => site.callee.name)).toContain("age")
 			expect(findDocumentSymbols(program).length).toBeGreaterThan(0)
 			expect(
-				prepareCallHierarchy(
-					program,
-					{ line: 8, column: 20 },
-					enriched.program,
-				),
+				prepareCallHierarchy(files, "Main.es", { line: 8, column: 20 }),
 			).not.toBeNull()
 		})
 

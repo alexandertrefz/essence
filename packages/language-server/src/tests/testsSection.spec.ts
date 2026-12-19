@@ -8,7 +8,11 @@ import { enrich } from "@essence-lang/compiler/enricher"
 import { parseWithDiagnostics } from "@essence-lang/compiler/parser"
 import type { common } from "@essence-lang/interfaces"
 
-import { findIncomingCalls, prepareCallHierarchy } from "../callHierarchy"
+import {
+	findIncomingCalls,
+	prepareCallHierarchy,
+	singleDocument,
+} from "../callHierarchy"
 import { findCompletions } from "../completion"
 import { findFoldingRanges } from "../foldingRanges"
 import { findHover } from "../hover"
@@ -495,18 +499,19 @@ describe("The tests section", () => {
 		// implementation.
 		it("should report a call written in a test body as an incoming call", () => {
 			let { program, enrichedProgram } = compile(source)
+			let files = singleDocument("Main.es", program, enrichedProgram)
 			let item = prepareCallHierarchy(
-				program,
+				files,
+				"Main.es",
 				cursorAt(source, "pointsFor", 1),
-				enrichedProgram,
 			)
 
 			expect(item).not.toBeNull()
 
 			let callers = findIncomingCalls(
-				program,
+				files,
+				"Main.es",
 				cursorAt(source, "pointsFor", 1),
-				enrichedProgram,
 			).map((call) => call.item.name)
 
 			expect(callers).toContain("tests")

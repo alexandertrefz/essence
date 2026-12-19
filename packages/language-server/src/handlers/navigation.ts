@@ -1,3 +1,5 @@
+import * as path from "node:path"
+
 import { isStdlibDocument } from "@essence-lang/compiler/documents"
 import type { common, parser } from "@essence-lang/interfaces"
 import {
@@ -15,11 +17,13 @@ import {
 
 import { filePathOfUri, uriOf } from "../analyse"
 import {
+	type CallFiles,
 	type CallHierarchyItem,
 	type CallHierarchyItemKind,
 	findIncomingCalls,
 	findOutgoingCalls,
 	prepareCallHierarchy,
+	singleDocument,
 } from "../callHierarchy"
 import { toCursor, toLspRange } from "../conversion"
 import { findDocumentLinks } from "../documentLinks"
@@ -43,6 +47,7 @@ import {
 	type WorkspaceDefinition,
 	type WorkspaceOccurrence,
 	type WorkspaceSymbolEntry,
+	callFilesOf,
 	dispatchedDefinitionsAt,
 } from "../workspace"
 
@@ -422,85 +427,91 @@ export function serveDocumentHighlights(server: Server): void {
 }
 
 export function serveCallHierarchy(server: Server): void {
-	let { connection, parseAndEnrich, isCurrent, abandoned } = server
+	let { connection, isCurrent, abandoned } = server
 
 	connection.languages.callHierarchy.onPrepare(async (params, token) => {
-		if (!(await isCurrent(params.textDocument.uri, token))) {
+		let { uri } = params.textDocument
+
+		if (!(await isCurrent(uri, token))) {
 			return abandoned(token)
 		}
 
-		let parsed = parseAndEnrich(params.textDocument.uri, {
-			cancellation: token,
-		})
+		let files = callFilesAt(server, uri, token)
+		let item =
+			files === null
+				? null
+				: prepareCallHierarchy(
+						files,
+						filePathOfUri(uri),
+						toCursor(params.position),
+					)
 
-		if (parsed === null) {
-			return null
-		}
-
-		let item = prepareCallHierarchy(
-			parsed.program,
-			toCursor(params.position),
-			parsed.enrichedProgram,
-		)
-
-		if (item === null) {
-			return null
-		}
-
-		return [toLspCallHierarchyItem(item, params.textDocument.uri)]
+		return item === null ? null : [toLspCallHierarchyItem(item, uri)]
 	})
 
 	// An Item's Declaration is resolved again from its uri and selectionRange.
 	// Nothing is kept between the prepare and the expansion.
 	connection.languages.callHierarchy.onIncomingCalls(
-		async (params, token) => {
-			if (!(await isCurrent(params.item.uri, token))) {
+		async ({ item: { uri, selectionRange } }, token) => {
+			if (!(await isCurrent(uri, token))) {
 				return abandoned(token)
 			}
 
-			let parsed = parseAndEnrich(params.item.uri, {
-				cancellation: token,
-			})
+			let files = callFilesAt(server, uri, token)
 
-			if (parsed === null) {
-				return null
-			}
-
-			return findIncomingCalls(
-				parsed.program,
-				toCursor(params.item.selectionRange.start),
-				parsed.enrichedProgram,
-			).map((entry) => ({
-				from: toLspCallHierarchyItem(entry.item, params.item.uri),
-				fromRanges: entry.ranges.map(toLspRange),
-			}))
+			return files === null
+				? null
+				: findIncomingCalls(
+						files,
+						filePathOfUri(uri),
+						toCursor(selectionRange.start),
+					).map((entry) => ({
+						from: toLspCallHierarchyItem(entry.item, uri),
+						fromRanges: entry.ranges.map(toLspRange),
+					}))
 		},
 	)
 
 	connection.languages.callHierarchy.onOutgoingCalls(
-		async (params, token) => {
-			if (!(await isCurrent(params.item.uri, token))) {
+		async ({ item: { uri, selectionRange } }, token) => {
+			if (!(await isCurrent(uri, token))) {
 				return abandoned(token)
 			}
 
-			let parsed = parseAndEnrich(params.item.uri, {
-				cancellation: token,
-			})
+			let files = callFilesAt(server, uri, token)
 
-			if (parsed === null) {
-				return null
-			}
-
-			return findOutgoingCalls(
-				parsed.program,
-				toCursor(params.item.selectionRange.start),
-				parsed.enrichedProgram,
-			).map((entry) => ({
-				to: toLspCallHierarchyItem(entry.item, params.item.uri),
-				fromRanges: entry.ranges.map(toLspRange),
-			}))
+			return files === null
+				? null
+				: findOutgoingCalls(
+						files,
+						filePathOfUri(uri),
+						toCursor(selectionRange.start),
+					).map((entry) => ({
+						to: toLspCallHierarchyItem(entry.item, uri),
+						fromRanges: entry.ranges.map(toLspRange),
+					}))
 		},
 	)
+}
+
+// The Workspace's files around a document, which need not be open: an Item may
+// stand in any of them. A document the Workspace does not hold stands alone.
+function callFilesAt(
+	{ workspace, parseAndEnrich }: Server,
+	uri: string,
+	cancellation: CancellationToken,
+): CallFiles | null {
+	let filePath = filePathOfUri(uri)
+
+	if (workspace.programOf(filePath) !== null) {
+		return callFilesOf(workspace, filePath)
+	}
+
+	let parsed = parseAndEnrich(uri, { cancellation })
+
+	return parsed === null
+		? null
+		: singleDocument(filePath, parsed.program, parsed.enrichedProgram)
 }
 
 // Entries carry their Types where enrichment succeeded. Built off the
@@ -660,6 +671,8 @@ const callHierarchyKinds: Record<CallHierarchyItemKind, SymbolKind> = {
 	implementation: SymbolKind.Module,
 }
 
+// `uri` is the document the request came in under, which keeps its URI. A
+// file's top level is named for the file, since every file has one.
 function toLspCallHierarchyItem(
 	item: CallHierarchyItem,
 	uri: string,
@@ -667,8 +680,11 @@ function toLspCallHierarchyItem(
 	return {
 		name: item.name,
 		kind: callHierarchyKinds[item.kind],
-		detail: item.container ?? undefined,
-		uri,
+		detail:
+			item.kind === "implementation"
+				? path.basename(item.filePath)
+				: (item.container ?? undefined),
+		uri: item.filePath === filePathOfUri(uri) ? uri : uriOf(item.filePath),
 		range: toLspRange(item.range),
 		selectionRange: toLspRange(item.selectionRange),
 	}

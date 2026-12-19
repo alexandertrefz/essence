@@ -32,6 +32,7 @@ import {
 	isModule,
 } from "./analyse"
 import { relativeSpecifier } from "./autoImport"
+import type { CallFiles } from "./callHierarchy"
 import { linkModuleGraph, loadModuleGraph, parseDocument } from "./compilation"
 import {
 	type DocumentSymbolEntry,
@@ -1426,6 +1427,29 @@ export function dispatchedDefinitionsAt(
 	).definitionsAtPosition(filePath, call.position)
 }
 
+// What a Call Hierarchy reads of the component of one file, joined once.
+export function callFilesOf(workspace: Workspace, filePath: string): CallFiles {
+	let component = workspace.componentOf(filePath)
+	let joined = joinComponent(component, workspace)
+
+	return {
+		documentOf(asked) {
+			let program = workspace.programOf(asked)
+			let index = workspace.indexOf(asked)
+
+			return program === null || index === null
+				? null
+				: {
+						program,
+						enrichedProgram: workspace.enrichedOf(asked),
+						index: index.index,
+					}
+		},
+		callersOf: () => component,
+		definitionsAt: joined.declarationsBehind,
+	}
+}
+
 /*******************/
 /* The symbol join */
 /*******************/
@@ -1461,6 +1485,11 @@ type JoinedWorkspace = {
 	// The declaration of each symbol with an occurrence at exactly this
 	// Position.
 	definitionsAtPosition(
+		filePath: string,
+		position: common.Position,
+	): Array<WorkspaceDefinition>
+	// The same, where an imported name leads to the Module that declares it.
+	declarationsBehind(
 		filePath: string,
 		position: common.Position,
 	): Array<WorkspaceDefinition>
@@ -1569,6 +1598,29 @@ function joinComponent(
 						: []
 				},
 			)
+		},
+
+		declarationsBehind(filePath, position) {
+			let found = new Map<string, WorkspaceDefinition>()
+
+			for (let key of keysAtPlace(join.places, filePath, position)) {
+				let own = join.sites.get(key)!
+				let site = isDeclaration(own)
+					? own
+					: declaringSite(followAliases(key, join), join)
+
+				if (site !== null && isDeclaration(site)) {
+					found.set(
+						`${site.filePath}:${positionKey(site.definition!)}`,
+						{
+							filePath: site.filePath!,
+							position: site.definition!,
+						},
+					)
+				}
+			}
+
+			return [...found.values()]
 		},
 
 		// Hit-tested as `occurrenceAt` does.

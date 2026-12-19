@@ -102,7 +102,7 @@ types it. On a function it leads to what a call gives back, and on a list or an
 `Optional` to what it holds.
 
 Call hierarchy (`Shift+Alt+H`) shows what calls a Function or Method and what
-it calls, within the file. Overloads aggregate under the name they share.
+it calls, across the workspace. Overloads aggregate under the name they share.
 
 The path in a `from` clause is a link to the file it names, and a URL in a `///`
 comment opens in the browser.
