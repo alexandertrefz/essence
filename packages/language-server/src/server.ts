@@ -74,6 +74,7 @@ import {
 	serveReferences,
 	serveRename,
 	serveTypeDefinition,
+	serveTypeHierarchy,
 	serveWorkspaceSymbols,
 } from "./handlers/navigation"
 import { serveCodeLenses, serveTestRuns } from "./handlers/tests"
@@ -201,6 +202,7 @@ export const serverCapabilities: ServerCapabilities = {
 	inlayHintProvider: { resolveProvider: true },
 	linkedEditingRangeProvider: true,
 	callHierarchyProvider: true,
+	typeHierarchyProvider: true,
 }
 
 // vscode-languageserver throws when process.argv names no transport, and
@@ -271,6 +273,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveSemanticTokens,
 	serveLinkedEditingRanges,
 	serveCallHierarchy,
+	serveTypeHierarchy,
 	serveDocumentSymbols,
 	serveDocumentLinks,
 	serveFormatting,

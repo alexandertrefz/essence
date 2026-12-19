@@ -643,7 +643,7 @@ where what it holds has one: an `Optional<Circle>` leads to `Circle`. A function
 
 ## Conformances
 
-`src/conformances.ts` answers Go to Implementations. It reads the `is` lists off the parses of every file of the
+`src/conformances.ts` answers Go to Implementations and the Type Hierarchy. It reads the `is` lists off the parses of every file of the
 workspace and of the standard library, so no file has to be enriched. A name in a list is resolved in the file that
 writes it: to a Protocol declared there, to one it imports, through any re-export, or to a builtin.
 
@@ -652,6 +652,9 @@ Compiler derives, such as the equality of a Record, is written nowhere and is no
 
 On a member, the answer is each conformer's own method or associated type of that name. A body a Protocol provides is
 listed too, since it answers for every conformer that writes none.
+
+A Type Hierarchy shows one step at a time, so it reads the `is` lists directly. Its Items round-trip the place of a
+name, as those of a Call Hierarchy do.
 
 ## The live test session
 

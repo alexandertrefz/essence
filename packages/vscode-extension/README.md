@@ -105,6 +105,9 @@ Go to Implementations (`Ctrl+F12`) on a protocol lists every namespace that
 conforms to it, in the workspace and the standard library. On one of its methods
 it lists the methods that answer it.
 
+Show Type Hierarchy on a protocol shows the same as a tree: the protocols it
+extends in one direction, and what extends it or conforms to it in the other.
+
 Call hierarchy (`Shift+Alt+H`) shows what calls a Function or Method and what
 it calls, across the workspace. Overloads aggregate under the name they share.
 

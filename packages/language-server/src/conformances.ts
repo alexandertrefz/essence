@@ -50,11 +50,11 @@ export type Conformances = {
 // What a place names: a Protocol, or one member of it.
 type ProtocolPlace = { protocol: Protocol; member: string | null }
 
-// The file asked from is read as the request parsed it. It may stand outside the
-// workspace folders, or be a library source with edits.
+// The file asked from is read as the request parsed it, where it is open. It may
+// stand outside the workspace folders, or be a library source with edits.
 export function conformancesAround(
 	workspace: Workspace,
-	origin: { filePath: string; program: parser.Program },
+	origin: { filePath: string; program: parser.Program | null },
 ): Conformances {
 	let files = new Map<string, ConformanceFile>()
 	let library = libraryFiles()
@@ -130,6 +130,63 @@ export function findImplementations(
 				: [{ filePath: file.filePath, position: name.position }]
 		}),
 	]
+}
+
+// The Protocol or the Namespace under the cursor, where a Type Hierarchy starts.
+export function findHierarchyRoot(
+	conformances: Conformances,
+	filePath: string,
+	cursor: common.Cursor,
+): Conformer | null {
+	let place = protocolPlaceAt(conformances, filePath, cursor)
+
+	if (place !== null) {
+		return place.member === null ? place.protocol : null
+	}
+
+	return namespaceUnder(conformances, filePath, cursor)
+}
+
+// The Protocol or the Namespace whose name is declared at this place, which is
+// how a Type Hierarchy names one it showed.
+export function conformerAt(
+	{ files }: Conformances,
+	filePath: string,
+	cursor: common.Cursor,
+): Conformer | null {
+	let file = files.get(filePath)
+
+	return (
+		[...(file?.protocols ?? []), ...(file?.namespaces ?? [])].find(
+			({ node }) => contains(node.name.position, cursor),
+		) ?? null
+	)
+}
+
+// What the `is` list of a declaration names, each once.
+export function findSupertypes(
+	conformances: Conformances,
+	conformer: Conformer,
+): Array<Conformer> {
+	return [...new Set(directProtocols(conformances, conformer))]
+}
+
+// What names this Protocol in its `is` list: the Protocols that extend it, then
+// the Namespaces that conform to it. Nothing names a Namespace there.
+export function findSubtypes(
+	conformances: Conformances,
+	conformer: Conformer,
+): Array<Conformer> {
+	let files = [...conformances.files.values()]
+
+	return [
+		...files.flatMap((file) => file.protocols),
+		...files.flatMap((file) => file.namespaces),
+	].filter((candidate) =>
+		directProtocols(conformances, candidate).some(
+			(protocol) => protocol === conformer,
+		),
+	)
 }
 
 function definitionOf({ node, file }: Conformer): WorkspaceDefinition {
@@ -235,6 +292,65 @@ function protocolPlaceAt(
 					position: occurrence.position,
 				}),
 			)
+}
+
+// A Type and the Namespace of its name are one export. So a name that leads to
+// the Type means the Namespace beside it as well.
+function namespaceUnder(
+	conformances: Conformances,
+	filePath: string,
+	cursor: common.Cursor,
+): Namespace | null {
+	let { files, workspace } = conformances
+	let file = files.get(filePath)
+
+	if (file === undefined) {
+		return null
+	}
+
+	let written = conformerAt(conformances, filePath, cursor)
+
+	if (written?.node.nodeType === "NamespaceDefinitionStatement") {
+		return written as Namespace
+	}
+
+	let named = (declaring: ConformanceFile | undefined, name: string) =>
+		declaring?.namespaces.find(({ node }) => node.name.content === name) ??
+		null
+	let symbol = file.isLibrary ? null : workspace.symbolAt(filePath, cursor)
+
+	if (
+		symbol?.filePath != null &&
+		(symbol.kind === "type" || symbol.kind === "namespace")
+	) {
+		return named(files.get(symbol.filePath), symbol.name)
+	}
+
+	let index = workspace.indexOf(filePath)?.index ?? indexOf(file)
+	let occurrence = occurrenceAt(index, cursor)
+
+	if (
+		occurrence === null ||
+		!["type", "namespace", "import"].includes(occurrence.declaration.kind)
+	) {
+		return null
+	}
+
+	// A builtin or an import of the library, under the name it has there.
+	let entry = file.program.imports?.entries.find(
+		({ name, alias }) => (alias ?? name).content === occurrence.name,
+	)
+	let name = entry?.name.content ?? occurrence.name
+
+	for (let library of files.values()) {
+		let found = library.isLibrary ? named(library, name) : null
+
+		if (found !== null) {
+			return found
+		}
+	}
+
+	return null
 }
 
 function protocolPlace(protocol: Protocol | null): ProtocolPlace | null {

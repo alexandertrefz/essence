@@ -6,6 +6,10 @@ import { STDLIB_DIRECTORY } from "@essence-lang/standard-library"
 import {
 	ImplementationRequest,
 	type Location,
+	type TypeHierarchyItem,
+	TypeHierarchyPrepareRequest,
+	TypeHierarchySubtypesRequest,
+	TypeHierarchySupertypesRequest,
 } from "vscode-languageserver/node"
 
 import { filePathOfUri, uriOf } from "../analyse"
@@ -270,5 +274,133 @@ describe("Go to Implementations", () => {
 			workspace: [],
 			library: [],
 		})
+	})
+})
+
+describe("Type Hierarchy", () => {
+	// The Item under a place and one step in each direction, as `File: name`.
+	// `through` opens an Item of the first step instead, by its label.
+	async function hierarchyOf(
+		fileName: FileName,
+		needle: string,
+		through?: string,
+	) {
+		let workspace = makeSessionWorkspace(files)
+		let session = startSession()
+		let label = ({ detail, name }: TypeHierarchyItem) =>
+			`${detail}: ${name}`
+
+		try {
+			await session.initialize([workspace.root])
+			await session.open(workspace.pathOf(fileName), files[fileName])
+
+			let step = async (
+				type: { method: string },
+				item: TypeHierarchyItem,
+			) =>
+				(
+					await session.request<Array<TypeHierarchyItem>>(type, {
+						item,
+					})
+				).result
+			let { result: items } =
+				await session.request<Array<TypeHierarchyItem> | null>(
+					TypeHierarchyPrepareRequest.type,
+					{
+						textDocument: {
+							uri: uriOf(workspace.pathOf(fileName)),
+						},
+						position: placeOf(files[fileName], needle),
+					},
+				)
+			let item = items?.[0]
+
+			if (item !== undefined && through !== undefined) {
+				item = [
+					...(await step(TypeHierarchySupertypesRequest.type, item)),
+					...(await step(TypeHierarchySubtypesRequest.type, item)),
+				].find((each) => label(each) === through)
+			}
+
+			return item === undefined
+				? null
+				: {
+						item: label(item),
+						above: (
+							await step(
+								TypeHierarchySupertypesRequest.type,
+								item,
+							)
+						).map(label),
+						below: (
+							await step(TypeHierarchySubtypesRequest.type, item)
+						).map(label),
+					}
+		} finally {
+			await session.dispose()
+			workspace.dispose()
+		}
+	}
+
+	it("should show what extends a Protocol and what conforms to it", async () => {
+		expect(await hierarchyOf("Sized.es", "Sized {")).toEqual({
+			item: "Sized.es: Sized",
+			above: [],
+			below: ["Sized.es: Boxed", "Shelf.es: Shelf"],
+		})
+	})
+
+	it("should show a Protocol between what it extends and its conformers", async () => {
+		expect(await hierarchyOf("Sized.es", "Boxed is")).toEqual({
+			item: "Sized.es: Boxed",
+			above: ["Sized.es: Sized"],
+			below: ["Crate.es: Crate"],
+		})
+	})
+
+	it("should start from an import and from a Namespace", async () => {
+		expect((await hierarchyOf("Shelf.es", "Countable }"))?.item).toBe(
+			"Sized.es: Sized",
+		)
+		expect(await hierarchyOf("Shelf.es", "Shelf for")).toEqual({
+			item: "Shelf.es: Shelf",
+			above: ["Sized.es: Sized", "Comparable.es: Comparable"],
+			below: [],
+		})
+	})
+
+	it("should show the library's Protocols", async () => {
+		let orderable = await hierarchyOf("Shelf.es", "Orderable>")
+
+		expect(orderable?.item).toBe("Orderable.es: Orderable")
+		expect(orderable?.above).toEqual(["Comparable.es: Comparable"])
+		expect(orderable?.below).toEqual(
+			expect.arrayContaining(["Integer.es: Integer", "Time.es: Date"]),
+		)
+	})
+
+	// Neither file is open, and the Workspace holds no library source.
+	it("should go on from an Item in a file that is not open", async () => {
+		let comparable = await hierarchyOf(
+			"Shelf.es",
+			"Shelf for",
+			"Comparable.es: Comparable",
+		)
+
+		expect(comparable?.below).toEqual(
+			expect.arrayContaining([
+				"Orderable.es: Orderable",
+				"Shelf.es: Shelf",
+				"String.es: String",
+			]),
+		)
+		expect(
+			await hierarchyOf("Crate.es", "Boxed }", "Sized.es: Sized"),
+		).toEqual(await hierarchyOf("Sized.es", "Sized {"))
+	})
+
+	it("should start nowhere else", async () => {
+		expect(await hierarchyOf("Shelf.es", "books")).toBeNull()
+		expect(await hierarchyOf("Sized.es", "size()")).toBeNull()
 	})
 })

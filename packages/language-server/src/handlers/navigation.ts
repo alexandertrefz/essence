@@ -13,6 +13,7 @@ import {
 	ResponseError,
 	SymbolKind,
 	type TextEdit,
+	type TypeHierarchyItem,
 } from "vscode-languageserver/node"
 
 import { filePathOfUri, uriOf } from "../analyse"
@@ -25,7 +26,16 @@ import {
 	prepareCallHierarchy,
 	singleDocument,
 } from "../callHierarchy"
-import { conformancesAround, findImplementations } from "../conformances"
+import {
+	type Conformances,
+	conformancesAround,
+	type Conformer,
+	conformerAt,
+	findHierarchyRoot,
+	findImplementations,
+	findSubtypes,
+	findSupertypes,
+} from "../conformances"
 import { toCursor, toLspRange } from "../conversion"
 import { findDocumentLinks } from "../documentLinks"
 import {
@@ -540,6 +550,84 @@ function callFilesAt(
 	return parsed === null
 		? null
 		: singleDocument(filePath, parsed.program, parsed.enrichedProgram)
+}
+
+export function serveTypeHierarchy(server: Server): void {
+	let { connection, workspace, parsedOf, isCurrent, abandoned } = server
+	let conformancesOf = (uri: string) =>
+		conformancesAround(workspace, {
+			filePath: filePathOfUri(uri),
+			program: parsedOf(uri),
+		})
+
+	connection.languages.typeHierarchy.onPrepare(async (params, token) => {
+		let { uri } = params.textDocument
+
+		if (!(await isCurrent(uri, token))) {
+			return abandoned(token)
+		}
+
+		let root = findHierarchyRoot(
+			conformancesOf(uri),
+			filePathOfUri(uri),
+			toCursor(params.position),
+		)
+
+		return root === null ? null : [toLspTypeHierarchyItem(root, uri)]
+	})
+
+	// As for a Call Hierarchy, an Item is found again by its place.
+	let expand = async (
+		{ uri, selectionRange }: TypeHierarchyItem,
+		token: CancellationToken,
+		find: (
+			conformances: Conformances,
+			conformer: Conformer,
+		) => Array<Conformer>,
+	) => {
+		if (!(await isCurrent(uri, token))) {
+			return abandoned(token)
+		}
+
+		let conformances = conformancesOf(uri)
+		let conformer = conformerAt(
+			conformances,
+			filePathOfUri(uri),
+			toCursor(selectionRange.start),
+		)
+
+		return conformer === null
+			? null
+			: find(conformances, conformer).map((each) =>
+					toLspTypeHierarchyItem(each, uri),
+				)
+	}
+
+	connection.languages.typeHierarchy.onSupertypes(({ item }, token) =>
+		expand(item, token, findSupertypes),
+	)
+	connection.languages.typeHierarchy.onSubtypes(({ item }, token) =>
+		expand(item, token, findSubtypes),
+	)
+}
+
+// The file stands beside the name, since a name alone does not say which
+// Module's it is.
+function toLspTypeHierarchyItem(
+	{ node, file }: Conformer,
+	uri: string,
+): TypeHierarchyItem {
+	return {
+		name: node.name.content,
+		kind:
+			node.nodeType === "ProtocolDeclarationStatement"
+				? symbolKinds.protocol
+				: symbolKinds.namespace,
+		detail: path.basename(file.filePath),
+		uri: file.filePath === filePathOfUri(uri) ? uri : uriOf(file.filePath),
+		range: toLspRange(node.position),
+		selectionRange: toLspRange(node.name.position),
+	}
 }
 
 // Entries carry their Types where enrichment succeeded. Built off the

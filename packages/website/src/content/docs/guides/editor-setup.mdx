@@ -264,6 +264,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Outline | `textDocument/documentSymbol` | Declarations with their types. A choice lists its cases. |
 | Workspace symbols | `workspace/symbol` | Declarations across the workspace, found by name. |
 | Call hierarchy | `textDocument/prepareCallHierarchy` | What calls a function or method and what it calls, across the workspace. |
+| Type hierarchy | `textDocument/prepareTypeHierarchy` | What a protocol extends, and the protocols and namespaces whose `is` list names it. |
 | Semantic tokens | `textDocument/semanticTokens/full` | Names classified by what they resolve to. |
 | Document links | `textDocument/documentLink` | The file a `from` clause names, and the URLs in `///` comments. |
 | Folding | `textDocument/foldingRange` | The import block, the sections and every body. |
@@ -279,7 +280,6 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 - **Fix All.** The server offers no `source.fixAll` action. Removing an unused import is the one fix that is both unambiguous and certain to keep a program's meaning, so it is the one bulk action. None of the other Quick Fixes is applied in bulk.
 - **Sorting in Organize Imports.** The `source.organizeImports` action runs from `editor.codeActionsOnSave` too, but it only removes unused imports. TypeScript's Organize Imports also sorts them. Here `essence format` does the sorting.
 - **Formatting as you type.** Formatting runs when you ask for it, or on save.
-- **Type hierarchy.** The server does not announce it, so an editor does not offer it.
 - **Partial semantic tokens.** Every request returns the tokens for the whole file.
 
 ## Errors in closed files, and rename refusals

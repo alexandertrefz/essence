@@ -518,6 +518,7 @@ describe("LSP", () => {
 				inlayHintProvider: { resolveProvider: true },
 				linkedEditingRangeProvider: true,
 				callHierarchyProvider: true,
+				typeHierarchyProvider: true,
 			})
 		})
 
