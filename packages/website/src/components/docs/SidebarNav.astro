@@ -30,9 +30,11 @@ interface Props {
 	variant?: "rail" | "mobile"
 	/** The headings of the page being read, listed under its row. */
 	toc?: TocItem[]
+	/** Whether only the current group of them shows its members. */
+	tocFolded?: boolean
 }
 
-let { section, activeId, variant = "rail", toc } = Astro.props
+let { section, activeId, variant = "rail", toc, tocFolded } = Astro.props
 let mono = section.id === "reference"
 ---
 
@@ -47,6 +49,7 @@ let mono = section.id === "reference"
 				mono={mono}
 				variant={variant}
 				toc={toc}
+				tocFolded={tocFolded}
 			/>
 		) : (
 			section.groups.map((group) => {
@@ -57,6 +60,7 @@ let mono = section.id === "reference"
 						mono={mono}
 						variant={variant}
 						toc={toc}
+						tocFolded={tocFolded}
 					/>
 				)
 

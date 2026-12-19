@@ -3,30 +3,49 @@
  * The page's own headings, under its row in the rail, with the one being read
  * marked by the scroll spy in `DocsLayout.astro`.
  *
+ * On a type page the deeper headings are members, up to a hundred of them. So
+ * they are `folded`: only the group being read shows its own. The mark is what
+ * opens the group, so nothing but the spy has to know which one that is.
+ *
  * The mark is a left box-shadow rather than a border, so it lands exactly on
  * the hairline the list hangs from instead of beside it.
  */
 
-import type { TocItem } from "../../lib/navigation.ts"
+import { groupOutline, type TocItem } from "../../lib/navigation.ts"
 
 interface Props {
 	items: TocItem[]
+	folded?: boolean
 }
 
-let { items } = Astro.props
+let { items, folded = false } = Astro.props
 ---
 
 <nav class="toc" aria-label="On this page">
 	{
-		items.map((item) => (
-			<a
-				class="toc__link"
-				class:list={{ "toc__link--nested": item.depth > 2 }}
-				href={`#${item.slug}`}
-				data-toc-link={item.slug}
-			>
-				{item.text}
-			</a>
+		groupOutline(items).map(({ item, members }) => (
+			<div class="toc__group">
+				<a class="toc__link" href={`#${item.slug}`} data-toc-link={item.slug}>
+					{item.text}
+				</a>
+				{members.length > 0 && (
+					<div class:list={["toc__members", { "toc__members--folded": folded }]}>
+						{members.map((member) => (
+							<a
+								class:list={[
+									"toc__link",
+									"toc__link--nested",
+									{ "toc__link--name": folded },
+								]}
+								href={`#${member.slug}`}
+								data-toc-link={member.slug}
+							>
+								{member.text}
+							</a>
+						))}
+					</div>
+				)}
+			</div>
 		))
 	}
 </nav>
@@ -37,6 +56,21 @@ let { items } = Astro.props
 		flex-direction: column;
 		margin: 4px 0 6px 18px;
 		border-left: 1px solid var(--hairline-soft);
+	}
+
+	.toc__group,
+	.toc__members {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.toc__members--folded {
+		display: none;
+	}
+
+	.toc__group:has(.is-active) > .toc__members--folded {
+		display: flex;
+		padding-bottom: 6px;
 	}
 
 	.toc__link {
@@ -50,6 +84,17 @@ let { items } = Astro.props
 
 	.toc__link--nested {
 		padding-left: 24px;
+	}
+
+	/* A member's name is code, as its heading is. */
+	.toc__link--name {
+		font-family: var(--font-mono);
+		font-size: 12px;
+		overflow-wrap: anywhere;
+	}
+
+	.toc__group:has(.toc__members .is-active) > .toc__link {
+		color: var(--text-strong);
 	}
 
 	.toc__link:hover {

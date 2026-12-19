@@ -11,6 +11,7 @@ import {
 	getReadingChain,
 	getSidebar,
 	getToc,
+	groupOutline,
 	holdsPage,
 	isOnePage,
 	stepAnchor,
@@ -389,6 +390,27 @@ describe("the outline in the rail", () => {
 			"heading-6",
 			"heading-8",
 			"heading-10",
+		])
+	})
+})
+
+describe("a type page's outline", () => {
+	it("puts each member under the group it follows", () => {
+		let outline = [
+			{ depth: 2, slug: "reading", text: "Reading" },
+			{ depth: 3, slug: "firstitem", text: "firstItem" },
+			{ depth: 3, slug: "lastitem", text: "lastItem" },
+			{ depth: 2, slug: "see-also", text: "See also" },
+		]
+
+		expect(
+			groupOutline(outline).map(({ item, members }) => [
+				item.text,
+				members.map((member) => member.text),
+			]),
+		).toEqual([
+			["Reading", ["firstItem", "lastItem"]],
+			["See also", []],
 		])
 	})
 })

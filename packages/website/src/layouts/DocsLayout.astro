@@ -33,6 +33,8 @@ interface Props {
 	/** The section that page is in; unset on the overview too. */
 	activeSection?: SectionId
 	toc?: TocItem[]
+	/** A type page's groups and members, which the rail lists in its place. */
+	members?: TocItem[]
 	/** The overview has no rail and reads wider. */
 	variant?: "entry" | "overview"
 }
@@ -44,6 +46,7 @@ let {
 	activeId,
 	activeSection,
 	toc = [],
+	members,
 	variant = "entry",
 } = Astro.props
 
@@ -130,7 +133,8 @@ const RAIL_ID = "docs-rail"
 					<SidebarNav
 						section={section}
 						activeId={activeId}
-						toc={getRailToc(toc)}
+						toc={members ?? getRailToc(toc)}
+						tocFolded={members !== undefined}
 					/>
 					{
 						/*
@@ -391,8 +395,9 @@ const RAIL_ID = "docs-rail"
 	 * long section with its heading scrolled off — the last answer stands
 	 * rather than flickering to none.
 	 *
-	 * The rail leaves the deeper headings out of a long outline. Each list
-	 * therefore marks the last heading it has that is not past the current one.
+	 * The rail leaves the deeper headings out of a long outline, and the bar
+	 * leaves out the members of a type page. Each list therefore marks the last
+	 * heading it has that is not past the current one.
 	 */
 	let links = Array.from(
 		document.querySelectorAll<HTMLAnchorElement>("[data-toc-link]"),
@@ -431,15 +436,15 @@ const RAIL_ID = "docs-rail"
 					link.classList.toggle("is-active", link === marked)
 				}
 
-				if (marked !== undefined && rail?.contains(marked)) {
-					reveal(marked)
+				if (marked === undefined) {
+					continue
 				}
-			}
 
-			if (label !== null) {
-				// The bar has every heading, so one of its links is this one.
-				let match = links.find((link) => link.dataset.tocLink === slug)
-				label.textContent = match?.textContent?.trim() ?? label.textContent
+				if (rail?.contains(marked)) {
+					reveal(marked)
+				} else if (label !== null) {
+					label.textContent = marked.textContent?.trim() ?? ""
+				}
 			}
 		}
 

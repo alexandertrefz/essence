@@ -28,6 +28,8 @@ interface Props {
 	variant?: "rail" | "mobile"
 	/** The headings of the page being read, listed under its row. */
 	toc?: TocItem[]
+	/** Whether only the current group of them shows its members. */
+	tocFolded?: boolean
 }
 
 let {
@@ -37,6 +39,7 @@ let {
 	mono = false,
 	variant = "rail",
 	toc = [],
+	tocFolded = false,
 } = Astro.props
 ---
 
@@ -60,7 +63,9 @@ let {
 					{item.title}
 				</a>
 
-				{item.id === activeId && toc.length > 0 && <Toc items={toc} />}
+				{item.id === activeId && toc.length > 0 && (
+					<Toc items={toc} folded={tocFolded} />
+				)}
 
 				{shown.length > 0 && (
 					<div class="branch" data-variant={variant}>
@@ -71,6 +76,7 @@ let {
 							mono={mono}
 							variant={variant}
 							toc={toc}
+							tocFolded={tocFolded}
 						/>
 					</div>
 				)}

@@ -147,6 +147,7 @@ let components = {
 	activeId={entry.id}
 	activeSection={entry.data.section}
 	toc={toc}
+	members={isType ? getToc(headings, 3) : undefined}
 >
 	<Breadcrumbs crumbs={crumbs} />
 

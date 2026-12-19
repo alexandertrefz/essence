@@ -140,6 +140,32 @@ export function getRailToc(items: readonly TocItem[]): TocItem[] {
 		: [...items]
 }
 
+/** A heading of an outline with the deeper ones that follow it. */
+export interface OutlineGroup {
+	item: TocItem
+	members: TocItem[]
+}
+
+/**
+ * An outline as its `##` headings, each with what stands under it. A type page
+ * shows its groups this way, with the members of the group being read.
+ */
+export function groupOutline(items: readonly TocItem[]): OutlineGroup[] {
+	let groups: OutlineGroup[] = []
+
+	for (let item of items) {
+		let group = groups.at(-1)
+
+		if (item.depth <= 2 || group === undefined) {
+			groups.push({ item, members: [] })
+		} else {
+			group.members.push(item)
+		}
+	}
+
+	return groups
+}
+
 /** The anchor a guide step's title is reached by, unless the step names its own. */
 export function stepAnchor(title: string): string {
 	return title
