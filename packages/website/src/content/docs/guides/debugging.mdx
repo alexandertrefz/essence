@@ -58,8 +58,6 @@ implementation {
 
 Save it as `Weather.es` and keep it exactly as shown. The rest of the guide refers to its lines by number, and [`essence format`](/docs/reference/cli#format) leaves the file unchanged, so formatting it does not move them:
 
-<div class="table-scroll">
-
 | Line | What is on it |
 | --- | --- |
 | 5 | a [`//` comment](/docs/reference/syntax-glossary#comment) |
@@ -71,8 +69,6 @@ Save it as `Weather.es` and keep it exactly as shown. The rest of the guide refe
 | 20 | the string `warmest` returns |
 | 23 | `constant week` |
 | 29 | [`terminal::print`](/docs/library/terminal#print) |
-
-</div>
 
 </StepItem>
 
@@ -138,14 +134,10 @@ There, a build task writes the JavaScript and its maps, and the `node` debugger 
 
 A debug adapter is the program between the editor and your running program: it sets breakpoints, reads the stack and evaluates what you type. Pressing F5 starts two programs:
 
-<div class="table-scroll">
-
 | Program | What runs it |
 | --- | --- |
 | The debug adapter, `essence dap`, which compiles `Weather.es` and drives the session | The Essence CLI |
 | Your compiled program | Node |
-
-</div>
 
 The extension runs the CLI that the `essence.cli.path` setting names. Without the setting, it runs `packages/cli/bin/essence` when the first workspace folder is a checkout of the Essence repository. Otherwise it runs an installed `essence`, looked for the way `node` is. An installed `essence` runs on Node. A `.js` file named by the setting runs on VS Code's own Node. A checkout's `packages/cli/bin/essence`, or any other file the setting names, runs on Bun, which the `essence.bun.path` setting can name. The `Essence` channel of the Output panel records which CLI started, on a line that begins `Starting the Debug Adapter through the`.
 
@@ -189,20 +181,14 @@ A file's top level is named after the file. Below it sit the frames of Node's ow
 
 The Variables view's Local scope holds what `warmest` has bound so far:
 
-<div class="table-scroll">
-
 | Name | Value |
 | --- | --- |
 | `readings` | `[ { day = "Monday", degrees = 3 }, … ]` |
 | `initial` | `{ day = "none", degrees = 0 }` |
 
-</div>
-
 Values are rendered the way [`Terminal.inspect`](/docs/library/terminal#inspect) prints them: a record reads as a record, and a string is quoted. A long value is cut to one line with `…`, which `Terminal.inspect` does not do. Expand `readings` and its items appear under `0`, `1` and `2`. Expand `initial` and you get `day` and `degrees`.
 
 The Debug Console evaluates what you type in the frame you have selected. It speaks JavaScript over the compiled frame, not Essence. At the stop on line 18:
-
-<div class="table-scroll">
 
 | You type | You get |
 | --- | --- |
@@ -211,8 +197,6 @@ The Debug Console evaluates what you type in the frame you have selected. It spe
 | `initial.degrees::isEven()` | `SyntaxError: Unexpected token ':'` |
 | `readings.length` | `undefined` |
 | `readings.value.length` | `3` |
-
-</div>
 
 Results still render as Essence values. A single name that the bundle spells differently, such as `warm?`, `new` or `Object`, is tried first under its compiled spelling and then as JavaScript, so typing it shows your binding. Watch expressions and hovers go through the same evaluation, so an Essence expression fails there too.
 
@@ -252,14 +236,10 @@ implementation {
 
 Save it as `Forecast.es` and stop on line 8, `<- counts`. Local shows:
 
-<div class="table-scroll">
-
 | Name | Value |
 | --- | --- |
 | `self` | `{ days = [ "sun", "rain", "sun" ] }` |
 | `counts` | `[ "sun" = 2, "rain" = 1 ]` |
-
-</div>
 
 Inside a method, [`@`](/docs/reference/syntax-glossary#at), the value the method was called on, appears as `self`. In the Debug Console it is `_self`, and `self` is not defined. A dictionary shows the way `Terminal.inspect` prints it. It expands into its entries, each a record: `0 = { key = "sun", value = 2 }` and `1 = { key = "rain", value = 1 }`.
 
@@ -269,15 +249,11 @@ Inside a method, [`@`](/docs/reference/syntax-glossary#at), the value the method
 
 From the stop on line 18, the three step commands land here:
 
-<div class="table-scroll">
-
 | Command | Where it lands |
 | --- | --- |
 | Step Into | `warmer`, line 7, with `leader` and `reading` in Local |
 | Step Over, from line 7 | line 8, `<- reading` |
 | Step Out, from line 8 | `warmest`, line 20, with `best` now in Local |
-
-</div>
 
 At line 7 the Call Stack holds three frames:
 
@@ -413,8 +389,6 @@ F5 on the open file covers most sessions. For arguments, an environment or a fix
 
 The `essence` type has one request, `launch`. Ten attributes exist:
 
-<div class="table-scroll">
-
 | Attribute | Default | What it does |
 | --- | --- | --- |
 | `program` | `${file}` | The `.es` file to compile and debug. Required. |
@@ -427,8 +401,6 @@ The `essence` type has one request, `launch`. Ten attributes exist:
 | `keepArtifacts` | `false` | Keep the compiled JavaScript and its map after the session, and say where they are. |
 | `artifact` | none | A bundle you built, to debug instead of compiling `program`. Its `.map` must sit beside it. |
 | `tests` | none | Test ids to run instead of the program. `[]` runs every test in the file. |
-
-</div>
 
 The extension checks that `program` names a `.es` file that exists, unless `artifact` is set. When `runtimeExecutable` is left out, the extension fills in the `node` it found.
 

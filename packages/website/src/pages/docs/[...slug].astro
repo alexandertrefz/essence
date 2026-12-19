@@ -25,6 +25,7 @@ import PackageManagers from "../../components/docs/PackageManagers.astro"
 import ParamTable from "../../components/docs/ParamTable.astro"
 import PageLinks from "../../components/docs/PageLinks.astro"
 import PrevNext from "../../components/docs/PrevNext.astro"
+import ProseTable from "../../components/docs/ProseTable.astro"
 import ProtocolEntry from "../../components/docs/ProtocolEntry.astro"
 import RefinementEntry from "../../components/docs/RefinementEntry.astro"
 import SeeAlso from "../../components/docs/SeeAlso.astro"
@@ -131,6 +132,8 @@ let components = {
 	SignatureBlock,
 	StepItem,
 	Steps,
+	// Markdown's own element, so a page writes a table and nothing around it.
+	table: ProseTable,
 }
 ---
 

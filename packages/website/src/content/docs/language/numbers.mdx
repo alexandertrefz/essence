@@ -118,15 +118,11 @@ implementation {
 
 [`Number`](/docs/library/number) is the union `Integer | Rational`: a number that may be either. It is not JavaScript's `number`, a float, but the union of the two exact kinds, and its arithmetic, equality and ordering work across them. An operation whose result leaves the receiver's kind widens to the other: dividing integers gives a `Rational`. A result that fits an `Integer` is held as one where the method's type says so.
 
-<div class="table-scroll">
-
 | Type | Holds | Made by | Prints as |
 | --- | --- | --- | --- |
 | `Integer` | whole numbers of any size | `42`, `-7`, `1_000_000` | `42` |
 | `Rational` | exact fractions in lowest terms | `3/4`, `0.75`, `10::divide(by 4)` | `3/4`, and a whole one as `2` |
 | [`Number`](/docs/library/number) | `Integer \| Rational` | `constant ratio: Number = 3/2` | the form of the member it holds |
-
-</div>
 
 Where a result can be of either kind, the method's return type is a [union](/docs/language/unions-and-type-aliases) of them. To work with the member a union holds, [`match`](/docs/language/choices-and-match) on its types:
 
@@ -369,8 +365,6 @@ implementation {
 
 A root or a constant can also stay exact. The library module `essence:irrational` holds the two kinds that are not fractions, and a program imports them by name. An [`Algebraic`](/docs/library/algebraic) is a + b·√d, kept symbolic, and a [`Transcendental`](/docs/library/transcendental) is a rational plus rational multiples of π and e. Arithmetic with an `Integer` or a `Rational` keeps them exact: `1::add(Irrational.Pi)` is `1 + π`, not `4.141592653589793`.
 
-<div class="table-scroll">
-
 | Name | What it is |
 | --- | --- |
 | [`Algebraic`](/docs/library/algebraic) | a + b·√d, printed `√2`, `2·√2`, `1/2 + 1/2·√5` |
@@ -378,8 +372,6 @@ A root or a constant can also stay exact. The library module `essence:irrational
 | [`Irrational`](/docs/library/irrational#Irrational) | `Algebraic \| Transcendental`, with the constants `Irrational.Pi`, `Tau`, `E` and `GoldenRatio` |
 | [`Real`](/docs/library/irrational#Real) | `Number \| Irrational`, whose equality and ordering work across all four kinds |
 | [`Exact`](/docs/library/irrational#exactSquareRoot) | `exactSquareRoot()`, and the arithmetic between a `Number` and an irrational |
-
-</div>
 
 [`exactSquareRoot()`](/docs/library/irrational#exactSquareRoot) returns an `Optional<Number | Algebraic>`, with a `defaultingTo:` twin: a perfect square still returns its whole root. A pair of kinds the tower has no exact answer for is refused: an `Algebraic` plus a `Transcendental` has no overload. To see digits, write an irrational with `toString(as #Decimal, toPlaces:)`, or turn it into a `Rational` with [`approximate(toPlaces:)`](/docs/library/transcendental#approximate).
 
@@ -411,15 +403,11 @@ implementation {
 
 `toward` takes a [`Rounding`](/docs/library/rational#Rounding) case and defaults to `#Nearest`. `groupingWith` puts a separator between groups of three digits. `showingSign #Always`, a [`SignStyle`](/docs/library/rational#SignStyle) case, writes a `+` in front of a value that is not negative, zero included. On an `Integer`, `inBase` writes the digits in another base, and `scaledBy 2` reads the whole number as hundredths, which suits an amount kept in cents.
 
-<div class="table-scroll">
-
 | Choice | Cases | Taken by |
 | --- | --- | --- |
 | `NumberFormat` | `#Fraction`, `#Decimal`, `#Percent`, `#Scientific` | `toString(as:)` |
 | `Rounding` | `#Nearest`, `#NearestEven`, `#Down`, `#Up`, `#TowardZero` | every `toward` argument |
 | `SignStyle` | `#Negative`, `#Always` | `toString(showingSign:)` |
-
-</div>
 
 JavaScript's `(1.005).toFixed(2)` returns `"1.00"`, because the float stored for `1.005` is slightly below it. `1.005::toString(as #Decimal, toPlaces 2)` returns `1.01`.
 
