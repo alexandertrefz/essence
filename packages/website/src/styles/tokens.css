@@ -28,6 +28,7 @@
 	--code-window-bg: rgb(255, 255, 255);
 	--code-output-bg: rgb(240, 237, 237);
 	--code-text: rgb(45, 43, 44);
+	--code-chip-bg: rgba(0, 0, 0, 0.045);
 
 	/* Borders and hairlines, strongest to faintest */
 	--border: rgb(226, 221, 222);
@@ -154,6 +155,7 @@
 		--code-window-bg: rgb(14, 11, 12);
 		--code-output-bg: rgb(20, 18, 18);
 		--code-text: rgb(230, 230, 230);
+		--code-chip-bg: rgba(255, 255, 255, 0.075);
 
 		--border: rgb(38, 38, 38);
 		--hairline: rgb(32, 30, 31);

@@ -40,6 +40,12 @@
 	scroll-margin-top: var(--anchor-clearance);
 }
 
+.prose.prose--long > h2 {
+	margin-top: 64px;
+	padding-top: 26px;
+	border-top: 1px solid var(--hairline-softest);
+}
+
 .prose h3 {
 	margin: 36px 0 0;
 	font-size: 20px;
@@ -88,11 +94,17 @@
 	color: var(--accent);
 }
 
+/* A link into the glossary explains a word and leads nowhere else. A page has
+   dozens, so the line under one is dotted until it is pointed at. */
+.prose a[href*="/syntax-glossary#"]:not(:hover) {
+	text-decoration-style: dotted;
+}
+
 /*
- * Inline code. Plain mono in body prose; the accent pill belongs to the lede
- * alone. The pill is deliberately not the default. Docs prose names a
- * type or a method in nearly every sentence, and pilling all of them turns a
- * reference into a field of red instead of emphasising anything.
+ * Inline code. The text's own colour on a faint neutral chip in body prose;
+ * the accent pill belongs to the lede alone. Docs prose names a type or a
+ * method in nearly every sentence, and pilling all of them turns a reference
+ * into a field of red instead of emphasising anything.
  */
 
 .prose :not(pre) > code {
@@ -104,11 +116,20 @@
 	overflow-wrap: break-word;
 }
 
+.prose :is(p, li, td):not([class]) > code,
+.prose :is(p, li, td):not([class]) > :is(a, strong, em) > code {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--code-chip-bg);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
 /* A plain descendant selector — the lede's code is a direct child of it. */
 .prose .lede code,
 .ref__lede code {
 	color: var(--accent);
-	background: rgba(var(--accent-rgb), 0.14);
+	background: rgba(var(--accent-rgb), 0.1);
 	border-radius: 4px;
 	padding: 2px 6px;
 }
@@ -345,6 +366,11 @@
 	.prose h1 {
 		font-size: 30px;
 		letter-spacing: -0.01em;
+	}
+
+	.prose.prose--long > h2 {
+		margin-top: 48px;
+		padding-top: 22px;
 	}
 
 	.prose h2 {
