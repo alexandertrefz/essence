@@ -1,68 +1,28 @@
 ---
 /*
- * The documentation hub — screen 1e, reshaped for lookup.
+ * The documentation hub: a search field over a map of every page.
  *
- * Most readers arrive with a name in hand: a method from hover, a diagnostic
- * code from a report, a JavaScript habit that stopped working. So the page
- * opens with search, then the four pages a name most often lands on, then
- * the library's type pages by name, and only then "start reading" for the
- * reader who wants the chain.
- *
- * Every link that names a page is resolved against the collection rather than
- * written out here: a page that does not exist is a missing card or a missing
- * tile, never a link to nowhere. The chain's first page is a fixed slug the
- * page list carries.
+ * The map has a column for each reason a reader comes: to learn the language,
+ * to look something up, to do one thing. It is made from the same tree as the
+ * rail, so a new page is on it without anyone adding it here.
  */
 
 import { getCollection } from "astro:content"
 
 import RichText from "../../components/RichText.astro"
 import DocsLayout from "../../layouts/DocsLayout.astro"
-import { getSidebar, toDocLink } from "../../lib/navigation.ts"
-import { ROUTES } from "../../lib/site.ts"
+import { getDocsMap, getSidebar, isOnePage } from "../../lib/navigation.ts"
 
 let entries = await getCollection("docs")
 let sections = getSidebar(entries)
+let columns = getDocsMap(sections)
 
-// Ids, not paths — resolved below, so a slug that does not exist yet is
-// dropped rather than published as a link to nowhere.
-const CARDS = [
-	"getting-started/coming-from-javascript",
-	"library/overview",
-	"reference/syntax-glossary",
-	"reference/diagnostics",
-]
-
-let cards = CARDS.flatMap((id) => {
-	let entry = entries.find((candidate) => candidate.id === id)
-
-	return entry === undefined ? [] : [toDocLink(entry)]
-})
-
-/*
- * The type grid: every library page the generator wrote, in the sidebar's
- * order. Built from the collection, so it cannot list a type without a page.
- */
-let types = entries
-	.filter(
-		(entry) =>
-			entry.data.section === "library" && entry.data.template === "type",
-	)
-	.sort(
-		(a, b) =>
-			a.data.order - b.data.order || a.data.title.localeCompare(b.data.title),
-	)
-	.map(toDocLink)
-
-/*
- * The guides, in the sidebar's order. A reader who came to do one thing —
- * call Essence from TypeScript, run the tests in CI — looks for it by task, and
- * the hub is where they look first.
- */
-let guides = entries
-	.filter((entry) => entry.data.section === "guides")
-	.sort((a, b) => a.data.order - b.data.order)
-	.map(toDocLink)
+/** The pages that are named after what they document, whose titles are code. */
+let types = new Set(
+	entries
+		.filter((entry) => entry.data.template === "type")
+		.map((entry) => entry.id),
+)
 ---
 
 <DocsLayout
@@ -74,8 +34,8 @@ let guides = entries
 	<p class="eyebrow">Documentation</p>
 	<h1 class="title">Find it, or read it through</h1>
 	<p class="lede">
-		Search for a method, a type, a diagnostic code or a keyword. Or start at
-		the first page and read the language in order.
+		Search for a method, a type, a diagnostic code or a keyword. Or pick a page
+		from the map below, which has all of them.
 	</p>
 
 	<button
@@ -102,85 +62,45 @@ let guides = entries
 		<kbd class="search__kbd">⌘K</kbd>
 	</button>
 
-	{
-		cards.length > 0 && (
-			<div class="cards">
-				{cards.map((card) => (
-					<a class="card" href={card.href}>
-						<span class="card__title">{card.title}</span>
-						<span class="card__body">
-							<RichText text={card.description} />
-						</span>
-					</a>
-				))}
-			</div>
-		)
-	}
-
-	{
-		types.length > 0 && (
-			<section class="types" aria-labelledby="types">
-				<h2 class="section-label" id="types">
-					Library
-				</h2>
-				<ul class="grid">
-					{types.map((type) => (
-						<li>
-							<a class="tile" href={type.href}>
-								{type.title}
-							</a>
-						</li>
+	<div class="map">
+		{
+			columns.map((column) => (
+				<section class="column">
+					<h2 class="column__title">{column.title}</h2>
+					{column.groups.map((group) => (
+						<div class="group">
+							{column.groups.length > 1 && !isOnePage(group) && (
+								<h3 class="group__label">{group.label}</h3>
+							)}
+							<ul
+								class:list={[
+									"pages",
+									{
+										"pages--names": group.items.every((item) =>
+											types.has(item.id),
+										),
+									},
+								]}
+							>
+								{group.items.map((item) => (
+									<li>
+										<a class="page" href={item.href}>
+											{item.title}
+										</a>
+										{column.groups.length === 1 && (
+											<p class="page__about">
+												<RichText text={item.description} />
+											</p>
+										)}
+									</li>
+								))}
+							</ul>
+						</div>
 					))}
-				</ul>
-			</section>
-		)
-	}
-
-	{
-		guides.length > 0 && (
-			<section class="types" aria-labelledby="guides">
-				<h2 class="section-label" id="guides">
-					Guides
-				</h2>
-				<ul class="grid grid--wide">
-					{guides.map((guide) => (
-						<li>
-							<a class="tile tile--guide" href={guide.href}>
-								{guide.title}
-							</a>
-						</li>
-					))}
-				</ul>
-			</section>
-		)
-	}
-
-	<section class="start" aria-labelledby="start">
-		<h2 class="section-label" id="start">Start reading</h2>
-		<p class="start__body">
-			The pages run in order from what the language refuses to do, through
-			every construct, to the tools. Each page ends with the next.{" "}
-			<a href={ROUTES.getStarted}>Installation</a> puts the{" "}
-			<code>essence</code> command on your machine first.
-		</p>
-		<a class="start__link" href={ROUTES.whatEssenceIs}>
-			What Essence is
-			<svg
-				class="arrow"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M5 12l14 0"></path>
-				<path d="M13 18l6 -6"></path>
-				<path d="M13 6l6 6"></path>
-			</svg>
-		</a>
-	</section>
+				</section>
+			))
+		}
+	</div>
 </DocsLayout>
 
 <style>
@@ -205,20 +125,6 @@ let guides = entries
 		font-size: 18px;
 		line-height: 1.6;
 		color: var(--text-body);
-	}
-
-	.arrow {
-		display: inline-block;
-		width: 1.3em;
-		height: 1.3em;
-		vertical-align: -0.3em;
-	}
-
-	.section-label {
-		font-family: var(--font-body);
-		font-weight: 500;
-		font-size: 13px;
-		color: var(--text-faintest);
 	}
 
 	/*
@@ -268,124 +174,74 @@ let guides = entries
 		color: var(--text-faint);
 	}
 
-	/* The four pages a name lands on */
-
-	.cards {
+	.map {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 20px;
-		margin-top: 40px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 48px;
+		margin-top: 56px;
 	}
 
-	.card {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 22px 22px 20px;
-		border-radius: 10px;
-		background: var(--surface);
-		box-shadow: var(--card-shadow);
-	}
-
-	/*
-	 * The accent ring is layered over the card's own — `--card-shadow` carries
-	 * the ring and the theme's lift together, and only the ring changes here.
-	 */
-	.card:hover {
-		box-shadow:
-			0 0 0 1px var(--accent-hover-border),
-			var(--accent-focus-glow),
-			var(--card-shadow);
-	}
-
-	.card__title {
-		font-family: var(--font-heading);
-		font-weight: 500;
-		font-size: 19px;
+	.column__title {
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--hairline);
+		font-size: 21px;
+		line-height: 1.25;
 		color: var(--text-heading);
 	}
 
-	.card__body {
-		font-size: 14.5px;
+	.group {
+		margin-top: 22px;
+	}
+
+	.group__label {
+		margin-bottom: 4px;
+		font-family: var(--font-body);
+		font-weight: 500;
+		font-size: 13px;
+		color: var(--text-muted);
+	}
+
+	.pages {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.page {
+		display: inline-block;
+		padding: 4px 0;
+		font-size: 15.5px;
+		line-height: 1.4;
+		color: var(--text-strong);
+	}
+
+	.page:hover {
+		color: var(--accent);
+	}
+
+	.page__about {
+		margin-bottom: 12px;
+		font-size: 13.5px;
 		line-height: 1.5;
 		color: var(--text-muted);
 		text-wrap: pretty;
 	}
 
-	.card__body :global(code) {
+	.page__about :global(code) {
 		font-family: var(--font-mono);
-		font-size: 0.88em;
-		color: var(--text-strong);
+		font-size: 0.92em;
 	}
 
-	/* The library, by name */
-
-	.types {
-		margin-top: 56px;
+	/* Short names of code, so they share their lines. */
+	.pages--names {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 18px;
 	}
 
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 8px;
-		margin-top: 14px;
-		padding: 0;
-		list-style: none;
-	}
-
-	.tile {
-		display: block;
-		padding: 10px 12px;
-		border: 1px solid var(--hairline);
-		border-radius: 8px;
-		background: var(--surface-raised);
+	.pages--names .page {
 		font-family: var(--font-mono);
-		font-size: 13.5px;
-		color: var(--text-strong);
-	}
-
-	.grid--wide {
-		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-	}
-
-	.tile--guide {
-		font-family: inherit;
-		font-size: 14.5px;
-	}
-
-	.tile:hover {
-		color: var(--text-hero);
-		border-color: var(--accent-hover-border);
-		background: var(--surface-hover);
-	}
-
-	/* The chain */
-
-	.start {
-		margin-top: 56px;
-		padding-top: 28px;
-		border-top: 1px solid var(--hairline-softest);
-	}
-
-	.start__body {
-		margin-top: 12px;
-		max-width: 620px;
-		font-size: 15px;
-		line-height: 1.6;
-		color: var(--text-muted);
-		text-wrap: pretty;
-	}
-
-	.start__link {
-		display: inline-block;
-		margin-top: 16px;
-		font-family: var(--font-mono);
-		font-size: 13px;
-		color: var(--accent-eyebrow);
-	}
-
-	.start__link:hover {
-		color: var(--accent);
+		font-size: 14px;
 	}
 
 	@media (max-width: 800px) {
@@ -402,27 +258,26 @@ let guides = entries
 			margin-top: 24px;
 		}
 
-		.cards {
+		/* A shortcut no phone has. */
+		.search__kbd {
+			display: none;
+		}
+	}
+
+	@media (max-width: 900px) {
+		.map {
 			grid-template-columns: minmax(0, 1fr);
-			gap: 12px;
-			margin-top: 28px;
-		}
-
-		.card {
-			padding: 18px;
-		}
-
-		.types,
-		.start {
+			gap: 40px;
 			margin-top: 40px;
 		}
 
-		.grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		/* Touch-sized. */
+		.page {
+			padding: 8px 0;
 		}
 
-		.grid--wide {
-			grid-template-columns: minmax(0, 1fr);
+		.page__about {
+			margin-top: -4px;
 		}
 	}
 </style>

@@ -412,6 +412,39 @@ export function getSidebar(entries: readonly DocEntryLike[]): SidebarSection[] {
 	})
 }
 
+/** One of the hub's three columns: what a reader came for, and its pages. */
+export interface MapColumn {
+	title: string
+	groups: SidebarGroup[]
+}
+
+const MAP_COLUMNS: ReadonlyArray<{ title: string; sections: SectionId[] }> = [
+	{ title: "Learn the language", sections: ["getting-started", "language"] },
+	{ title: "Look it up", sections: ["library", "reference"] },
+	{ title: "Do a task", sections: ["guides"] },
+]
+
+/**
+ * Every page, by what a reader came for. A section without groups is one group
+ * under its own name, and a nested page follows its parent.
+ */
+export function getDocsMap(sections: readonly SidebarSection[]): MapColumn[] {
+	let flat = (items: readonly SidebarItem[]): SidebarItem[] =>
+		items.flatMap((item) => [item, ...flat(item.children)])
+
+	return MAP_COLUMNS.map(({ title, sections: ids }) => ({
+		title,
+		groups: sections
+			.filter((section) => ids.includes(section.id))
+			.flatMap((section) =>
+				section.groups.length > 0
+					? section.groups
+					: [{ label: section.label, items: section.items }],
+			)
+			.map(({ label, items }) => ({ label, items: flat(items) })),
+	}))
+}
+
 /*
  * The guided path in reading order: the sidebar's order, keeping only pages
  * that are read rather than looked up. It ends at the last guide.

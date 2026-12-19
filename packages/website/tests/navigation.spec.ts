@@ -10,6 +10,7 @@ import {
 	getRailToc,
 	getReadingChain,
 	getSidebar,
+	getDocsMap,
 	getToc,
 	groupOutline,
 	holdsPage,
@@ -345,6 +346,34 @@ describe("the published sidebar", () => {
 				.filter(isOnePage)
 				.map((group) => group.items.map((item) => item.id)),
 		).toEqual([["library/overview"]])
+	})
+})
+
+describe("the hub's map", () => {
+	it("has every published page once", () => {
+		let published = pagesUnder(DOCS_DIRECTORY).map(readPage)
+		let mapped = getDocsMap(getSidebar(published)).flatMap((column) =>
+			column.groups.flatMap((group) =>
+				group.items.map((item) => item.id),
+			),
+		)
+
+		expect(mapped.toSorted()).toEqual(
+			published.map((page) => page.id).toSorted(),
+		)
+	})
+
+	it("names a section's pages after the section where it has no groups", () => {
+		expect(
+			getDocsMap(getSidebar(entries)).map((column) => [
+				column.title,
+				column.groups.map((group) => group.label),
+			]),
+		).toEqual([
+			["Learn the language", ["Getting started", "Language"]],
+			["Look it up", ["Library", "Reference"]],
+			["Do a task", ["Guides"]],
+		])
 	})
 })
 
