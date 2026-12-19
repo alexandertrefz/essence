@@ -4,9 +4,9 @@
  * and 1m (docs). No framework: a hidden panel, one delegated click listener,
  * and `data-menu-open` on `<html>` to lock the page behind it.
  *
- * The docs variant leaves its middle to a `tree` slot so the sidebar the docs
- * pages already build is the same tree here, rather than a second copy that
- * can drift.
+ * The docs variant leaves its middle to a `sections` and a `tree` slot, so the
+ * tabs and the sidebar the docs pages already build are the same ones here,
+ * rather than a second copy that can drift.
  */
 
 import Logo from "./Logo.astro"
@@ -218,6 +218,9 @@ function current(href: string): "page" | undefined {
 						</svg>
 						<span>Search documentation</span>
 					</button>
+					<div class="menu__sections">
+						<slot name="sections" />
+					</div>
 					<div class="menu__tree">
 						<slot name="tree" />
 					</div>
@@ -397,6 +400,10 @@ function current(href: string): "page" | undefined {
 
 	.menu__field span {
 		flex: 1;
+	}
+
+	.menu__sections {
+		margin-top: 10px;
 	}
 
 	.menu__tree {

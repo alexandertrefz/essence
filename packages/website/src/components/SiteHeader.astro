@@ -68,11 +68,7 @@ function current(href: string): "page" | undefined {
 
 		{
 			isDocs && (
-				<>
-					<a class="brand__section" href={ROUTES.docs}>
-						Documentation
-					</a>
-				</>
+				<slot name="sections" />
 			)
 		}
 
@@ -85,16 +81,12 @@ function current(href: string): "page" | undefined {
 					<a href={ROUTES.goals} aria-current={current(ROUTES.goals)}>Goals</a>
 					{
 						/*
-						 * Carries the same view-transition name as the documentation
-						 * header's own "Documentation", so the one word travels
-						 * between the two places it lives instead of fading out here
-						 * and in over there. Only ever one of them is rendered — this
-						 * nav belongs to the marketing variant, that label to the
-						 * docs one — which is what makes sharing the name legal.
+						 * The documentation's own header has the sections in this
+						 * place. The mark under this word slides to the section you
+						 * land in.
 						 */
 					}
 					<a
-						class="nav__docs"
 						href={ROUTES.docs}
 						aria-current={current(ROUTES.docs)}
 					>
@@ -112,6 +104,7 @@ function current(href: string): "page" | undefined {
 				type="button"
 				data-search-trigger
 				aria-controls="search-palette"
+				aria-label="Search documentation"
 			>
 				<svg
 					width="16"
@@ -218,6 +211,7 @@ function current(href: string): "page" | undefined {
 </header>
 
 <MobileMenu variant={variant}>
+	<slot name="mobile-sections" slot="sections" />
 	<slot name="mobile-tree" slot="tree" />
 </MobileMenu>
 
@@ -314,17 +308,6 @@ function current(href: string): "page" | undefined {
 		view-transition-name: site-divider;
 	}
 
-	/*
-	 * Shares its name with the marketing bar's "Documentation", so the word
-	 * moves between the two places it lives rather than fading out in one and in
-	 * at the other. Legal because the two are on opposite variants and never
-	 * rendered at the same time.
-	 */
-	.brand__section,
-	.nav__docs {
-		view-transition-name: site-docs-link;
-	}
-
 	.brand__section {
 		font-family: var(--font-heading);
 		font-weight: 500;
@@ -339,13 +322,7 @@ function current(href: string): "page" | undefined {
 	}
 
 
-	/*
-	 * 16px, which is the size the documentation's own "Documentation" link has
-	 * always been — the marketing bar sat a point under it at 15px and the
-	 * documentation's secondary links two under at 14px, so the header changed
-	 * its type size depending on which page you were on. One size for every
-	 * link in the bar.
-	 */
+	/* One size for every link in the bar, but for the sections, which are five. */
 	.nav {
 		display: flex;
 		align-items: center;
@@ -452,24 +429,9 @@ function current(href: string): "page" | undefined {
 		white-space: nowrap;
 	}
 
-	/*
-	 * Centred in the documentation's bar, but only while there is room for it:
-	 * the row's left cluster and the GitHub link on the right both grow
-	 * towards the middle, so below the point where a centred 300px field would
-	 * meet them it goes back to sitting on the right, as it does everywhere else.
-	 * `position: absolute` is what takes it out of the flex flow, so the centring
-	 * is against the row and not against whatever is left over.
-	 */
-	@media (min-width: 1181px) {
-		.header[data-variant="docs"] .header__row--wide {
-			position: relative;
-		}
-
-		.header[data-variant="docs"] .field {
-			position: absolute;
-			left: 50%;
-			transform: translateX(-50%);
-		}
+	/* The sections take the room on the left, so the field is narrower there. */
+	.header[data-variant="docs"] .field {
+		width: 240px;
 	}
 
 	.kbd {
@@ -513,7 +475,8 @@ function current(href: string): "page" | undefined {
 
 		/* The field's 300px is what pushes the header past the viewport in this
 		   range, on either variant. Let it give. */
-		.field {
+		.field,
+		.header[data-variant="docs"] .field {
 			width: auto;
 			flex: 1;
 			min-width: 0;
@@ -535,6 +498,18 @@ function current(href: string): "page" | undefined {
 			min-width: 0;
 			overflow: hidden;
 			text-overflow: ellipsis;
+		}
+	}
+
+	/* Beside the sections there is room for the field's icon and no more. */
+	@media (max-width: 960px) {
+		.header[data-variant="docs"] .field {
+			flex: none;
+			padding: 0 8px;
+		}
+
+		.header[data-variant="docs"] :is(.field__label, .kbd) {
+			display: none;
 		}
 	}
 
@@ -564,15 +539,13 @@ function current(href: string): "page" | undefined {
 	 * specificity, so `view-transition-name: none` and the declaration it is
 	 * meant to beat are evenly matched and source order decides. It used to sit
 	 * up beside `.brand`, which is the only name declared above it — the divider,
-	 * the "Documentation" link, the search field and the mark under the current
-	 * entry are all declared below, so all four kept their names and travelled
-	 * for anyone who had asked for less of exactly that.
+	 * the search field and the mark under the current entry are all declared
+	 * below, so all three kept their names and travelled for anyone who had
+	 * asked for less of exactly that.
 	 */
 	@media (prefers-reduced-motion: reduce) {
 		.brand,
 		.brand__divider,
-		.brand__section,
-		.nav__docs,
 		.field,
 		.nav a[aria-current="page"]::after {
 			view-transition-name: none;

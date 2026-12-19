@@ -98,6 +98,18 @@ describe("the sidebar", () => {
 		])
 	})
 
+	it("leads each section to its first page", () => {
+		expect(
+			getSidebar(entries).map((section) => [section.id, section.href]),
+		).toEqual([
+			["getting-started", "/docs/getting-started/what-essence-is"],
+			["language", "/docs/language/programs-and-values"],
+			["library", "/docs/library/overview"],
+			["guides", "/docs/guides/using-the-compiler"],
+			["reference", "/docs/reference/cli"],
+		])
+	})
+
 	it("omits a section with no pages", () => {
 		let sidebar = getSidebar(
 			entries.filter((e) => e.data.section !== "guides"),

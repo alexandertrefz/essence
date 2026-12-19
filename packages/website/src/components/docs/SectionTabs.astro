@@ -1,0 +1,116 @@
+---
+/*
+ * The documentation's sections, each a link to its first page: a row in the
+ * site header, and a list at the top of the mobile menu.
+ *
+ * The section of the page being read is marked with `aria-current="true"`
+ * rather than `"page"`, since the tab leads to the section's first page and
+ * that is rarely the page you are on.
+ */
+
+import type { SectionId, SidebarSection } from "../../lib/navigation.ts"
+
+interface Props {
+	sections: SidebarSection[]
+	/** The section of the page being read. Unset on the hub, which has none. */
+	activeSection?: SectionId
+	variant?: "bar" | "menu"
+}
+
+let { sections, activeSection, variant = "bar" } = Astro.props
+---
+
+<nav class="tabs" data-variant={variant} aria-label="Sections">
+	{
+		sections.map((section) => (
+			<a
+				class="tab"
+				href={section.href}
+				aria-current={section.id === activeSection ? "true" : undefined}
+			>
+				{section.label}
+			</a>
+		))
+	}
+</nav>
+
+<style>
+	.tabs {
+		display: flex;
+	}
+
+	.tab {
+		font-weight: 500;
+		white-space: nowrap;
+		color: var(--text-muted);
+	}
+
+	.tab:hover,
+	.tab[aria-current] {
+		color: var(--text-hero);
+	}
+
+	/* The header's row. The mark lies on the header's own bottom edge. */
+
+	.tabs[data-variant="bar"] {
+		align-self: stretch;
+		gap: 22px;
+		font-family: var(--font-body);
+		font-size: 15px;
+	}
+
+	.tabs[data-variant="bar"] .tab {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+
+	/* Named like the marketing bar's mark, so the one slides into the other. */
+	.tabs[data-variant="bar"] .tab[aria-current]::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0;
+		height: 2px;
+		border-radius: 1px;
+		background: var(--accent);
+		view-transition-name: nav-mark;
+	}
+
+	/* The mobile menu's rows, marked by a fill as its other rows are. */
+
+	.tabs[data-variant="menu"] {
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.tabs[data-variant="menu"] .tab {
+		padding: 11px 12px;
+		border-radius: 8px;
+		font-family: var(--font-heading);
+		font-size: 17px;
+		color: var(--text-strong);
+	}
+
+	.tabs[data-variant="menu"] .tab:hover {
+		background: var(--surface-hover);
+		color: var(--text-hero);
+	}
+
+	.tabs[data-variant="menu"] .tab[aria-current] {
+		background: var(--accent-soft-bg);
+		color: var(--accent-on-soft);
+	}
+
+	@media (max-width: 1180px) {
+		.tabs[data-variant="bar"] {
+			gap: 16px;
+			font-size: 14px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tabs[data-variant="bar"] .tab[aria-current]::after {
+			view-transition-name: none;
+		}
+	}
+</style>

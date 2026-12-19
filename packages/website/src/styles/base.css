@@ -136,7 +136,6 @@ html {
 ::view-transition-group(site-header),
 ::view-transition-group(site-brand),
 ::view-transition-group(site-divider),
-::view-transition-group(site-docs-link),
 ::view-transition-group(site-search),
 ::view-transition-group(nav-mark),
 /*
@@ -154,13 +153,12 @@ html {
 
 /*
  * The pieces of the header that travel rather than dissolve — the brand, the
- * divider beside it, the search field, the one "Documentation" that lives in
- * the bar on the marketing pages and next to the divider in the documentation,
- * and the mark under whichever entry you are on. They share a duration and this
+ * divider beside it, the search field, and the mark under whichever entry or
+ * section you are on. They share a duration and this
  * easing so they move as one object instead of several things that happen to be
  * moving: weighted, so it reads as carried, not dragged.
  *
- * The entries themselves — Principles, Goals, Reference, GitHub — stay unnamed
+ * The entries themselves — Principles, Goals, Language, GitHub — stay unnamed
  * and part of the header's own snapshot, so they cross-fade, which is what
  * should happen to a word that is not on the next page at all. The mark beneath
  * them is the exception: it is the same object on both sides of a navigation, so
@@ -168,7 +166,6 @@ html {
  */
 ::view-transition-group(site-brand),
 ::view-transition-group(site-divider),
-::view-transition-group(site-docs-link),
 ::view-transition-group(site-search),
 ::view-transition-group(nav-mark) {
 	animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);

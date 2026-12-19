@@ -78,6 +78,8 @@ export interface SidebarGroup {
 }
 
 export interface SidebarSection extends Section {
+	/** The section's first page, where its tab and its crumb lead. */
+	href: string
 	/** Every top-level page of the section, in order, grouped or not. */
 	items: SidebarItem[]
 	/**
@@ -344,13 +346,16 @@ export function getSidebar(entries: readonly DocEntryLike[]): SidebarSection[] {
 			item: build(entry),
 		}))
 
-		if (pages.length === 0) {
+		let first = pages[0]
+
+		if (first === undefined) {
 			return []
 		}
 
 		return [
 			{
 				...section,
+				href: first.item.href,
 				items: pages.map(({ item }) => item),
 				groups: groupsIn(section, pages),
 			},

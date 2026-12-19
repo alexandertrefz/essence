@@ -9,11 +9,12 @@
  * the page's business.
  */
 
+import SectionTabs from "../components/docs/SectionTabs.astro"
 import SidebarNav from "../components/docs/SidebarNav.astro"
 import Toc from "../components/docs/Toc.astro"
 import TocBar from "../components/docs/TocBar.astro"
 import SiteHeader from "../components/SiteHeader.astro"
-import type { SidebarSection, TocItem } from "../lib/navigation.ts"
+import type { SectionId, SidebarSection, TocItem } from "../lib/navigation.ts"
 import { ROUTES } from "../lib/site.ts"
 import BaseLayout from "./BaseLayout.astro"
 
@@ -23,6 +24,8 @@ interface Props {
 	sections: SidebarSection[]
 	/** Collection id of the page being read; unset on the overview. */
 	activeId?: string
+	/** The section that page is in; unset on the overview too. */
+	activeSection?: SectionId
 	toc?: TocItem[]
 	editUrl?: string
 	issueUrl?: string
@@ -35,6 +38,7 @@ let {
 	description,
 	sections,
 	activeId,
+	activeSection,
 	toc = [],
 	editUrl,
 	issueUrl,
@@ -67,6 +71,17 @@ let hasAside =
 	<div class="glow glow--docs" aria-hidden="true"></div>
 
 	<SiteHeader variant="docs">
+		<SectionTabs
+			slot="sections"
+			sections={sections}
+			activeSection={activeSection}
+		/>
+		<SectionTabs
+			slot="mobile-sections"
+			sections={sections}
+			activeSection={activeSection}
+			variant="menu"
+		/>
 		<Fragment slot="mobile-tree">
 			<SidebarNav sections={sections} activeId={activeId} variant="mobile" />
 			<a
