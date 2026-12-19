@@ -196,6 +196,8 @@ Right-click a breakpoint and choose **Edit Breakpoint** to give it a rule of its
 | Hit Count | `3`, `> 5` or `% 10` | Stops at the third hit, at each hit after the fifth, or at every tenth. With an expression, only the hits where it holds count. |
 | Log Message | `{name} has {count * 2}` | Prints the line to the Debug Console and goes on. |
 
+To stop in a function without opening its file, choose **Add Function Breakpoint** in the Breakpoints view and type its name: `warmer`, or `Forecast.tallied` for a method. `tallied` alone stops in the method of that name of every namespace. The program stops on the first line of the body.
+
 Expressions are JavaScript here too. An `Integer`, a `String` and a `Boolean` read as the JavaScript value they hold, so `count > 4` and `name === "Ada"` work without `.value`. In a log message, a name alone prints its value as Essence spells it. An expression that fails does not stop the program, and the Debug Console says once why.
 
 The Debug Console evaluates what you type in the frame you have selected. It speaks JavaScript over the compiled frame, not Essence. At the stop on line 22:

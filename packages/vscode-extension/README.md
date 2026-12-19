@@ -300,7 +300,8 @@ wrote, not on the bundle's bootstrap.
 A breakpoint can have a condition (`count > 4`), a hit count (`3`, `> 5`, `% 10`)
 or a log message (`{name} has {count}`), which prints without stopping. The
 expressions are JavaScript, where an Integer, a String and a Boolean read as the
-JavaScript value they hold.
+JavaScript value they hold. **Add Function Breakpoint** takes a name, `greet` or
+`Circle.area`, and stops on the first line of the body.
 
 A launch configuration takes `program` (the `.es` file), `args`, `cwd`,
 `env`, `stopOnEntry`, `runtimeExecutable` to run the program on a particular

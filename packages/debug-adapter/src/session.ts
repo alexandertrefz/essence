@@ -69,6 +69,7 @@ export const adapterCapabilities: DebugProtocol.Capabilities = {
 	supportsEvaluateForHovers: true,
 	supportsDelayedStackTraceLoading: true,
 	supportsTerminateRequest: true,
+	supportsFunctionBreakpoints: true,
 	supportsConditionalBreakpoints: true,
 	supportsHitConditionalBreakpoints: true,
 	supportsLogPoints: true,
@@ -362,9 +363,16 @@ export class EssenceDebugSession extends DebugSession {
 		let reason =
 			params.reason === "exception"
 				? "exception"
-				: (params.hitBreakpoints?.length ?? 0) > 0
-					? "breakpoint"
-					: "step"
+				: (params.hitBreakpoints?.length ?? 0) === 0
+					? "step"
+					: params.hitBreakpoints!.some(
+								(identifier) =>
+									!this.functionBreakpoints.includes(
+										identifier,
+									),
+						  )
+						? "breakpoint"
+						: "function breakpoint"
 
 		if (reason !== "step" || this.pendingStep === null) {
 			this.pendingStep = null
@@ -585,13 +593,81 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
+	// The CDP breakpoints of the client's function breakpoints, which each request
+	// replaces as a whole.
+	private functionBreakpoints: Array<string> = []
+
+	protected override async setFunctionBreakPointsRequest(
+		response: DebugProtocol.SetFunctionBreakpointsResponse,
+		args: DebugProtocol.SetFunctionBreakpointsArguments,
+	): Promise<void> {
+		await this.removeBreakpoints(this.functionBreakpoints)
+		this.functionBreakpoints = []
+
+		let breakpoints: Array<DebugProtocol.Breakpoint> = []
+
+		for (let { name, ...rules } of args.breakpoints) {
+			let entries = this.debuggee?.bundle?.functionEntries(name) ?? []
+			let problem = `no function the program uses is called '${name}'`
+			let first: OriginalPosition | null = null
+
+			// An overload set, or Methods of one name, are one breakpoint here.
+			for (let entry of entries) {
+				let placed = await this.placeBreakpoint(entry, rules)
+
+				if ("problem" in placed) {
+					problem = placed.problem
+				} else {
+					this.functionBreakpoints.push(placed.identifier)
+					first ??= placed.original
+				}
+			}
+
+			breakpoints.push(
+				first === null
+					? { verified: false, message: problem }
+					: {
+							verified: true,
+							line: first.line,
+							source: {
+								name: path.basename(first.source),
+								path: this.clientPaths.spell(first.source),
+							},
+						},
+			)
+		}
+
+		response.body = { breakpoints }
+		this.sendResponse(response)
+	}
+
+	// How many of the client's breakpoints each CDP breakpoint stands for, where
+	// more than one does.
+	private sharedBreakpoints = new Map<string, number>()
+
 	private async removeBreakpoints(identifiers: Array<string>): Promise<void> {
 		for (let breakpointId of identifiers) {
+			let others = (this.sharedBreakpoints.get(breakpointId) ?? 1) - 1
+
+			if (others > 0) {
+				this.sharedBreakpoints.set(breakpointId, others)
+				continue
+			}
+
+			this.sharedBreakpoints.delete(breakpointId)
+			this.plainBreakpoints.delete(breakpointId)
 			await this.debuggee?.cdp
 				.send("Debugger.removeBreakpoint", { breakpointId })
 				.catch(() => {})
 		}
 	}
+
+	// The breakpoints without rules, by their CDP breakpoint. V8 takes one
+	// breakpoint for each place, so a function's and a line's may be the same.
+	private plainBreakpoints = new Map<
+		string,
+		{ place: string; original: OriginalPosition | null }
+	>()
 
 	// Sets one breakpoint at a place of the bundle, which the bundle's map put
 	// there.
@@ -616,6 +692,22 @@ export class EssenceDebugSession extends DebugSession {
 
 		if ("problem" in checked) {
 			return checked
+		}
+
+		let place = `${position.line}:${position.column}`
+		let standing = [...this.plainBreakpoints].find(
+			([, each]) => each.place === place,
+		)
+
+		if (standing !== undefined && checked.expression === null) {
+			let [identifier, { original }] = standing
+
+			this.sharedBreakpoints.set(
+				identifier,
+				(this.sharedBreakpoints.get(identifier) ?? 1) + 1,
+			)
+
+			return { identifier, original }
 		}
 
 		try {
@@ -644,6 +736,10 @@ export class EssenceDebugSession extends DebugSession {
 
 			if (original !== null) {
 				this.reportingBreakpoints.set(key, original)
+			}
+
+			if (checked.expression === null) {
+				this.plainBreakpoints.set(breakpointId, { place, original })
 			}
 
 			return { identifier: breakpointId, original }

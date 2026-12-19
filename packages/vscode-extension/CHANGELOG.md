@@ -658,6 +658,7 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- A breakpoint on a function by its name, `greet` or `Circle.area`.
 - Conditional breakpoints, hit counts and log messages. The expressions are
   JavaScript, as in `count > 4` or `{name} has {count}`.
 - The debugger shows a variable under the name it has in the source, and a watch

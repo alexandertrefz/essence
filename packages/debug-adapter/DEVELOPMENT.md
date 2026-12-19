@@ -47,6 +47,8 @@ another Module's binding a second name, and two Modules may each have a `count`.
 - `compiledNameAt` goes back, for the rows of the Variables view. The scope around the whole bundle holds every
   Module's top level, so it only shows what the paused file can name, under the title Module.
 - `functionNameAt` names a frame by the function it stands in.
+- `functionEntries` answers a breakpoint on a function by its name with the first statement of each function it may
+  mean. `area` means the Method of every Namespace, and an overload set has an entry for each Overload.
 
 V8 keeps a top level binding for a function only where the function reads it. One it does not read can not be
 evaluated while the function is paused.

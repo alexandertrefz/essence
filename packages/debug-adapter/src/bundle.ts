@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import * as acorn from "acorn"
 
 import type { BundleMap, GeneratedPosition } from "./maps"
+import { demangleName } from "./names"
 import {
 	type Binding,
 	bindingOf,
@@ -27,6 +28,10 @@ type BundleFunction = {
 	end: number
 	// What the bundle calls it, or null for a function value.
 	binding: Binding | null
+	// Set on a Method: the Namespace's binding and the Method's compiled name.
+	method: { owner: Binding | null; name: string } | null
+	// Where the first statement of its body starts. Null for an empty one.
+	entry: number | null
 }
 
 export class Bundle {
@@ -44,14 +49,23 @@ export class Bundle {
 		private readonly map: BundleMap,
 	) {
 		this.lineStarts = lineStartsOf(text)
-		this.functions = functions.map(({ node, name }) => ({
+		let bound = (name: acorn.Identifier | null) =>
+			name === null
+				? null
+				: (bindingOf(name.name, scopeAt(tree.root, name.start)) ?? null)
+
+		this.functions = functions.map(({ node, name, method }) => ({
 			start: node.start,
 			end: node.end,
-			binding:
-				name === null
+			binding: bound(name),
+			method:
+				method === null
 					? null
-					: (bindingOf(name.name, scopeAt(tree.root, name.start)) ??
-						null),
+					: { owner: bound(method.owner), name: method.name },
+			entry:
+				node.body.type === "BlockStatement"
+					? (node.body.body[0]?.start ?? null)
+					: node.body.start,
 		}))
 		this.readOrigins()
 	}
@@ -72,13 +86,20 @@ export class Bundle {
 			sourceType: "module",
 			allowHashBang: true,
 		})
+		let parents = new Map<acorn.AnyNode, acorn.AnyNode | null>()
 		let tree = scopesOf(program, (node, parent) => {
+			parents.set(node, parent)
+
 			if (
 				node.type === "FunctionDeclaration" ||
 				node.type === "FunctionExpression" ||
 				node.type === "ArrowFunctionExpression"
 			) {
-				functions.push({ node, name: nameOf(node, parent) })
+				functions.push({
+					node,
+					name: nameOf(node, parent),
+					method: methodOf(parent, parents),
+				})
 			}
 		})
 
@@ -226,6 +247,49 @@ export class Bundle {
 			: this.compiledName(innermost.binding)
 	}
 
+	// Where a breakpoint on a function by its name goes: the first statement of
+	// each one it may mean. `Circle.area` names a Method, and so does `area` alone.
+	functionEntries(name: string): Array<GeneratedPosition> {
+		let wanted = name
+			.trim()
+			.replace(/\(.*\)$/, "")
+			.replace("::", ".")
+
+		return this.functions.flatMap((each) => {
+			let path = this.pathOf(each)
+
+			if (
+				each.entry === null ||
+				path === null ||
+				(path !== wanted && !path.endsWith(`.${wanted}`))
+			) {
+				return []
+			}
+
+			let position = this.positionOf(each.entry)
+
+			// The runtime's functions have names too, and no source to stop in.
+			return this.map.originalPositionFor(position) === null
+				? []
+				: [position]
+		})
+	}
+
+	// How the author names a function, `greet` or `Circle.area`.
+	private pathOf({ binding, method }: BundleFunction): string | null {
+		if (method !== null) {
+			let own = demangleName(method.name)
+
+			return method.owner === null
+				? own
+				: `${demangleName(this.compiledName(method.owner))}.${own}`
+		}
+
+		return binding === null
+			? null
+			: demangleName(this.compiledName(binding))
+	}
+
 	private topLevelNames(
 		position: GeneratedPosition,
 	): ReadonlyMap<string, Binding> {
@@ -241,31 +305,69 @@ export class Bundle {
 		return this.origins.get(binding)?.name ?? binding.name
 	}
 
+	private positionOf(offset: number): GeneratedPosition {
+		let line = this.lineStarts.findLastIndex((start) => start <= offset)
+
+		return { line, column: offset - this.lineStarts[line]! }
+	}
+
 	private offsetOf({ line, column }: GeneratedPosition): number {
 		return (this.lineStarts[line] ?? this.text.length) + column
 	}
 }
 
-type BoundFunction = { node: acorn.Node; name: acorn.Identifier | null }
+type FunctionNode =
+	| acorn.FunctionDeclaration
+	| acorn.AnonymousFunctionDeclaration
+	| acorn.FunctionExpression
+	| acorn.ArrowFunctionExpression
+
+type BoundFunction = {
+	node: FunctionNode
+	name: acorn.Identifier | null
+	method: { owner: acorn.Identifier | null; name: string } | null
+}
 
 // The name a function is bound to: its own, or that of the variable it is the
 // value of.
 function nameOf(
-	node:
-		| acorn.FunctionDeclaration
-		| acorn.AnonymousFunctionDeclaration
-		| acorn.FunctionExpression
-		| acorn.ArrowFunctionExpression,
+	node: FunctionNode,
 	parent: acorn.AnyNode | null,
 ): acorn.Identifier | null {
-	if (node.type === "FunctionDeclaration") {
-		return node.id
-	}
+	return node.type === "FunctionDeclaration" ? node.id : variableOf(parent)
+}
 
+function variableOf(parent: acorn.AnyNode | null): acorn.Identifier | null {
 	return parent?.type === "VariableDeclarator" &&
 		parent.id.type === "Identifier"
 		? parent.id
 		: null
+}
+
+// A Namespace is emitted as a class with its Methods as static ones.
+function methodOf(
+	parent: acorn.AnyNode | null,
+	parents: Map<acorn.AnyNode, acorn.AnyNode | null>,
+): BoundFunction["method"] {
+	if (
+		parent?.type !== "MethodDefinition" ||
+		parent.key.type !== "Identifier" ||
+		parent.computed
+	) {
+		return null
+	}
+
+	let owner = parents.get(parents.get(parent)!) ?? null
+
+	return {
+		owner:
+			owner?.type === "ClassDeclaration"
+				? owner.id
+				: variableOf(
+						owner === null ? null : (parents.get(owner) ?? null),
+					),
+		name: parent.key.name,
+	}
 }
 
 function* bindingsIn(scope: Scope): Generator<Binding> {
