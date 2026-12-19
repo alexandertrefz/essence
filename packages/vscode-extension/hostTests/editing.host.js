@@ -49,13 +49,18 @@ describe("The editor", () => {
 		let document = await untidy()
 		let before = document.getText().split("\n")
 
-		vscode.window.activeTextEditor.selection = new vscode.Selection(
-			1,
-			0,
-			1,
-			before[1].length,
+		// The edits are asked for and applied here, since the command of the menu
+		// does nothing while the window is in the background.
+		let edits = await vscode.commands.executeCommand(
+			"vscode.executeFormatRangeProvider",
+			document.uri,
+			new vscode.Range(1, 0, 1, before[1].length),
+			{ tabSize: 4, insertSpaces: false },
 		)
-		await vscode.commands.executeCommand("editor.action.formatSelection")
+		let change = new vscode.WorkspaceEdit()
+
+		change.set(document.uri, edits)
+		assert.equal(await vscode.workspace.applyEdit(change), true)
 
 		assert.deepEqual(document.getText().split("\n"), [
 			before[0],
