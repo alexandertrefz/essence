@@ -140,11 +140,11 @@ let hasLinks = editUrl !== undefined || issueUrl !== undefined
 	}
 
 	/*
-	 * The heading list is desktop furniture — 1k puts it in the sticky bar
-	 * under the header instead. What is left of this column (the guide's
+	 * The heading list needs a column of its own. Below 1200px there is none, and
+	 * the sticky bar under the header has the list instead. What is left of this column (the guide's
 	 * "Stuck?" card, the two repository links) stacks under the article.
 	 */
-	@media (max-width: 800px) {
+	@media (max-width: 1199px) {
 		.toc {
 			position: static;
 		}

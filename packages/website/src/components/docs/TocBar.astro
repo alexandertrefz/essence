@@ -1,6 +1,7 @@
 ---
 /*
- * The sticky "on this page" strip of screen 1k, shown only below 800px.
+ * The sticky "on this page" strip of screen 1k, shown below 1200px, where the
+ * on-this-page column has no room.
  *
  * A `<details>` rather than a scripted panel: it opens without JavaScript, and
  * the label on the right is the heading the scroll spy is currently on — the
@@ -60,7 +61,7 @@ let first = items[0]
 	.bar {
 		display: none;
 		position: sticky;
-		top: var(--header-height-mobile);
+		top: var(--header-height-docs);
 		z-index: 50;
 		border-bottom: 1px solid var(--hairline-softest);
 		background: var(--header-bg-mobile);
@@ -72,8 +73,8 @@ let first = items[0]
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: 40px;
-		padding: 0 var(--gutter-mobile);
+		height: var(--toc-bar-height);
+		padding: 0 var(--gutter-docs);
 		font-family: var(--font-mono);
 		font-size: 11.5px;
 		color: var(--text-dimmer);
@@ -112,7 +113,7 @@ let first = items[0]
 	.bar__list {
 		display: flex;
 		flex-direction: column;
-		padding: 4px var(--gutter-mobile) 12px;
+		padding: 4px var(--gutter-docs) 12px;
 		border-top: 1px solid var(--hairline-softest);
 	}
 
@@ -131,9 +132,26 @@ let first = items[0]
 		color: var(--accent);
 	}
 
-	@media (max-width: 800px) {
+	@media (max-width: 1199px) {
 		.bar {
 			display: block;
+		}
+	}
+
+	/* Beside the rail the page is shorter than its list can be, on List say. */
+	@media (min-width: 801px) and (max-width: 1199px) {
+		.bar__list {
+			max-height: calc(
+				100dvh - var(--header-height-docs) - var(--toc-bar-height)
+			);
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+	}
+
+	@media (max-width: 800px) {
+		.bar {
+			top: var(--header-height-mobile);
 		}
 	}
 

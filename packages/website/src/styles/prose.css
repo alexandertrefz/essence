@@ -31,7 +31,7 @@
 	font-size: 24px;
 	line-height: 1.2;
 	color: var(--text-heading);
-	scroll-margin-top: calc(var(--header-height-docs) + 24px);
+	scroll-margin-top: var(--anchor-clearance);
 }
 
 .prose h3 {
@@ -39,14 +39,14 @@
 	font-size: 19px;
 	line-height: 1.3;
 	color: var(--text-subheading);
-	scroll-margin-top: calc(var(--header-height-docs) + 24px);
+	scroll-margin-top: var(--anchor-clearance);
 }
 
 .prose h4 {
 	margin: 28px 0 0;
 	font-size: 16px;
 	color: var(--text-subheading);
-	scroll-margin-top: calc(var(--header-height-docs) + 24px);
+	scroll-margin-top: var(--anchor-clearance);
 }
 
 /* Running text. The lede is the one paragraph set larger than the rest. */

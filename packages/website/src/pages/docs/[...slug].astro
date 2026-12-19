@@ -307,16 +307,12 @@ let components = {
 	}
 
 	.ref__body--type :global(:is(h2, h3) span[id]) {
-		scroll-margin-top: calc(var(--header-height-docs) + 24px);
+		scroll-margin-top: var(--anchor-clearance);
 	}
 
 	@media (max-width: 800px) {
 		.ref__body--type :global(h3) {
 			font-size: 16px;
-		}
-
-		.ref__body--type :global(:is(h2, h3) span[id]) {
-			scroll-margin-top: calc(var(--header-height-mobile) + 40px + 12px);
 		}
 	}
 

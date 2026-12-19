@@ -1,7 +1,8 @@
 ---
 /*
  * The three-column documentation shell — screens 1e (no third column), 1f, 1g,
- * 1h and 7b, collapsing to the single column of 1k below 800px.
+ * 1h and 7b. Below 1200px the on-this-page column gives way to the bar under
+ * the header, and below 800px the rail goes too, which is 1k's single column.
  *
  * The layout owns the chrome and nothing else: the rail, the on-this-page
  * column and the scroll spy that ties them together. What goes between them is
@@ -84,6 +85,7 @@ let hasAside =
 		class="docs"
 		data-variant={variant}
 		data-aside={hasAside ? "true" : "false"}
+		data-bar={toc.length > 0 ? "true" : "false"}
 	>
 		<div class="docs__rail" data-docs-rail>
 			<SidebarNav sections={sections} activeId={activeId} />
@@ -126,6 +128,8 @@ let hasAside =
 
 <style>
 	.docs {
+		/* What is stuck above the rail: the header, and the bar where it shows. */
+		--rail-top: var(--header-height-docs);
 		position: relative;
 		display: grid;
 		grid-template-columns: 264px minmax(0, 1fr) 232px;
@@ -154,11 +158,11 @@ let hasAside =
 	 */
 	.docs__rail {
 		position: sticky;
-		top: var(--header-height-docs);
+		top: var(--rail-top);
 		align-self: start;
 		display: flex;
 		flex-direction: column;
-		height: calc(100dvh - var(--header-height-docs));
+		height: calc(100dvh - var(--rail-top));
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
@@ -214,6 +218,32 @@ let hasAside =
 		padding: 40px 0 72px;
 	}
 
+	/*
+	 * Too narrow for three columns. The bar takes over the heading list, and
+	 * what is left of the third column goes under the article. The rail spans
+	 * both rows, or it would scroll away with the article's end.
+	 */
+	@media (min-width: 801px) and (max-width: 1199px) {
+		.docs {
+			grid-template-columns: 264px minmax(0, 1fr);
+			row-gap: 0;
+		}
+
+		.docs[data-bar="true"] {
+			--rail-top: calc(var(--header-height-docs) + var(--toc-bar-height));
+		}
+
+		.docs__rail {
+			grid-row: 1 / span 2;
+		}
+
+		.docs__aside {
+			grid-column: 2;
+			max-width: 720px;
+			padding: 0 0 72px;
+		}
+	}
+
 	@media (max-width: 800px) {
 		.docs,
 		.docs[data-aside="false"] {
@@ -235,17 +265,6 @@ let hasAside =
 
 		.docs__aside {
 			padding: 0 0 48px;
-		}
-
-		/*
-		 * An anchored heading has to clear the sticky header *and* the 40px
-		 * "on this page" bar sitting under it — `prose.css` only knows about
-		 * the desktop header.
-		 */
-		.docs :global(h2[id]),
-		.docs :global(h3[id]),
-		.docs :global(h4[id]) {
-			scroll-margin-top: calc(var(--header-height-mobile) + 40px + 12px);
 		}
 	}
 </style>

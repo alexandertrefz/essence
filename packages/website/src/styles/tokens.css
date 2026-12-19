@@ -123,6 +123,10 @@
 	   scroll offsets and the sticky table of contents are measured from it. */
 	--header-height-docs: var(--header-height);
 	--header-height-mobile: 56px;
+	--toc-bar-height: 40px;
+	/* What an anchored heading keeps clear above it when a link scrolls to it.
+	   The on-this-page bar shows below 1200px and adds its height there. */
+	--anchor-clearance: calc(var(--header-height-docs) + 24px);
 
 	/* Type */
 	--font-heading: "General Sans", ui-sans-serif, system-ui, sans-serif;
@@ -237,9 +241,20 @@
 	}
 }
 
+@media (max-width: 1199px) {
+	:root {
+		--anchor-clearance: calc(
+			var(--header-height-docs) + var(--toc-bar-height) + 24px
+		);
+	}
+}
+
 @media (max-width: 800px) {
 	:root {
 		--gutter: var(--gutter-mobile);
 		--gutter-docs: var(--gutter-mobile);
+		--anchor-clearance: calc(
+			var(--header-height-mobile) + var(--toc-bar-height) + 12px
+		);
 	}
 }
