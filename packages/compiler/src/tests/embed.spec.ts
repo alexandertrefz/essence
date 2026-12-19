@@ -660,6 +660,15 @@ export {
 			).not.toBe(hashGraph(parts))
 		})
 
+		it("separates a map that reaches into the library", async () => {
+			let entry = fixturePath("modules", "Main.es")
+			let plain = await compileToMemory(entry)
+			let mapped = await compileToMemory(entry, { mapsLibrary: true })
+
+			expect(mapped.diagnostics).toEqual([])
+			expect(mapped.bundleHash).not.toBe(plain.bundleHash)
+		})
+
 		// A host that injects a Module of its own, such as the client's
 		// runtime bridge, changes the bytes without touching a source.
 		it("separates two emitters over one set of sources", async () => {

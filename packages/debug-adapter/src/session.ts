@@ -39,6 +39,7 @@ import {
 	presentFrames,
 } from "./frames"
 import { launchProgram } from "./launcher"
+import { isLibrarySource } from "./library"
 import {
 	BundleMap,
 	type GeneratedPosition,
@@ -109,6 +110,8 @@ type EssenceLaunchArguments = DebugProtocol.LaunchRequestArguments & {
 	cwd?: string
 	env?: Record<string, string>
 	stopOnEntry?: boolean
+	// Steps over the standard library, as over the runtime.
+	justMyCode?: boolean
 	keepArtifacts?: boolean
 	glueFrames?: "hide" | "subtle"
 	runtimeExecutable?: string
@@ -128,6 +131,8 @@ type Debuggee = {
 	// The URL Node knows the bundle's script under, which a CDP breakpoint
 	// is addressed to.
 	bundleUrl: string
+	// Known once Node has read the bundle.
+	scriptId: string | null
 	map: BundleMap | null
 	// Null where the bundle has no map to name its bindings by.
 	bundle: Bundle | null
@@ -230,6 +235,7 @@ export class EssenceDebugSession extends DebugSession {
 				cdp: await CdpConnection.connect(launched.webSocketUrl),
 				bundlePath: bundlePath!,
 				bundleUrl: pathToFileURL(bundlePath!).href,
+				scriptId: null,
 				map,
 				bundle: map === null ? null : Bundle.load(bundlePath!, map),
 				scratchDirectory,
@@ -274,26 +280,10 @@ export class EssenceDebugSession extends DebugSession {
 		// DEVELOPMENT.md.
 		cdp.on<{ scriptId: string; url: string }>(
 			"Debugger.scriptParsed",
-			(params) => {
-				let debuggee = this.debuggee
-
-				if (
-					debuggee === null ||
-					params.url !== debuggee.bundleUrl ||
-					debuggee.map === null
-				) {
-					return
-				}
-
-				let positions = blackboxPositions(debuggee.map)
-
-				if (positions.length > 0) {
-					debuggee.cdp
-						.send("Debugger.setBlackboxedRanges", {
-							scriptId: params.scriptId,
-							positions,
-						})
-						.catch(() => {})
+			({ scriptId, url }) => {
+				if (this.debuggee !== null && url === this.debuggee.bundleUrl) {
+					this.debuggee.scriptId = scriptId
+					this.blackbox()
 				}
 			},
 		)
@@ -335,6 +325,30 @@ export class EssenceDebugSession extends DebugSession {
 
 		this.sendEvent(new InitializedEvent())
 		this.sendResponse(response)
+	}
+
+	// Tells V8 what to step over. Until the program has stopped on entry, that is
+	// the library too: its constants are made before the author's first statement.
+	private blackbox(): void {
+		let { debuggee } = this
+
+		if (debuggee?.map == null || debuggee.scriptId === null) {
+			return
+		}
+
+		let positions = blackboxPositions(
+			debuggee.map,
+			this.stopOnEntry ? isLibrarySource : undefined,
+		)
+
+		if (positions.length > 0) {
+			debuggee.cdp
+				.send("Debugger.setBlackboxedRanges", {
+					scriptId: debuggee.scriptId,
+					positions,
+				})
+				.catch(() => {})
+		}
 	}
 
 	// The entry pause is the adapter's own, and `configurationDone` decides
@@ -402,13 +416,17 @@ export class EssenceDebugSession extends DebugSession {
 
 		let step = this.pendingStep
 		let top = params.callFrames[0]
-		let original =
+		let found =
 			top === undefined
 				? null
-				: (this.debuggee?.map?.originalPositionFor({
-						line: top.location.lineNumber,
-						column: top.location.columnNumber ?? 0,
-					}) ?? null)
+				: (this.debuggee?.map?.originalPositionFor(positionOf(top)) ??
+					null)
+		let original =
+			found !== null &&
+			step.stopReason === "entry" &&
+			isLibrarySource(found.source)
+				? null
+				: found
 
 		if (step.budget > 0) {
 			step.budget -= 1
@@ -440,6 +458,11 @@ export class EssenceDebugSession extends DebugSession {
 		}
 
 		let stopReason = step.stopReason
+
+		if (stopReason === "entry") {
+			this.stopOnEntry = false
+			this.blackbox()
+		}
 
 		this.pendingStep = null
 		this.sendEvent(new StoppedEvent(stopReason, MAIN_THREAD_ID))
@@ -1621,7 +1644,10 @@ export class EssenceDebugSession extends DebugSession {
 			scratchDirectory,
 			`${path.basename(args.program, ".es")}${tests ? ".tests.mjs" : ".js"}`,
 		)
-		let compiled = await this.compile(args.program, outputFile, { tests })
+		let compiled = await this.compile(args.program, outputFile, {
+			tests,
+			mapsLibrary: args.justMyCode !== true,
+		})
 
 		if (!compiled.ok || compiled.bundlePath === null) {
 			for (let diagnostic of compiled.diagnostics) {

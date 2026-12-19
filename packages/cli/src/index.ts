@@ -103,7 +103,7 @@ export function debugAdapterCompile(): (
 	return async (
 		programPath: string,
 		outputFile: string,
-		options: { tests?: boolean } = {},
+		options: { tests?: boolean; mapsLibrary?: boolean } = {},
 	) => {
 		let { unoptimisedOptions } =
 			await import("@essence-lang/compiler/optimiser")
@@ -118,6 +118,7 @@ export function debugAdapterCompile(): (
 			// A build drops the `tests` block, so it is compiled only when the launch asks
 			// for a test.
 			tests: options.tests,
+			mapsLibrary: options.mapsLibrary,
 		})
 
 		return {

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import * as acorn from "acorn"
 
 import { callsOf, type SourceCall } from "./calls"
+import { isLibrarySource } from "./library"
 import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
 import { demangleName } from "./names"
 import {
@@ -300,11 +301,22 @@ export class Bundle {
 		return this.functions.flatMap((each) => {
 			let path = this.pathOf(each)
 
-			return path !== null &&
-				(path === wanted || path.endsWith(`.${wanted}`))
-				? // The runtime's functions have names too, and no source to stop in.
-					this.mappedEntry(each.entry)
-				: []
+			if (
+				path === null ||
+				(path !== wanted && !path.endsWith(`.${wanted}`))
+			) {
+				return []
+			}
+
+			// The runtime's functions have names too, and no source to stop in. One
+			// of the library's is only meant by its whole name.
+			return this.mappedEntry(each.entry).filter(
+				(position) =>
+					path === wanted ||
+					!isLibrarySource(
+						this.map.originalPositionFor(position)!.source,
+					),
+			)
 		})
 	}
 

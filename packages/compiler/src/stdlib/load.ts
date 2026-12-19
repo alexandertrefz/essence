@@ -184,6 +184,8 @@ export type Stdlib = {
 	libraryModules: Record<string, LibraryModule>
 	// The enriched source Programs. A native member has no body to emit.
 	typedPrograms: Array<common.typed.Program>
+	// The file each of `typedPrograms` was read from, by the same index.
+	typedProgramPaths: Array<string>
 	nativeBindings: NativeBindings
 	functionBindings: FunctionBindings
 	timing: StdlibTiming
@@ -667,6 +669,7 @@ export function loadStdlibFrom(
 			imports: null,
 			exports: null,
 		})),
+		typedProgramPaths: ordered.map((module) => module.module.filePath),
 		nativeBindings: collectNativeBindings(programs),
 		functionBindings: collectFunctionBindings(programs),
 		timing: {
@@ -778,6 +781,7 @@ function isStdlib(value: unknown): boolean {
 		typeof stdlib.libraryProtocols === "object" &&
 		typeof stdlib.libraryModules === "object" &&
 		Array.isArray(stdlib.typedPrograms) &&
+		Array.isArray(stdlib.typedProgramPaths) &&
 		typeof stdlib.nativeBindings === "object" &&
 		typeof stdlib.functionBindings === "object" &&
 		typeof stdlib.timing === "object"

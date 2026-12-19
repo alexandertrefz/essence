@@ -112,6 +112,8 @@ export type CompileRequest = CompileMode & {
 	// `linked` writes the map beside the output, `inline` inside it. Read only
 	// when `sourcemap` is set.
 	sourcemapMode?: "linked" | "inline"
+	// Maps the standard library's bodies as well, as `essence dap` asks.
+	mapsLibrary?: boolean
 	// Absent means every pass. It travels to a worker with the request.
 	optimisation?: OptimiserOptions
 	// Absent means a bundle. It changes the emitted bytes but not the sources,
@@ -989,6 +991,7 @@ export async function compileFile(
 					request.outputFileName === null
 						? "inline"
 						: request.sourcemapMode,
+				mapsLibrary: request.mapsLibrary,
 				optimisation: request.optimisation ?? defaultOptimiserOptions,
 				emit: request.emit,
 				// The runtime's Type key and value constructors, which a host needs

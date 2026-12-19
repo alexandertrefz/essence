@@ -1,5 +1,6 @@
 // The Rewriter turns a simplified Program into JavaScript. This barrel is
 // the phase's name; `./rewrite` is the phase itself.
+export type { SourceMapOptions } from "./generate"
 export {
 	BUNDLE_TARGET,
 	type EmitTarget,
@@ -9,7 +10,6 @@ export {
 	rewriteModules,
 	rewriteProgram,
 	RUNTIME_PACKAGE,
-	type SourceMapOptions,
 } from "./rewrite"
 export { emittedIdentity, standaloneRewriting } from "./rewriting"
 export {

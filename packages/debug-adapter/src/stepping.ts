@@ -8,11 +8,15 @@ type ScriptPosition = {
 	columnNumber: number
 }
 
-export function blackboxPositions(map: BundleMap): Array<ScriptPosition> {
+// With `skips`, the lines of a source it answers for are stepped over too.
+export function blackboxPositions(
+	map: BundleMap,
+	skips: (source: string) => boolean = () => false,
+): Array<ScriptPosition> {
 	let mappedLines = new Set<number>()
 
 	map.eachMapping((mapping) => {
-		if (mapping.source !== null) {
+		if (mapping.source !== null && !skips(mapping.source)) {
 			mappedLines.add(mapping.generatedLine)
 		}
 	})

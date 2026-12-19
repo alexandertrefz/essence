@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { fixturePath } from "@essence-lang/fixtures"
+import { readStdlibFiles } from "@essence-lang/standard-library"
 import { type RawSourceMap, SourceMapConsumer } from "source-map"
 
 import { bundle } from "../bundler/index"
@@ -281,6 +282,46 @@ implementation {
 		expect(
 			sources.get(PRELUDE_SPECIFIER)!.includes("sourceMappingURL"),
 		).toBe(false)
+	})
+
+	// A debugger steps into the library, so it asks for the Methods' own lines.
+	it("maps the prelude to the library's sources where it is asked to", () => {
+		let { inputs, entryPath } = moduleInputs()
+		let files = new Map(
+			readStdlibFiles().map(({ filePath, sourceText }) => [
+				filePath,
+				sourceText,
+			]),
+		)
+		let { sources } = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+			sourcemap: true,
+			librarySources: files,
+		})
+		let map = decodeInlineMap(sources.get(PRELUDE_SPECIFIER)!)
+
+		expect(map.sources.length).toBeGreaterThan(0)
+		expect(map.sourcesContent).toEqual(
+			map.sources.map((source) => files.get(source)!),
+		)
+
+		// No mapping points past the line it names.
+		let mappings = 0
+
+		new SourceMapConsumer(map).eachMapping(
+			({ source, originalLine, originalColumn }) => {
+				// What the Compiler adds maps to nothing.
+				if (originalLine === null) {
+					return
+				}
+
+				let line = files.get(source)!.split("\n")[originalLine - 1]
+
+				expect(line?.length).toBeGreaterThan(originalColumn)
+				mappings++
+			},
+		)
+		expect(mappings).toBeGreaterThan(0)
 	})
 
 	// A pooled constant stands for every site that writes the value, so it

@@ -279,9 +279,9 @@ Weather.es   Weather.es:33:18
 
 `reduce` calls `warmer`, but the frame of `reduce` is glue, so `warmer` sits directly on `warmest`.
 
-Step Into on line 22 goes straight into `warmer`, although it is `reduce` that calls it. When the bundle loads, the session tells V8, Node's JavaScript engine, to blackbox every range the map does not cover. A step runs through blackboxed code without stopping, the way `skipFiles: ["<node_internals>/**"]` keeps VS Code's JavaScript debugger out of Node's own code. Your code is mapped; the runtime and the standard library are not. On top of that, the adapter steps again when a step lands on unmapped code, and when a Step Over lands on the line it started from. Step Out works the same way: it does not stop inside `reduce`, and returns to `warmest` once the whole walk has finished.
+Step Into on line 22 goes straight into `warmer`, although it is `reduce` that calls it. When the bundle loads, the session tells V8, Node's JavaScript engine, to blackbox every range the map does not cover. A step runs through blackboxed code without stopping, the way `skipFiles: ["<node_internals>/**"]` keeps VS Code's JavaScript debugger out of Node's own code. Your code is mapped, and so is every method the standard library writes in Essence: Step Into on `7::isBetween(1, and 10)` opens `Orderable.es` at the first line of its body. The runtime is not mapped, and neither are the methods it implements, such as `reduce` and `map`. Set `"justMyCode": true` in a launch configuration to step over the whole library. On top of that, the adapter steps again when a step lands on unmapped code, and when a Step Over lands on the line it started from. Step Out works the same way: it does not stop inside `reduce`, and returns to `warmest` once the whole walk has finished.
 
-A line such as `terminal::print(warmest(week))` makes several calls. Right-click the line while paused on it and choose **Step Into Target** to pick the one to enter. The list holds the calls that have something to step into: a function or method of yours, or a library method that is handed a function literal.
+A line such as `terminal::print(warmest(week))` makes several calls. Right-click the line while paused on it and choose **Step Into Target** to pick the one to enter. The list holds the calls that have something to step into: a function or method of yours, a library method written in Essence, or one of the runtime's that is handed a function literal.
 
 A function literal on one line has a statement of its own. Right-click the gutter, choose **Add Inline Breakpoint**, and the breakpoint can stand on `<-` inside `map((each) { <- each::add(1) })`. It then stops once for each item.
 
@@ -405,7 +405,7 @@ F5 on the open file covers most sessions. For arguments, an environment or a fix
 }
 ```
 
-The `essence` type has one request, `launch`. Ten attributes exist:
+The `essence` type has one request, `launch`. Eleven attributes exist:
 
 | Attribute | Default | What it does |
 | --- | --- | --- |
@@ -415,6 +415,7 @@ The `essence` type has one request, `launch`. Ten attributes exist:
 | `env` | `{}` | Environment variables set for the program. |
 | `stopOnEntry` | `false` | Pause on the first statement your source runs. |
 | `runtimeExecutable` | `"node"` | What runs the compiled JavaScript. It has to be Node. |
+| `justMyCode` | `false` | Step over the standard library instead of into it. |
 | `glueFrames` | `"hide"` | `"subtle"` shows the glue frames greyed out instead of hiding them. |
 | `keepArtifacts` | `false` | Keep the compiled JavaScript and its map after the session, and say where they are. |
 | `artifact` | none | A bundle you built, to debug instead of compiling `program`. Its `.map` must sit beside it. |
@@ -434,7 +435,7 @@ Three attributes help when the session itself seems wrong:
 
 The adapter speaks the Debug Adapter Protocol over standard input and output, so any editor with a client for that protocol can start it. [`essence dap`](/docs/reference/cli#dap) is the adapter run by the CLI. VS Code starts the copy inside the extension.
 
-`esdap` is the same adapter as a command of its own, from the `@essence-lang/debug-adapter` package. Both compile the program in their own process, as `essence build` does with `--sourcemap` and `--no-optimise`, and with `--tests` for a test session.
+`esdap` is the same adapter as a command of its own, from the `@essence-lang/debug-adapter` package. Both compile the program in their own process, as `essence build` does with `--sourcemap` and `--no-optimise`, and with `--tests` for a test session. The map also covers the standard library, which the one `essence build` writes does not.
 
 ## Restricted Mode
 

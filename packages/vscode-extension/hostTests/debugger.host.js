@@ -3,97 +3,13 @@ const assert = require("node:assert/strict")
 
 const vscode = require("vscode")
 
+const {
+	breakAt,
+	endSession,
+	recordSession,
+	topFrame,
+} = require("./debugging.js")
 const { activated, open, workspaceFile } = require("./host.js")
-
-// Records the messages of the Debug Adapter. Listening starts before the launch,
-// so none is missed.
-function recordSession() {
-	let messages = []
-	let waiting = []
-	let settle = () => {
-		waiting = waiting.filter(({ matches, resolve }) => {
-			let found = messages.find(matches)
-
-			if (found !== undefined) {
-				resolve(found)
-			}
-
-			return found === undefined
-		})
-	}
-	let registration = vscode.debug.registerDebugAdapterTrackerFactory(
-		"essence",
-		{
-			createDebugAdapterTracker: (session) => ({
-				onDidSendMessage: (message) => {
-					messages.push({ session, ...message })
-					settle()
-				},
-			}),
-		},
-	)
-	let event = (name) =>
-		new Promise((resolve) => {
-			waiting.push({
-				matches: (message) =>
-					message.type === "event" && message.event === name,
-				resolve,
-			})
-			settle()
-		})
-
-	return {
-		event,
-		output: () =>
-			messages
-				.filter(
-					(message) =>
-						message.event === "output" &&
-						message.body.category === "stdout",
-				)
-				.map((message) => message.body.output)
-				.join(""),
-		// For a spec that failed, since a timeout says nothing itself.
-		transcript: () =>
-			messages
-				.map(({ session: _, ...message }) => JSON.stringify(message))
-				.join("\n"),
-		dispose: () => registration.dispose(),
-	}
-}
-
-// The top frame of a stopped session, and its bindings by name.
-async function topFrame(session) {
-	let { stackFrames } = await session.customRequest("stackTrace", {
-		threadId: 1,
-	})
-	let { scopes } = await session.customRequest("scopes", {
-		frameId: stackFrames[0].id,
-	})
-	let { variables } = await session.customRequest("variables", {
-		variablesReference: scopes[0].variablesReference,
-	})
-
-	return {
-		name: stackFrames[0].name,
-		line: stackFrames[0].line,
-		path: stackFrames[0].source.path,
-		bindings: Object.fromEntries(
-			variables.map((variable) => [variable.name, variable.value]),
-		),
-	}
-}
-
-function breakAt(name, line) {
-	vscode.debug.addBreakpoints([
-		new vscode.SourceBreakpoint(
-			new vscode.Location(
-				vscode.Uri.file(workspaceFile(name)),
-				new vscode.Position(line - 1, 0),
-			),
-		),
-	])
-}
 
 describe("The debugger", () => {
 	let recorded
@@ -105,15 +21,7 @@ describe("The debugger", () => {
 	})
 
 	afterEach(async function () {
-		if (this.currentTest.state === "failed") {
-			console.error(
-				`The Debug Adapter said:\n${recorded.transcript() || "nothing"}`,
-			)
-		}
-
-		await vscode.debug.stopDebugging()
-		vscode.debug.removeBreakpoints(vscode.debug.breakpoints)
-		recorded.dispose()
+		await endSession(recorded, this.currentTest)
 	})
 
 	it("runs the open file on F5 with no launch.json", async () => {

@@ -293,6 +293,11 @@ export function reachableEssenceMethods(
 	let namespaces = prelude.filter((entry) => entry.protocol !== true)
 	let tables = preludeTablesOf(prelude, freeFunctions)
 	let provided = tables.provided!
+	// A body of the library is mapped to the file that declares it, if at all.
+	let within = (filePath: string | undefined): Rewriting =>
+		rewriting.emission.mapsLibrary === true && filePath !== undefined
+			? { ...rewriting, sourcePath: filePath }
+			: rewriting
 
 	// Each candidate's edges come from its typed body, not its emitted const.
 	// See "Prelude reachability" in DEVELOPMENT.md.
@@ -310,7 +315,7 @@ export function reachableEssenceMethods(
 									memberName,
 								),
 								method,
-								rewriting,
+								within(namespace.filePath),
 							),
 						...essenceMethodReferences(method.method.value, tables),
 					},
@@ -331,7 +336,7 @@ export function reachableEssenceMethods(
 								namespace.name,
 								memberName,
 								value,
-								rewriting,
+								within(namespace.filePath),
 							),
 						...essenceMethodReferences(value, tables),
 					},
@@ -347,7 +352,10 @@ export function reachableEssenceMethods(
 			{
 				kind: "function",
 				declare: () =>
-					rewriteFunctionStatement(freeFunction.node, rewriting),
+					rewriteFunctionStatement(
+						freeFunction.node,
+						within(freeFunction.filePath),
+					),
 				...essenceMethodReferences(freeFunction.node.value, tables),
 			},
 		],
@@ -361,7 +369,11 @@ export function reachableEssenceMethods(
 				{
 					kind: "function",
 					declare: () =>
-						rewriteNativeShim(namespace.name, shim, rewriting),
+						rewriteNativeShim(
+							namespace.name,
+							shim,
+							within(namespace.filePath),
+						),
 					...essenceMethodReferences(
 						// A Record default stands in the prologue instead.
 						[...shim.parameters, ...shim.prologue],
@@ -387,7 +399,7 @@ export function reachableEssenceMethods(
 									.get(protocolEntryIdentity(protocol))!
 									.get(memberName)!,
 								method,
-								rewriting,
+								within(protocol.filePath),
 							),
 						...essenceMethodReferences(method.method.value, tables),
 					},

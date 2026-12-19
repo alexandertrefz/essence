@@ -1,4 +1,5 @@
 import type { common } from "@essence-lang/interfaces"
+import { readStdlibFiles } from "@essence-lang/standard-library"
 
 import { bundle, type BundleResult } from "../bundler/index"
 import {
@@ -38,6 +39,9 @@ export type EmitRequest = {
 	minify?: boolean
 	sourcemap?: boolean
 	sourcemapMode?: "linked" | "inline"
+	// Maps the library's bodies to its sources as well, for a debugger that steps
+	// into them.
+	mapsLibrary?: boolean
 	optimisation?: OptimiserOptions
 	// Who the emitted Modules are for. Absent means a bundle. Only a caller serving
 	// `generateModules` output to a host bundler names the other target.
@@ -109,6 +113,8 @@ export async function generateModules(
 			{
 				prelude: stdlibPrelude(optimisation),
 				sourcemap: request.sourcemap,
+				librarySources:
+					request.mapsLibrary === true ? librarySources() : undefined,
 				emit: request.emit,
 			},
 		)
@@ -117,6 +123,15 @@ export async function generateModules(
 			? sources
 			: request.transformSources(sources)
 	})
+}
+
+function librarySources(): ReadonlyMap<string, string> {
+	return new Map(
+		readStdlibFiles().map(({ filePath, sourceText }) => [
+			filePath,
+			sourceText,
+		]),
+	)
 }
 
 export async function emitBundle(

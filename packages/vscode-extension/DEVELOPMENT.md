@@ -183,8 +183,10 @@ what the Debug Adapter said, and the run prints the extension's output channels.
 ## The debugging walkthrough
 
 The extension-host suite checks F5 without a launch.json, a breakpoint with the
-frame and the values it shows, and a breakpoint inside a test. The rest is
-checked by hand for a release, in the Extension Development Host:
+frame and the values it shows, and a breakpoint inside a test. It also checks a
+condition, a log message, a breakpoint by name, inline values, the choice of a
+call and the step into the library. The rest is checked by hand for a release, in
+the Extension Development Host:
 
 - The entry F5 uses without a launch.json appears in the Run and Debug view's
   picker too.

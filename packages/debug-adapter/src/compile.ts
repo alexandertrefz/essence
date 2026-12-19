@@ -29,6 +29,8 @@ export type CompileResult = {
 // block a build drops.
 type CompileOptions = {
 	tests?: boolean
+	// Maps the standard library's bodies, so a session can step into them.
+	mapsLibrary?: boolean
 }
 
 export type CompileFunction = (
@@ -64,6 +66,7 @@ export async function compileInProcess(
 			outputFileName: outputFile,
 			optimisation: unoptimisedOptions,
 			tests: options.tests,
+			mapsLibrary: options.mapsLibrary,
 			// The program runs on the standard host. A test hands in the
 			// capabilities a Module defines itself, so nothing is missing there.
 			capabilities: options.tests === true ? undefined : "standard",

@@ -18,11 +18,14 @@ export type PreludeNamespace = {
 	protocol?: true
 	// The Protocol identity an Invocation's `providedBy` names.
 	identity?: string
+	// The library source that declares it, which a map of the library names.
+	filePath?: string
 }
 
 export type PreludeFreeFunction = {
 	name: string
 	node: common.typedSimple.FunctionStatementNode
+	filePath?: string
 }
 
 export type Prelude = {

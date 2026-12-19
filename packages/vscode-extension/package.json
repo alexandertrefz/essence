@@ -229,6 +229,11 @@
 								"description": "Pause on the first statement the program's own source wrote.",
 								"default": false
 							},
+							"justMyCode": {
+								"type": "boolean",
+								"description": "Step over the standard library instead of into it.",
+								"default": false
+							},
 							"runtimeExecutable": {
 								"type": "string",
 								"description": "The executable that runs the compiled JavaScript. Debugging requires Node — the adapter speaks its inspector protocol.",

@@ -1,6 +1,5 @@
 import * as path from "node:path"
 
-import { generate } from "@essence-lang/escodegen"
 import type { common } from "@essence-lang/interfaces"
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 import { runtimeNamespaceNames } from "@essence-lang/runtime"
@@ -48,6 +47,7 @@ import {
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
 import { rewriteExistential } from "./existentials"
+import { generateProgram } from "./generate"
 import { listStepRead, requirementChecks, spineRead } from "./handlerChecks"
 import { heldBack } from "./lazyArguments"
 import {
@@ -210,70 +210,6 @@ function rewriteLoneProgram(
 	return generateProgram(rewrittenProgram)
 }
 
-const generateFormat = {
-	indent: {
-		style: "\t",
-		base: 0,
-		adjustMultilineComment: false,
-	},
-	newline: "\n",
-	space: " ",
-	quotes: "double",
-}
-
-// The Essence text of every Module a `loc.source` can name, keyed by
-// canonical path. See "Source maps" in DEVELOPMENT.md.
-export type SourceMapOptions = {
-	sourceTexts: ReadonlyMap<string, string>
-}
-
-// The shape `sourceMapWithCode` answers with. The escodegen fork's
-// declarations omit this mode and this shape, so the call is cast.
-type GeneratedWithSourceMap = {
-	code: string
-	map: {
-		toJSON(): {
-			version: number
-			sources: Array<string>
-			names: Array<string>
-			mappings: string
-			file?: string
-			sourcesContent?: Array<string | null>
-		}
-	}
-}
-
-function generateProgram(
-	program: estree.Program,
-	sourceMap?: SourceMapOptions,
-): string {
-	if (sourceMap === undefined) {
-		return generate(program, { format: generateFormat })
-	}
-
-	let { code, map } = generate(program, {
-		format: generateFormat,
-		sourceMap: true,
-		sourceMapWithCode: true,
-	} as never) as unknown as GeneratedWithSourceMap
-
-	let json = map.toJSON()
-
-	json.sourcesContent = json.sources.map(
-		(source) => sourceMap.sourceTexts.get(source) ?? null,
-	)
-
-	return `${code}\n${sourceMapComment(json)}`
-}
-
-// The map rides inside the module's text, since esbuild composes an inline
-// map a plugin serves. See "Source maps" in DEVELOPMENT.md.
-function sourceMapComment(map: object): string {
-	let encoded = Buffer.from(JSON.stringify(map)).toString("base64")
-
-	return `//# sourceMappingURL=data:application/json;base64,${encoded}`
-}
-
 // One Module of a bundle: its canonical path, which its Choices take their
 // identity from, and its Program.
 export type ModuleInput = {
@@ -292,6 +228,8 @@ export function rewriteModules(
 		// The standard library's prelude, optimised as the Modules were.
 		prelude: Prelude
 		sourcemap?: boolean
+		// The library's sources by path, where the map is to reach into them.
+		librarySources?: ReadonlyMap<string, string>
 		emit?: EmitTarget
 	},
 ): ModuleSources {
@@ -328,6 +266,8 @@ export function rewriteModules(
 		target,
 		providedMembers,
 		prelude: options.prelude,
+		mapsLibrary:
+			options.sourcemap === true && options.librarySources !== undefined,
 	})
 
 	let freeFunctions = options.prelude.freeFunctions
@@ -393,7 +333,15 @@ export function rewriteModules(
 	let preludeProgram = preludeModule(essenceMembers, preludePool, rewriting)
 
 	checkEssenceMethodsAreDeclared(preludeProgram, declared)
-	sources.set(PRELUDE_SPECIFIER, generateProgram(preludeProgram))
+	sources.set(
+		PRELUDE_SPECIFIER,
+		generateProgram(
+			preludeProgram,
+			rewriting.emission.mapsLibrary === true
+				? { sourceTexts: options.librarySources! }
+				: undefined,
+		),
+	)
 
 	// The entry exports the test entry points whenever any Module has
 	// tests, because a bundle exports what its entry exports.

@@ -55,7 +55,8 @@ function buildStdlibArtifacts(
 	let namespaces: Array<PreludeNamespace> = []
 	let freeFunctions: Array<PreludeFreeFunction> = []
 
-	for (let typedProgram of stdlib.typedPrograms) {
+	for (let [index, typedProgram] of stdlib.typedPrograms.entries()) {
+		let filePath = stdlib.typedProgramPaths[index]!
 		// The Language Server and the tests read these typed Programs too,
 		// and the copy keeps the prelude from sharing any object with them.
 		let program = optimise(simplify(structuredClone(typedProgram)), options)
@@ -65,7 +66,7 @@ function buildStdlibArtifacts(
 			// `<name>__overload$N` for an `overload function` entry. A native
 			// one has no typed node and never reaches here.
 			if (node.nodeType === "FunctionStatement") {
-				freeFunctions.push({ name: node.name.name, node })
+				freeFunctions.push({ name: node.name.name, node, filePath })
 
 				continue
 			}
@@ -79,6 +80,7 @@ function buildStdlibArtifacts(
 						name: node.name.name,
 						protocol: true,
 						identity: node.identity,
+						filePath,
 						node: {
 							nodeType: "NamespaceDefinitionStatement",
 							name: node.name,
@@ -132,7 +134,7 @@ function buildStdlibArtifacts(
 				continue
 			}
 
-			namespaces.push({ name: node.name.name, node })
+			namespaces.push({ name: node.name.name, node, filePath })
 		}
 	}
 

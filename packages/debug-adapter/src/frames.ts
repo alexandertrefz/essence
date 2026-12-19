@@ -1,4 +1,5 @@
 import type { Bundle } from "./bundle"
+import { isLibrarySource } from "./library"
 import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
 import { demangleName } from "./names"
 
@@ -36,7 +37,7 @@ function classify(
 	original: OriginalPosition | null,
 ): PresentedFrame["kind"] {
 	if (original !== null) {
-		return "user"
+		return isLibrarySource(original.source) ? "stdlib" : "user"
 	}
 
 	return frame.functionName.startsWith("$es_") ? "stdlib" : "glue"
@@ -68,7 +69,7 @@ export function presentFrames(
 		}
 	})
 
-	// An anonymous user frame over a user frame of the same source is a
+	// An anonymous mapped frame over a mapped frame of the same source is a
 	// `match`, and takes its caller's name. See "The call stack" in
 	// DEVELOPMENT.md.
 	let merged: Array<PresentedFrame> = []
@@ -77,13 +78,13 @@ export function presentFrames(
 	while (index < annotated.length) {
 		let frame = annotated[index]!
 
-		if (frame.kind === "user" && frame.name === "") {
+		if (frame.source !== null && frame.name === "") {
 			let caller = annotated[index + 1]
 
 			if (
 				caller !== undefined &&
-				caller.kind === "user" &&
-				caller.source!.source === frame.source!.source
+				caller.source !== null &&
+				caller.source.source === frame.source.source
 			) {
 				merged.push({ ...frame, name: caller.name })
 				index += 2

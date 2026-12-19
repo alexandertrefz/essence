@@ -102,6 +102,9 @@ export type EmbedOptions = CompileMode & {
 	// The capabilities the host hands in. A Module naming another is
 	// `missing-capability`. Left out, nothing is checked.
 	capabilities?: ProvidedCapabilities
+	// Whether the source map reaches into the standard library. It joins
+	// `bundleHash`, since the map is part of what is written.
+	mapsLibrary?: boolean
 }
 
 // One file's Diagnostics with its text, since a Diagnostic carries no file.
@@ -247,6 +250,7 @@ async function compileOutputs(
 			options.outputFileName ?? defaultOutputFileName(prepared.entry),
 		sourcemap: true,
 		sourcemapMode,
+		mapsLibrary: options.mapsLibrary,
 		transformSources: options.transformSources,
 	})
 
@@ -278,6 +282,7 @@ export async function emitToMemory(
 		// Always inline. A host bundler composes each Module's map into its own, so a
 		// debugger shows the `.es` source.
 		sourcemap: true,
+		mapsLibrary: options.mapsLibrary,
 		transformSources: options.transformSources,
 	})
 
@@ -423,6 +428,7 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 				options.emitterKey ?? "",
 				emitTargetKey(options.emit ?? BUNDLE_TARGET),
 				modeKey(options),
+				options.mapsLibrary === true ? "library-map" : "",
 			]
 				.filter((part) => part !== "")
 				.join("|"),

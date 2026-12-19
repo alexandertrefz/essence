@@ -23,6 +23,9 @@ export type Emission = {
 	target: EmitTarget
 	providedMembers: ProvidedMemberIdentifiers
 	prelude: Prelude
+	// Whether the prelude is mapped to the library's sources, which only a
+	// debugger asks for. See "Source maps" in DEVELOPMENT.md.
+	mapsLibrary?: boolean
 }
 // What the rewriting of a node knows of where it stands, and where it records
 // what it used. A stretch of the walk that changes a mode hands down a copy;

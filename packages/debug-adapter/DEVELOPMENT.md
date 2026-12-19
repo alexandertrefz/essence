@@ -9,8 +9,9 @@ running the compiled bundle. This file explains how its parts fit together; [REA
 one of three kinds:
 
 - A `user` frame maps to a line of a `.es` file.
-- A standard library frame has no mapping but is named `$es_<Namespace>_<member>`. It stays on the stack, shown
-  subtly under its Essence name, because a user wants to see the `sorted` that called their comparator.
+- A standard library frame maps to a line of a library source, or has no mapping but is named
+  `$es_<Namespace>_<member>`, as under `justMyCode`. It stays on the stack, shown subtly under its Essence name,
+  because a user wants to see the `sorted` that called their comparator.
 - Everything else is glue: dispatch trampolines, the inlined runtime, module bootstrap. Glue is hidden unless the
   launch sets `glueFrames: "subtle"`, which shows it greyed out.
 
@@ -157,6 +158,15 @@ into, a next or step-out steps out. A next that lands on the line it started fro
 source line can be several generated statements. When the budget is spent, the session stops where it is rather
 than run on without the user seeing it.
 
+### Into the library
+
+A launch compiles with `mapsLibrary`, so the bodies the standard library writes in Essence are mapped to its sources
+and a step goes into them. A Method the runtime implements in TypeScript has no such body and is stepped over.
+`justMyCode` leaves the library out of the map, and it is glue again.
+
+The library's own constants are made before the author's first statement. Until a session has stopped on entry,
+`blackboxPositions` therefore skips the library's lines too.
+
 ### Choosing a call
 
 `callTargets` in `src/bundle.ts` lists the calls of the paused statement that are still to come. The source says how
@@ -164,7 +174,7 @@ each is written, and the bundle which function it enters, so the two are paired.
 its source call starts, and the calls of a chain all start at one. The name, and how deep a call stands among the others
 of that name, tell them apart.
 
-A call into the runtime is listed only where it is handed a Function literal, which is then what the step enters. There
+A call the runtime answers is listed only where it is handed a Function literal, which is then what the step enters. There
 is nothing to step into in any other.
 
 V8 can not stop at a call itself, since an outer call shares its place with the statement. `stepIntoTarget` therefore

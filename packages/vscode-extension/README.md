@@ -294,9 +294,10 @@ names in scope also stand at the end of their lines.
 
 The session is the Essence Debug Adapter, which ships inside the extension with
 the compiler. It compiles the program and drives it under Node's inspector,
-reading the compiler's source maps. Stepping is carried over the standard library prelude and the
-inlined runtime; `stopOnEntry` pauses on the first statement the author
-wrote, not on the bundle's bootstrap.
+reading the compiler's source maps. Stepping is carried over the runtime. Step
+Into goes into the methods the standard library writes in Essence, and
+`"justMyCode": true` steps over those too. `stopOnEntry` pauses on the first
+statement the author wrote, not on the bundle's bootstrap.
 
 A breakpoint can have a condition (`count > 4`), a hit count (`3`, `> 5`, `% 10`)
 or a log message (`{name} has {count}`), which prints without stopping. The

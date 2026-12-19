@@ -109,6 +109,10 @@ function emitterKey(request: CompileRequest): string {
 		shape.push(`linked-map:${path.basename(request.outputFileName)}`)
 	}
 
+	if (request.sourcemap && request.mapsLibrary === true) {
+		shape.push("library-map")
+	}
+
 	return shape.join("|")
 }
 

@@ -228,8 +228,10 @@ emitted outside a Module's pass. Such code stays unmapped, which is what a debug
 file beside a Module that only exists in memory would not exist either. Each Module's source text goes into
 the map as `sourcesContent`, so a debugger needs nothing from the machine that compiled.
 
-The prelude gets no map. The bundler's `confineMapToEssenceSources` then leaves it unmapped, so a debugger
-steps over it.
+The prelude gets no map by default. The bundler's `confineMapToEssenceSources` then leaves it unmapped, so a debugger
+steps over it. With `librarySources`, each body of the library is mapped to the file that declares it, which the
+prelude's `filePath` names. Only the Debug Adapter asks for that, to step into the library. Every other map stays
+small, and an error's trace names the author's own lines.
 
 ## Case tags and identities
 
