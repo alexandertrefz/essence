@@ -389,6 +389,50 @@ describe("Recursive Types", () => {
 				`),
 			).toEqual(["true", "false"])
 		})
+
+		// The keys of a Dictionary have to be searched for, so nesting through
+		// them nests the searches.
+		it("compares values nested through Dictionary keys without the engine stack", async () => {
+			expect(
+				await run(`
+					type Nest = { inner: Dictionary<Nest, Integer> }
+
+					function nested(_ levels: Integer, around start: Nest) -> Nest {
+						<- loop(from 1, through levels, startingWith start, (index, nest) {
+							<- { inner = [nest = 1] }
+						})
+					}
+
+					constant nest: Nest = nested(20000, around { inner = [=] })
+					Terminal.inspect(nest::is(nested(20000, around { inner = [=] })))
+					Terminal.inspect(nest::is(nested(19999, around { inner = [=] })))
+				`),
+			).toEqual(["true", "false"])
+		})
+
+		it("compares Dictionary keys of a generic Choice through a witness without the engine stack", async () => {
+			expect(
+				await run(`
+					${folded}
+
+					choice Tree<Item> {
+						Leaf { item: Item },
+						Node { children: Dictionary<Tree<Item>, Integer> },
+					}
+
+					function nested(_ levels: Integer, _ text: String) -> Tree<Folded> {
+						constant leaf: Tree<Folded> = #Leaf(#Upper({ text }))
+
+						<- loop(from 1, through levels, startingWith leaf, (index, tree) {
+							<- #Node([tree = 1])
+						})
+					}
+
+					Terminal.inspect(nested(20000, "a")::is(nested(20000, "b")))
+					Terminal.inspect(nested(20000, "a")::is(nested(19999, "b")))
+				`),
+			).toEqual(["true", "false"])
+		})
 	})
 
 	describe("emission", () => {

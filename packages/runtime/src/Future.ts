@@ -48,7 +48,6 @@ function registerFutureKinds(): void {
 			bare: tag,
 			parts: () => [],
 			equalParts: (first, second) => (first === second ? [] : null),
-			equalsBy: (first, second) => first === second,
 		})
 	}
 }

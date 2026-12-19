@@ -258,7 +258,7 @@ function walkedText(root: AnyType, inList: boolean): string | null {
 
 // The text of a part that needs no look inside: one that holds no other value,
 // or that remembers its text. `null` for any other.
-function scalarText(value: AnyType, tag: unknown): string | null {
+export function scalarText(value: AnyType, tag: unknown): string | null {
 	if (tag === "String") {
 		let form = normalisedFormOf(value as StringType)
 
@@ -328,7 +328,7 @@ const caseHeads = new Map<string, string>()
 // value that is neither. A Record's head carries the distinct Type it was built
 // as, since `is` tells two such Records apart. The outermost identity settles
 // it.
-function headOf(value: AnyType, tag: unknown): string | null {
+export function headOf(value: AnyType, tag: unknown): string | null {
 	if (tag === "Record") {
 		let identity = (value as RecordType)[distinctKeySymbol]?.[0]
 

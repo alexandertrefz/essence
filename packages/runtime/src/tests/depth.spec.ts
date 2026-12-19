@@ -1,13 +1,24 @@
 import { describe, expect, test } from "bun:test"
 
 import { createBoolean } from "../Boolean"
-import { createDictionary, value__overload$1 as valueAt } from "../Dictionary"
+import {
+	createDictionary,
+	length as lengthOf,
+	remove__overload$1 as removeAt,
+	set as setAt,
+	value__overload$1 as valueAt,
+} from "../Dictionary"
 import { createInteger } from "../Integer"
-import { anyIs } from "../internalHelpers"
+import { anyIs, boundChoiceIs } from "../internalHelpers"
 import { encodeKey } from "../keyEncoding"
-import { createList } from "../List"
+import {
+	createList,
+	length as listLength,
+	removeDuplicates__overload$1 as removeDuplicates,
+} from "../List"
 import { createEmpty, createValue } from "../Optional"
 import { createRecord } from "../Record"
+import type { StringType } from "../String"
 import { createString } from "../String"
 import { getStringRepresentation } from "../Terminal"
 import { structuralDiff } from "../Testing"
@@ -171,6 +182,220 @@ describe("a deep value as a Dictionary key", () => {
 				createValue(createInteger(8)),
 			)
 			expect(valueAt(held, scanned(3), equality)).toEqual(createEmpty())
+		})
+	})
+})
+
+// A key that holds a Dictionary has no encoding, so it has to be searched for,
+// and here at every level. A chain of single keys is nested `DEPTH` times. The
+// rest hold more at every level and take longer to build.
+const SEARCHED_DEPTH = 20_000
+
+describe("a deep value nested through Dictionary keys", () => {
+	const dictionary = (entries: Array<[AnyType, AnyType]>) =>
+		createDictionary<AnyType, AnyType>(entries, equality) as AnyType
+	const one = createInteger(1)
+	const two = createInteger(2)
+
+	// What every level holds, with its entries as written or reversed.
+	const nests: Array<
+		[string, (inner: AnyType) => Array<[AnyType, AnyType]>]
+	> = [
+		["keys alone", (inner) => [[createRecord({ inner }), one]]],
+		[
+			"keys and values",
+			(inner) => [
+				[createRecord({ inner }), inner],
+				[createString("same"), createList([inner])],
+			],
+		],
+		// The two keys differ only in the part compared last, and share the
+		// rest. Nested searches double at every level here.
+		[
+			"two keys that are nearly alike",
+			(inner) => [
+				[createRecord({ a: createList([one]), inner }), one],
+				[createRecord({ a: createList([two]), inner }), two],
+			],
+		],
+		[
+			"Records, Cases and Lists in turn",
+			(inner) => [
+				[
+					createRecord({
+						inner: caseValue("Nest#Deeper", {
+							inner: createList([one, inner]),
+						}),
+					}),
+					one,
+				],
+				[inner, two],
+			],
+		],
+	]
+
+	function keyed(
+		entriesOf: (inner: AnyType) => Array<[AnyType, AnyType]>,
+		last: number,
+		reversed = false,
+		depth = SEARCHED_DEPTH,
+	): AnyType {
+		let value = dictionary([[createString("last"), createInteger(last)]])
+
+		for (let index = 0; index < depth; index++) {
+			let entries = entriesOf(value)
+
+			value = dictionary(reversed ? entries.reverse() : entries)
+		}
+
+		return value
+	}
+
+	test.each(nests)("is compared, through %s", (_, entriesOf) => {
+		let value = keyed(entriesOf, 1)
+
+		expect(anyIs(value, keyed(entriesOf, 1, true))).toBe(true)
+		expect(anyIs(value, keyed(entriesOf, 2, true))).toBe(false)
+	})
+
+	test("is compared at every depth the other kinds are", () => {
+		let deepest = (last: number) => keyed(nests[0]![1], last, false, DEPTH)
+		let value = deepest(1)
+
+		expect(anyIs(value, deepest(1))).toBe(true)
+		expect(anyIs(value, deepest(2))).toBe(false)
+	})
+
+	const key = (last: number) => keyed(nests[0]![1], last)
+
+	test("is a Dictionary key to build with, look up, set and remove", () => {
+		let held = createDictionary<AnyType, AnyType>(
+			[
+				[key(1), one],
+				[key(2), one],
+				[key(1), two],
+			],
+			equality,
+		)
+
+		expect(lengthOf(held)).toEqual(two)
+		expect(valueAt(held, key(1), equality)).toEqual(createValue(two))
+		expect(valueAt(held, key(3), equality)).toEqual(createEmpty())
+
+		let left = removeAt(
+			setAt(held, key(2), two, equality),
+			key(1),
+			equality,
+		)
+
+		expect(lengthOf(left)).toEqual(one)
+		expect(valueAt(left, key(2), equality)).toEqual(createValue(two))
+	})
+
+	test("is told apart in a List without duplicates", () => {
+		let items = createList([key(1), key(2), key(1), key(2)])
+
+		expect(listLength(removeDuplicates(items, equality))).toEqual(two)
+	})
+
+	test("is printed, tested against a Type and taken apart", () => {
+		// `type Deep = Dictionary<Deep | { inner: Deep } | String, Integer>`
+		const deep = {
+			kind: "Recursion",
+			name: "Deep",
+			body: {
+				kind: "Dictionary",
+				keyType: {
+					kind: "Union",
+					types: [
+						{ kind: "String" },
+						{
+							kind: "Record",
+							members: {
+								inner: { kind: "BackEdge", name: "Deep" },
+							},
+						},
+					],
+				},
+				valueType: { kind: "Integer" },
+			},
+		} as never
+
+		expect(getStringRepresentation(key(1)).match(/inner = /g)?.length).toBe(
+			SEARCHED_DEPTH,
+		)
+		expect(isValueOfType(key(1), deep)).toBe(true)
+		expect(
+			isValueOfType(dictionary([[key(1), createString("x")]]), deep),
+		).toBe(false)
+		expect(structuralDiff(key(1), key(2)).map((line) => line.kind)).toEqual(
+			["same", "left", "right", "same"],
+		)
+	})
+
+	// A generic Choice compares by a descriptor, and here by an `is` that
+	// ignores case. So neither an encoding nor a class may stand in for it.
+	describe("of a generic Choice", () => {
+		const treeIs = boundChoiceIs({
+			"Tree#Leaf": { item: { k: "w", i: 0 } },
+			"Tree#Node": {
+				children: {
+					k: "dictionary",
+					key: { k: "self" },
+					value: { k: "self" },
+				},
+			},
+		})
+		const textOf = (value: AnyType) => (value as StringType).value
+		const ignoringCase = {
+			is: (first: AnyType, second: AnyType) =>
+				createBoolean(
+					textOf(first).toLowerCase() ===
+						textOf(second).toLowerCase(),
+				),
+		}
+		const leaf = (item: string) =>
+			caseValue("Tree#Leaf", { item: createString(item) })
+		const node = (...entries: Array<[AnyType, AnyType]>) =>
+			caseValue("Tree#Node", { children: dictionary(entries) })
+
+		const trees: Array<
+			[string, number, (inner: AnyType) => Array<[AnyType, AnyType]>]
+		> = [
+			["one key", DEPTH, (inner) => [[inner, leaf("a")]]],
+			[
+				"a key that is its own value",
+				SEARCHED_DEPTH,
+				(inner) => [[inner, inner]],
+			],
+			[
+				"two keys that are nearly alike",
+				SEARCHED_DEPTH,
+				(inner) => [
+					[node([inner, leaf("a")]), leaf("a")],
+					[node([inner, leaf("b")]), leaf("b")],
+				],
+			],
+		]
+
+		test.each(trees)("is compared, through %s", (_, depth, entriesOf) => {
+			const tree = (last: string, reversed: boolean) => {
+				let value = leaf(last)
+
+				for (let index = 0; index < depth; index++) {
+					let entries = entriesOf(value)
+
+					value = node(...(reversed ? entries.reverse() : entries))
+				}
+
+				return value
+			}
+			const held = tree("x", false)
+			const same = (last: string) =>
+				treeIs(held, tree(last, true), ignoringCase).value
+
+			expect(same("X")).toBe(true)
+			expect(same("y")).toBe(false)
 		})
 	})
 })

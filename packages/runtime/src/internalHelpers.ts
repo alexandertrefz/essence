@@ -531,6 +531,33 @@ function casesEqual(
 
 const SELF: DescriptorNode = { k: "self" }
 
+// Two Dictionaries whose keys are being paired up. A written `is` may compare
+// them, so no index applies: one side is searched and each match struck out.
+type KeySearch = {
+	mine: Array<[AnyType, AnyType]>
+	// `null` for an entry already matched.
+	theirs: Array<[AnyType, AnyType] | null>
+	node: DescriptorNode & { k: "dictionary" }
+	// The entry of `mine` searched for, and the one of `theirs` it is compared
+	// with now.
+	sought: number
+	candidate: number
+	// The values under the keys matched so far, with how they compare.
+	values: Array<AnyType | DescriptorNode>
+	// Where the candidate's comparisons begin on the stack.
+	base: number
+}
+
+// The stack of comparisons, three entries each, and of the searches they stand
+// in. A comparison that fails ends the innermost search's candidate only.
+type DescriptorState = {
+	pending: Array<AnyType | DescriptorNode>
+	searches: Array<KeySearch>
+	// The answers for keys compared in a nested search. A key held in several
+	// places would otherwise be compared again at every level.
+	answers: Map<DescriptorNode, Map<AnyType, Map<AnyType, boolean>>>
+}
+
 function descriptorWalk(
 	a: AnyType,
 	b: AnyType,
@@ -539,18 +566,123 @@ function descriptorWalk(
 	witnesses: Array<EquatableWitness>,
 ): boolean {
 	let pending: Array<AnyType | DescriptorNode> = [a, b, node]
+	let searches: Array<KeySearch> = []
+	let state: DescriptorState = { pending, searches, answers: new Map() }
+	let same = true
 
-	while (pending.length > 0) {
-		let next = pending.pop() as DescriptorNode
-		let second = pending.pop() as AnyType
-		let first = pending.pop() as AnyType
+	while (true) {
+		let search = searches[searches.length - 1] as KeySearch | undefined
+		let base = search === undefined ? 0 : search.base
 
-		if (!comparedAt(first, second, next, descriptor, witnesses, pending)) {
-			return false
+		if (same && pending.length > base) {
+			let next = pending.pop() as DescriptorNode
+			let second = pending.pop() as AnyType
+			let first = pending.pop() as AnyType
+
+			same =
+				answersFor(next, first, state)?.get(second) ??
+				comparedAt(first, second, next, descriptor, witnesses, state)
+		} else if (search === undefined) {
+			return same
+		} else {
+			same = searchedOn(search, same, state)
 		}
 	}
+}
+
+// Every back edge to the whole descriptor is a node of its own, and all of them
+// compare alike.
+function answersFor(
+	node: DescriptorNode,
+	first: AnyType,
+	state: DescriptorState,
+): Map<AnyType, boolean> | undefined {
+	return state.answers.size === 0
+		? undefined
+		: state.answers.get(node.k === "self" ? SELF : node)?.get(first)
+}
+
+// Takes the answer for a search's candidate, and compares the next one. Answers
+// `false` where a key has no partner. The values under the matched keys are
+// compared after the search, since one that differs ends the comparison around
+// it.
+function searchedOn(
+	search: KeySearch,
+	matched: boolean,
+	state: DescriptorState,
+): boolean {
+	let { mine, theirs, node } = search
+
+	// Guarded for the reason `dropPairs` gives.
+	if (state.pending.length > search.base) {
+		state.pending.length = search.base
+	}
+
+	if (state.searches.length > 1) {
+		remember(search, matched, state)
+	}
+
+	if (matched) {
+		search.values.push(
+			mine[search.sought]![1],
+			theirs[search.candidate]![1],
+			node.value,
+		)
+		theirs[search.candidate] = null
+		search.sought++
+		search.candidate = -1
+	}
+
+	return nextCandidate(search, state)
+}
+
+// Pushes the comparison with the next entry not yet matched.
+function nextCandidate(search: KeySearch, state: DescriptorState): boolean {
+	let { mine, theirs, node } = search
+
+	if (search.sought === mine.length) {
+		state.searches.pop()
+
+		for (let part of search.values) {
+			state.pending.push(part)
+		}
+
+		return true
+	}
+
+	do {
+		search.candidate++
+	} while (theirs[search.candidate] === null)
+
+	if (search.candidate === theirs.length) {
+		state.searches.pop()
+
+		return false
+	}
+
+	state.pending.push(
+		mine[search.sought]![0],
+		theirs[search.candidate]![0],
+		node.key,
+	)
 
 	return true
+}
+
+function remember(
+	search: KeySearch,
+	answer: boolean,
+	{ answers }: DescriptorState,
+): void {
+	let key = search.node.key
+	let node = key.k === "self" ? SELF : key
+	let first = search.mine[search.sought]![0]
+	let byFirst = answers.get(node) ?? new Map()
+	let bySecond = byFirst.get(first) ?? new Map()
+
+	answers.set(node, byFirst)
+	byFirst.set(first, bySecond)
+	bySecond.set(search.theirs[search.candidate]![0], answer)
 }
 
 // One comparison: answered here, or split into the comparisons of its parts,
@@ -561,8 +693,10 @@ function comparedAt(
 	node: DescriptorNode,
 	descriptor: DerivedEquatableDescriptor,
 	witnesses: Array<EquatableWitness>,
-	pending: Array<AnyType | DescriptorNode>,
+	state: DescriptorState,
 ): boolean {
+	let { pending } = state
+
 	switch (node.k) {
 		case "eq":
 			return anyIs(a, b)
@@ -620,34 +754,30 @@ function comparedAt(
 			return true
 		}
 		case "dictionary": {
-			// The kind registry answers, so this walk carries no Dictionary
-			// code. A descriptor naming a Dictionary means one was built.
-			// Each Dictionary pairs its entries by a walk of its own.
+			// The kind registry reads the entries, so this walk carries no
+			// Dictionary code. A descriptor naming a Dictionary means one was
+			// built.
 			let kind = kindOf((a as AnyType)[typeKeySymbol])
+			let mine = kind?.entries(a)
+			let theirs = kind?.entries(b)
 
-			return (
-				kind !== undefined &&
-				kind.equalsBy(
-					a,
-					b,
-					(first, second) =>
-						descriptorWalk(
-							first,
-							second,
-							node.key,
-							descriptor,
-							witnesses,
-						),
-					(first, second) =>
-						descriptorWalk(
-							first,
-							second,
-							node.value,
-							descriptor,
-							witnesses,
-						),
-				)
-			)
+			if (!mine || !theirs || mine.length !== theirs.length) {
+				return false
+			}
+
+			let search: KeySearch = {
+				mine,
+				theirs,
+				node,
+				sought: 0,
+				candidate: -1,
+				values: [],
+				base: pending.length,
+			}
+
+			state.searches.push(search)
+
+			return nextCandidate(search, state)
 		}
 		case "record":
 			pushMembers(a, b, node.m, pending)

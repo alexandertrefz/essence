@@ -2166,6 +2166,91 @@ describe("equality", () => {
 				).value,
 			).toBeFalse()
 		})
+
+		// A failed candidate ends its own comparison and no other, at every
+		// level of nesting.
+		describe("with a Dictionary inside a key", () => {
+			const nested = boundChoiceIs({
+				"Box#Full": {
+					held: {
+						k: "dictionary",
+						key: { k: "self" },
+						value: { k: "w", i: 0 },
+					},
+				},
+				"Box#Bare": { item: { k: "w", i: 0 } },
+				"Box#Pair": {
+					first: { k: "w", i: 0 },
+					second: { k: "w", i: 0 },
+				},
+			})
+			const bare = (item: number): AnyType =>
+				asValue({
+					[typeKeySymbol]: "Box#Bare",
+					item: integer(item),
+				})
+			const full = (...entries: Array<[AnyType, AnyType]>) =>
+				boxed(dictionary(...entries) as AnyType)
+			const one = integer(1)
+			const two = integer(2)
+
+			test("the search goes on after a candidate that fails deep inside", () => {
+				let key = (item: number) => full([full([bare(item), one]), one])
+				let left = full([key(1), one], [key(2), two], [key(3), one])
+				let right = full([key(3), one], [key(1), one], [key(2), two])
+				let other = full([key(3), one], [key(1), two], [key(2), one])
+
+				expect(nested(left, right, equality).value).toBeTrue()
+				expect(nested(left, other, equality).value).toBeFalse()
+				expect(
+					nested(full([left, one]), full([right, one]), equality)
+						.value,
+				).toBeTrue()
+			})
+
+			// The first member decides, so the second is still to be compared when
+			// the candidate fails.
+			test("a failed candidate leaves nothing behind for the next one", () => {
+				let pair = (first: number, second: number) =>
+					asValue({
+						[typeKeySymbol]: "Box#Pair",
+						first: integer(first),
+						second: integer(second),
+					})
+
+				expect(
+					nested(
+						full([pair(1, 2), one], [pair(3, 4), one]),
+						full([pair(3, 4), one], [pair(1, 2), one]),
+						equality,
+					).value,
+				).toBeTrue()
+			})
+
+			// Equal under this `is` does not carry over from one pair to the
+			// next. The first partner in order is taken, and is not given back.
+			test("each key takes the first partner left, under any written is", () => {
+				let near = {
+					is: (first: AnyType, second: AnyType) =>
+						createBoolean(
+							Math.abs(
+								numberOf(first as IntegerType) -
+									numberOf(second as IntegerType),
+							) <= 1,
+						),
+				}
+				let left = full([bare(2), one], [bare(1), one])
+
+				expect(
+					nested(left, full([bare(1), one], [bare(2), one]), near)
+						.value,
+				).toBeTrue()
+				expect(
+					nested(left, full([bare(1), one], [bare(3), one]), near)
+						.value,
+				).toBeFalse()
+			})
+		})
 	})
 })
 

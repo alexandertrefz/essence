@@ -82,11 +82,11 @@ module, and a Program that never names the container pays nothing for them.
 importing that container back.
 
 A kind hands the walks what it holds rather than walking it itself, so a deep value never deepens the engine stack.
-`entries` answers each value under its key for the printer, and `bare` is the rendering with nothing to show.
-`equalParts` serves the universal comparison: it pairs up what two values hold, flat, and `anyIs` compares the pairs
-from its own stack. It answers `null` where the two already differ, and may find a key through an index of the
-container's own. `equalsBy` compares with a rule for each half of what the value holds, a witness the Compiler named
-or another descriptor. Neither rule is the kind's own equality, so `equalsBy` can not use such an index.
+`entries` answers each value under its key, in a fresh Array, and `bare` is the rendering with nothing to show. The
+printer reads the entries, and so does the derived equality of a generic Choice, which compares each half of an
+entry by a rule of its own. `equalParts` serves the universal comparison: it pairs up what two values hold, flat,
+and `anyIs` compares the pairs from its own stack. It answers `null` where the two already differ, and may find a
+key through an index of the container's own.
 
 The structural difference recurses, but only 16 levels deep (`DEEPEST_DIFF`). Past that it shows both sides whole,
 rendered from the printer's own stack, so a deep failing value neither overflows nor reports a line per level.
@@ -651,10 +651,11 @@ side and looking each key up in the other is enough. The key witness finds the e
 what it holds.
 
 The kind registry's `equalParts` serves the comparison with no witness in hand. It walks one side and looks each key
-up in the other through its canonical encoding, then answers the two values under each key as a pair. That is sound
-because the encoding is written to agree with the universal comparison. `equalsBy` compares each half of an entry by a rule the descriptor names, which is not the
-equality the keys are organised by. So it holds one side and searches the other, striking out each match so one entry
-answers for one.
+up in the other, then answers the two values under each key as a pair. A key is looked up through its canonical
+encoding, which is sound because the encoding is written to agree with the universal comparison. A key with no
+encoding is searched for, and "Equality classes" says how far. The derived equality of a generic Choice can use
+neither, since its rules are not the equality the keys are organised by. It holds one side and searches the other,
+striking out each match so one entry answers for one. See "Derived conformances".
 
 ### Dictionaries from a host
 
@@ -1291,6 +1292,32 @@ is both, so each can equal only a value of its own kind.
 - Any other tag asks the kind registry's `equalParts`. Failing that, a tag holding a `#` is a Case whose payload compares as a
   Record, and anything else is unequal.
 
+### Equality classes
+
+A key that holds a Dictionary has no encoding, so `equalParts` has to search for its partner: each candidate is
+compared by `anyIs`, which may have to search in turn. A failed candidate must not fail the comparison around it, so
+a search can not go onto the stack of pairs. Nested searches would also multiply. Two keys a level that are nearly
+alike double the work at every level, and forty such levels would never end.
+
+So a comparison searches only so far. It may try `searchAllowance` candidates, and one more per entry, with at most
+`deepestSearch` searches inside each other. Past that it gives the search up and calls `sameClass` in
+`equalityClasses.ts`, which searches for nothing. Small values never get there. Classing them too would cost two to
+eleven times what the search does, at every key a Dictionary scans.
+
+`sameClass` gives every part of both values a class, innermost first, so that two parts have one class exactly when
+`anyIs` calls them equal. A scalar's class is the text the key encoding writes for it. A composite is spelled from
+the classes of its parts, and each new text gets the next number as its class. A Dictionary's entries are sorted in
+that text, so their order does not matter. A class stays short however deep its part is, so the walk takes time
+linear in what the two values hold. It remembers the class of each box, so a value held in several places is walked
+once. Classes last for one comparison, so nothing is kept on a value.
+
+A Function, an Algebraic and any other part with no text is compared by `anyIs` with each such part met before. Two
+kinds of value have no class, and a comparison that meets one goes back to searching, without a limit. One is a
+Dictionary with two keys that `anyIs` calls equal, which only a written `is` can let in. Which of the two a lookup
+meets depends on their order, so equality is not symmetric there. Removed keys count, since a lookup stops at them
+too. The other is a box of an `any P`, which no two values can be compared by. Nesting thousands of levels of either
+through keys still overflows the engine stack.
+
 ### Derived conformances
 
 A Choice whose Namespace writes no `is`, `toString` or `cases` gets them from helpers in `internalHelpers.ts`.
@@ -1304,10 +1331,17 @@ descriptor that says, for each tag, how each payload member compares. `eq` compa
 the witness at an index, and `list`, `dictionary`, `record`, `case` and `union` hold others. `self` compares by the
 whole descriptor again, `fix` by its unfolding, and `again` by the `fix` that `linkDescriptor` linked it to. A
 recursive Choice admits values deeper than the engine stack, so `descriptorWalk` keeps a stack of its own, three
-entries per comparison. Only a Dictionary member starts a nested walk, one per Dictionary. A List member seals both
-runs, since a witness is user code. A Dictionary member asks the kind registry's `equalsBy`. A Union member finds the
-arm each side belongs to, by tag and, where arms share a tag, by shape. Both sides must land on one arm. The one
+entries per comparison. A List member seals both runs, since a witness is user code. A Union member finds the arm
+each side belongs to, by tag and, where arms share a tag, by shape. Both sides must land on one arm. The one
 untagged and unshaped arm is the fallback, and two of them is a Compiler bug.
+
+A Dictionary member has its keys searched for, since a written `is` may compare them and neither an encoding nor a
+class may stand in for that. The searches have a stack of their own, `searches`. A comparison that fails ends the
+candidate of the innermost search, and that search goes on with the next entry not yet matched. The values under the
+matched keys are compared once the search is done, as part of the comparison around it. A nested search remembers
+each answer, so a key held in several places is compared with another only once. The cost of one search is still the
+product of the two sizes. Only a written `is` that reaches a Dictionary again by itself deepens the engine stack,
+one call for each time it does.
 
 `boundRecordDescribed` compares a recursive Record by a descriptor whose one tag is `Record`. Its `self` also checks
 both member sets, since a Record value may hold more members than its Type declares.

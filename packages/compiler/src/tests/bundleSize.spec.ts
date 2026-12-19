@@ -84,7 +84,7 @@ describe("Bundle Size", () => {
 	// `Dictionary.ts` gaining a top-level side effect, would move the other
 	// figures too.
 	it("charges a Dictionary Program for the container it uses", async () => {
-		expect(await bundleSizeOf("Dictionary.es")).toBeLessThan(68_200)
+		expect(await bundleSizeOf("Dictionary.es")).toBeLessThan(71_800)
 	})
 
 	// The set-shaped List Methods rest on `keyEncoding.ts` alone, without the
@@ -135,7 +135,7 @@ implementation {
 
 	terminal::print(answered::hasValue())
 }`),
-		).toBeLessThan(31_700)
+		).toBeLessThan(35_400)
 	})
 
 	// A bundle of several Modules carries one copy of each prelude Method. The

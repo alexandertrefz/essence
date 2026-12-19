@@ -26,8 +26,8 @@ export type RegisteredKind = {
 	open: string
 	close: string
 	// What the value holds, each value under its key in the kind's order. The
-	// printer renders them from its own stack. `null` for a kind that shows
-	// nothing of what it holds.
+	// printer and a Choice's derived equality walk them from stacks of their own.
+	// `null` for a kind that shows nothing of what it holds.
 	entries: (value: AnyType) => Array<[AnyType, AnyType]> | null
 	// The rendering where there are no entries to show.
 	bare: string
@@ -46,14 +46,6 @@ export type RegisteredKind = {
 		second: AnyType,
 		sameKey: (first: AnyType, second: AnyType) => boolean,
 	) => Array<AnyType> | null
-	// The comparison by a rule for each half of what the value holds. Neither
-	// rule is the kind's own equality, so no index may shortcut it.
-	equalsBy: (
-		first: AnyType,
-		second: AnyType,
-		sameKey: (first: AnyType, second: AnyType) => boolean,
-		sameValue: (first: AnyType, second: AnyType) => boolean,
-	) => boolean
 }
 
 // Called by the owning module under the tag its values carry. Registering the

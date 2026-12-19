@@ -1,5 +1,7 @@
 import type { BooleanType } from "./Boolean"
 import { createBoolean } from "./Boolean"
+import type { SeenEntry } from "./equalityClasses"
+import { sameClass } from "./equalityClasses"
 import type { IntegerType } from "./Integer"
 import { createInteger } from "./Integer"
 import { anyIs } from "./internalHelpers"
@@ -995,9 +997,36 @@ function livePairs<Key extends AnyType, Value extends AnyType>(
 	return pairs
 }
 
-// The registry's `equalParts`: walks one side and looks each key up in the
-// other by its canonical encoding, pairing up the values held under it. See
-// "Dictionary equality" in DEVELOPMENT.md.
+// Every entry a box can see. A removed key is among them. A written `is` can let
+// an equal key in behind it, and a scan for that key stops at the removed one.
+function seenEntries(dictionary: AnyType): Array<SeenEntry> {
+	let { store, generation } = dictionary as DictionaryType<AnyType, AnyType>
+	let entries: Array<SeenEntry> = []
+
+	for (let slot of store.slots) {
+		let version = versionAt(slot, generation)
+
+		if (version !== undefined) {
+			entries.push([slot.key, version.value])
+		}
+	}
+
+	return entries
+}
+
+// How far one comparison may search for keys that have no encoding, before it
+// gives up and classes every part. Keys that hold Dictionaries are searched in
+// turn, so nested searches multiply. See "Equality classes" in DEVELOPMENT.md.
+const searchAllowance = 64
+const deepestSearch = 16
+
+// The candidates the running comparison may still try, below zero once it has
+// given up, and how many searches are nested in it.
+let candidatesLeft = 0
+let searchDepth = 0
+
+// The registry's `equalParts`: pairs up the values two Dictionaries hold under
+// equal keys. See "Dictionary equality" in DEVELOPMENT.md.
 function equalParts(
 	first: AnyType,
 	second: AnyType,
@@ -1010,9 +1039,42 @@ function equalParts(
 		return null
 	}
 
+	// Inside another search, whose allowance this one shares.
+	if (searchDepth > 0) {
+		return pairedValues(mine, theirs, sameKey)
+	}
+
+	candidatesLeft = searchAllowance + theirs.length
+
+	let parts = pairedValues(mine, theirs, sameKey)
+
+	if (candidatesLeft >= 0) {
+		return parts
+	}
+
+	let same = sameClass(mine, theirs, seenEntries, sameKey)
+
+	if (same !== null) {
+		return same ? [] : null
+	}
+
+	// Some part has no class, as a Dictionary with two equal keys has none. Only
+	// the search can answer then, however long it takes.
+	candidatesLeft = Number.POSITIVE_INFINITY
+
+	return pairedValues(mine, theirs, sameKey)
+}
+
+// Walks one side and looks each key up in the other, by its canonical encoding
+// or else by a search. The answer means nothing once the allowance is used up.
+function pairedValues(
+	mine: DictionaryType<AnyType, AnyType>,
+	theirs: DictionaryType<AnyType, AnyType>,
+	sameKey: (first: AnyType, second: AnyType) => boolean,
+): Array<AnyType> | null {
 	// Built once per comparison. `createBoolean` allocates nothing.
 	let witness = {
-		is: (a: AnyType, b: AnyType) => createBoolean(sameKey(a, b)),
+		is: (a: AnyType, b: AnyType) => createBoolean(tried(a, b, sameKey)),
 	}
 	let pairs = livePairs(mine)
 	let parts: Array<AnyType> = []
@@ -1037,53 +1099,31 @@ function equalParts(
 	return parts
 }
 
-// The registry's `equalsBy`: no index applies, so one side is searched and
-// each match struck out.
-function equalsByParts(
-	first: AnyType,
-	second: AnyType,
+// Whether a candidate is the key searched for. With the allowance used up every
+// candidate fails, so the searches around it end at once.
+function tried(
+	candidate: AnyType,
+	key: AnyType,
 	sameKey: (first: AnyType, second: AnyType) => boolean,
-	sameValue: (first: AnyType, second: AnyType) => boolean,
 ): boolean {
-	let mine = livePairs(first as DictionaryType<AnyType, AnyType>)
-	let theirs = livePairs(second as DictionaryType<AnyType, AnyType>)
+	if (
+		candidatesLeft <= 0 ||
+		(searchDepth >= deepestSearch &&
+			candidatesLeft !== Number.POSITIVE_INFINITY)
+	) {
+		candidatesLeft = -1
 
-	if (mine.length !== theirs.length) {
 		return false
 	}
 
-	let taken = theirs.map(() => false)
+	candidatesLeft--
+	searchDepth++
 
-	for (let [key, value] of mine) {
-		let found = false
-
-		for (let index = 0; index < theirs.length; index++) {
-			if (taken[index]) {
-				continue
-			}
-
-			let [otherKey, otherValue] = theirs[index]
-
-			if (!sameKey(key, otherKey)) {
-				continue
-			}
-
-			if (!sameValue(value, otherValue)) {
-				return false
-			}
-
-			taken[index] = true
-			found = true
-
-			break
-		}
-
-		if (!found) {
-			return false
-		}
+	try {
+		return sameKey(candidate, key)
+	} finally {
+		searchDepth--
 	}
-
-	return true
 }
 
 // Called by every constructor rather than at load, so the module can be
@@ -1109,6 +1149,5 @@ function registerDictionaryKind(): void {
 				([key, held]) => [render(key), held],
 			),
 		equalParts,
-		equalsBy: equalsByParts,
 	})
 }
