@@ -172,6 +172,10 @@ GitHub Actions, errors and failed tests become annotations on the pull request,
 and `essence test` adds a summary to the page of the run. For other CI hosts,
 `essence test --reporter junit` writes the XML that their test tabs read.
 
+`essence test --list` prints the tests that a command would run, and runs none,
+such as `essence test --list -f leader`. It underlines what the filter matched
+and counts what it left out. No code of the program runs.
+
 `essence completions <zsh|bash|fish>` prints a script that lets Tab complete
 commands, options, `.es` files, the codes of Diagnostics and the names of tests.
 One line in the file that the shell reads at its start turns it on, such as

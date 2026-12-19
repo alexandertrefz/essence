@@ -249,10 +249,10 @@ function claimModules(
 // Which bundle runs which Module. It is decided across the whole run in the
 // order the entries were named, so reloading one entry never moves a Module.
 // `claimed` holds Modules already given to entries a result cache answered.
-export function claimRegistries(
-	bundles: Array<LoadedBundle>,
+export function claimRegistries<Bundle extends Pick<LoadedBundle, "modules">>(
+	bundles: Array<Bundle>,
 	claimed: Set<string> = new Set(),
-): Array<LoadedSuite> {
+): Array<Bundle & { registry: Registry }> {
 	return bundles.map((bundle) => ({
 		...bundle,
 		registry: registryOf(claimModules(bundle.modules, claimed)),

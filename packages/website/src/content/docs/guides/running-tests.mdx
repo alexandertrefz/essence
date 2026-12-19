@@ -206,6 +206,20 @@ $ essence test -f "2–2"
 
 The filter matches the name as the report prints it, and also its template. So `-f "2–2"` picks one row of the table test, and `-f "is worth"` picks all three rows. The names of the suites around a test are matched too, joined to its name by `/`: `-f outcomes` picks both tests of the `outcomes` suite, and `-f "outcomes/calls a level"` picks one of them. That spelling is how to pick a test whose name another suite also uses. A failed test prints the command that runs it alone, so you rarely write one yourself, and [Tab completes the names](/docs/reference/cli#completions) once your shell is set up for it. [`--exact`](/docs/reference/cli#test--exact) picks a test whose name is a part of another's. The text is matched as written, case included, and is not a regular expression: `-f "win|draw"` selects nothing. Vitest's `-t` takes a pattern instead. A filter that matches no test prints `⚠ no test matches "draws"`, and the run exits with `0`.
 
+To see what a filter picks before you run it, add [`--list`](/docs/reference/cli#test--list). It prints the tests and runs none of them:
+
+```sh
+$ essence test --list -f "2–2"
+
+  Season.tests.es
+    {scored}–{conceded} is worth {points}
+      · 2–2 is worth 1
+
+  1 of 7 tests selected · 6 filtered out
+```
+
+A terminal underlines the text that matched. `--list` goes with every flag of this step.
+
 A tag is a name a test carries, written after the test's name with the [`tagged`](/docs/reference/syntax-glossary#modifiers) modifier. The property test in `Season.tests.es` is `tagged slow`. A test carries its own tags and the tags of every suite around it. [`--tag slow`](/docs/reference/cli#test--tag) runs only the tests that carry `slow`, and [`--skip-tag slow`](/docs/reference/cli#test--skip-tag) leaves them out. `essence test --skip-tag slow` reports `6 passed · 1 deselected`.
 
 Both flags can be repeated, and repeats are a union: `--tag network --tag slow` runs every test that carries either. When a test matches both flags, `--skip-tag` wins. A tag no test carries prints `⚠ no test carries tag "slwo"`, and the run exits with `0`.

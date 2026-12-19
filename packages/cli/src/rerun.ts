@@ -101,7 +101,7 @@ function filterWords(test: TestRecord, known: Array<Known>): Array<string> {
 }
 
 // A value that opens with a dash would read as an option of its own.
-function filterOption(filter: string): Array<string> {
+export function filterOption(filter: string): Array<string> {
 	return filter.startsWith("-")
 		? [`--filter=${shellWord(filter)}`]
 		: ["-f", shellWord(filter)]

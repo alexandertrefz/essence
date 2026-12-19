@@ -29,9 +29,10 @@ import {
 	definedCapabilityNames,
 	missingCapabilities,
 } from "@essence-lang/compiler/embed/capabilities"
-import type {
-	ExportSurface,
-	LinkedModule,
+import {
+	canonicalPath,
+	type ExportSurface,
+	type LinkedModule,
 } from "@essence-lang/compiler/modules"
 import type { MutationSite } from "@essence-lang/compiler/mutation"
 import {
@@ -41,6 +42,7 @@ import {
 import type { EmitTarget } from "@essence-lang/compiler/rewriter/emitTarget"
 import type { ModuleSources } from "@essence-lang/compiler/rewriter/moduleSources"
 import type { uncountedCoverage } from "@essence-lang/compiler/testing/instrumentCoverage"
+import type { ListedModule } from "@essence-lang/compiler/testing/manifest"
 import type { common } from "@essence-lang/interfaces"
 
 import {
@@ -121,6 +123,9 @@ export type CompileRequest = CompileMode & {
 	// Asks every Module which mutations it admits, for the baseline of
 	// `essence test --mutate`. See `CompileOutcome.mutations`.
 	enumerateMutations?: boolean
+	// Stops once the sources are judged, and answers the tests of every Module in
+	// `CompileOutcome.listing`. Nothing is emitted, so nothing can run.
+	listsTests?: boolean
 	// Stops where the coverage counters go in, and answers the entry's own table in
 	// `CompileOutcome.coverage`. Nothing is emitted, so nothing can run.
 	countsCoverage?: boolean
@@ -177,12 +182,24 @@ export type CompileOutcome = {
 	// shared Module yields the same sites under each entry, so callers key them
 	// by Module.
 	mutations?: Array<MutationSite>
+	// The tests that the entry's bundle would hold, when asked.
+	listing?: TestListing
 	// What the entry would count under `--coverage`, when asked. Null where the file
 	// has nothing to count.
 	coverage?: ReturnType<typeof uncountedCoverage>
 	// The imported files whose errors stopped this entry. Only a fold sets it. See
 	// `foldFollowOnErrors`.
 	brokenBy?: Array<string>
+}
+
+// The tests of an entry, and everything that the answer was read from.
+export type TestListing = {
+	// Only the Modules that have tests, in the order a bundle registers them.
+	modules: Array<ListedModule>
+	// The text of each file, by path.
+	texts: Map<string, string>
+	// What each written path of an import led to. A link can lead elsewhere later.
+	links: Map<string, string>
 }
 
 type ProgressReporter = (stage: StageName) => void
@@ -700,6 +717,50 @@ async function enrichDeclarations(
 	}
 }
 
+async function listingOf(
+	{ entryPath, modules, programs }: Front,
+	session: CompileSession,
+): Promise<TestListing> {
+	let { listTests } = await import("@essence-lang/compiler/testing/manifest")
+	let texts = new Map(
+		modules.map(({ fileName, sourceText }) => [fileName, sourceText]),
+	)
+	let links = new Map<string, string>()
+
+	// A standard library source is no Module, and imports nothing from a path.
+	for (let module of isStdlibDocument(entryPath)
+		? []
+		: session.modules(entryPath)) {
+		let pathTo = (specifier: string): string =>
+			path.resolve(path.dirname(module.filePath), specifier)
+
+		for (let [specifier, filePath] of module.resolutions) {
+			// A library import is no path, and changes only with the toolchain.
+			if (specifier.startsWith(".")) {
+				links.set(pathTo(specifier), filePath)
+			}
+		}
+
+		for (let [filePath, text] of module.javascript ?? []) {
+			texts.set(filePath, text)
+		}
+
+		for (let { source } of module.program.imports?.javascript ?? []) {
+			let written = pathTo(source.path)
+
+			links.set(written, canonicalPath(written))
+		}
+	}
+
+	return {
+		modules: (programs ?? [])
+			.map(listTests)
+			.filter(({ tests }) => tests.length > 0),
+		texts,
+		links,
+	}
+}
+
 // The entry's own table. A file it imports is counted as an entry of its own.
 async function coverageOfEntry(
 	{ entryPath, modules, programs }: Front,
@@ -791,6 +852,10 @@ export async function compileFile(
 		// the emitter. `failedStage` stays null because no stage refused.
 		if (containsErrors(modules.flatMap((module) => module.diagnostics))) {
 			return failed(null)
+		}
+
+		if (request.listsTests === true) {
+			return succeeded({ listing: await listingOf(front, session) })
 		}
 
 		if (request.countsCoverage === true) {

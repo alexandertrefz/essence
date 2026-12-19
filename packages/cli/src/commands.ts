@@ -851,6 +851,23 @@ export const commands: Array<CommandSpec> = [
 					"counted rather than failed.",
 			},
 			{
+				name: "list",
+				type: "boolean",
+				group: "Select",
+				summary: "List the tests this would run, and run none",
+				details:
+					"Shows the tests that the same command would run, as the " +
+					"tree of the report, with the text that --filter matched " +
+					"underlined. The sources are type-checked and nothing of " +
+					"the program runs. What a file needs is remembered, so " +
+					"only changed files are checked again. A name that only " +
+					"the running program can fill in is listed as one that " +
+					"may match. The last line counts what was left out, and " +
+					"why. --json writes a line for each test, with its file " +
+					"and its position. It goes with every option that picks " +
+					"tests, and with none that needs a run, such as --watch.",
+			},
+			{
 				name: "reporter",
 				type: "string",
 				group: "Report",
@@ -1080,6 +1097,10 @@ export const commands: Array<CommandSpec> = [
 			{
 				command: `${PROGRAM} test -f leader`,
 				description: "Run the tests whose name mentions the leader",
+			},
+			{
+				command: `${PROGRAM} test --list -f leader`,
+				description: "See which tests that picks, without a run",
 			},
 			{
 				command: `${PROGRAM} test --watch`,

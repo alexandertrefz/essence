@@ -81,7 +81,7 @@ const stores: Array<Store> = [
 	{
 		name: "results",
 		area: "results",
-		purpose: "results of tests that need not run again",
+		purpose: "results and lists of tests whose files have not changed",
 		kinds: [
 			{
 				folder: "",
@@ -93,6 +93,12 @@ const stores: Array<Store> = [
 				folder: "names",
 				name: named(`${HASH}\\.json`),
 				fits: (text) => text.startsWith('{"format":"essence-names-'),
+			},
+			{
+				// What `essence test --list` read off a project.
+				folder: "lists",
+				name: named(`${HASH}\\.json`),
+				fits: (text) => text.startsWith('{"format":"essence-lists-'),
 			},
 		],
 	},

@@ -25,7 +25,8 @@ export type Style =
 
 export type Theme = {
 	color: boolean
-	// Inverse video is not a colour, so a terminal under `NO_COLOR` still draws it.
+	// Inverse video is not a colour, and neither is a line under a text. So a terminal
+	// under `NO_COLOR` still draws them.
 	inverse: boolean
 	unicode: boolean
 	symbols: {
@@ -150,7 +151,11 @@ export function style(
 	let list = Array.isArray(styles) ? styles : [styles]
 	let drawn = theme.color
 		? list
-		: list.filter((each) => each === "inverse" && theme.inverse)
+		: list.filter(
+				(each) =>
+					(each === "inverse" || each === "underline") &&
+					theme.inverse,
+			)
 
 	if (drawn.length === 0 || text === "") {
 		return text
@@ -179,6 +184,8 @@ export type Token =
 	| "bar"
 	// The folder of a path, so that the name of the file stands out.
 	| "folder"
+	// The part of a name that a filter matched. It is no colour either.
+	| "matched"
 	// Secondary text beside the point of a line.
 	| "context"
 	// Decoration: separators, rules, bullets.
@@ -203,6 +210,7 @@ export const namedColorTable: TokenTable = {
 	measure: ["bold"],
 	bar: ["dim"],
 	folder: ["dim"],
+	matched: ["underline"],
 	context: ["dim"],
 	chrome: ["gray"],
 	removed: ["red"],
@@ -251,6 +259,7 @@ export function createPalette(
 		measure: apply("measure"),
 		bar: apply("bar"),
 		folder: apply("folder"),
+		matched: apply("matched"),
 		context: apply("context"),
 		chrome: apply("chrome"),
 		removed: apply("removed"),

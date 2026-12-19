@@ -835,6 +835,31 @@ Runs only the tests that carry the tag. A test carries the tags written after it
 
 Leaves out the tests that carry the tag, and counts them as deselected. It is repeatable, it wins over `--tag`, and its tag is lower-case too. A tag that no test carries gets the same warning as under `--tag`.
 
+### <span id="test--list">`--list`</span>
+
+Lists the tests that the same command would run, and runs none of them. It shows them as the tree of the report, with the text that [`--filter`](/docs/reference/cli#test--filter) matched underlined:
+
+```
+$ essence test --list -f outcomes
+
+  Points.es
+    outcomes
+      · calls a higher score a win
+      · calls a level score a draw
+
+  2 of 7 tests selected · 5 filtered out
+```
+
+The last line counts the selected tests, the skipped ones, and those left out, with the reason: `filtered out`, `left out by tag`, `not focused` or `only with --bench`. [`--verbose`](/docs/reference/cli#global--verbose) lists those too. A table test is one line, unless the filter matched the names of some rows only. Where nothing is selected, the line starts with `NO TESTS SELECTED`. A filter that matches nothing gets the closest text in the names, as in `⚠ no test matches "outcoms" · did you mean -f outcomes?`.
+
+The files are type-checked and no code of the program runs, not even a top-level statement. So a name with a hole is filled in only where the source writes the value: a String, a number, a Boolean or a Case, also by way of a constant or the row of a table. A hole such as `{total::add(1)}` is filled in by the running program. If the filter could match such a name then, the test is listed with `may match once a run fills in its name`, and it is not counted as selected. A list also does not notice a JavaScript file that cannot be bundled, which only a run or a build reports.
+
+A file that does not compile is listed as `did not compile`, with its errors below the list. The last line then starts with `LIST INCOMPLETE`, everything goes to stderr, and the command exits with 1. Otherwise it exits with 0, also where nothing is selected. Warnings are left to a run and to [`check`](/docs/reference/cli#check).
+
+What the list read from each file is remembered in the results cache, described under [Caches and environment variables](/docs/reference/cli#caches-and-environment-variables). Only the files that have changed since, and those that import one of them, are checked again.
+
+[`--json`](/docs/reference/cli#global--json) writes [a line for each test](/docs/reference/cli#the-list-of-tests). `--list` goes with every option that picks tests, with `--contracts` and with `--bench`. It is refused with exit code 2 together with `--watch`, `--mutate`, `--coverage` and the options of its report, `--update`, and `--reporter`, since they need a run.
+
 ### <span id="test--reporter">`--reporter <tree|files|dots|junit>`</span>
 
 How to list the tests. Under all of them, every failed test is reported in full, and the last line is the same.
@@ -1160,7 +1185,7 @@ essence cache clean [name...]
                          ~/Library/Caches/essence/cli
   compiler    33.52 MB   the standard library, ready to use
                          ~/Library/Caches/essence/compiler
-  results    125.94 MB   results of tests that need not run again
+  results    125.94 MB   results and lists of tests whose files have not changed
                          ~/Library/Caches/essence/results
   client      38.91 MB   modules that JavaScript programs loaded
                          ~/Library/Caches/essence/client
@@ -1523,6 +1548,33 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 
 </div>
 
+### The list of tests
+
+`essence test --list --json` writes events of its own, one JSON object per line. `list-start` is the first and `list-end` the last. The tests stand between them in the order of a run:
+
+```json
+{"schema":1,"kind":"list-start","tests":1,"focused":false}
+{"schema":1,"kind":"list-test","id":"\\/home\\/ada\\/greeting.es/greets","name":"greets","template":"greets","module":"/home/ada/greeting.es","suitePath":[],"row":null,"tags":[],"focused":false,"benchmark":false,"position":{"start":{"line":9,"column":2},"end":{"line":11,"column":3}}}
+{"schema":1,"kind":"list-end","selected":1,"undecided":0,"skipped":0,"deselected":0,"focused":false,"notCompiled":0}
+```
+
+<div class="table-scroll">
+
+| `kind` | Written for | Fields |
+| --- | --- | --- |
+| `list-start` | The start of the list | `tests`, how many would run; `focused` |
+| `list-test` | A test that would run | `id`, `name`, `template`, `module`, `suitePath`, `row`, `tags`, `focused`, `benchmark`, `position` |
+| `list-undecided` | A test that the filter may match, once a run fills in its name | The fields of `list-test` |
+| `list-skip` | A `skipped` test | The same, and `reason` |
+| `list-deselected` | A test that is left out | The same, and `reason` (`filter`, `tag`, `not-focused` or `bench`) |
+| `not-compiled` | A file that does not compile, after `list-start` | As in the event stream of a run |
+| `crash` | A crash of the compiler | As in the event stream of a run |
+| `list-end` | The end of the list | `selected`, `undecided`, `skipped`, `deselected`, `focused`, `notCompiled` |
+
+</div>
+
+An `id` is the one that the events of a run have. `template` is the name as the source writes it, and `name` is the name as a run shows it, or null where only a run knows it. Lines and columns count from 1.
+
 ## Caches and environment variables
 
 The toolchain keeps four caches. One variable moves each cache or turns it off. [`essence cache`](/docs/reference/cli#cache) lists them with their sizes, and `essence cache clean` empties them.
@@ -1533,7 +1585,7 @@ The toolchain keeps four caches. One variable moves each cache or turns it off. 
 | --- | --- | --- |
 | `ESSENCE_CLI_CACHE` | The bundles that `build`, `run`, `watch` and `test` emitted, the last size of each output, and [crash reports](/docs/reference/cli#when-the-compiler-crashes) | Yes |
 | `ESSENCE_COMPILER_CACHE` | Snapshots of the standard library, so that each process skips rebuilding it | Yes |
-| `ESSENCE_RESULTS_CACHE` | The results of test entries, for replay, and the names of tests, for [`completions`](/docs/reference/cli#completions) | Yes |
+| `ESSENCE_RESULTS_CACHE` | The results of test entries, for replay, the lists of [`test --list`](/docs/reference/cli#test--list), and the names of tests, for [`completions`](/docs/reference/cli#completions) | Yes |
 | `ESSENCE_CLIENT_CACHE` | The bundles `@essence-lang/client` compiled for a JavaScript program | No |
 
 </div>

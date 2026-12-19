@@ -208,6 +208,12 @@ async function dispatch(
 			// Imported where used, so `esc check` never loads the test runtime or the
 			// emitter. `--mutate` goes first because it refuses `--watch` itself, in
 			// `runMutation`.
+			if (options.list) {
+				let { runTestList } = await import("./testList")
+
+				return runTestList(context, command, files)
+			}
+
 			if (options.mutate) {
 				let { runMutation } = await import("./mutate")
 

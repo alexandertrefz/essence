@@ -48,6 +48,8 @@ export type CompilationPlan = CompileMode & {
 	// Whether every entry is only asked what it would count. See
 	// `CompileRequest.countsCoverage`.
 	countsCoverage?: boolean
+	// The same of its tests. See `CompileRequest.listsTests`.
+	listsTests?: boolean
 }
 
 export type CompilationResult = {
@@ -71,6 +73,7 @@ export async function planCompilation(
 		cacheOutput?: boolean
 		enumerateMutations?: boolean
 		countsCoverage?: boolean
+		listsTests?: boolean
 		// Whether a search found the files. None is then no mistake on the command
 		// line, as for a watch session that waits for the first one.
 		discovered?: boolean
@@ -112,6 +115,7 @@ export async function planCompilation(
 			: createInlineDispatcher(),
 		enumerateMutations: options.enumerateMutations,
 		countsCoverage: options.countsCoverage,
+		listsTests: options.listsTests,
 	}
 }
 
@@ -191,6 +195,7 @@ export async function runCompilation(
 					embed: context.options.embed,
 					enumerateMutations: plan.enumerateMutations,
 					countsCoverage: plan.countsCoverage,
+					listsTests: plan.listsTests,
 					previewFixes:
 						!context.options.json &&
 						context.options.diagnostics !== "short",

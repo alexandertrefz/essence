@@ -229,9 +229,11 @@ export async function searchForTestFiles(
 	options: SearchOptions & {
 		// Whether this run tests declarations. See `keepsFile`.
 		contracts?: boolean
+		// Whether a file is known to hold tests, so that it need not be read here.
+		holdsTests?: (file: string) => boolean
 	} = {},
 ): Promise<TestSearch> {
-	let { contracts = false } = options
+	let { contracts = false, holdsTests = () => false } = options
 	let { files, named, directories, roots } = await findSources(
 		patterns,
 		command,
@@ -240,7 +242,10 @@ export async function searchForTestFiles(
 	// Every candidate is checked at once, since each is an independent read. The
 	// answers keep the sorted candidates' order.
 	let answers = await Promise.all(
-		files.map((file) => keepsFile(file, named.has(file), contracts)),
+		files.map(
+			(file) =>
+				holdsTests(file) || keepsFile(file, named.has(file), contracts),
+		),
 	)
 
 	return {

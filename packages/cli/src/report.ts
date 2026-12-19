@@ -60,6 +60,13 @@ export const verdicts = {
 		failed: "TESTS FAILED",
 		lookHere: "NO TESTS RAN",
 	},
+	// Of `--list`, which judges no test. So it has a badge only where the list is not
+	// what was asked for.
+	list: {
+		worked: "TESTS LISTED",
+		failed: "LIST INCOMPLETE",
+		lookHere: "NO TESTS SELECTED",
+	},
 	// Of a run whose tests passed, where `test.coverage.minimum` was not reached.
 	coverage: { worked: "TESTS PASSED", failed: "COVERAGE TOO LOW" },
 	clean: { worked: "CACHE CLEANED", failed: "CACHE NOT CLEANED" },

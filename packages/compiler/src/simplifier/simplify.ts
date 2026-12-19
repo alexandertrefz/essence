@@ -25,7 +25,7 @@ import {
 import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
-import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
+import { manifestEntriesOf } from "../testing/manifest"
 import { isMergedLevel } from "../types/walks"
 import { memberPathFunction } from "./memberPaths"
 
@@ -2262,18 +2262,11 @@ function simplifyTestsNodes(
 			let index = tests.length
 			let interpolated = node.name.nodeType === "InterpolatedStringValue"
 
+			tests.push(...manifestEntriesOf(node))
+
 			// A table test is one manifest entry per row and one emitted body,
 			// which reads whichever row is running.
 			if (node.table !== null) {
-				for (let row = 0; row < node.table.rows.length; row++) {
-					tests.push({
-						...manifestEntry(node, interpolated),
-						id: testIdentityKey(node.identity, row),
-						key: relativeIdentityKey(node.identity, row),
-						row,
-					})
-				}
-
 				return {
 					nodeType: "TestRows" as const,
 					first: index,
@@ -2293,13 +2286,6 @@ function simplifyTestsNodes(
 					position: node.position,
 				}
 			}
-
-			tests.push({
-				...manifestEntry(node, interpolated),
-				id: testIdentityKey(node.identity),
-				key: relativeIdentityKey(node.identity),
-				row: null,
-			})
 
 			// A property test is one manifest entry and one body, which the
 			// runtime runs once per generated case.
@@ -2477,26 +2463,6 @@ function simplifyGeneratorMembers(
 		name: member.name,
 		generator: simplifyTestGenerator(member.generator, simplification),
 	}))
-}
-
-// Everything a manifest entry says about a test but its identity, which is
-// all a table test's rows share.
-function manifestEntry(
-	node: common.typed.TestNode,
-	interpolated: boolean,
-): Omit<common.typedSimple.TestManifestEntry, "id" | "key" | "row"> {
-	return {
-		name: node.identity.name,
-		interpolated,
-		suitePath: node.identity.suitePath,
-		tags: node.tags,
-		focused: node.focused !== null,
-		skipped: node.skipped === null ? null : node.skipped.reason,
-		benchmark: node.form === "benchmark",
-		cases: node.cases,
-		position: node.position,
-		keywordPosition: node.keywordPosition,
-	}
 }
 
 // Applies the Module's `//?` value comments to simplified Statements. A probe

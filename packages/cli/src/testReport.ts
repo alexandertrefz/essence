@@ -20,7 +20,7 @@ import {
 
 import type { TestReporter } from "./args"
 import { diagnosticOptions } from "./diagnosticFormats"
-import { columns, spread, visibleLength, widest } from "./layout"
+import { cellsOf, columns, spread, visibleLength, widest } from "./layout"
 import { shortestPaths, shownPath } from "./paths"
 import type { ReportContext } from "./report"
 import {
@@ -88,7 +88,7 @@ export function symbolFor(test: TestRecord, context: ReportContext): string {
 	}
 }
 
-function deselectionWord(reason: string | null): string {
+export function deselectionWord(reason: string | null): string {
 	switch (reason) {
 		case "not-focused":
 			return "not focused"
@@ -103,7 +103,7 @@ function deselectionWord(reason: string | null): string {
 
 // A line of the tree: a name on the left, and what there is to say about it in a
 // column on the right.
-type TreeLine = {
+export type TreeLine = {
 	label: string
 	metadata: string
 	// Whether the metadata is a sentence. It may be long, so the column is not made
@@ -120,7 +120,7 @@ function isSlow({ benchmark, duration }: TestRecord): boolean {
 	return benchmark === null && duration >= SLOW_TEST
 }
 
-function joined(
+export function joined(
 	parts: Array<string>,
 	{ palette, theme }: ReportContext,
 ): string {
@@ -218,10 +218,15 @@ function commonPrefix(left: Array<string>, right: Array<string>): number {
 	return index
 }
 
+// What places a test in the tree.
+type Placed = Pick<TestRecord, "module" | "suitePath" | "row">
+
 // The tests with the rows of each table test together. A table numbers its rows
 // in order, so a number that does not go up starts another table.
-function groupRows(tests: Array<TestRecord>): Array<Array<TestRecord>> {
-	let groups: Array<Array<TestRecord>> = []
+function groupRows<Test extends Placed>(
+	tests: Array<Test>,
+): Array<Array<Test>> {
+	let groups: Array<Array<Test>> = []
 
 	for (let test of tests) {
 		let group = groups.at(-1)
@@ -290,31 +295,54 @@ function tableLine(rows: Array<TestRecord>, context: ReportContext): TreeLine {
 	}
 }
 
-// A Module's tests arrive in source order, so a suite heading is printed where
-// a test's suite path stops matching the previous one's.
 export function renderTestTree(
 	run: TestRun,
 	context: ReportContext,
 ): Array<string> {
+	return alignMetadata(
+		[...byModule(run.tests.filter((test) => !isMeasured(test)))].flatMap(
+			([module, tests]) =>
+				linesOfModule(module, tests, context, {
+					isListed,
+					isFolded,
+					tableLine,
+					testLine,
+				}),
+		),
+		context.terminal.width,
+	)
+}
+
+// What a tree says of its tests. A run and `--list` each have their own.
+export type TreeWords<Test extends Placed> = {
+	isListed: (test: Test, context: ReportContext) => boolean
+	isFolded: (rows: Array<Test>, context: ReportContext) => boolean
+	tableLine: (rows: Array<Test>, context: ReportContext) => TreeLine
+	testLine: (test: Test, context: ReportContext) => TreeLine
+	// The suites down to the one whose heading this is.
+	heading?: (suites: Array<string>) => string
+}
+
+// A Module's tests arrive in source order, so a suite heading is printed where
+// a test's suite path stops matching the previous one's.
+export function linesOfModule<Test extends Placed>(
+	module: string,
+	tests: Array<Test>,
+	context: ReportContext,
+	{ heading, isFolded, isListed, tableLine, testLine }: TreeWords<Test>,
+): Array<TreeLine> {
 	let { palette } = context
 	let lines: Array<TreeLine> = []
 
-	for (let [module, tests] of byModule(
-		run.tests.filter((test) => !isMeasured(test)),
-	)) {
-		if (!tests.some((test) => isListed(test, context))) {
-			continue
-		}
-
+	if (tests.some((test) => isListed(test, context))) {
 		lines.push({ label: `${INDENT}${palette.path(module)}`, metadata: "" })
 
 		let path: Array<string> = []
 		let add = (suitePath: Array<string>, line: TreeLine): void => {
 			lines.push(
-				...suiteHeadings(path, suitePath, context).map((label) => ({
-					label,
-					metadata: "",
-				})),
+				...suiteHeadings(path, suitePath, context, heading).map(
+					(label) => ({ label, metadata: "" }),
+				),
 			)
 
 			path = suitePath
@@ -326,7 +354,7 @@ export function renderTestTree(
 
 		for (let group of groupRows(tests)) {
 			if (isFolded(group, context)) {
-				let [first] = group as [TestRecord]
+				let [first] = group as [Test]
 
 				add(first.suitePath.slice(0, -1), tableLine(group, context))
 
@@ -341,7 +369,7 @@ export function renderTestTree(
 		}
 	}
 
-	return alignMetadata(lines, context.terminal.width)
+	return lines
 }
 
 // The headings of the suites that a test is in and the test before it was not.
@@ -349,19 +377,21 @@ export function suiteHeadings(
 	previous: Array<string>,
 	suitePath: Array<string>,
 	{ palette }: ReportContext,
+	heading = (suites: Array<string>): string =>
+		palette.strong(printableText(suites.at(-1) ?? "")),
 ): Array<string> {
 	let shared = commonPrefix(previous, suitePath)
 
 	return suitePath
 		.slice(shared)
 		.map(
-			(suite, index) =>
-				`${indentAt(shared + index)}${palette.strong(printableText(suite))}`,
+			(_, index) =>
+				`${indentAt(shared + index)}${heading(suitePath.slice(0, shared + index + 1))}`,
 		)
 }
 
 // The tests of each file, in the order the files were met.
-export function byModule<Test extends TestRecord>(
+export function byModule<Test extends Pick<TestRecord, "module">>(
 	tests: Array<Test>,
 ): Map<string, Array<Test>> {
 	let modules = new Map<string, Array<Test>>()
@@ -386,17 +416,25 @@ export function indentAt(depth: number): string {
 
 // Sets the metadata against one right edge. It is as close to the names as the
 // widest line lets it be, and never past the window's own.
-function alignMetadata(lines: Array<TreeLine>, width: number): Array<string> {
+export function alignMetadata(
+	lines: Array<TreeLine>,
+	width: number,
+): Array<string> {
 	let edge = lines.reduce(
 		(edge, { label, metadata, isProse = false }) =>
 			metadata === "" || isProse
 				? edge
-				: Math.max(edge, visibleLength(spread(label, metadata, 0))),
+				: Math.max(edge, cellsOf(spread(label, metadata, 0))),
 		0,
 	)
 
+	// A name can have characters that take two cells.
 	return lines.map(({ label, metadata }) =>
-		spread(label, metadata, Math.min(edge, width)),
+		spread(
+			label,
+			metadata,
+			Math.min(edge, width) - cellsOf(label) + visibleLength(label),
+		),
 	)
 }
 
@@ -713,7 +751,7 @@ export function renderTestSummary(
 	return `${INDENT}${badgeFor(verdict, context, words)}${parts}`
 }
 
-function badgeFor(
+export function badgeFor(
 	verdict: Verdict | null,
 	{ palette }: ReportContext,
 	words: VerdictWords = verdicts.test,
@@ -731,8 +769,11 @@ export function renderNoTests(
 	{
 		hasBadge = true,
 		isWaiting = false,
+		words = verdicts.test,
 	}: {
 		hasBadge?: boolean
+		// Those of the badge.
+		words?: VerdictWords
 		// Whether the command stays up for the first one.
 		isWaiting?: boolean
 	} = {},
@@ -740,12 +781,12 @@ export function renderNoTests(
 	let { palette } = context
 	let where = patterns.map((pattern) => palette.path(pattern)).join(", ")
 	let none = isWaiting ? "no tests yet" : "no tests"
-	let words =
+	let said =
 		patterns.length === 0
 			? palette.context(`${none} under the working directory`)
 			: `${palette.context(`${none} in`)} ${where}`
 
-	return `${INDENT}${badgeFor(hasBadge ? "lookHere" : null, context)}${words}`
+	return `${INDENT}${badgeFor(hasBadge ? "lookHere" : null, context, words)}${said}`
 }
 
 // #endregion

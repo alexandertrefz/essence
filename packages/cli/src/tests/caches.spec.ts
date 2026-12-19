@@ -112,6 +112,7 @@ async function fill(): Promise<void> {
 		["build", "Main.es", "--minify"],
 		["run", "Main.es"],
 		["test"],
+		["test", "--list"],
 	]) {
 		expect(await essence(argv)).toMatchObject({ code: 0 })
 	}
@@ -189,7 +190,7 @@ describe("essence cache", () => {
 		expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
 		expect(stdout).toContain(
 			[
-				"  results    1.5 kB   results of tests that need not run again",
+				"  results    1.5 kB   results and lists of tests whose files have not changed",
 				"                      ~/caches/essence/results",
 			].join("\n"),
 		)

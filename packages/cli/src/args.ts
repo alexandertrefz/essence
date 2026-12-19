@@ -183,6 +183,8 @@ export type OptionValues = {
 	filter: string | undefined
 	// Whether `filter` names one test whole, rather than a part of it.
 	exact: boolean
+	// Whether the tests are only listed.
+	list: boolean
 	tag: Array<string>
 	skipTag: Array<string>
 	// Null where the run picks one itself.
@@ -264,6 +266,7 @@ export const emptyOptions: OptionValues = {
 	jobs: undefined,
 	filter: undefined,
 	exact: false,
+	list: false,
 	tag: [],
 	skipTag: [],
 	reporter: null,
@@ -937,10 +940,35 @@ const REFUSED_BY_MUTATE: Array<[string, string]> = [
 	],
 ]
 
+// The same for `--list`. Each of them asks for something that only a run has.
+const REFUSED_BY_LIST: Array<[string, string]> = [
+	["watch", "a list is printed once, and a session stays up"],
+	["mutate", "a mutation run judges the tests, and a list runs none"],
+	...["coverage", "coverage-report", "coverage-out"].map(
+		(name): [string, string] => [
+			name,
+			"a list runs nothing, so nothing is reached",
+		],
+	),
+	["update", "a list runs nothing, so there is nothing to record"],
+	...["reporter", "reporter-out"].map((name): [string, string] => [
+		name,
+		"a reporter shows how tests ended, and a list runs none",
+	]),
+]
+
 function refuseContradictions(
 	values: Record<string, unknown>,
 	command: CommandSpec,
 ): void {
+	if (values.list === true) {
+		for (let [name, reason] of REFUSED_BY_LIST) {
+			if (values[name] !== undefined) {
+				throw contradiction(command, ["list", name], reason)
+			}
+		}
+	}
+
 	if (values.mutate === true) {
 		for (let [name, reason] of REFUSED_BY_MUTATE) {
 			if (values[name] !== undefined) {
@@ -1071,6 +1099,7 @@ export function parseArguments(
 			jobs: readJobs(values.jobs as string | undefined, command),
 			filter: values.filter as string | undefined,
 			exact: readExact(values, command),
+			list: values.list === true,
 			tag: readTags(
 				values.tag as Array<string> | undefined,
 				"tag",

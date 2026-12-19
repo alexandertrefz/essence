@@ -54,6 +54,40 @@ run wrote. Records are written atomically and never replaced, since a file under
 question. The store follows the bundle cache's rules for its area variable, `ESSENCE_RESULTS_CACHE`, and its
 age-ordered pruning.
 
+## Listing the tests
+
+`essence test --list` names the tests that a run with the same flags would run. `testList.spec.ts` holds it to real runs,
+for every way to narrow one. `src/testList.ts` selects and `src/testListReport.ts` draws.
+
+- It stops a compile once the sources are judged (`CompileRequest.listsTests`). Parsing alone would be faster, and would
+  miss a type error, the goals of `--contracts` and the tests that an import brings along.
+- `testing/manifest.ts` in the compiler reads the tests off the typed Programs. It also makes the entries that the
+  simplifier puts into a bundle, so both name a test alike.
+- The runtime's own `selectTests` picks the tests, and `claimRegistries` gives a shared Module to one entry, as in a run.
+
+Nothing of the program runs. A run fills in the holes of a name by running the setup of its Module, so the list fills in
+only what literals decide, also through Constants, rows and Patterns. It leaves a hole for anything else: a call, a
+Variable, a `toString` that the project wrote. `mayContain` then asks whether some text in the holes could make the filter
+match. Such a test is `undecided`. It may be named without need, and one that a run would pick is never missing. There are
+two exceptions. Where the setup of a Module throws, a run fills in none of its names. And a JavaScript file that can not
+be bundled stops its entry in a run only.
+
+### What a list remembers
+
+Checking the types takes most of the time, so `src/listCache.ts` keeps what was read off each entry, in `lists/` inside
+the results cache. There is one file for each project, and one more with `--contracts`. With 300 files, a list of an
+unchanged project takes 0.15 s in place of 1.7 s.
+
+An entry answers only while nothing that it was read from has changed:
+
+- The text of every file in its graph, also of JavaScript files, by hash. It is the text that was checked, so a save
+  during the check is noticed.
+- Where every written path of an import leads, since a link can lead to another file with no text changing.
+- The compiler, the runtime, the standard library, and the severities of warnings, which decide what stops a file.
+
+An entry with an error is never kept. So its errors are reported each time, and an import that was missing needs no
+record. What picks tests is no part of it: one record answers every filter.
+
 ## The bundle cache
 
 `src/cache.ts` keeps the bundles `esc` emitted, each named by `bundleKey`. The key hashes every source of the linked

@@ -2698,6 +2698,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		jobs: 1,
 		filter: undefined,
 		exact: false,
+		list: false,
 		tag: [],
 		skipTag: [],
 		coverage: false,
