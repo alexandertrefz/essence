@@ -263,12 +263,13 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Workspace symbols | `workspace/symbol` | Declarations across the workspace, found by name. |
 | Call hierarchy | `textDocument/prepareCallHierarchy` | What calls a function and what it calls, within one file. |
 | Semantic tokens | `textDocument/semanticTokens/full` | Names classified by what they resolve to. |
+| Document links | `textDocument/documentLink` | The file a `from` clause names, and the URLs in `///` comments. |
 | Folding | `textDocument/foldingRange` | The import block, the sections and every body. |
 | Selection ranges | `textDocument/selectionRange` | A selection that grows through the syntax tree. |
 | Formatting | `textDocument/formatting` | The whole document, through the formatter `essence format` runs. |
 | File renames | `workspace/willRenameFiles` | The import specifiers a moved `.es` file or folder would break, rewritten before the move. |
 | Workspace folders | `workspace/didChangeWorkspaceFolders` | Folders added and removed while the server runs. |
-| Document sync | `textDocument/didChange` | The whole text of the document on every change. |
+| Document sync | `textDocument/didChange` | The edits made to the document, not its whole text. |
 
 ## What is not there
 
@@ -276,7 +277,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 - **Sorting in Organize Imports.** The `source.organizeImports` action runs from `editor.codeActionsOnSave` too, but it only removes unused imports. TypeScript's Organize Imports also sorts them. Here `essence format` does the sorting.
 - **Formatting a range, or formatting as you type.** The formatter always takes the whole document.
 - **Call hierarchy across files.** A caller or callee in another module does not appear.
-- **Go to type definition, go to implementation, document links and type hierarchy.** The server does not announce them, so an editor does not offer them.
+- **Go to type definition, go to implementation and type hierarchy.** The server does not announce them, so an editor does not offer them.
 - **Partial semantic tokens.** Every request returns the tokens for the whole file.
 
 ## Errors in closed files, and rename refusals

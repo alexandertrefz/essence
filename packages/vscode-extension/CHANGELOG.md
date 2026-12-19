@@ -658,6 +658,8 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- The path in a `from` clause is a link to the file, and a URL in a `///`
+  comment is a link too.
 - A capability used but never named, such as `terminal`, gets the Quick Fix
   **Add 'terminal' to 'from host'**. Completion offers the capabilities
   inside `from host { … }` and in a test's `with { … }`, and offers one the

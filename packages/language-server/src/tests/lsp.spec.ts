@@ -444,6 +444,7 @@ describe("LSP", () => {
 				referencesProvider: true,
 				documentHighlightProvider: true,
 				documentSymbolProvider: true,
+				documentLinkProvider: { resolveProvider: false },
 				documentFormattingProvider: true,
 				codeActionProvider: {
 					codeActionKinds: [

@@ -66,6 +66,7 @@ import {
 	serveCallHierarchy,
 	serveDefinition,
 	serveDocumentHighlights,
+	serveDocumentLinks,
 	serveDocumentSymbols,
 	serveHover,
 	servePrepareRename,
@@ -117,6 +118,8 @@ export const serverCapabilities: ServerCapabilities = {
 	referencesProvider: true,
 	documentHighlightProvider: true,
 	documentSymbolProvider: true,
+	// No `resolveProvider`: every link carries its target already.
+	documentLinkProvider: { resolveProvider: false },
 	documentFormattingProvider: true,
 	// No `resolveProvider`: every action carries its edits already. No
 	// `source.fixAll`: removing unused imports is the one fix safe in bulk, and
@@ -262,6 +265,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveLinkedEditingRanges,
 	serveCallHierarchy,
 	serveDocumentSymbols,
+	serveDocumentLinks,
 	serveFormatting,
 	serveCodeActions,
 	serveFoldingRanges,

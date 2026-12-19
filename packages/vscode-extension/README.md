@@ -100,6 +100,9 @@ declarations of every file at once.
 Call hierarchy (`Shift+Alt+H`) shows what calls a Function or Method and what
 it calls, within the file. Overloads aggregate under the name they share.
 
+The path in a `from` clause is a link to the file it names, and a URL in a `///`
+comment opens in the browser.
+
 ### Renaming
 
 Renaming (`F2`) covers lexically scoped names — Constants, Variables,

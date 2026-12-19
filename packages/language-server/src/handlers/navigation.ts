@@ -21,6 +21,7 @@ import {
 	prepareCallHierarchy,
 } from "../callHierarchy"
 import { toCursor, toLspRange } from "../conversion"
+import { findDocumentLinks } from "../documentLinks"
 import {
 	type DocumentSymbolEntry,
 	findDocumentSymbols,
@@ -533,6 +534,29 @@ function definitionLocationsAt(
 	}))
 
 	return locations.length > 1 ? locations : (locations[0] ?? null)
+}
+
+export function serveDocumentLinks(server: Server): void {
+	let { connection, sourceDocument, parsedOf } = server
+
+	connection.onDocumentLinks((params) => {
+		let { uri } = params.textDocument
+		let document = sourceDocument(uri)
+		let program = parsedOf(uri)
+
+		if (document === undefined || program === null) {
+			return null
+		}
+
+		return findDocumentLinks(
+			program,
+			document.getText(),
+			filePathOfUri(uri),
+		).map((link) => ({
+			range: toLspRange(link.position),
+			target: link.target,
+		}))
+	})
 }
 
 // The outline's kinds, so the outline and the symbol search agree.
