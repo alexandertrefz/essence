@@ -26,6 +26,10 @@ export function stdlibMemberKeys<Namespace extends { name: string }>(
 	)
 }
 
+// The global a debugger puts into the program, to which a debuggable bundle
+// hands its runtime and names. A bundle that runs without one finds nothing.
+export const DEBUGGER_GLOBAL = "$essenceDebugger"
+
 // The words a strict-mode JavaScript module can not bind. Essence allows
 // many of them as names, even its own keywords as a Parameter's internal name.
 export const reservedJavaScriptWords = new Set([
@@ -89,6 +93,8 @@ export const compilerOwnedNames = new Set([
 	"$helpers",
 	"$host",
 	"$local",
+	// What hands a debuggable Module's names to the debugger.
+	"$debug",
 	// The test runtime and the names a `tests` section binds.
 	"$testing",
 	"$context",

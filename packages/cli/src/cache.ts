@@ -113,6 +113,10 @@ function emitterKey(request: CompileRequest): string {
 		shape.push("library-map")
 	}
 
+	if (request.debuggable === true) {
+		shape.push("debuggable")
+	}
+
 	return shape.join("|")
 }
 

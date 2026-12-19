@@ -358,6 +358,28 @@ export class Bundle {
 		)
 	}
 
+	// The first statement at the top of each of the author's files, one of which is
+	// the first the program runs.
+	entryStatements(): Array<GeneratedPosition> {
+		let found = new Map<string, GeneratedPosition>()
+
+		for (let { start } of this.statements) {
+			let generated = this.positionOf(start)
+			let source = this.map.originalPositionFor(generated)?.source
+
+			if (
+				source !== undefined &&
+				!found.has(source) &&
+				!isLibrarySource(source) &&
+				innermostAt(this.functions, start) === null
+			) {
+				found.set(source, generated)
+			}
+		}
+
+		return [...found.values()]
+	}
+
 	// The calls still to come in the statement a frame stands in, as the source
 	// writes them. One of the runtime's that takes no Function is left out: there
 	// is nothing in it to step into.

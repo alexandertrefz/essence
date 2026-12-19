@@ -42,6 +42,8 @@ export type EmitRequest = {
 	// Maps the library's bodies to its sources as well, for a debugger that steps
 	// into them.
 	mapsLibrary?: boolean
+	// Keeps the runtime and every Module's top level in a debugger's reach.
+	debuggable?: boolean
 	optimisation?: OptimiserOptions
 	// Who the emitted Modules are for. Absent means a bundle. Only a caller serving
 	// `generateModules` output to a host bundler names the other target.
@@ -115,6 +117,7 @@ export async function generateModules(
 				sourcemap: request.sourcemap,
 				librarySources:
 					request.mapsLibrary === true ? librarySources() : undefined,
+				debuggable: request.debuggable,
 				emit: request.emit,
 			},
 		)

@@ -27,6 +27,7 @@ import {
 	pooledReference,
 	withoutConstantPool,
 } from "./constantPool"
+import { DEBUG_SPECIFIER, debugModule, exposedScope } from "./debugging"
 import {
 	boundaryDoorDeclarations,
 	definedCapabilityDeclarations,
@@ -230,6 +231,9 @@ export function rewriteModules(
 		sourcemap?: boolean
 		// The library's sources by path, where the map is to reach into them.
 		librarySources?: ReadonlyMap<string, string>
+		// Whether a debugger can reach the runtime and every Module's top level.
+		// See "Debuggable bundles" in DEVELOPMENT.md.
+		debuggable?: boolean
 		emit?: EmitTarget
 	},
 ): ModuleSources {
@@ -343,6 +347,10 @@ export function rewriteModules(
 		),
 	)
 
+	if (options.debuggable === true) {
+		sources.set(DEBUG_SPECIFIER, debugModule(rewriting))
+	}
+
 	// The entry exports the test entry points whenever any Module has
 	// tests, because a bundle exports what its entry exports.
 	let testRegistry = modules.some((module) => module.program.tests !== null)
@@ -371,6 +379,16 @@ export function rewriteModules(
 			names.has(name),
 		)
 
+		let moduleSpelling = spellings.get(module.filePath)!
+		let otherModules = [
+			...moduleImports(module.program, spellings),
+			...[...imports].map(([home, imported]) =>
+				namedImport(
+					imported.map((name) => [name, name]),
+					moduleSpecifier(spellings.get(home)!),
+				),
+			),
+		]
 		let moduleProgram: estree.Program = {
 			type: "Program",
 			sourceType: "module",
@@ -384,13 +402,10 @@ export function rewriteModules(
 								PRELUDE_SPECIFIER,
 							),
 						]),
-				...moduleImports(module.program, spellings),
-				...[...imports].map(([home, imported]) =>
-					namedImport(
-						imported.map((name) => [name, name]),
-						moduleSpecifier(spellings.get(home)!),
-					),
-				),
+				...otherModules,
+				...(options.debuggable === true
+					? exposedScope(moduleSpelling, [...otherModules, ...body])
+					: []),
 				// Above everything else, so a top-level Statement's counter
 				// finds its name bound.
 				...head,
@@ -402,7 +417,7 @@ export function rewriteModules(
 
 		checkEssenceMethodsAreDeclared(moduleProgram, reachable)
 		sources.set(
-			moduleSpecifier(spellings.get(module.filePath)!),
+			moduleSpecifier(moduleSpelling),
 			generateProgram(
 				moduleProgram,
 				sourceTexts === null ? undefined : { sourceTexts },
@@ -487,7 +502,7 @@ function lonelyRuntimeNames(program: common.typedSimple.Program): Set<string> {
 
 // Every runtime module but the test runtime, whose import would claim the
 // Program has tests. See "Runtime imports" in DEVELOPMENT.md.
-function allRuntimeNames(): Set<string> {
+export function allRuntimeNames(): Set<string> {
 	return new Set([
 		...runtimeNamespaceNames,
 		...runtimeModuleAliases
@@ -501,7 +516,7 @@ function allRuntimeNames(): Set<string> {
 
 // The `import * as <Name>` head of one emitted module, for the runtime
 // modules `names` mentions.
-function runtimeImports(
+export function runtimeImports(
 	names: ReadonlySet<string>,
 	rewriting: Rewriting,
 ): Array<estree.ImportDeclaration> {

@@ -23,6 +23,10 @@ describe("the key of a kept bundle", () => {
 		expect(keyOf({ mapsLibrary: true })).not.toBe(keyOf({}))
 	})
 
+	it("separates a bundle that a debugger can reach into", () => {
+		expect(keyOf({ debuggable: true })).not.toBe(keyOf({}))
+	})
+
 	it("is the same without a map, which is all the library changes", () => {
 		expect(keyOf({ sourcemap: false, mapsLibrary: true })).toBe(
 			keyOf({ sourcemap: false }),

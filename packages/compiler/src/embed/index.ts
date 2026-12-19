@@ -105,6 +105,9 @@ export type EmbedOptions = CompileMode & {
 	// Whether the source map reaches into the standard library. It joins
 	// `bundleHash`, since the map is part of what is written.
 	mapsLibrary?: boolean
+	// Whether a debugger can evaluate Essence in the bundle. It joins `bundleHash`
+	// too.
+	debuggable?: boolean
 }
 
 // One file's Diagnostics with its text, since a Diagnostic carries no file.
@@ -251,6 +254,7 @@ async function compileOutputs(
 		sourcemap: true,
 		sourcemapMode,
 		mapsLibrary: options.mapsLibrary,
+		debuggable: options.debuggable,
 		transformSources: options.transformSources,
 	})
 
@@ -429,6 +433,7 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 				emitTargetKey(options.emit ?? BUNDLE_TARGET),
 				modeKey(options),
 				options.mapsLibrary === true ? "library-map" : "",
+				options.debuggable === true ? "debuggable" : "",
 			]
 				.filter((part) => part !== "")
 				.join("|"),

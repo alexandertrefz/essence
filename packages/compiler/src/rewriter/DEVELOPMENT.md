@@ -233,6 +233,22 @@ steps over it. With `librarySources`, each body of the library is mapped to the 
 prelude's `filePath` names. Only the Debug Adapter asks for that, to step into the library. Every other map stays
 small, and an error's trace names the author's own lines.
 
+## Debuggable bundles
+
+A debugger evaluates Essence in a running bundle, and the code for that needs two things the bundle would not keep. It
+needs the runtime, since each bundle marks its values with Type keys of its own. And it needs the names at the top of
+each Module, also the ones nothing else reads: the bundler drops those, and V8 keeps none a paused function does not
+read.
+
+With `debuggable`, `src/rewriter/debugging.ts` adds both. `debugModule` is one more Module, under `DEBUG_SPECIFIER`. It
+imports every runtime module and hands them to the global named by `DEBUGGER_GLOBAL`, which the debugger has put there
+before the program starts. `exposedScope` adds a call to the head of each Module that hands over a getter per name. A
+getter reads its name when it is asked, so it can be handed over before the Module's body has run. Without a debugger
+the global is missing, and nothing happens.
+
+None of this is mapped, so a debugger steps over it. It makes the bundle about 300 kB larger, so only a debug session
+asks for it.
+
 ## Case tags and identities
 
 A Choice's identity is `<Module path>#<Choice>`, and a Case tag is `<Choice identity>#<Case>`. The path is

@@ -51,8 +51,9 @@ another Module's binding a second name, and two Modules may each have a `count`.
 - `functionEntries` answers a breakpoint on a function by its name with the first statement of each function it may
   mean. `area` means the Method of every Namespace, and an overload set has an entry for each Overload.
 
-V8 keeps a top level binding for a function only where the function reads it. One it does not read can not be
-evaluated while the function is paused.
+V8 keeps a top level binding for a function only where some function reads it. A launch compiles with `debuggable`, so
+the bundle holds a getter for each one, and all of them can be read while any function is paused. See "Debuggable
+bundles" in packages/compiler/src/rewriter/DEVELOPMENT.md.
 
 ## Breakpoints inside a line
 
@@ -164,9 +165,6 @@ A launch compiles with `mapsLibrary`, so the bodies the standard library writes 
 and a step goes into them. A Method the runtime implements in TypeScript has no such body and is stepped over.
 `justMyCode` leaves the library out of the map, and it is glue again.
 
-The library's own constants are made before the author's first statement. Until a session has stopped on entry,
-`blackboxPositions` therefore skips the library's lines too.
-
 ### Choosing a call
 
 `callTargets` in `src/bundle.ts` lists the calls of the paused statement that are still to come. The source says how
@@ -187,8 +185,10 @@ then the session steps out and over again. A call that is never made ends as a s
 `--inspect-brk` holds the program before its first statement. The launch sends `Runtime.runIfWaitingForDebugger`
 and awaits the pause that follows without reporting it, and the client sets its breakpoints while the program
 waits there. `configurationDone` then decides what becomes of the pause. Without `stopOnEntry` the program resumes.
-With it, the session steps in, because the entry pause sits in runtime glue and the user means the first statement
-they wrote. Blackboxing carries the step over the glue, and the stop is reported as `entry`.
+With it, the user means the first statement they wrote, which comes long after the runtime's and the library's own.
+`entryStatements` in `src/bundle.ts` finds the first statement at the top of each of the author's files. Each gets a
+breakpoint, the program resumes, and the first of them to be reached is reported as `entry`. That pause removes them
+all.
 
 ## Debugging a test
 

@@ -119,6 +119,7 @@ export function debugAdapterCompile(): (
 			// for a test.
 			tests: options.tests,
 			mapsLibrary: options.mapsLibrary,
+			debuggable: true,
 		})
 
 		return {

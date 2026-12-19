@@ -67,6 +67,7 @@ export async function compileInProcess(
 			optimisation: unoptimisedOptions,
 			tests: options.tests,
 			mapsLibrary: options.mapsLibrary,
+			debuggable: true,
 			// The program runs on the standard host. A test hands in the
 			// capabilities a Module defines itself, so nothing is missing there.
 			capabilities: options.tests === true ? undefined : "standard",

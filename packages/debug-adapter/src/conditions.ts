@@ -1,3 +1,5 @@
+import { DEBUGGER_GLOBAL } from "@essence-lang/compiler/rewriter/names"
+
 import { rewriteNames } from "./expressions"
 import { isSingleWord } from "./names"
 import { DESCRIBE_BATCH_SOURCE, type DescribedValue } from "./render"
@@ -16,11 +18,17 @@ export type BreakpointRules = {
 export type BreakpointReport = { key: string; text?: string; error?: string }
 
 // The one name this adds to the program's global object.
-export const BREAKPOINT_BINDING = "$essenceDebugger"
+export const BREAKPOINT_BINDING = DEBUGGER_GLOBAL
 
 type HitRule = [operator: string, count: number]
 
 type Checker = ((payload: string) => void) & {
+	// What a debuggable bundle hands over as it starts: the namespace of each
+	// runtime module, and the names at the top of each Module.
+	runtime: Record<string, unknown> | null
+	modules: Map<string, Record<string, unknown>>
+	adopt(runtime: Record<string, unknown>): void
+	expose(module: string, scope: Record<string, unknown>): void
 	plain(value: unknown): unknown
 	check(
 		key: string,
@@ -43,6 +51,15 @@ function installChecker(
 			failed.add(key)
 			send(JSON.stringify({ key, error: String(error) }))
 		}
+	}
+
+	send.runtime = null
+	send.modules = new Map()
+	send.adopt = (runtime) => {
+		send.runtime = runtime
+	}
+	send.expose = (module, scope) => {
+		send.modules.set(module, scope)
 	}
 
 	// An Integer, a String and a Boolean are the JavaScript value they hold.

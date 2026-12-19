@@ -658,6 +658,8 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- The debugger can read every constant, variable and function at the top of a
+  file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods
   the runtime implements, such as `List::map`, are stepped over as before.
   `"justMyCode": true` in a launch configuration steps over the whole library.

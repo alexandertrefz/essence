@@ -39,7 +39,6 @@ import {
 	presentFrames,
 } from "./frames"
 import { launchProgram } from "./launcher"
-import { isLibrarySource } from "./library"
 import {
 	BundleMap,
 	type GeneratedPosition,
@@ -327,8 +326,7 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
-	// Tells V8 what to step over. Until the program has stopped on entry, that is
-	// the library too: its constants are made before the author's first statement.
+	// Tells V8 what to step over.
 	private blackbox(): void {
 		let { debuggee } = this
 
@@ -336,10 +334,7 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
-		let positions = blackboxPositions(
-			debuggee.map,
-			this.stopOnEntry ? isLibrarySource : undefined,
-		)
+		let positions = blackboxPositions(debuggee.map)
 
 		if (positions.length > 0) {
 			debuggee.cdp
@@ -359,7 +354,6 @@ export class EssenceDebugSession extends DebugSession {
 	// See "Stepping" in DEVELOPMENT.md.
 	private pendingStep: {
 		kind: "next" | "stepIn" | "stepOut"
-		stopReason: "step" | "entry"
 		origin: { source: string; line: number } | null
 		budget: number
 		// Set while a step runs to the call it was asked to enter.
@@ -367,6 +361,10 @@ export class EssenceDebugSession extends DebugSession {
 		// Set while it climbs out of a call that was not the chosen one.
 		returns?: boolean
 	} | null = null
+
+	// The breakpoints on the first statement of each file, gone with the first
+	// pause. Null once the program has stopped on entry, or is not to.
+	private entryBreakpoints: Array<string> | null = null
 
 	// The breakpoints that catch the chosen call, gone with the step.
 	private targetBreakpoints: Array<string> = []
@@ -383,6 +381,18 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
+		let isEntry =
+			this.entryBreakpoints !== null &&
+			(params.hitBreakpoints?.length ?? 0) > 0
+
+		for (let breakpointId of this.entryBreakpoints ?? []) {
+			this.debuggee?.cdp
+				.send("Debugger.removeBreakpoint", { breakpointId })
+				.catch(() => {})
+		}
+
+		this.entryBreakpoints = null
+
 		// The client knows nothing of the breakpoints a step sets for itself.
 		let hits = (params.hitBreakpoints ?? []).filter(
 			(identifier) => !this.targetBreakpoints.includes(identifier),
@@ -396,16 +406,18 @@ export class EssenceDebugSession extends DebugSession {
 		let reason =
 			params.reason === "exception"
 				? "exception"
-				: hits.length === 0
-					? "step"
-					: hits.some(
-								(identifier) =>
-									!this.functionBreakpoints.includes(
-										identifier,
-									),
-						  )
-						? "breakpoint"
-						: "function breakpoint"
+				: isEntry
+					? "entry"
+					: hits.length === 0
+						? "step"
+						: hits.some(
+									(identifier) =>
+										!this.functionBreakpoints.includes(
+											identifier,
+										),
+							  )
+							? "breakpoint"
+							: "function breakpoint"
 
 		if (reason !== "step" || this.pendingStep === null) {
 			this.pendingStep = null
@@ -416,17 +428,11 @@ export class EssenceDebugSession extends DebugSession {
 
 		let step = this.pendingStep
 		let top = params.callFrames[0]
-		let found =
+		let original =
 			top === undefined
 				? null
 				: (this.debuggee?.map?.originalPositionFor(positionOf(top)) ??
 					null)
-		let original =
-			found !== null &&
-			step.stopReason === "entry" &&
-			isLibrarySource(found.source)
-				? null
-				: found
 
 		if (step.budget > 0) {
 			step.budget -= 1
@@ -457,21 +463,11 @@ export class EssenceDebugSession extends DebugSession {
 			}
 		}
 
-		let stopReason = step.stopReason
-
-		if (stopReason === "entry") {
-			this.stopOnEntry = false
-			this.blackbox()
-		}
-
 		this.pendingStep = null
-		this.sendEvent(new StoppedEvent(stopReason, MAIN_THREAD_ID))
+		this.sendEvent(new StoppedEvent("step", MAIN_THREAD_ID))
 	}
 
-	private beginStep(
-		kind: "next" | "stepIn" | "stepOut",
-		stopReason: "step" | "entry" = "step",
-	): void {
+	private beginStep(kind: "next" | "stepIn" | "stepOut"): void {
 		let top = this.lastPause?.callFrames[0]
 		let origin =
 			top === undefined
@@ -483,7 +479,6 @@ export class EssenceDebugSession extends DebugSession {
 
 		this.pendingStep = {
 			kind,
-			stopReason,
 			origin:
 				origin === null
 					? null
@@ -710,19 +705,35 @@ export class EssenceDebugSession extends DebugSession {
 	): Promise<void> {
 		if (this.debuggee !== null) {
 			if (this.stopOnEntry) {
-				// The entry pause sits in runtime glue, so stopping on entry
-				// steps in to the author's first statement and reports the
-				// stop as `entry`.
-				this.beginStep("stepIn", "entry")
-				await this.debuggee.cdp
-					.send("Debugger.stepInto")
-					.catch(() => {})
-			} else {
-				await this.resumeDebuggee()
+				await this.placeEntryBreakpoints()
 			}
+
+			await this.resumeDebuggee()
 		}
 
 		this.sendResponse(response)
+	}
+
+	// The pause at the start sits in runtime glue, so the program runs on to the
+	// first statement the author wrote.
+	private async placeEntryBreakpoints(): Promise<void> {
+		let { bundle, bundleUrl, cdp } = this.debuggee!
+
+		this.entryBreakpoints = []
+
+		for (let { line, column } of bundle?.entryStatements() ?? []) {
+			await cdp
+				.send<{ breakpointId: string }>("Debugger.setBreakpointByUrl", {
+					url: bundleUrl,
+					lineNumber: line,
+					columnNumber: column,
+				})
+				.then(({ breakpointId }) =>
+					this.entryBreakpoints?.push(breakpointId),
+				)
+				// One of the client's own stands there and stops as well.
+				.catch(() => {})
+		}
 	}
 
 	protected override async continueRequest(
