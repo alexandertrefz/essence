@@ -1,5 +1,5 @@
 /*
- * The index the ⌘K palette fetches, built at build time, since the site is
+ * The index the search palette fetches, built at build time, since the site is
  * static and small. One entry per docs page with its headings, so a query can
  * land on a section. `searchDepth` limits the headings and defaults to
  * `tocDepth`. A library type page sets it deeper, so its members are found by
@@ -9,39 +9,25 @@
 import type { APIRoute } from "astro"
 import { getCollection, render } from "astro:content"
 
+import { findLibraryPage } from "../components/docs/library.ts"
 import { SECTIONS } from "../content.config.ts"
+import { docHref, sectionLabel } from "../lib/navigation.ts"
+import type { SearchEntry } from "../lib/search.ts"
+import {
+	type Described,
+	describeDiagnostics,
+	describeLibrary,
+	plainText,
+} from "../lib/searchIndex.ts"
 
-type Section = (typeof SECTIONS)[number]
+const DIAGNOSTICS = "reference/diagnostics"
 
-// The heading a result groups under. These copy the labels in
-// `lib/navigation.ts`, which this route could import instead. The order travels
-// to the browser as `groupOrder` on every entry.
-const SECTION_LABELS: Record<Section, string> = {
-	"getting-started": "Getting started",
-	language: "Language",
-	library: "Library",
-	guides: "Guides",
+const PAGE_KINDS = {
+	article: "Page",
+	guide: "Guide",
 	reference: "Reference",
-}
-
-interface IndexHeading {
-	text: string
-	slug: string
-}
-
-interface IndexEntry {
-	title: string
-	url: string
-	/** Section label, e.g. `Library`. */
-	group: string
-	/** The label's position in the fixed section order. */
-	groupOrder: number
-	/** `docs / language / lists`, `reference / …` for the reference. */
-	crumb: string
-	/** A type page's title is code (`List`) and sets the mono face. */
-	mono: boolean
-	headings: IndexHeading[]
-}
+	type: "Type",
+} as const
 
 export const GET: APIRoute = async () => {
 	let docs = await getCollection("docs")
@@ -54,33 +40,48 @@ export const GET: APIRoute = async () => {
 			a.data.title.localeCompare(b.data.title),
 	)
 
-	let entries: IndexEntry[] = []
+	let entries: SearchEntry[] = []
 
 	for (let entry of ordered) {
 		let { headings } = await render(entry)
-		let segments = entry.id.split("/")
+		let { data, id } = entry
+		let segments = id.split("/")
+		let manifest =
+			data.section === "library"
+				? findLibraryPage(segments.at(-1)!)
+				: undefined
+		let described = new Map<string, Described>()
+
+		if (manifest !== undefined) {
+			described = describeLibrary(manifest)
+		} else if (id === DIAGNOSTICS) {
+			described = describeDiagnostics(entry.body ?? "")
+		}
 
 		entries.push({
-			title: entry.data.title,
-			url: `/docs/${entry.id}`,
-			group: SECTION_LABELS[entry.data.section],
-			groupOrder: SECTIONS.indexOf(entry.data.section),
+			title: data.title,
+			url: docHref(id),
+			kind:
+				data.section === "guides" ? "Guide" : PAGE_KINDS[data.template],
+			summary: plainText(data.description),
+			group:
+				id === DIAGNOSTICS ? "Diagnostics" : sectionLabel(data.section),
 			// The reference is its own root in the crumb, not filed under
 			// `docs /`.
-			crumb: (entry.data.section === "reference"
+			crumb: (data.section === "reference"
 				? segments
 				: ["docs", ...segments]
 			).join(" / "),
-			mono: entry.data.template === "type",
+			mono: data.template === "type",
 			headings: headings
 				.filter(
 					(heading) =>
-						heading.depth >= 2 &&
-						heading.depth <= entry.data.searchDepth,
+						heading.depth >= 2 && heading.depth <= data.searchDepth,
 				)
-				.map((heading) => ({
-					text: heading.text,
-					slug: heading.slug,
+				.map(({ text, slug }) => ({
+					text,
+					slug,
+					...described.get(text),
 				})),
 		})
 	}

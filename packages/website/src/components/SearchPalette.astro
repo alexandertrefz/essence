@@ -26,7 +26,12 @@
  * Appearance. A fade, in CSS alone, both ways. Nothing in the script knows how
  * the palette arrives, which is deliberate: opening is one call either way, and
  * closing goes through the dialog's own `close()` however it was asked for.
+ *
+ * Scopes. The chips under the field are radio buttons, so Tab and the left and
+ * right arrows work them without a script. Up and down stay with the results.
  */
+
+import { SCOPES } from "../lib/search.ts"
 ---
 
 <dialog id="search-palette" class="search-palette" aria-label="Search the documentation">
@@ -67,6 +72,24 @@
 			<span class="search-palette__key search-palette__key--esc">esc</span>
 		</div>
 
+		<fieldset class="search-palette__scopes">
+			<legend class="visually-hidden">Search in</legend>
+			{
+				SCOPES.map((scope, index) => (
+					<label class="search-palette__scope">
+						<input
+							class="visually-hidden"
+							type="radio"
+							name="search-scope"
+							value={scope}
+							checked={index === 0}
+						/>
+						{scope}
+					</label>
+				))
+			}
+		</fieldset>
+
 		<div
 			id="search-palette-results"
 			class="search-palette__results"
@@ -87,57 +110,7 @@
 </dialog>
 
 <script>
-	/*
-	 * ── Scoring ───────────────────────────────────────────────────────────
-	 *
-	 * Case-insensitive substring matching, no fuzz: on a corpus this small a
-	 * near-miss is noise, and a typed query is nearly always a prefix of what
-	 * the reader wants. A query is split on whitespace and every term has to
-	 * appear in the same field for that field to score at all.
-	 *
-	 * Per term and field: 40 to match, +40 if the field *starts* with the
-	 * term, else +25 if the term starts a word — the character before it is
-	 * not alphanumeric, which is what lets `match` reward `Pattern Matching`
-	 * and `docs / language / pattern-matching` but not a stray mid-word hit —
-	 * plus up to 20 for the share of the field the term covers, so a short
-	 * title beats a long one that merely contains the word.
-	 *
-	 * Fields are then weighted: title 1, heading 0.6, crumb 0.3. A page's
-	 * score is the better of its title and its crumb; each matching heading
-	 * becomes its own row that deep-links with `#slug`. Rows sort by score
-	 * across the whole index, then get bucketed into their section and capped
-	 * at four per section, so one exhaustive page cannot own the palette.
-	 */
-
-	const TITLE_WEIGHT = 1
-	const HEADING_WEIGHT = 0.6
-	const CRUMB_WEIGHT = 0.3
-	const ROWS_PER_GROUP = 4
-
-	interface IndexHeading {
-		text: string
-		slug: string
-	}
-
-	interface IndexEntry {
-		title: string
-		url: string
-		group: string
-		groupOrder: number
-		crumb: string
-		mono: boolean
-		headings: IndexHeading[]
-	}
-
-	interface Row {
-		title: string
-		url: string
-		crumb: string
-		group: string
-		groupOrder: number
-		mono: boolean
-		score: number
-	}
+	import { EVERYTHING, search, type SearchEntry, termsOf } from "../lib/search.ts"
 
 	let dialog = document.getElementById(
 		"search-palette",
@@ -155,7 +128,7 @@
 		let counter = count
 		let root = document.documentElement
 
-		let entries: IndexEntry[] = []
+		let entries: SearchEntry[] = []
 		let loading: Promise<void> | null = null
 		let failed = false
 
@@ -163,103 +136,10 @@
 		let selected = 0
 		let opener: HTMLElement | null = null
 
-		let scoreTerm = (text: string, term: string) => {
-			let index = text.toLowerCase().indexOf(term)
-
-			if (index < 0) {
-				return 0
-			}
-
-			let score = 40
-
-			if (index === 0) {
-				score += 40
-			} else if (!/[a-z0-9]/i.test(text.charAt(index - 1))) {
-				score += 25
-			}
-
-			return score + Math.round(20 * (term.length / text.length))
-		}
-
-		let scoreField = (text: string, terms: string[]) => {
-			let total = 0
-
-			for (let term of terms) {
-				let hit = scoreTerm(text, term)
-
-				if (hit === 0) {
-					return 0
-				}
-
-				total += hit
-			}
-
-			return total / terms.length
-		}
-
-		let collect = (terms: string[]) => {
-			let matches: Row[] = []
-
-			for (let entry of entries) {
-				let pageScore = Math.max(
-					scoreField(entry.title, terms) * TITLE_WEIGHT,
-					scoreField(entry.crumb, terms) * CRUMB_WEIGHT,
-				)
-
-				if (pageScore > 0) {
-					matches.push({
-						title: entry.title,
-						url: entry.url,
-						crumb: entry.crumb,
-						group: entry.group,
-						groupOrder: entry.groupOrder,
-						mono: entry.mono,
-						score: pageScore,
-					})
-				}
-
-				for (let heading of entry.headings) {
-					let score = scoreField(heading.text, terms) * HEADING_WEIGHT
-
-					if (score === 0) {
-						continue
-					}
-
-					matches.push({
-						title: heading.text,
-						url: `${entry.url}#${heading.slug}`,
-						crumb: entry.crumb,
-						group: entry.group,
-						groupOrder: entry.groupOrder,
-						mono: false,
-						score,
-					})
-				}
-			}
-
-			matches.sort(
-				(a, b) => b.score - a.score || a.title.length - b.title.length,
-			)
-
-			let buckets = new Map<number, { label: string; rows: Row[] }>()
-
-			for (let match of matches) {
-				let bucket = buckets.get(match.groupOrder) ?? {
-					label: match.group,
-					rows: [],
-				}
-
-				if (bucket.rows.length < ROWS_PER_GROUP) {
-					bucket.rows.push(match)
-				}
-
-				buckets.set(match.groupOrder, bucket)
-			}
-
-			return [...buckets.entries()]
-				.sort((a, b) => a[0] - b[0])
-				.map(([, bucket]) => bucket)
-		}
+		let scopes = palette.querySelector<HTMLElement>(".search-palette__scopes")!
+		let scope = () =>
+			scopes.querySelector<HTMLInputElement>("input:checked")?.value ??
+			EVERYTHING
 
 		// Built as nodes rather than markup: a title goes into the document
 		// exactly as it was written, with no escaping step to get wrong.
@@ -328,6 +208,14 @@
 			row.scrollIntoView({ block: "nearest" })
 		}
 
+		let line = (part: string, text: string) => {
+			let span = document.createElement("span")
+			span.className = `search-palette__${part}`
+			span.textContent = text
+
+			return span
+		}
+
 		let message = (text: string) => {
 			let paragraph = document.createElement("p")
 			paragraph.className = "search-palette__message"
@@ -342,12 +230,12 @@
 			field.removeAttribute("aria-activedescendant")
 
 			let query = field.value.trim()
-			let terms = query.toLowerCase().split(/\s+/).filter(Boolean)
+			let terms = termsOf(query)
 
 			/*
 			 * With nothing typed there is nothing to list and nothing to
 			 * navigate, so the results area and the footer go and the palette is
-			 * the field alone. `data-empty` is what the stylesheet keys off, and
+			 * the field and its scopes. `data-empty` is what the stylesheet keys off, and
 			 * `aria-expanded` moves with it: the combobox owns a listbox that is
 			 * not being shown, and saying otherwise would be a lie a screen
 			 * reader acts on.
@@ -369,11 +257,16 @@
 				return
 			}
 
-			let groups = collect(terms)
+			let within = scope()
+			let groups = search(entries, terms, within)
 
 			if (groups.length === 0) {
 				counter.textContent = "0 results"
-				message(`No results for “${query}”.`)
+				message(
+					within === EVERYTHING
+						? `No results for “${query}”.`
+						: `No results for “${query}” in ${within}.`,
+				)
 
 				return
 			}
@@ -408,11 +301,29 @@
 						: "search-palette__title"
 					title.append(highlight(match.title, terms))
 
-					let crumb = document.createElement("span")
-					crumb.className = "search-palette__crumb"
-					crumb.textContent = match.crumb
+					let heading = document.createElement("span")
+					heading.className = "search-palette__heading"
+					heading.append(
+						title,
+						line(
+							"kind",
+							match.page === undefined
+								? match.kind
+								: `${match.kind} · ${match.page}`,
+						),
+					)
+					text.append(heading)
 
-					text.append(title, crumb)
+					if (match.signature !== undefined) {
+						let others =
+							match.others === undefined ? "" : `  +${match.others} more`
+
+						text.append(line("signature", match.signature + others))
+					}
+
+					if (match.summary !== undefined) {
+						text.append(line("summary", match.summary))
+					}
 
 					let key = document.createElement("span")
 					key.className =
@@ -435,7 +346,7 @@
 			if (loading === null) {
 				loading = fetch("/search-index.json")
 					.then((response) => response.json())
-					.then((data: IndexEntry[]) => {
+					.then((data: SearchEntry[]) => {
 						entries = data
 					})
 					.catch(() => {
@@ -611,6 +522,15 @@
 		})
 
 		field.addEventListener("input", render)
+		scopes.addEventListener("change", render)
+
+		// After a press the reader goes on typing. The arrow keys also cause a
+		// click, without a pointer, and there the focus stays on the chips.
+		scopes.addEventListener("click", (event) => {
+			if (event.detail > 0 && event.target instanceof HTMLInputElement) {
+				field.focus()
+			}
+		})
 
 		// A row is a real link, so the browser navigates on its own; the
 		// palette only has to get out of the way — except for the modified
@@ -891,17 +811,78 @@
 		color: rgb(255, 240, 242);
 	}
 
-	.search-palette__crumb {
-		display: block;
-		margin-top: 3px;
-		font-family: var(--font-mono);
-		font-size: 11.5px;
-		color: var(--text-faintest);
-		overflow-wrap: anywhere;
+	.search-palette__heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 14px;
 	}
 
-	.search-palette__row.is-selected .search-palette__crumb {
+	.search-palette__kind {
+		flex: none;
+		max-width: 55%;
+		overflow: hidden;
+		font-size: 12px;
+		color: var(--text-faintest);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* One line each, so a row's height does not depend on what is found. */
+	.search-palette__signature,
+	.search-palette__summary {
+		display: block;
+		margin-top: 3px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.search-palette__signature {
+		font-family: var(--font-mono);
+		font-size: 12px;
 		color: var(--text-muted);
+	}
+
+	.search-palette__summary {
+		font-size: 13px;
+		color: var(--text-muted);
+	}
+
+	.search-palette__scopes {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 10px 18px;
+		border: 0;
+		border-bottom: 1px solid var(--search-hairline);
+	}
+
+	.search-palette__scope {
+		position: relative;
+		padding: 4px 10px;
+		border: 1px solid var(--search-hairline);
+		border-radius: 999px;
+		font-size: 12.5px;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.search-palette__scope:hover {
+		background: var(--search-row-hover);
+	}
+
+	.search-palette__scope:has(:checked) {
+		border-color: var(--accent);
+		background: var(--search-row-selected);
+		color: var(--text-hero);
+	}
+
+	.search-palette__scope:has(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.search-palette__message {
@@ -937,15 +918,14 @@
 
 	/*
 	 * Nothing typed: no list, no hints for navigating a list that is not there,
-	 * and no border under the field to divide it from anything. The panel is the
-	 * field, and its height is the field's.
+	 * and no border under the scopes to divide them from anything.
 	 */
 	.search-palette[data-empty] .search-palette__results,
 	.search-palette[data-empty] .search-palette__footer {
 		display: none;
 	}
 
-	.search-palette[data-empty] .search-palette__field {
+	.search-palette[data-empty] .search-palette__scopes {
 		border-bottom: 0;
 	}
 
