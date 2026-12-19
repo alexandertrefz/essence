@@ -658,6 +658,7 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- Breakpoints bind in a project that is opened through a symlink.
 - Show Type Hierarchy works on a protocol and on a namespace. It shows what a
   protocol extends, the protocols that extend it and the namespaces that conform
   to it.

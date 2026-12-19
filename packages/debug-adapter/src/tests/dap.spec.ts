@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from "bun:test"
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 
@@ -194,6 +202,51 @@ describe("a debug session", () => {
 			client.continueRequest({ threadId: 1 }),
 			client.waitForEvent("terminated"),
 		])
+	}, 60_000)
+
+	// The compiler names every source by its real path. The client knows only the
+	// path it opened.
+	it("stops in a project opened through a symlink, in the client's spelling", async () => {
+		client = await startedClient()
+
+		let root = realpathSync(
+			mkdtempSync(path.join(tmpdir(), "essence-dap-spec-")),
+		)
+
+		mkdirSync(path.join(root, "real"))
+		copyFileSync(
+			fixturePath("HelloWorld.es"),
+			path.join(root, "real", "HelloWorld.es"),
+		)
+		symlinkSync(path.join(root, "real"), path.join(root, "link"))
+
+		let programPath = path.join(root, "link", "HelloWorld.es")
+
+		try {
+			let initialized = client.waitForEvent("initialized")
+			let launched = client.launch({ program: programPath } as never)
+
+			await initialized
+
+			let response = await client.setBreakpointsRequest({
+				source: { path: programPath },
+				breakpoints: [{ line: 8 }],
+			})
+
+			expect(response.body.breakpoints[0]!.verified).toBe(true)
+
+			let stopped = client.waitForEvent("stopped")
+
+			await client.configurationDoneRequest()
+			await launched
+			await stopped
+
+			let stack = await client.stackTraceRequest({ threadId: 1 })
+
+			expect(stack.body.stackFrames[0]!.source?.path).toBe(programPath)
+		} finally {
+			rmSync(root, { recursive: true, force: true })
+		}
 	}, 60_000)
 
 	// The bundle binds these as `$user_$type` and `$user_Object`, beside the

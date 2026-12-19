@@ -21,6 +21,7 @@ import type { DebugProtocol } from "@vscode/debugprotocol"
 
 import { planBreakpoints } from "./breakpoints"
 import { CdpConnection } from "./cdp"
+import { ClientPaths } from "./clientPaths"
 import type { CompileDiagnostic, CompileFunction } from "./compile"
 import { type CdpCallFrame, type PresentedFrame, presentFrames } from "./frames"
 import { launchProgram } from "./launcher"
@@ -125,6 +126,7 @@ type VariableContainer = {
 export class EssenceDebugSession extends DebugSession {
 	protected compile: CompileFunction | null
 	protected debuggee: Debuggee | null = null
+	protected clientPaths = new ClientPaths()
 	protected lastPause: PausedParameters | null = null
 	protected presentedFrames: Array<PresentedFrame> = []
 	protected glueFramesMode: "hide" | "subtle" = "hide"
@@ -163,6 +165,10 @@ export class EssenceDebugSession extends DebugSession {
 
 		if (args.noDebug === true) {
 			this.pauseOnExceptionsState = "none"
+		}
+
+		if (args.program !== undefined) {
+			this.clientPaths.learn(args.program)
 		}
 
 		let prepared = await this.prepareBundle(args)
@@ -467,6 +473,11 @@ export class EssenceDebugSession extends DebugSession {
 		args: DebugProtocol.SetBreakpointsArguments,
 	): Promise<void> {
 		let clientPath = args.source.path ?? ""
+
+		if (args.source.path !== undefined) {
+			this.clientPaths.learn(args.source.path)
+		}
+
 		let requestedLines = (args.breakpoints ?? []).map(
 			(breakpoint) => breakpoint.line,
 		)
@@ -628,7 +639,7 @@ export class EssenceDebugSession extends DebugSession {
 					if (frame.source !== null) {
 						stackFrame.source = {
 							name: path.basename(frame.source.source),
-							path: frame.source.source,
+							path: this.clientPaths.spell(frame.source.source),
 						}
 					}
 
@@ -940,7 +951,7 @@ export class EssenceDebugSession extends DebugSession {
 								.map((frame) =>
 									frame.source === null
 										? `at ${frame.name}`
-										: `at ${frame.name} (${frame.source.source}:${frame.source.line})`,
+										: `at ${frame.name} (${this.clientPaths.spell(frame.source.source)}:${frame.source.line})`,
 								)
 								.join("\n"),
 			},

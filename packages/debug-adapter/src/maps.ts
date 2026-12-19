@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
-import * as path from "node:path"
 
 import type { RawSourceMap } from "source-map"
 import { SourceMapConsumer } from "source-map"
+
+import { realPath } from "./clientPaths"
 
 // The bundle's map, asked where a source line landed in the bundle and where
 // a bundle position came from. `.es` lines are 1-based and columns 0-based, as
@@ -42,16 +43,12 @@ export class BundleMap {
 		}
 	}
 
-	// The map's sources are absolute paths, and a client may spell a file
-	// differently, so both are normalised before comparing.
+	// The map's sources are absolute paths, and a client may reach a file through
+	// a symlink, so the real paths are compared.
 	sourceFor(clientPath: string): string | null {
-		let normalised = path.normalize(clientPath)
+		let real = realPath(clientPath)
 
-		return (
-			this.sources.find(
-				(source) => path.normalize(source) === normalised,
-			) ?? null
-		)
+		return this.sources.find((source) => realPath(source) === real) ?? null
 	}
 
 	generatedPositionFor(

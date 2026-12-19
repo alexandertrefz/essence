@@ -25,6 +25,13 @@ merged.
 A frame still anonymous after the merge is one of two things. The last user frame is the module's top level, named
 after its file. Any other is a `match` over glue, named `match`.
 
+## Paths
+
+The compiler names each source by its real path, and a client may have opened the project through a symlink.
+`sourceFor` in `src/maps.ts` therefore compares real paths. `ClientPaths` in `src/clientPaths.ts` remembers how the
+client spells the program and each file it set a breakpoint in, and answers frames in that spelling. A file the client
+never named is spelled by the symlink its project was reached through. Otherwise the editor would open it twice.
+
 ## Rendering values
 
 The Variables view, watch and hover show values as `Terminal.inspect` spells them. The rendering runs inside the
