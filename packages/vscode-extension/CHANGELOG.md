@@ -635,6 +635,9 @@
   with the compiler, so F5 only needs Node to run the program on.
   `essence.cli.path` still names a CLI to debug through instead. An installed
   `essence` is no longer looked for.
+- F5 and Ctrl+F5 on an open file start it when there is no `launch.json`. They
+  used to do nothing.
+- The extension needs VS Code 1.101 or newer.
 - `esdap` compiles in its own process instead of running `essence build`, and
   names a file in a compile error by its full path.
 - A capability used but never named, such as `terminal`, gets the Quick Fix

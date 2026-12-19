@@ -508,38 +508,34 @@ function provideDynamicConfigurations() {
 	]
 }
 
-// Completes a configuration; the Debug Adapter compiles and drives the
-// program. F5 without a launch.json sends an empty object, which becomes the
-// launch `initialConfigurations` writes, for the active editor.
-async function resolveEssenceDebugConfiguration(folder, config) {
+// F5 without a launch.json sends an empty object, which becomes a launch of the
+// active editor's file. VS Code drops a configuration that has no type before it
+// substitutes variables, so this has to answer in the step ahead of that.
+function fillDebugConfiguration(config) {
 	if (
-		config.type === undefined &&
-		config.request === undefined &&
-		config.name === undefined
+		config.type !== undefined ||
+		config.request !== undefined ||
+		config.name !== undefined
 	) {
-		let editor = vscode.window.activeTextEditor
-
-		if (
-			editor === undefined ||
-			editor.document.languageId !== "essence" ||
-			editor.document.uri.scheme !== "file"
-		) {
-			reportFailure(
-				"open an Essence file to debug it, or add an 'essence' configuration to launch.json.",
-			)
-
-			return undefined
-		}
-
-		config = {
-			type: "essence",
-			request: "launch",
-			name: `Debug ${path.basename(editor.document.uri.fsPath)}`,
-			program: editor.document.uri.fsPath,
-			noDebug: config.noDebug,
-		}
+		return config
 	}
 
+	let [launch] = provideDynamicConfigurations()
+
+	if (launch === undefined) {
+		reportFailure(
+			"open an Essence file to debug it, or add an 'essence' configuration to launch.json.",
+		)
+
+		return undefined
+	}
+
+	return { ...launch, noDebug: config.noDebug }
+}
+
+// Checks a configuration and completes it; the Debug Adapter compiles and
+// drives the program.
+async function completeDebugConfiguration(folder, config) {
 	// A source launch is checked here, before a session starts. A precompiled
 	// `artifact` is left to the Adapter.
 	if (typeof config.artifact !== "string") {
@@ -676,10 +672,12 @@ export async function activate(context) {
 			revealForRename(uri, position),
 		),
 		vscode.debug.registerDebugConfigurationProvider("essence", {
+			resolveDebugConfiguration: (_folder, config) =>
+				fillDebugConfiguration(config),
 			resolveDebugConfigurationWithSubstitutedVariables: (
 				folder,
 				config,
-			) => resolveEssenceDebugConfiguration(folder, config),
+			) => completeDebugConfiguration(folder, config),
 		}),
 		vscode.debug.registerDebugConfigurationProvider(
 			"essence",
