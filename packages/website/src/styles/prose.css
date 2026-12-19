@@ -3,17 +3,23 @@
  *
  * Scoped to `.prose` so it only ever applies to rendered Markdown/MDX; the
  * page furniture around it is styled by its own components. Headings are
- * General Sans, running text is Supreme at 16px/1.7, and everything that
+ * General Sans, running text is Supreme at 17px/1.7, and everything that
  * carries the brand — the inline-code pill, the bullet marker — is drawn from
  * the accent tokens so it re-derives with the theme rather than flipping.
  */
 
 .prose {
-	max-width: 720px;
+	max-width: var(--measure-wide);
 	font-family: var(--font-body);
-	font-size: 16px;
+	font-size: 17px;
 	line-height: 1.7;
 	color: var(--text-body-soft);
+}
+
+/* Text keeps its measure. What else stands in an article, such as code, a
+   table or a compiler report, has the whole width. */
+.prose :is(p, ul, ol, blockquote, aside) {
+	max-width: var(--measure);
 }
 
 /* Headings */
@@ -36,7 +42,7 @@
 
 .prose h3 {
 	margin: 36px 0 0;
-	font-size: 19px;
+	font-size: 20px;
 	line-height: 1.3;
 	color: var(--text-subheading);
 	scroll-margin-top: var(--anchor-clearance);
@@ -44,7 +50,7 @@
 
 .prose h4 {
 	margin: 28px 0 0;
-	font-size: 16px;
+	font-size: 17px;
 	color: var(--text-subheading);
 	scroll-margin-top: var(--anchor-clearance);
 }
@@ -57,7 +63,7 @@
 }
 
 .prose .lede {
-	font-size: 18px;
+	font-size: 19px;
 	line-height: 1.6;
 	color: var(--text-lede);
 }
