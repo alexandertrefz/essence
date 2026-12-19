@@ -458,7 +458,7 @@
 					{
 						"id": "project",
 						"title": "Create a project",
-						"description": "Open a folder and give it an `essence.json`, which holds the settings of a project.\n[Create essence.json](command:essence.walkthrough.project)",
+						"description": "Open a folder and give it an essence.json, which holds the settings of a project.\n[Create essence.json](command:essence.walkthrough.project)",
 						"media": {
 							"markdown": "walkthrough/project.md"
 						},
@@ -491,7 +491,7 @@
 					{
 						"id": "test",
 						"title": "Test it",
-						"description": "Tests live in a `tests` block and run again as you type. The Testing view lists them all.\n[Run the Test](command:essence.walkthrough.test)",
+						"description": "Tests live in a tests block and run again as you type. The Testing view lists them all.\n[Run the Test](command:essence.walkthrough.test)",
 						"media": {
 							"markdown": "walkthrough/test.md"
 						},

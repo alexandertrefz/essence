@@ -120,6 +120,8 @@ describe("the walkthrough", () => {
 			expect(contributed).toContain(command)
 			expect(step.description).toContain(`](command:${command})`)
 			expect(step.completionEvents).toEqual([`onCommand:${command}`])
+			// VS Code shows a backtick in a description as it is.
+			expect(step.description).not.toContain("`")
 		}
 	})
 
