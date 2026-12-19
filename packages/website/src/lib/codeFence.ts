@@ -83,6 +83,61 @@ function programToggle(program: "body" | "whole"): FrameElement {
 	)
 }
 
+export interface Panel {
+	/** What the panel's tab says. */
+	label: string
+	/** Which side of every comparison on a page it is on. */
+	side: "essence" | "javascript"
+	pre: FrameElement
+}
+
+/** A sample and the same thing in another language, one tab each. */
+export function frameComparison(
+	panels: [Panel, Panel],
+	program: Fence["program"],
+): FrameElement {
+	let tabs = panels.map(({ label, side }, index) =>
+		element(
+			"button",
+			{
+				type: "button",
+				className: ["code-tab"],
+				"data-side-tab": side,
+				"aria-pressed": index === 0 ? "true" : "false",
+			},
+			[{ type: "text", value: label }],
+		),
+	)
+
+	return element(
+		"div",
+		{
+			className: ["code-file"],
+			"data-copy-frame": "",
+			"data-comparison": "",
+			...(program === undefined ? {} : { "data-program": program }),
+		},
+		[
+			element("div", { className: ["code-file__bar"] }, [
+				element("div", { className: ["code-tabs"] }, tabs),
+				...(program === undefined ? [] : [programToggle(program)]),
+				copyButton(),
+			]),
+			...panels.map(({ side, pre }, index) =>
+				element(
+					"div",
+					{
+						className: ["code-panel"],
+						"data-side": side,
+						...(index === 0 ? {} : { hidden: "" }),
+					},
+					[pre],
+				),
+			),
+		],
+	)
+}
+
 export function frameFence(
 	pre: FrameElement,
 	{ file, program }: Fence = {},

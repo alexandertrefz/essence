@@ -107,7 +107,8 @@ pre.astro-code {
  * have a rail for it. A plain fence has none, so it lies over the corner.
  */
 .copy-button,
-.code-toggle {
+.code-toggle,
+.code-tab {
 	display: flex;
 	flex: none;
 	align-items: center;
@@ -125,7 +126,8 @@ pre.astro-code {
 }
 
 .copy-button:hover,
-.code-toggle:hover {
+.code-toggle:hover,
+.code-tab:hover {
 	color: var(--text-body);
 	border-color: var(--border);
 }
@@ -133,6 +135,18 @@ pre.astro-code {
 .code-toggle[aria-pressed="true"] {
 	color: var(--text-body);
 	background: var(--surface-hover);
+}
+
+/* The selected tab wears the code window's mark for one. */
+.code-tab[aria-pressed="true"] {
+	border-color: var(--accent-active-border);
+	background: var(--accent-soft-bg-strong);
+	color: var(--accent-on-soft);
+}
+
+/* The other language has no frame to show. */
+.code-file:has([data-side="essence"][hidden]) .code-toggle {
+	display: none;
 }
 
 /*
@@ -202,8 +216,14 @@ pre.astro-code {
    nothing may stay hidden behind one. */
 @media (scripting: none) {
 	.copy-button,
-	.code-toggle {
+	.code-toggle,
+	.code-tab {
 		display: none;
+	}
+
+	.code-panel[hidden] {
+		display: block;
+		border-top: 1px solid var(--hairline);
 	}
 
 	[data-program="body"] :is(.program-frame, .program-indent) {

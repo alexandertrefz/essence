@@ -53,6 +53,25 @@ imported by that name). The Shiki transformer in `astro.config.ts` drops the
 line and turns a file's name into the block's caption. It reads the marker
 through `src/lib/samples.ts`, the module the samples gate reads it through too.
 
+**A sample's program frame is folded.** Where a program is host imports and one
+`implementation` block, the page shows the body, and "Whole program" shows the
+rest. What a printing line prints becomes a chip. Both only wrap the source, so
+it copies whole.
+
+A fence can say more after its language:
+
+| Word | What it does |
+| --- | --- |
+| `whole` | the sample starts with its frame shown, for a program a reader saves or the text cites by line |
+| `{8,12-14}` | marks these lines, counted in the whole program |
+| `alone` | a `ts` or `js` block that compares with no sample above it |
+
+**Comparisons and reports change after highlighting.** The plugins in
+`src/lib/markdownPlugins.ts` put a "Compared with JavaScript" block into the
+sample it compares with, as a second tab, and fold each compiler report under
+its headline. `src/lib/comparisons.ts` has the rule for which block goes with
+which sample.
+
 **Every fence has a copy button.** The same transformer puts each block in the
 frame `src/lib/codeFence.ts` builds. `src/lib/copyCode.ts` is the script behind
 the button, there and in `CodeWindow.astro`, and it copies what the block shows.
@@ -73,6 +92,9 @@ resolves inside an Astro build.
 | `projectSchema.spec.ts` | the served JSON Schema, one `/docs/reference/project-file` entry per setting, and what `essence init` writes and prints, as the pages show it |
 | `stdlibMembers.spec.ts` | the generated library pages against the standard library, member by member |
 | `codeFence.spec.ts` | the frame around a fence: one labelled copy button, and neither it nor the caption inside the source it copies |
+| `codeLines.spec.ts` | which programs have a frame to fold, and that folding, result chips and marked lines leave a sample's text as it was |
+| `comparisons.spec.ts` | which JavaScript block is paired with which sample |
+| `reports.spec.ts` | the headline a compiler report is folded under |
 | `pageSyntax.spec.ts` | every page parses as MDX, and every `{…}` on a page is a comment or starts from a name the page imports, so a brace meant as text cannot break the build or render as JavaScript |
 | `navigation.spec.ts` | the sidebar and its groups — every top-level page of a grouped section, Language's and the Library's included, names one — the reading chain and the on-this-page lists |
 
