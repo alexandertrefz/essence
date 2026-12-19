@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test"
 
-import { type FrameElement, frameFence } from "../src/lib/codeFence.ts"
+import {
+	type Fence,
+	type FrameElement,
+	frameFence,
+} from "../src/lib/codeFence.ts"
 
 // The frame around every fence. `copyCode.ts` finds the button and the source
 // by these attributes, so a frame that loses one copies nothing.
@@ -28,12 +32,18 @@ function textOf(node: FrameElement | undefined): string {
 }
 
 describe("the frame of a fence", () => {
-	for (let file of [undefined, "Prices.es"]) {
-		let frame = frameFence(pre, file)
+	let fences: Record<string, Fence> = {
+		"on its own": {},
+		"with a file": { file: "Prices.es" },
+		"with a frame that folds": { program: "body" },
+	}
+
+	for (let [name, fence] of Object.entries(fences)) {
+		let frame = frameFence(pre, fence)
 		let elements = elementsIn(frame)
 		let buttons = elements.filter((node) => "data-copy" in node.properties)
 
-		describe(file === undefined ? "without a file" : "with a file", () => {
+		describe(name, () => {
 			it("should have one copy button, named by its label", () => {
 				expect("data-copy-frame" in frame.properties).toBe(true)
 				expect(buttons.map((node) => node.tagName)).toEqual(["button"])
@@ -50,10 +60,24 @@ describe("the frame of a fence", () => {
 	}
 
 	it("should show the name of the file", () => {
-		let caption = elementsIn(frameFence(pre, "Prices.es")).find(
+		let caption = elementsIn(frameFence(pre, { file: "Prices.es" })).find(
 			(node) => node.tagName === "figcaption",
 		)
 
 		expect(textOf(caption?.children[0] as FrameElement)).toBe("Prices.es")
+	})
+
+	it("should have a button that says whether the whole program shows", () => {
+		for (let program of ["body", "whole"] as const) {
+			let frame = frameFence(pre, { program })
+			let toggle = elementsIn(frame).find(
+				(node) => "data-program-toggle" in node.properties,
+			)
+
+			expect(frame.properties["data-program"]).toBe(program)
+			expect(toggle?.properties["aria-pressed"]).toBe(
+				String(program === "whole"),
+			)
+		}
 	})
 })

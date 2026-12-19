@@ -103,10 +103,11 @@ pre.astro-code {
 }
 
 /*
- * The copy button of a fence and of a code window. A window and a named file
+ * The copy button of a fence and of a code window, and the buttons beside it. A window and a named file
  * have a rail for it. A plain fence has none, so it lies over the corner.
  */
-.copy-button {
+.copy-button,
+.code-toggle {
 	display: flex;
 	flex: none;
 	align-items: center;
@@ -123,9 +124,27 @@ pre.astro-code {
 	cursor: pointer;
 }
 
-.copy-button:hover {
+.copy-button:hover,
+.code-toggle:hover {
 	color: var(--text-body);
 	border-color: var(--border);
+}
+
+.code-toggle[aria-pressed="true"] {
+	color: var(--text-body);
+	background: var(--surface-hover);
+}
+
+/*
+ * A program shows its body, one indent to the left. The frame around it is the
+ * same in most samples, so it waits for a press, and is dimmed then.
+ */
+[data-program="body"] :is(.program-frame, .program-indent) {
+	display: none;
+}
+
+.program-frame {
+	opacity: 0.55;
 }
 
 .code-fence {
@@ -147,10 +166,16 @@ pre.astro-code {
 	padding-right: 76px;
 }
 
-/* The button is a script's, so without one there is nothing to press. */
+/* The buttons are a script's, so without one there is nothing to press, and
+   nothing may stay hidden behind one. */
 @media (scripting: none) {
-	.copy-button {
+	.copy-button,
+	.code-toggle {
 		display: none;
+	}
+
+	[data-program="body"] :is(.program-frame, .program-indent) {
+		display: inline;
 	}
 }
 

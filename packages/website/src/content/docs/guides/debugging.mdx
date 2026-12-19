@@ -17,7 +17,7 @@ The Essence debugger stops a running program on a line of your `.es` file. It sh
 
 This program has two [functions](/docs/language/functions), a call from one into the other, and a [list](/docs/language/lists) of [records](/docs/language/records) to look at. That is enough to give the call stack a shape.
 
-```essence
+```essence whole
 import {
 	from host { terminal }
 }
@@ -212,7 +212,7 @@ In TypeScript, `readings` is an Array and `degrees` a number. In the Essence con
 
 A [dictionary](/docs/language/dictionaries) and a [method](/docs/language/namespaces-and-methods) read a little differently. This program counts the days of a forecast into a [`Dictionary`](/docs/library/dictionary), from inside a method:
 
-```essence
+```essence whole
 import {
 	from host { terminal }
 }
@@ -426,7 +426,7 @@ VS Code blocks debug sessions in a workspace you have not trusted, which it call
 
 **A callback sees only what it captured.** A [function literal](/docs/language/functions-as-values) closes over the names its body uses, and no others:
 
-```essence
+```essence whole
 import {
 	from host { terminal }
 }

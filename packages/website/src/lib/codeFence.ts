@@ -1,10 +1,10 @@
 /*
- * The frame a fenced code block is published in: its copy button, and its file
- * name where the block opened with `// file: Name.es`. The Shiki transformer in
+ * The frame a fenced code block is published in: its buttons, and its file name
+ * where the block opened with `// file: Name.es`. The Shiki transformer in
  * `astro.config.ts` puts it around every fence.
  *
- * The button stands beside the `<pre>` and never in it. It would scroll away
- * with a long line there, and `copyCode.ts` would copy its label.
+ * The buttons stand beside the `<pre>` and never in it. They would scroll away
+ * with a long line there, and `copyCode.ts` would copy their labels.
  *
  * Nothing here imports Astro or Shiki, so the root `tsc` program can check it
  * on a fresh clone.
@@ -15,7 +15,16 @@ export interface FrameElement {
 	type: "element"
 	tagName: string
 	properties: Record<string, string | Array<string>>
-	children: Array<FrameElement | { type: "text"; value: string }>
+	children: Array<FrameChild>
+}
+
+export type FrameChild = FrameElement | { type: "text"; value: string }
+
+export interface Fence {
+	/** The file name the block is captioned with. */
+	file?: string | undefined
+	/** Whether the block is a program whose frame folds. See `programFrame`. */
+	program?: "body" | "whole" | undefined
 }
 
 /** The copy button's icon. `CodeWindow.astro` draws the same one. */
@@ -27,7 +36,7 @@ export const COPY_ICON_PATHS = [
 export function element(
 	tagName: string,
 	properties: FrameElement["properties"],
-	children: FrameElement["children"],
+	children: Array<FrameChild>,
 ): FrameElement {
 	return { type: "element", tagName, properties, children }
 }
@@ -61,11 +70,24 @@ function copyButton(): FrameElement {
 	)
 }
 
+function programToggle(program: "body" | "whole"): FrameElement {
+	return element(
+		"button",
+		{
+			type: "button",
+			className: ["code-toggle"],
+			"data-program-toggle": "",
+			"aria-pressed": program === "whole" ? "true" : "false",
+		},
+		[{ type: "text", value: "Whole program" }],
+	)
+}
+
 export function frameFence(
 	pre: FrameElement,
-	file: string | undefined,
+	{ file, program }: Fence = {},
 ): FrameElement {
-	if (file === undefined) {
+	if (file === undefined && program === undefined) {
 		return element(
 			"div",
 			{ className: ["code-fence"], "data-copy-frame": "" },
@@ -73,16 +95,30 @@ export function frameFence(
 		)
 	}
 
-	let name = element("span", {}, [{ type: "text", value: file }])
+	let name =
+		file === undefined
+			? []
+			: [
+					element("span", { className: ["code-file__name"] }, [
+						{ type: "text", value: file },
+					]),
+				]
+	let toggle = program === undefined ? [] : [programToggle(program)]
+	let isFile = file !== undefined
 
 	return element(
-		"figure",
-		{ className: ["code-file"], "data-copy-frame": "" },
+		isFile ? "figure" : "div",
+		{
+			className: ["code-file"],
+			"data-copy-frame": "",
+			...(program === undefined ? {} : { "data-program": program }),
+		},
 		[
-			element("figcaption", { className: ["code-file__name"] }, [
-				name,
-				copyButton(),
-			]),
+			element(
+				isFile ? "figcaption" : "div",
+				{ className: ["code-file__bar"] },
+				[...name, ...toggle, copyButton()],
+			),
 			pre,
 		],
 	)
