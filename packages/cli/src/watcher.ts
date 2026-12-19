@@ -205,7 +205,6 @@ export function createSourceWatcher(
 		let batch = [...pending]
 		let appeared = hasMoved
 
-		timer = null
 		pending.clear()
 		hasMoved = false
 
@@ -273,8 +272,22 @@ export function createSourceWatcher(
 				clearTimeout(timer)
 			}
 
-			timer = setTimeout(report, debounce)
+			timer = setTimeout(settle, debounce)
 		}
+	}
+
+	// A save is more than one step, and a read can fall between two of them. No event has
+	// to follow the last one. So what is about to be reported is read once more, and
+	// whatever moved again waits again.
+	let settle = (): void => {
+		timer = null
+		reading = reading.then(async () => {
+			await readSignatures(pending, [])
+
+			if (timer === null) {
+				report()
+			}
+		})
 	}
 
 	// Reads run one after another, so an event and a tick together never report one

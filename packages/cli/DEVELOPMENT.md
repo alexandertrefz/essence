@@ -282,6 +282,9 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
   adopting it as the baseline would wait for a change that already happened.
 - A directory watcher is not armed when `fs.watch` returns, and a busy machine can lose an event outright. So the
   signatures are also read on a timer, every `DEFAULT_POLL` milliseconds, and the events stay because they are faster.
+- The files of a report are read once more right before it, and one that moved again waits for another debounce. A save
+  is more than one step: on Linux, `writeFileSync` can move the time of the file after the text is there, and no event
+  has to say so. The timer would find that later, and one save would run twice.
 - The watch starts before the status line appears, or before a log in a pipe says `watching for changes`. A save made on
   reading that would otherwise become the baseline and never be reported.
 

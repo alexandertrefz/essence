@@ -5,6 +5,7 @@ import {
 	readdirSync,
 	realpathSync,
 	rmSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -184,6 +185,54 @@ describe("The source watcher", () => {
 			await new Promise((resolve) => setTimeout(resolve, 50))
 
 			expect(seen).toEqual([[changed]])
+		} finally {
+			watcher.close()
+			rmSync(directory, { recursive: true, force: true })
+		}
+	})
+
+	// On Linux a save can touch the file once more after its text is written, and no
+	// event says so. It is the same save, so it takes one run.
+	it("reports a save once that moves the file again before the report", async () => {
+		let directory = mkdtempSync(path.join(tmpdir(), "essence-watcher-"))
+		let file = path.join(directory, "Saved.es")
+
+		writeFileSync(file, "one")
+
+		let notify = () => {}
+		let seen: Array<Array<string>> = []
+		let { arrived, arrive } = arrival()
+		let watcher = createSourceWatcher({
+			debounce: 100,
+			poll: 0,
+			projectPoll: 0,
+			onChange: (files) => {
+				seen.push(files)
+				arrive()
+			},
+			watchDirectory: (_, _options, listener) => {
+				notify = () => listener("change", "Saved.es")
+
+				return { close: () => {}, on: () => {} }
+			},
+		})
+
+		try {
+			await watcher.watch([file])
+			utimesSync(file, 1000, 1000)
+			notify()
+			// This timer is due before the one that reports, so it also runs before it
+			// on a busy machine.
+			await new Promise((resolve) => setTimeout(resolve, 30))
+			utimesSync(file, 2000, 2000)
+
+			await within(DEADLINE, arrived, "the change")
+
+			// This wait can only fail a wrong watcher.
+			notify()
+			await new Promise((resolve) => setTimeout(resolve, 150))
+
+			expect(seen).toEqual([[file]])
 		} finally {
 			watcher.close()
 			rmSync(directory, { recursive: true, force: true })
