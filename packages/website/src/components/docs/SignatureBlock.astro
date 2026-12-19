@@ -3,10 +3,9 @@
  * A signature, highlighted with the real grammar rather than hand-coloured —
  * a signature that stops parsing stops looking right, which is the point.
  *
- * Three shapes. `card` is screen 1h's accent-tinted block. `compact` is one
- * entry of a library page, dozens to a page, so it sits on the quieter code
- * surface instead of the accent. `example` is an `@example` block from the
- * standard library's sources.
+ * Two shapes. `card` is screen 1h's accent-tinted block. `compact` is one
+ * declaration on a library page, where there can be many, so it sits on the
+ * quieter code surface instead of the accent.
  *
  * `links` turns a name in the code into a link to where it is documented — a
  * refinement, a mode, a Protocol. The token that spells the name is wrapped
@@ -14,41 +13,18 @@
  */
 
 import { Code } from "astro:components"
-import type { ShikiTransformer } from "shiki"
 
-import { ESSENCE_LANG, ESSENCE_THEMES } from "./essenceLang.ts"
+import { ESSENCE_LANG, ESSENCE_THEMES, nameLinker } from "./essenceLang.ts"
 
 interface Props {
 	signature: string
 	label?: string
-	variant?: "card" | "compact" | "example"
+	variant?: "card" | "compact"
 	links?: Record<string, string>
 }
 
 let { signature, label, variant = "card", links = {} } = Astro.props
 let heading = label ?? (variant === "card" ? "Signature" : undefined)
-
-let linker: ShikiTransformer = {
-	name: "essence-library-links",
-	span(node) {
-		let text = node.children
-			.map((child) => (child.type === "text" ? child.value : ""))
-			.join("")
-			.trim()
-		let href = Object.hasOwn(links, text) ? links[text] : undefined
-
-		if (href !== undefined) {
-			node.children = [
-				{
-					type: "element",
-					tagName: "a",
-					properties: { href, class: "sig__link" },
-					children: node.children,
-				},
-			]
-		}
-	},
-}
 ---
 
 <div class:list={["sig", `sig--${variant}`]}>
@@ -59,7 +35,7 @@ let linker: ShikiTransformer = {
 			lang={ESSENCE_LANG}
 			themes={ESSENCE_THEMES}
 			defaultColor={false}
-			transformers={Object.keys(links).length === 0 ? [] : [linker]}
+			transformers={[nameLinker(links)]}
 		/>
 	</div>
 </div>
@@ -98,25 +74,22 @@ let linker: ShikiTransformer = {
 		margin: 0;
 	}
 
-	/* An entry among dozens, and an example: the code surface, not the accent. */
-	.sig--compact,
-	.sig--example {
+	/* One of many: the code surface, not the accent. */
+	.sig--compact {
 		margin-top: 12px;
 		border-color: var(--code-border);
 		border-radius: 7px;
 		background: var(--code-bg);
 	}
 
-	.sig--compact .sig__label,
-	.sig--example .sig__label {
+	.sig--compact .sig__label {
 		padding-block: 6px;
 		border-bottom-color: var(--hairline-softest);
 		font-size: 12px;
 		color: var(--text-faint);
 	}
 
-	.sig--compact .sig__code,
-	.sig--example .sig__code {
+	.sig--compact .sig__code {
 		--code-font-size: 13.5px;
 		--code-line-height: 22px;
 	}
@@ -147,8 +120,7 @@ let linker: ShikiTransformer = {
 			--code-line-height: 22px;
 		}
 
-		.sig--compact .sig__code,
-		.sig--example .sig__code {
+		.sig--compact .sig__code {
 			--code-font-size: 12.5px;
 			--code-line-height: 20px;
 		}

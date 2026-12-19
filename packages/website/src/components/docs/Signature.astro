@@ -1,0 +1,60 @@
+---
+/*
+ * One signature or example in an entry's card, highlighted with the real
+ * grammar. The card is its surface, so it draws none of its own.
+ *
+ * `links` turns a name in the code into a link to where it is documented — a
+ * refinement, a mode, a Protocol.
+ */
+
+import { Code } from "astro:components"
+
+import { ESSENCE_LANG, ESSENCE_THEMES, nameLinker } from "./essenceLang.ts"
+
+interface Props {
+	signature: string
+	links: Record<string, string>
+}
+
+let { signature, links } = Astro.props
+---
+
+<div class="signature code-bare">
+	<Code
+		code={signature.trim()}
+		lang={ESSENCE_LANG}
+		themes={ESSENCE_THEMES}
+		defaultColor={false}
+		transformers={[nameLinker(links)]}
+	/>
+</div>
+
+<style>
+	.signature {
+		--code-font-size: 13.5px;
+		--code-line-height: 22px;
+	}
+
+	/* The card spaces it, not the margin `.prose` gives a `<pre>`. */
+	.signature :global(pre.astro-code) {
+		margin: 0;
+	}
+
+	.signature :global(.sig__link) {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--accent-underline);
+		text-underline-offset: 3px;
+	}
+
+	.signature :global(.sig__link:hover) {
+		text-decoration-color: var(--accent);
+	}
+
+	@media (max-width: 800px) {
+		.signature {
+			--code-font-size: 12.5px;
+			--code-line-height: 20px;
+		}
+	}
+</style>

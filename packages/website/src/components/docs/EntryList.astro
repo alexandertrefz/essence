@@ -1,19 +1,28 @@
 ---
 /*
- * The entries under one heading of a library page, member by member.
+ * The entries of a library page, one for each name.
  *
- * One heading can collect several receivers — `firstItem` on `List<ItemType>`
- * and, answering more tightly, on `NonEmptyList<ItemType>` — so each member
- * opens with the receiver it is called on, and with the Protocol it comes
- * from when nobody wrote it on this Type. Then its `overload` block's own
- * description, where the set has one, and then every entry: signature, `///`,
- * Parameters, what it returns, and its examples.
+ * One name can collect several receivers — `firstItem` on `List<ItemType>` and,
+ * answering more tightly, on `NonEmptyList<ItemType>` — and several signatures
+ * on each. They are one entry: a line that says what the name does, a card with
+ * every signature under the receiver it is called on, and one example.
+ *
+ * What a reader needs once they have found it is folded below the card: the
+ * whole `///` text of each signature, its Parameters, what it returns, and the
+ * other examples. The signatures already show the types, so a Parameter is its
+ * name and what it is for.
  */
 
-import type { ManifestMember } from "../../../scripts/libraryManifest.ts"
+import { Code } from "astro:components"
+
+import type {
+	ManifestEntry,
+	ManifestMember,
+} from "../../../scripts/libraryManifest.ts"
 import LibraryProse from "./LibraryProse.astro"
-import ParamTable from "./ParamTable.astro"
-import SignatureBlock from "./SignatureBlock.astro"
+import Signature from "./Signature.astro"
+import { ESSENCE_LANG, ESSENCE_THEMES } from "./essenceLang.ts"
+import { firstSentence } from "./library.ts"
 
 interface Props {
 	members: ManifestMember[]
@@ -25,162 +34,421 @@ interface Props {
 
 let { members, links, origins = true } = Astro.props
 
-function origin(member: ManifestMember): string | null {
-	if (!origins) {
-		return null
-	}
+const ORIGINS: Partial<Record<ManifestMember["origin"], string>> = {
+	provided: "provided by",
+	derived: "derived from",
+	requirement: "required by",
+}
 
-	switch (member.origin) {
-		case "provided":
-			return "provided by"
-		case "derived":
-			return "derived from"
-		case "requirement":
-			return "required by"
-		default:
-			return null
+/** What one signature says beyond the line and the example the entry shows. */
+interface Detail {
+	signature: string
+	/** The `///` text, where it says more than the entry's own line. */
+	text: string
+	parameters: ManifestEntry["parameters"]
+	returns: string | null
+	examples: string[]
+}
+
+interface Entry {
+	members: ManifestMember[]
+	summary: string
+	example: string | undefined
+	/** What the `overload` blocks say about their whole set. */
+	sets: Array<{ text: string; returns: string | null; examples: string[] }>
+	details: Detail[]
+	/** What the fold holds, in words. */
+	label: string
+}
+
+function listed(parts: string[]): string {
+	let text =
+		parts.length < 2
+			? parts.join("")
+			: `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
+
+	return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function entryOf(members: ManifestMember[]): Entry {
+	let entries = members.flatMap((member) => member.entries)
+	let texts = [
+		...members.map((member) => member.summary ?? ""),
+		...entries.map((entry) => entry.summary),
+	].filter((text) => text !== "")
+	let summary = firstSentence(texts[0] ?? "")
+	let examples = [
+		...members.flatMap((member) => member.examples),
+		...entries.flatMap((entry) => entry.examples),
+	]
+	let example = examples[0]
+	// The entry shows one example and one sentence. Each is left out of the
+	// fold once, so nothing is said twice and nothing is missing.
+	let isExampleShown = false
+	let further = (all: string[]) =>
+		all.filter((each) => {
+			if (!isExampleShown && each === example) {
+				isExampleShown = true
+
+				return false
+			}
+
+			return true
+		})
+	let more = (text: string) => (text.trim() === summary.trim() ? "" : text)
+	let sets = members
+		.map((member) => ({
+			text: more(member.summary ?? ""),
+			returns: member.returns,
+			examples: further(member.examples),
+		}))
+		.filter(
+			(set) =>
+				set.text !== "" || set.returns !== null || set.examples.length > 0,
+		)
+	let details = entries
+		.map((entry) => ({
+			signature: entry.signature,
+			text: more(entry.summary),
+			parameters: entry.parameters,
+			returns: entry.returns,
+			examples: further(entry.examples),
+		}))
+		.filter(
+			(detail) =>
+				detail.text !== "" ||
+				detail.parameters.length > 0 ||
+				detail.returns !== null ||
+				detail.examples.length > 0,
+		)
+	let count = [...sets, ...details].flatMap((each) => each.examples).length
+
+	return {
+		members,
+		summary,
+		example,
+		sets,
+		details,
+		label: listed([
+			...([...sets, ...details].some((each) => each.text !== "")
+				? ["details"]
+				: []),
+			...(details.some((each) => each.parameters.length > 0)
+				? ["parameters"]
+				: []),
+			...([...sets, ...details].some((each) => each.returns !== null)
+				? ["result"]
+				: []),
+			...(count === 0
+				? []
+				: [`${count} more ${count === 1 ? "example" : "examples"}`]),
+		]),
 	}
+}
+
+let names = [...new Set(members.map((member) => member.name))]
+let entries = names.map((name) =>
+	entryOf(members.filter((member) => member.name === name)),
+)
+let code = {
+	lang: ESSENCE_LANG,
+	themes: ESSENCE_THEMES,
+	defaultColor: false as const,
 }
 ---
 
 {
-	members.map((member) => {
-		let from = origin(member)
-		let protocol = member.protocol ?? ""
+	entries.map((entry) => (
+		<div class="entry">
+			{entry.summary !== "" && (
+				<p class="entry__summary">
+					<LibraryProse text={entry.summary} inline />
+				</p>
+			)}
 
-		return (
-			<div class="member">
-				{(member.receiver !== null || from !== null) && (
-					<p class="member__on">
-						{member.receiver !== null && (
-							<>
-								on <code>{member.receiver}</code>
-							</>
-						)}
-						{from !== null && (
-							<span class="member__origin">
-								{member.receiver !== null && " · "}
-								{from}{" "}
-								<a href={links[protocol] ?? `/docs/library/protocols#${protocol}`}>
-									{protocol}
-								</a>
-								{member.condition !== null && (
-									<>
-										{" "}
-										where <code>{member.condition}</code>
-									</>
-								)}
-							</span>
-						)}
-					</p>
-				)}
+			<div class="card">
+				{entry.members.map((member) => {
+					let from = origins ? ORIGINS[member.origin] : undefined
+					let protocol = member.protocol ?? ""
 
-				{member.summary !== null && (
-					<div class="member__lede">
-						<LibraryProse text={member.summary} />
+					return (
+						<div class="card__signatures">
+							{(member.receiver !== null || from !== undefined) && (
+								<p class="card__on">
+									{member.receiver !== null && (
+										<>
+											on <code>{member.receiver}</code>
+										</>
+									)}
+									{from !== undefined && (
+										<>
+											{member.receiver !== null && " · "}
+											{from}{" "}
+											<a
+												href={
+													links[protocol] ??
+													`/docs/library/protocols#${protocol}`
+												}
+											>
+												{protocol}
+											</a>
+											{member.condition !== null && (
+												<>
+													{" "}
+													where <code>{member.condition}</code>
+												</>
+											)}
+										</>
+									)}
+								</p>
+							)}
+							{member.entries.map(({ signature }) => (
+								<Signature signature={signature} links={links} />
+							))}
+						</div>
+					)
+				})}
+
+				{entry.example !== undefined && (
+					<div class="card__example">
+						<Signature signature={entry.example} links={links} />
 					</div>
 				)}
+			</div>
 
-				{member.returns !== null && (
-					<p class="entry__returns">
-						<span class="entry__label">Returns</span>{" "}
-						<LibraryProse text={member.returns} inline />
-					</p>
-				)}
+			{(entry.sets.length > 0 || entry.details.length > 0) && (
+				<details class="more">
+					<summary class="more__label">{entry.label}</summary>
 
-				{member.examples.map((example) => (
-					<SignatureBlock
-						signature={example}
-						variant="example"
-						label="Example"
-						links={links}
-					/>
-				))}
+					<div class="more__body">
+						{entry.sets.map((set) => (
+							<div class="detail">
+								{set.text !== "" && <LibraryProse text={set.text} />}
+								{set.returns !== null && (
+									<p>
+										<strong>Returns</strong>{" "}
+										<LibraryProse text={set.returns} inline />
+									</p>
+								)}
+								{set.examples.map((example) => (
+									<div class="detail__example">
+										<Signature signature={example} links={links} />
+									</div>
+								))}
+							</div>
+						))}
 
-				{member.entries.map((entry) => (
-					<div class="entry">
-						<SignatureBlock
-							signature={entry.signature}
-							variant="compact"
-							links={links}
-						/>
-						{entry.summary !== "" && <LibraryProse text={entry.summary} />}
-						{entry.parameters.length > 0 && (
-							<ParamTable params={entry.parameters} />
-						)}
-						{entry.returns !== null && (
-							<p class="entry__returns">
-								<span class="entry__label">Returns</span>{" "}
-								<LibraryProse text={entry.returns} inline />
-							</p>
-						)}
-						{entry.examples.map((example) => (
-							<SignatureBlock
-								signature={example}
-								variant="example"
-								label="Example"
-								links={links}
-							/>
+						{entry.details.map((detail) => (
+							<div class="detail">
+								{entry.details.length > 1 && (
+									<div class="detail__signature">
+										<Signature signature={detail.signature} links={links} />
+									</div>
+								)}
+								{detail.text !== "" && <LibraryProse text={detail.text} />}
+								{detail.parameters.length > 0 && (
+									<dl class="parameters">
+										{detail.parameters.map((parameter) => (
+											<div>
+												<dt>
+													<code>{parameter.name}</code>
+												</dt>
+												<dd>
+													<LibraryProse text={parameter.description} inline />
+													{parameter.default !== null && (
+														<>
+															{" "}
+															Left out, it is{" "}
+															<Code code={parameter.default} {...code} inline />.
+														</>
+													)}
+												</dd>
+											</div>
+										))}
+									</dl>
+								)}
+								{detail.returns !== null && (
+									<p>
+										<strong>Returns</strong>{" "}
+										<LibraryProse text={detail.returns} inline />
+									</p>
+								)}
+								{detail.examples.map((example) => (
+									<div class="detail__example">
+										<Signature signature={example} links={links} />
+									</div>
+								))}
+							</div>
 						))}
 					</div>
-				))}
-			</div>
-		)
-	})
+				</details>
+			)}
+		</div>
+	))
 }
 
 <style>
-	.member {
-		margin-top: 16px;
+	.entry {
+		margin-top: 8px;
 	}
 
-	.member + .member {
-		margin-top: 30px;
+	.entry + .entry {
+		margin-top: 28px;
 	}
 
-	.member__on {
+	.entry__summary {
 		margin-top: 0;
+		font-size: 16px;
+		line-height: 1.55;
+	}
+
+	/* One surface for the whole entry, so an entry reads as one thing. */
+	.card {
+		margin-top: 10px;
+		border: 1px solid var(--code-border);
+		border-radius: 8px;
+		background: var(--code-bg);
+		overflow: hidden;
+	}
+
+	.card__signatures {
+		padding: 9px 16px;
+	}
+
+	.card__signatures + .card__signatures {
+		padding-top: 0;
+	}
+
+	.card__on {
+		margin-top: 0;
+		max-width: none;
 		font-family: var(--font-mono);
-		font-size: 12.5px;
-		line-height: 1.6;
+		font-size: 12px;
+		line-height: 20px;
 		color: var(--text-faint);
 	}
 
-	.member__on code {
+	.card__on code {
 		font-size: 1em;
 		color: var(--text-muted);
 	}
 
-	.member__origin a {
+	.card__on a {
 		color: var(--text-muted);
 	}
 
-	.member__lede :global(p) {
-		color: var(--text-body-soft);
+	.card__example {
+		padding: 9px 16px;
+		border-top: 1px solid var(--hairline);
+		background: var(--code-output-bg);
 	}
 
-	.entry {
-		margin-top: 14px;
+	.more__label {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 6px;
+		padding: 2px 6px 2px 4px;
+		border-radius: 5px;
+		font-size: 13.5px;
+		line-height: 22px;
+		color: var(--text-muted);
+		cursor: pointer;
+		list-style: none;
 	}
 
-	.entry + .entry {
-		margin-top: 26px;
+	.more__label::-webkit-details-marker {
+		display: none;
 	}
 
-	.entry :global(p) {
-		margin-top: 10px;
+	.more__label::before {
+		content: "";
+		width: 6px;
+		height: 6px;
+		border: solid var(--text-faint);
+		border-width: 0 1.5px 1.5px 0;
+		transform: rotate(-45deg);
+		transition: transform 120ms ease;
 	}
 
-	.entry__returns {
-		font-size: 15px;
+	.more[open] > .more__label::before {
+		transform: translateY(-2px) rotate(45deg);
+	}
+
+	.more__label:hover {
+		color: var(--text-hero);
+		background: var(--surface-hover);
+	}
+
+	.more__body {
+		margin-top: 6px;
+		padding-left: 16px;
+		border-left: 1px solid var(--hairline);
+	}
+
+	.more__body :global(p) {
+		margin-top: 8px;
+		font-size: 15.5px;
 		line-height: 1.6;
 	}
 
-	.entry__label {
-		margin-right: 4px;
-		font-family: var(--font-body);
-		font-weight: 500;
-		font-size: 12.5px;
-		color: var(--text-faintest);
+	.detail + .detail {
+		margin-top: 18px;
+		padding-top: 14px;
+		border-top: 1px solid var(--hairline-softest);
+	}
+
+	.detail__example {
+		margin-top: 10px;
+		padding: 9px 16px;
+		border: 1px solid var(--code-border);
+		border-radius: 7px;
+		background: var(--code-bg);
+	}
+
+	.parameters {
+		margin: 8px 0 0;
+		font-size: 15px;
+		line-height: 1.55;
+	}
+
+	.parameters > div {
+		display: grid;
+		grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
+		gap: 12px;
+		max-width: var(--measure);
+	}
+
+	.parameters > div + div {
+		margin-top: 4px;
+	}
+
+	.parameters dt {
+		font-family: var(--font-mono);
+		font-size: 13.5px;
+		line-height: 23px;
+		color: var(--text-strong);
+	}
+
+	.parameters dd {
+		margin: 0;
+	}
+
+	@media (max-width: 800px) {
+		.card__signatures,
+		.card__example,
+		.detail__example {
+			padding-inline: 12px;
+		}
+
+		.entry__summary {
+			font-size: 15px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.more__label::before {
+			transition: none;
+		}
 	}
 </style>
