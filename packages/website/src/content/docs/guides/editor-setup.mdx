@@ -181,7 +181,7 @@ The extension has nine settings. The server reads four of them and applies a cha
 | `essence.tests.debounce` | `450` | server | How many milliseconds the server waits after your last keystroke before it runs the tests again. |
 | `essence.server.path` | `""` | extension | A language server to run instead of the bundled one. A `.js`, `.cjs` or `.mjs` file runs on VS Code's Node; anything else is source and runs with Bun. |
 | `essence.bun.path` | `""` | extension | Where Bun is, for an `essence.server.path` or `essence.cli.path` that names source. |
-| `essence.cli.path` | `""` | extension | An `essence` command to debug through instead of the bundled debugger. |
+| `essence.cli.path` | `""` | extension | An `essence` command to debug through and to run tasks with, instead of the bundled ones. |
 | `essence.node.path` | `""` | extension | The Node the debugger runs your program on. A launch configuration's `runtimeExecutable` overrides it. |
 | `essence.trace.server` | `"off"` | extension | Logs the traffic between VS Code and the server to the output channel. Set it to `"messages"` or `"verbose"`. |
 
@@ -189,12 +189,16 @@ The extension has nine settings. The server reads four of them and applies a cha
 
 Restricted Mode is how VS Code opens a workspace you have not trusted. There it ignores workspace values of the four settings that name a program to run: `essence.server.path`, `essence.cli.path`, `essence.bun.path` and `essence.node.path`. A repository cannot point them at a program it ships. The language features stay on there. Debugging is off, because VS Code blocks debug sessions in Restricted Mode.
 
-The extension adds four commands to the Command Palette:
+The extension adds six commands to the Command Palette:
 
 - **Essence: Restart Language Server** stops the server and starts it again.
+- **Essence: Run File** runs the open file, as the ▶ button above it does. Its output appears in the Debug Console.
+- **Essence: Debug File** starts the open file under the debugger. The arrow beside ▶ offers it as well.
 - **Essence: New Module** opens an unsaved file with the sections of a [module](/docs/language/modules) in place. **File › New File…** offers the same.
 - **Essence: Re-run Failed Tests** runs only the tests that failed last.
 - **Essence: Show Test Session Output** opens the channel where each test cycle writes its summary.
+
+**Tasks: Run Task** lists three tasks under `essence`. `check` covers the workspace, `build` compiles the open file, and `test` runs the project's tests. What they report appears in Problems. They run an Essence CLI that ships inside the extension, so nothing has to be installed. A `tasks.json` can give a task other files or options through `files` and `args`.
 
 The status bar shows `{ }` beside the language name while an Essence file is open. Hover it for three entries. The first names the server in use and can restart it. The second names the `essence.json` that applies to the file and opens it. The third counts the tests that pass and fail, and can run the failed ones again. The `{ }` itself is marked while the server has stopped or a test fails. A spinning icon there means the server is starting.
 

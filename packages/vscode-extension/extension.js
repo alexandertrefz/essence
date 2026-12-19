@@ -15,6 +15,7 @@ import {
 import {
 	describeEnvironment,
 	describeServer,
+	resolveCli,
 	resolveDebugAdapter,
 	resolveRuntime,
 	resolveServer,
@@ -22,6 +23,7 @@ import {
 import { openNewModule } from "./newModule.js"
 import { revealForRename } from "./renameAt.js"
 import { createStatus } from "./status.js"
+import { createTaskProvider, taskType } from "./tasks.js"
 import { createTestView } from "./testView.js"
 
 let client
@@ -440,33 +442,33 @@ function queue(work) {
 	return lifecycle
 }
 
-// A bundled adapter runs on the extension host's own executable as plain Node,
-// through `ELECTRON_RUN_AS_NODE`, so it needs nothing installed. A CLI run from
-// source needs Bun.
-async function createDebugAdapter(context) {
-	let adapter = resolveDebugAdapter(settings().get("cli.path"), {
+function programContext(context) {
+	return {
 		workspaceRoot: workspaceRoot(),
 		extensionPath: context.extensionPath,
 		home: os.homedir(),
 		exists: fs.existsSync,
-	})
+	}
+}
 
-	if (adapter.error !== undefined) {
-		reportFailure(adapter.error)
+// What it takes to start a program `launch.js` chose, or nothing where it cannot
+// run, which is reported here. A bundle runs on the extension host's own
+// executable as plain Node, through `ELECTRON_RUN_AS_NODE`, so it needs nothing
+// installed. A CLI run from source needs Bun.
+async function executableOf(program) {
+	if (program.error !== undefined) {
+		reportFailure(program.error)
 
 		return undefined
 	}
 
-	if (adapter.kind === "module") {
-		outputChannel.appendLine(
-			`Debugging through the ${adapter.description}, run on VS Code's own Node.`,
-		)
-
-		return new vscode.DebugAdapterExecutable(
-			process.execPath,
-			adapter.args,
-			{ env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
-		)
+	if (program.kind === "module") {
+		return {
+			command: process.execPath,
+			args: program.args,
+			env: { ELECTRON_RUN_AS_NODE: "1" },
+			runtime: "VS Code's own Node",
+		}
 	}
 
 	let bun = await findRuntime("bun")
@@ -475,17 +477,64 @@ async function createDebugAdapter(context) {
 
 	if (bun.error !== undefined) {
 		reportFailure(
-			`the ${adapter.description} needs Bun to run, but ${bun.error} Set 'essence.bun.path', or point 'essence.cli.path' at a built bundle.`,
+			`the ${program.description} needs Bun to run, but ${bun.error} Set 'essence.bun.path', or point 'essence.cli.path' at a built bundle.`,
 		)
 
 		return undefined
 	}
 
+	return {
+		command: bun.path,
+		args: program.args,
+		env: {},
+		runtime: `'${bun.path}'`,
+	}
+}
+
+async function createDebugAdapter(context) {
+	let adapter = resolveDebugAdapter(
+		settings().get("cli.path"),
+		programContext(context),
+	)
+	let executable = await executableOf(adapter)
+
+	if (executable === undefined) {
+		return undefined
+	}
+
 	outputChannel.appendLine(
-		`Debugging through the ${adapter.description}, run with '${bun.path}'.`,
+		`Debugging through the ${adapter.description}, run on ${executable.runtime}.`,
 	)
 
-	return new vscode.DebugAdapterExecutable(bun.path, adapter.args)
+	return new vscode.DebugAdapterExecutable(
+		executable.command,
+		executable.args,
+		{ env: { ...process.env, ...executable.env } },
+	)
+}
+
+// What the Run and Debug buttons over a file start, through the debugger either
+// way. A run opens the Debug Console, where the program prints.
+async function startFile(noDebug) {
+	let [launch] = provideDynamicConfigurations()
+
+	if (launch === undefined) {
+		reportFailure("open an Essence file to run it.")
+
+		return
+	}
+
+	await vscode.debug.startDebugging(
+		vscode.workspace.getWorkspaceFolder(vscode.Uri.file(launch.program)),
+		noDebug
+			? {
+					...launch,
+					name: launch.name.replace("Debug", "Run"),
+					internalConsoleOptions: "openOnSessionStart",
+				}
+			: launch,
+		{ noDebug },
+	)
 }
 
 // What the Run and Debug view offers before any launch.json exists: the same
@@ -624,6 +673,21 @@ export async function activate(context) {
 				await stopClient()
 				await startClient(context)
 			}),
+		),
+		vscode.commands.registerCommand("essence.run", () => startFile(true)),
+		vscode.commands.registerCommand("essence.debug", () =>
+			startFile(false),
+		),
+		vscode.tasks.registerTaskProvider(
+			taskType,
+			createTaskProvider(() =>
+				executableOf(
+					resolveCli(
+						settings().get("cli.path"),
+						programContext(context),
+					),
+				),
+			),
 		),
 		vscode.commands.registerCommand("essence.newModule", () =>
 			openNewModule(context.extensionPath),

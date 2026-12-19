@@ -19,10 +19,16 @@ as one file with nothing to resolve out of. The Worker's one import from
 outside its bundle is esbuild, copied beside it as `server/esbuild-wasm/` (see
 "The test session's esbuild").
 
-The Debug Adapter is bundled beside them as `server/debugAdapter.js`, with the
-compiler inside. It compiles the program in its own process, reading the same
-copies of the standard library, the runtime and esbuild. So F5 needs no
-`essence` CLI, only a Node to run the program on.
+The Debug Adapter is bundled beside them as `server/debugAdapter.js`. It compiles
+the program in its own process, reading the same copies of the standard library,
+the runtime and esbuild. So F5 needs no `essence` CLI, only a Node to run the
+program on. The CLI itself is `server/cli.js`, with its Workers `worker.js` and
+`mutantWorker.js`. The tasks run it (see "Tasks").
+
+All of these hold the compiler. `buildServer.js` bundles them in one build that
+splits what they share into `chunk-*.js` files, so the compiler ships once: 4.5 MB
+of JavaScript, where one file each came to 15.6 MB. An entry is named for what
+starts it after the build, and nothing imports an entry.
 
 The bundle runs on the Node VS Code ships, not on Bun. A dependency whose
 `main` is a UMD build, as `jsonc-parser`'s is, requires its own files from
@@ -44,8 +50,7 @@ checkout.
 
 ```sh
 bun install        # links the workspace, or fetches the published packages
-bun run build      # server/server.js, server/testWorker.js,
-                   # server/debugAdapter.js, dist/extension.js, and what each
+bun run build      # the programs in server/, dist/extension.js, and what each
                    # of them reads at run time
 ```
 
@@ -88,8 +93,8 @@ slow `.zshrc`, every extension host of the session runs on the bare launchd
 `PATH`. Neither Bun nor a user-installed Node is on it.
 
 So a bundle runs on the Node that VS Code ships, which needs no lookup. That
-covers the bundled server and Debug Adapter, a configured `.js` server and a
-`.js` CLI. Anything
+covers the bundled server, Debug Adapter and CLI, a configured `.js` server and
+a `.js` CLI. Anything
 that needs a runtime is resolved by `resolveRuntime`, in this order:
 
 1. The explicit setting, such as `essence.bun.path`. A path that does not
@@ -115,7 +120,8 @@ while the setting is fixed.
 `resolveDebugAdapter` picks the Debug Adapter. The CLI that `essence.cli.path`
 names comes first, then that of a checkout open in the workspace, whose
 `bin/essence` runs on Bun. Each is the adapter through its `dap` command.
-Otherwise the bundled adapter runs. An installed `essence` is never looked for:
+Otherwise the bundled adapter runs. `resolveCli` picks the CLI of a task the same
+way, with the bundled CLI last. An installed `essence` is never looked for:
 it may be of another version than the server that reports the file's errors.
 
 The bundled adapter runs on the extension host's own executable, under
@@ -274,6 +280,24 @@ Extension Development Host, over a workspace holding at least two files that wri
   writes a `__snapshots__` file beside the source instead, and the lens goes
   once there is nothing left to accept.
 - `Essence: Restart Language Server` empties the tree and fills it in again.
+
+## Tasks
+
+`tasks.js` provides the `essence` tasks: `check`, `build` and `test`. Each runs
+the CLI `resolveCli` picks, as a process of its own rather than through a shell,
+so no file name needs quoting.
+
+The `$essence` problem matcher reads the first two lines of a full report: the
+severity, code and message, then the place. So the terminal keeps the report a
+person reads. `tests/contribution.spec.ts` matches it against a report the
+compiler renders. The matcher applies to closed files, since the server reports
+on an open one as it is typed. A closed file the server covers is listed twice
+after a task found a mistake in it. A `tasks.json` can switch the matcher off with
+`"problemMatcher": []`.
+
+The Run button is no task. It goes through the Debug Adapter with `noDebug`, as
+Ctrl+F5 does, and the program prints into the Debug Console. That console has no
+input, so a program that reads from its terminal finds it empty.
 
 ## The status entries
 

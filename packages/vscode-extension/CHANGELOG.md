@@ -640,6 +640,10 @@
 - The extension needs VS Code 1.101 or newer.
 - `esdap` compiles in its own process instead of running `essence build`, and
   names a file in a compile error by its full path.
+- A ▶ button above an Essence file runs it, with **Debug** beside it.
+- **Run Task** lists `check`, `build` and `test` for Essence. What they report
+  lands in Problems through the `$essence` problem matcher. The CLI they run
+  ships inside the extension, so nothing has to be installed.
 - **File › New File…** offers an Essence module, which opens with its sections in
   place. The `module` snippet writes the same.
 - The status moved into the `{ }` area of the status bar, for Essence files only.

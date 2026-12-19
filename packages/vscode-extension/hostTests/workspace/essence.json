@@ -1,0 +1,4 @@
+{
+	// A project of its own, so nothing here reads the settings of the repository.
+	"$schema": "https://essencelang.org/schemas/essence.schema.json"
+}

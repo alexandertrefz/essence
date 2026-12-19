@@ -2,6 +2,9 @@ import { describe, expect, it } from "bun:test"
 import { readFileSync } from "node:fs"
 import * as path from "node:path"
 
+import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
+import { compileToMemory } from "@essence-lang/compiler/embed"
+
 import manifest from "../package.json"
 
 // Nothing type-checks the manifest, and a mistake in it fails silently in VS
@@ -100,6 +103,52 @@ describe("the debugger contribution", () => {
 	})
 })
 
+describe("the task contribution", () => {
+	const [matcher] = manifest.contributes.problemMatchers
+
+	// The matcher reads the report a person reads, so a change to its header
+	// would empty the Problems panel without a word.
+	it("finds the code, the message and the place in a real report", async () => {
+		let broken =
+			'implementation {\n\tconstant answer: Integer = "text"\n}\n'
+		let { diagnostics } = await compileToMemory("/repo/src/Broken.es", {
+			host: {
+				readFile: (filePath) =>
+					filePath === "/repo/src/Broken.es" ? broken : undefined,
+			},
+		})
+		let [header, place] = renderDiagnostics(
+			diagnostics,
+			broken,
+			"src/Broken.es",
+			{ color: false },
+		).split("\n")
+		let [first, second] = matcher!.pattern
+
+		expect(new RegExp(first!.regexp).exec(header!)?.slice(1)).toEqual([
+			"error",
+			"assignment-type-mismatch",
+			"This value does not fit the declared Type of Constant 'answer'",
+		])
+		expect(new RegExp(second!.regexp).exec(place!)?.slice(1)).toEqual([
+			"src/Broken.es",
+			"2",
+			"29",
+		])
+	})
+
+	it("offers the commands the provider knows", () => {
+		let [definition] = manifest.contributes.taskDefinitions
+
+		expect(definition!.type).toBe("essence")
+		expect(definition!.properties.command.enum).toEqual([
+			"check",
+			"build",
+			"test",
+		])
+	})
+})
+
 // The live session runs a project's code as it is typed, so the setting that
 // switches it off is part of the contract.
 describe("the test session contribution", () => {
@@ -120,6 +169,8 @@ describe("the test session contribution", () => {
 			manifest.contributes.commands.map((command) => command.command),
 		).toEqual([
 			"essence.restartServer",
+			"essence.run",
+			"essence.debug",
 			"essence.newModule",
 			"essence.test.runFailed",
 			"essence.test.showOutput",

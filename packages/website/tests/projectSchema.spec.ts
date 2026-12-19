@@ -6,12 +6,9 @@ import {
 	projectFileTemplate,
 	renderCreated,
 	renderSurvey,
-} from "@essence-lang/cli/src/init.ts"
-import {
-	projectSteps,
-	renderNextSteps,
-} from "@essence-lang/cli/src/nextSteps.ts"
-import { createPalette, createTheme } from "@essence-lang/cli/src/theme.ts"
+} from "@essence-lang/cli/init"
+import { projectSteps, renderNextSteps } from "@essence-lang/cli/nextSteps"
+import { createPalette, createTheme } from "@essence-lang/cli/theme"
 import {
 	projectSchema,
 	projectSettings,

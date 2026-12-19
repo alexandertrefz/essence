@@ -10,8 +10,8 @@ import {
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 
-import { compileFile } from "@essence-lang/cli/src/pipeline.ts"
-import { createCompileSession } from "@essence-lang/cli/src/session.ts"
+import { compileFile } from "@essence-lang/cli/pipeline"
+import { createCompileSession } from "@essence-lang/cli/session"
 import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { format } from "@essence-lang/formatter"
 

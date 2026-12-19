@@ -7,6 +7,7 @@ import {
 	expandPath,
 	findExecutable,
 	probeLoginShell,
+	resolveCli,
 	resolveDebugAdapter,
 	resolveRuntime,
 	resolveServer,
@@ -341,6 +342,36 @@ describe("resolveServer", () => {
 		let unbuilt = await resolveServer("", context([]))
 
 		expect(unbuilt.error).toContain("bun run build")
+	})
+})
+
+describe("resolveCli", () => {
+	const bundled = path.join("/ext", "server", "cli.js")
+	const context = (existing: Array<string>) => ({
+		workspaceRoot: "/repo",
+		extensionPath: "/ext",
+		home: "/home/ada",
+		exists: (candidate: string) => existing.includes(candidate),
+	})
+
+	it("runs the bundled CLI when nothing else is named", () => {
+		expect(resolveCli("", context([bundled]))).toEqual({
+			kind: "module",
+			args: [bundled],
+			description: `bundled CLI '${bundled}'`,
+		})
+	})
+
+	it("prefers the configured one and refuses a path that does not exist", () => {
+		expect(
+			resolveCli(
+				"/tools/essence.js",
+				context(["/tools/essence.js", bundled]),
+			),
+		).toMatchObject({ kind: "module", args: ["/tools/essence.js"] })
+		expect(
+			resolveCli("/nowhere/essence", context([bundled])).error,
+		).toContain("/nowhere/essence")
 	})
 })
 

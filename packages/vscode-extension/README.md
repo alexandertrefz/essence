@@ -239,6 +239,26 @@ each one where it parses and nowhere else. The same set ships as
 `snippets/essence.code-snippets` for other Editors and for anyone running
 without the Server — install it as user snippets.
 
+### Running and tasks
+
+▶ above an open `.es` file runs it, and the arrow beside it debugs it. The
+program prints into the Debug Console. **Tasks: Run Task** lists three tasks
+under `essence`: `check` covers the workspace, `build` compiles the open file,
+and `test` runs the project's tests. What they report lands in Problems. A
+`tasks.json` can name other files or options:
+
+```json
+{
+	"type": "essence",
+	"command": "check",
+	"files": ["src/**/*.es"],
+	"args": ["--deny-warnings"]
+}
+```
+
+The tasks run the Essence CLI that ships inside the extension, so they need
+nothing installed. `essence.cli.path` names another one.
+
 ### Debugging
 
 `F5` on an open `.es` file compiles it and starts it under the debugger — no

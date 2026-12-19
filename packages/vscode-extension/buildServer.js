@@ -1,23 +1,29 @@
-// Bundles the server and the Debug Adapter from their `@essence-lang`
+// Bundles the server, the Debug Adapter and the CLI from their `@essence-lang`
 // dependencies, so the build works inside the monorepo and outside it. The standard library's
 // `.es` sources are copied beside the bundle, since the loader reads them with
 // `readdirSync`.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+	cpSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs"
 import * as path from "node:path"
 import { fileURLToPath } from "node:url"
 
-let serverEntry = fileURLToPath(
-	import.meta.resolve("@essence-lang/language-server/serverEntry"),
-)
-// The test session's Worker is bundled beside the server, since a Worker starts
-// from a file. The session looks for `testWorker.js` beside itself and falls
-// back to the TypeScript source.
-let workerEntry = fileURLToPath(
-	import.meta.resolve("@essence-lang/language-server/testWorker"),
-)
-let debugAdapterEntry = fileURLToPath(
-	import.meta.resolve("@essence-lang/debug-adapter/adapterEntry"),
-)
+// Every program the extension starts, by the file it is started from. A Worker
+// starts from a file too. Who starts it looks for it beside itself, under the
+// name of its module.
+const programs = {
+	"server.js": "@essence-lang/language-server/serverEntry",
+	"testWorker.js": "@essence-lang/language-server/testWorker",
+	"debugAdapter.js": "@essence-lang/debug-adapter/adapterEntry",
+	"cli.js": "@essence-lang/cli/cliEntry",
+	"worker.js": "@essence-lang/cli/worker",
+	"mutantWorker.js": "@essence-lang/cli/mutantWorker",
+}
 let stdlibEntry = fileURLToPath(
 	import.meta.resolve("@essence-lang/standard-library"),
 )
@@ -149,28 +155,39 @@ function copyESBuildWasm(directory) {
 	)
 }
 
-// Writes `server.js`, `testWorker.js`, `debugAdapter.js` and what they read at
-// run time into `directory`.
+// Writes the programs and what they read at run time into `directory`. They are
+// split, so the compiler they all hold is written once. A chunk is named for its
+// contents, so an earlier build's go first.
 export async function buildServer(directory) {
-	for (let [entry, name] of [
-		[serverEntry, "server.js"],
-		[workerEntry, "testWorker.js"],
-		[debugAdapterEntry, "debugAdapter.js"],
-	]) {
-		let build = await Bun.build({
-			entrypoints: [entry],
-			outdir: directory,
-			naming: name,
-			target: "node",
-			format: "esm",
-			plugins: [moduleEntries, wasmESBuild],
-			...ownLocation,
-			throw: false,
-		})
+	rmSync(directory, { recursive: true, force: true })
 
-		if (!build.success) {
-			throw new AggregateError(build.logs, `Bundling ${name} failed.`)
-		}
+	let entries = new Map(
+		Object.entries(programs).map(([name, specifier]) => [
+			fileURLToPath(import.meta.resolve(specifier)),
+			name,
+		]),
+	)
+	let build = await Bun.build({
+		entrypoints: [...entries.keys()],
+		outdir: directory,
+		naming: { entry: "[name].[ext]", chunk: "chunk-[hash].[ext]" },
+		splitting: true,
+		target: "node",
+		format: "esm",
+		plugins: [moduleEntries, wasmESBuild],
+		...ownLocation,
+		throw: false,
+	})
+
+	if (!build.success) {
+		throw new AggregateError(build.logs, "Bundling the programs failed.")
+	}
+
+	// Nothing imports an entry, so it may take the name it is started by.
+	for (let [entry, name] of entries) {
+		let written = `${path.basename(entry, path.extname(entry))}.js`
+
+		renameSync(path.join(directory, written), path.join(directory, name))
 	}
 
 	for (let [sources, name] of [

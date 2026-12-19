@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 
-import { compileFile } from "@essence-lang/cli/src/pipeline.ts"
+import { compileFile } from "@essence-lang/cli/pipeline"
 import { parseProjectConfiguration } from "@essence-lang/compiler/configuration"
 import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { missingCapabilities } from "@essence-lang/compiler/embed/capabilities"

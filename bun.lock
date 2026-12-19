@@ -200,6 +200,7 @@
       "name": "essence-language",
       "version": "0.8.0",
       "devDependencies": {
+        "@essence-lang/cli": "0.6.0",
         "@essence-lang/compiler": "0.6.0",
         "@essence-lang/debug-adapter": "0.6.0",
         "@essence-lang/language-server": "0.6.0",

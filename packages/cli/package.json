@@ -8,6 +8,9 @@
 		"essence": "bin/essence",
 		"esc": "bin/esc"
 	},
+	"exports": {
+		"./*": "./src/*.ts"
+	},
 	"author": "Alexander Trefz",
 	"license": "MIT",
 	"homepage": "https://github.com/alexandertrefz/essence/tree/master/packages/cli",

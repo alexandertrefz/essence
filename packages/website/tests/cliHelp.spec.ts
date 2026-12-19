@@ -2,12 +2,9 @@ import { describe, expect, it } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import * as path from "node:path"
 
-import { commands } from "@essence-lang/cli/src/commands.ts"
-import {
-	renderCommandHelp,
-	renderOverview,
-} from "@essence-lang/cli/src/help.ts"
-import { createPalette, createTheme } from "@essence-lang/cli/src/theme.ts"
+import { commands } from "@essence-lang/cli/commands"
+import { renderCommandHelp, renderOverview } from "@essence-lang/cli/help"
+import { createPalette, createTheme } from "@essence-lang/cli/theme"
 
 /*
  * The command-line reference, held to the screens `essence help <command>`

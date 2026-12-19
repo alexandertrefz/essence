@@ -176,7 +176,7 @@
 				"essence.cli.path": {
 					"type": "string",
 					"default": "",
-					"markdownDescription": "Use a specific `essence` CLI for debugging. Leave empty to use the debugger bundled with the extension."
+					"markdownDescription": "Use a specific `essence` CLI for debugging and for tasks. Leave empty to use the ones bundled with the extension."
 				}
 			}
 		},
@@ -290,6 +290,18 @@
 				"title": "Essence: Restart Language Server"
 			},
 			{
+				"command": "essence.run",
+				"title": "Essence: Run File",
+				"shortTitle": "Run Essence File",
+				"icon": "$(play)"
+			},
+			{
+				"command": "essence.debug",
+				"title": "Essence: Debug File",
+				"shortTitle": "Debug Essence File",
+				"icon": "$(debug-alt)"
+			},
+			{
 				"command": "essence.newModule",
 				"title": "Essence: New Module",
 				"shortTitle": "Essence Module"
@@ -304,14 +316,102 @@
 			}
 		],
 		"menus": {
+			"editor/title/run": [
+				{
+					"command": "essence.run",
+					"when": "resourceLangId == essence && resourceScheme == file",
+					"group": "navigation@1"
+				},
+				{
+					"command": "essence.debug",
+					"when": "resourceLangId == essence && resourceScheme == file",
+					"group": "navigation@2"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "essence.run",
+					"when": "editorLangId == essence"
+				},
+				{
+					"command": "essence.debug",
+					"when": "editorLangId == essence"
+				}
+			],
 			"file/newFile": [
 				{
 					"command": "essence.newModule"
 				}
 			]
-		}
+		},
+		"taskDefinitions": [
+			{
+				"type": "essence",
+				"required": [
+					"command"
+				],
+				"properties": {
+					"command": {
+						"type": "string",
+						"enum": [
+							"check",
+							"build",
+							"test"
+						],
+						"enumDescriptions": [
+							"Report every mistake and write nothing.",
+							"Compile to JavaScript.",
+							"Run the tests."
+						],
+						"description": "What the Essence CLI does."
+					},
+					"files": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "The files or globs to pass. Left out, a check covers the workspace, a build the open file, and a test run every test file of the project."
+					},
+					"args": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Further options for the CLI, such as '--deny-warnings'."
+					}
+				}
+			}
+		],
+		"problemMatchers": [
+			{
+				"name": "essence",
+				"label": "Essence",
+				"owner": "essence-task",
+				"source": "essence",
+				"applyTo": "closedDocuments",
+				"fileLocation": [
+					"autoDetect",
+					"${workspaceFolder}"
+				],
+				"pattern": [
+					{
+						"regexp": "^(error|warning)\\[([\\w-]+)\\]: (.*)$",
+						"severity": 1,
+						"code": 2,
+						"message": 3
+					},
+					{
+						"regexp": "^\\s*╭─+┤ (.+):(\\d+):(\\d+) │\\s*$",
+						"file": 1,
+						"line": 2,
+						"column": 3
+					}
+				]
+			}
+		]
 	},
 	"devDependencies": {
+		"@essence-lang/cli": "0.6.0",
 		"@essence-lang/compiler": "0.6.0",
 		"@essence-lang/debug-adapter": "0.6.0",
 		"@essence-lang/language-server": "0.6.0",

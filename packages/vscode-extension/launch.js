@@ -314,13 +314,10 @@ export function describeServer(server) {
 		: `${which}, run with '${server.command}'`
 }
 
-// Which Debug Adapter to run, and how. The setting's CLI comes first, then that
-// of a checkout open in the workspace, then the bundled adapter. A `module` runs
-// on VS Code's own Node, and `bun` is left to be found for the rest.
-export function resolveDebugAdapter(
-	configured,
-	{ workspaceRoot, extensionPath, home, exists },
-) {
+// The CLI somebody chose over what the extension ships: the setting's, then that
+// of a checkout open in the workspace. A `module` runs on VS Code's own Node, and
+// `bun` is left to be found for the rest.
+function chosenCli(configured, { workspaceRoot, home, exists }) {
 	if (!isBlank(configured)) {
 		let cliPath = expandPath(configured, { workspaceRoot, home })
 
@@ -332,7 +329,7 @@ export function resolveDebugAdapter(
 
 		return {
 			kind: isBundle(cliPath) ? "module" : "bun",
-			args: [cliPath, "dap"],
+			args: [cliPath],
 			description: `configured CLI '${cliPath}'`,
 		}
 	}
@@ -349,23 +346,49 @@ export function resolveDebugAdapter(
 		if (exists(checkoutBinary)) {
 			return {
 				kind: "bun",
-				args: [checkoutBinary, "dap"],
+				args: [checkoutBinary],
 				description: `workspace checkout CLI '${checkoutBinary}'`,
 			}
 		}
 	}
 
-	let bundledPath = path.join(extensionPath, "server", "debugAdapter.js")
+	return undefined
+}
+
+function bundledProgram(fileName, what, { extensionPath, exists }) {
+	let bundledPath = path.join(extensionPath, "server", fileName)
 
 	if (!exists(bundledPath)) {
 		return {
-			error: "the bundled Debug Adapter is missing. Run 'bun run build' in packages/vscode-extension, or set 'essence.cli.path'.",
+			error: `the bundled ${what} is missing. Run 'bun run build' in packages/vscode-extension, or set 'essence.cli.path'.`,
 		}
 	}
 
 	return {
 		kind: "module",
 		args: [bundledPath],
-		description: `bundled Debug Adapter '${bundledPath}'`,
+		description: `bundled ${what} '${bundledPath}'`,
 	}
+}
+
+// Which CLI runs a task, and how.
+export function resolveCli(configured, context) {
+	return (
+		chosenCli(configured, context) ??
+		bundledProgram("cli.js", "CLI", context)
+	)
+}
+
+// Which Debug Adapter to run, and how. A chosen CLI is the adapter through its
+// `dap` command.
+export function resolveDebugAdapter(configured, context) {
+	let cli = chosenCli(configured, context)
+
+	if (cli === undefined) {
+		return bundledProgram("debugAdapter.js", "Debug Adapter", context)
+	}
+
+	return cli.error === undefined
+		? { ...cli, args: [...cli.args, "dap"] }
+		: cli
 }

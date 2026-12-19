@@ -17,6 +17,7 @@ launch.js
 newModule.js
 renameAt.js
 status.js
+tasks.js
 testView.js
 testModel.ts
 

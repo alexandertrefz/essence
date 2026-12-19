@@ -3,6 +3,7 @@ import {
 	accessSync,
 	constants,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
@@ -464,6 +465,63 @@ describe("The bundled Language Server and Debug Adapter", () => {
 			} finally {
 				await client.stop()
 			}
+		},
+	)
+
+	// What "Run Task" starts. The build goes through the CLI's own workers, which
+	// are files beside it.
+	it.skipIf(node === null)(
+		"checks and builds with no essence installed",
+		async () => {
+			await built()
+
+			let sources = path.join(root, "sources")
+
+			mkdirSync(sources)
+			writeFileSync(
+				path.join(sources, "Sum.es"),
+				"implementation {\n\tconstant sum = 1::add(2)\n}\n",
+			)
+			writeFileSync(
+				path.join(sources, "Broken.es"),
+				'implementation {\n\tconstant sum: Integer = "3"\n}\n',
+			)
+
+			let executable = Bun.spawnSync([
+				node as string,
+				"-p",
+				"process.execPath",
+			])
+				.stdout.toString()
+				.trim()
+			let { NODE_PATH: _, ...environment } = process.env
+			let run = (...args: Array<string>) => {
+				let { exitCode, stderr } = Bun.spawnSync(
+					[executable, path.join(directory, "cli.js"), ...args],
+					{
+						cwd: sources,
+						env: {
+							...environment,
+							ESSENCE_COMPILER_CACHE: "off",
+							PATH: sources,
+						},
+					},
+				)
+
+				return { exitCode, errors: stderr.toString() }
+			}
+
+			expect(run("check", "Sum.es")).toMatchObject({ exitCode: 0 })
+
+			let check = run("check", "*.es")
+
+			expect(check.exitCode).toBe(1)
+			expect(check.errors).toContain("error[assignment-type-mismatch]")
+
+			expect(run("build", "Sum.es", "--jobs", "2")).toMatchObject({
+				exitCode: 0,
+			})
+			expect(existsSync(path.join(sources, "Sum.js"))).toBe(true)
 		},
 	)
 
