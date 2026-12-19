@@ -1,4 +1,21 @@
 {
+	"module": {
+		"prefix": "module",
+		"body": [
+			"implementation {",
+			"\t$1",
+			"}",
+			"",
+			"export {",
+			"\t$2",
+			"}",
+			"",
+			"tests {",
+			"\t$0",
+			"}"
+		],
+		"description": "A whole Module — what it does, what it offers, and its tests."
+	},
 	"implementation": {
 		"prefix": "implementation",
 		"body": [

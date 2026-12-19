@@ -105,6 +105,26 @@ export const snippets: Array<Snippet> = [
 	/* The sections a file is made of */
 
 	{
+		prefix: "module",
+		description:
+			"A whole Module — what it does, what it offers, and its tests.",
+		body: [
+			"implementation {",
+			"\t$1",
+			"}",
+			"",
+			"export {",
+			"\t$2",
+			"}",
+			"",
+			"tests {",
+			"\t$0",
+			"}",
+		],
+		contexts: ["top"],
+		writes: ["implementation", "export", "tests"],
+	},
+	{
 		prefix: "implementation",
 		description: "An implementation block — the body of a Program.",
 		body: ["implementation {", "\t$0", "}"],

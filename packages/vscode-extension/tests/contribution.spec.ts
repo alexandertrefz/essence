@@ -120,8 +120,15 @@ describe("the test session contribution", () => {
 			manifest.contributes.commands.map((command) => command.command),
 		).toEqual([
 			"essence.restartServer",
+			"essence.newModule",
 			"essence.test.runFailed",
 			"essence.test.showOutput",
+		])
+	})
+
+	it("offers a new module under File › New File…", () => {
+		expect(manifest.contributes.menus["file/newFile"]).toEqual([
+			{ command: "essence.newModule" },
 		])
 	})
 

@@ -19,6 +19,7 @@ import {
 	resolveRuntime,
 	resolveServer,
 } from "./launch.js"
+import { openNewModule } from "./newModule.js"
 import { revealForRename } from "./renameAt.js"
 import { createStatus } from "./status.js"
 import { createTestView } from "./testView.js"
@@ -623,6 +624,9 @@ export async function activate(context) {
 				await stopClient()
 				await startClient(context)
 			}),
+		),
+		vscode.commands.registerCommand("essence.newModule", () =>
+			openNewModule(context.extensionPath),
 		),
 		// The Run lens over a `test` or `suite` sends the ids it carries back
 		// to the server, which owns the run. The lens commands stay out of

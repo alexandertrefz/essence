@@ -231,7 +231,9 @@ Format Document runs the same formatter as `essence format`, in the Language
 Server rather than as a second process. Essence files default to tabs and this
 extension as their formatter, which is what the formatter itself assumes.
 
-Snippets cover the language: `namespace`, `protocol`, `choice`, `overload`,
+**File › New File…** offers an Essence module, with its sections in place.
+
+Snippets cover the language: `module`, `namespace`, `protocol`, `choice`, `overload`,
 `match`, `doc` and the rest. They come from the Language Server, which offers
 each one where it parses and nowhere else. The same set ships as
 `snippets/essence.code-snippets` for other Editors and for anyone running

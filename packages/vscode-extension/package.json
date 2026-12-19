@@ -290,6 +290,11 @@
 				"title": "Essence: Restart Language Server"
 			},
 			{
+				"command": "essence.newModule",
+				"title": "Essence: New Module",
+				"shortTitle": "Essence Module"
+			},
+			{
 				"command": "essence.test.runFailed",
 				"title": "Essence: Re-run Failed Tests"
 			},
@@ -297,7 +302,14 @@
 				"command": "essence.test.showOutput",
 				"title": "Essence: Show Test Session Output"
 			}
-		]
+		],
+		"menus": {
+			"file/newFile": [
+				{
+					"command": "essence.newModule"
+				}
+			]
+		}
 	},
 	"devDependencies": {
 		"@essence-lang/compiler": "0.6.0",
