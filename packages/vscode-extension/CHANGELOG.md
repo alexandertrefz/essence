@@ -658,6 +658,9 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- Format Selection changes only the selected lines. With
+  `"editor.formatOnSaveMode": "modifications"`, saving formats only the lines
+  that changed.
 - The path in a `from` clause is a link to the file, and a URL in a `///`
   comment is a link too.
 - A capability used but never named, such as `terminal`, gets the Quick Fix

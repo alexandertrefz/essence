@@ -9,7 +9,7 @@ import { projectFileActions } from "../codeActions/projectFile"
 import { type WorkspaceCompletions, findCompletions } from "../completion"
 import { toCursor, toLspRange, toRange } from "../conversion"
 import { findFoldingRanges } from "../foldingRanges"
-import { findFormattingEdits } from "../formatting"
+import { findFormattingEdits, findRangeFormattingEdits } from "../formatting"
 import { findInlayHints } from "../inlayHints"
 import { javascriptFilesOf } from "../javascriptFiles"
 import { identifierPattern } from "../rename"
@@ -102,27 +102,52 @@ export function serveLinkedEditingRanges(server: Server): void {
 export function serveFormatting(server: Server): void {
 	let { connection, sourceDocument } = server
 
-	connection.onDocumentFormatting((params) => {
-		let document = sourceDocument(params.textDocument.uri)
-
-		if (document === undefined) {
-			return null
-		}
-
-		let result = findFormattingEdits(
-			document.getText(),
-			filePathOfUri(params.textDocument.uri),
-		)
-
-		// An `unsafe` refusal is a formatter bug, so the reader is told. The
-		// warning names the formatter, not an executable.
-		if (result.warning !== null) {
+	// An `unsafe` refusal is a formatter bug, so the reader is told. The
+	// warning names the formatter, not an executable.
+	let answer = ({
+		edits,
+		warning,
+	}: ReturnType<typeof findFormattingEdits>) => {
+		if (warning !== null) {
 			connection.window.showWarningMessage(
-				`${result.warning} The file was left unchanged; this is a bug in the Essence formatter.`,
+				`${warning} The file was left unchanged; this is a bug in the Essence formatter.`,
 			)
 		}
 
-		return result.edits
+		return edits
+	}
+
+	connection.onDocumentFormatting((params) => {
+		let { uri } = params.textDocument
+		let document = sourceDocument(uri)
+
+		return document === undefined
+			? null
+			: answer(
+					findFormattingEdits(document.getText(), filePathOfUri(uri)),
+				)
+	})
+
+	connection.onDocumentRangeFormatting((params) => {
+		let { uri } = params.textDocument
+		let document = sourceDocument(uri)
+		let { start, end } = params.range
+
+		// A selection that ends where a line starts holds nothing of that line.
+		let to =
+			end.character === 0 && end.line > start.line
+				? end.line - 1
+				: end.line
+
+		return document === undefined
+			? null
+			: answer(
+					findRangeFormattingEdits(
+						document.getText(),
+						{ from: start.line, to },
+						filePathOfUri(uri),
+					),
+				)
 	})
 }
 

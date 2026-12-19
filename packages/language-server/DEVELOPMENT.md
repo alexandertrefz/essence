@@ -701,6 +701,19 @@ cycle counts only some tests, so its coverage is not adopted. The picture the la
 lines, because only an edit within existing lines is narrowed. Switching coverage on or off discards what was counted
 and every attribution.
 
+## Format Selection
+
+The formatter only takes a whole file, so a selection is formatted by formatting the file and keeping part of the
+result. `alignLines` in `packages/formatter/src/alignment.ts` says which source lines became which formatted lines.
+`findRangeFormattingEdits` in `src/formatting.ts` keeps a block where the selection holds all of its source lines. A
+call written over three lines is therefore left alone while only two of them are selected.
+
+Two kinds of change reach across blocks, and half of one would break the file:
+
+- A sorted import or export section moves lines. They are all kept or none is.
+- A comma may move from one line to the next. The kept changes are applied and the text is formatted again. Where that
+  no longer gives the formatted file, the request answers nothing.
+
 ## Signature Help
 
 `findSignatureHelp` in `src/signatureHelp.ts` finds the call being typed the way Completion finds a receiver. The text

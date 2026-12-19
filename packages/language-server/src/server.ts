@@ -121,6 +121,7 @@ export const serverCapabilities: ServerCapabilities = {
 	// No `resolveProvider`: every link carries its target already.
 	documentLinkProvider: { resolveProvider: false },
 	documentFormattingProvider: true,
+	documentRangeFormattingProvider: true,
 	// No `resolveProvider`: every action carries its edits already. No
 	// `source.fixAll`: removing unused imports is the one fix safe in bulk, and
 	// `source.organizeImports` is that fix.

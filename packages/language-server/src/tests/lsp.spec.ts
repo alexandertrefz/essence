@@ -446,6 +446,7 @@ describe("LSP", () => {
 				documentSymbolProvider: true,
 				documentLinkProvider: { resolveProvider: false },
 				documentFormattingProvider: true,
+				documentRangeFormattingProvider: true,
 				codeActionProvider: {
 					codeActionKinds: [
 						CodeActionKind.QuickFix,

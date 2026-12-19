@@ -239,6 +239,8 @@ continues it; a `//` note is left alone, since most of them are one line.
 Format Document runs the same formatter as `essence format`, in the Language
 Server rather than as a second process. Essence files default to tabs and this
 extension as their formatter, which is what the formatter itself assumes.
+Format Selection changes only the selected lines, so
+`"editor.formatOnSaveMode": "modifications"` works on save.
 
 **File › New File…** offers an Essence module, with its sections in place.
 

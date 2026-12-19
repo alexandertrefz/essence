@@ -206,7 +206,7 @@ The status bar shows `{ }` beside the language name while an Essence file is ope
 
 The **Essence** channel in the Output panel logs each start: which server, which runtime ran it, and where that runtime was found. It also holds the server's log, the traffic `essence.trace.server` asks for, and the text of any failure. A failure shows as a notification as well, with a **Show Output** button. When a runtime cannot be found, the channel lists every directory searched and the PATH that VS Code started with.
 
-For `.es` files the extension sets tabs, four columns wide, turns indentation detection off and makes itself the default formatter. **Format Document** then runs the same formatter as `essence format`, inside the server. [Formatting](/docs/guides/formatting) describes what it does.
+For `.es` files the extension sets tabs, four columns wide, turns indentation detection off and makes itself the default formatter. **Format Document** then runs the same formatter as `essence format`, inside the server. **Format Selection** changes only the lines you selected, and `"editor.formatOnSaveMode": "modifications"` only the lines you changed. [Formatting](/docs/guides/formatting) describes what the formatter does.
 
 VS Code opens `essence.json`, the project file covered on [Projects and essence.json](/docs/guides/projects), the way it opens `tsconfig.json`: as JSON with comments. A schema that ships with the extension completes its keys and describes each one on hover. A mistake shows in Problems on the line that holds it, while you type. A misspelled key such as `"exclusions"` is an [`unknown-setting`](/docs/reference/diagnostics#unknown-setting) warning, and its note lists the settings that exist at that level.
 
@@ -267,6 +267,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Folding | `textDocument/foldingRange` | The import block, the sections and every body. |
 | Selection ranges | `textDocument/selectionRange` | A selection that grows through the syntax tree. |
 | Formatting | `textDocument/formatting` | The whole document, through the formatter `essence format` runs. |
+| Range formatting | `textDocument/rangeFormatting` | The selected lines, laid out as formatting the whole document would lay them out. |
 | File renames | `workspace/willRenameFiles` | The import specifiers a moved `.es` file or folder would break, rewritten before the move. |
 | Workspace folders | `workspace/didChangeWorkspaceFolders` | Folders added and removed while the server runs. |
 | Document sync | `textDocument/didChange` | The edits made to the document, not its whole text. |
@@ -275,7 +276,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 
 - **Fix All.** The server offers no `source.fixAll` action. Removing an unused import is the one fix that is both unambiguous and certain to keep a program's meaning, so it is the one bulk action. None of the other Quick Fixes is applied in bulk.
 - **Sorting in Organize Imports.** The `source.organizeImports` action runs from `editor.codeActionsOnSave` too, but it only removes unused imports. TypeScript's Organize Imports also sorts them. Here `essence format` does the sorting.
-- **Formatting a range, or formatting as you type.** The formatter always takes the whole document.
+- **Formatting as you type.** Formatting runs when you ask for it, or on save.
 - **Call hierarchy across files.** A caller or callee in another module does not appear.
 - **Go to type definition, go to implementation and type hierarchy.** The server does not announce them, so an editor does not offer them.
 - **Partial semantic tokens.** Every request returns the tokens for the whole file.
