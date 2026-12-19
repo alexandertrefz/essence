@@ -47,6 +47,7 @@ import {
 	serveFoldingRanges,
 	serveFormatting,
 	serveInlayHints,
+	serveInlineValues,
 	serveLinkedEditingRanges,
 	serveSelectionRanges,
 	serveSemanticTokens,
@@ -200,6 +201,7 @@ export const serverCapabilities: ServerCapabilities = {
 	// A Type Hint's edit is spelled on resolve, for a client that can take it
 	// then. See "Inlay Hints" in DEVELOPMENT.md.
 	inlayHintProvider: { resolveProvider: true },
+	inlineValueProvider: true,
 	linkedEditingRangeProvider: true,
 	callHierarchyProvider: true,
 	typeHierarchyProvider: true,
@@ -281,6 +283,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveFoldingRanges,
 	serveSelectionRanges,
 	serveInlayHints,
+	serveInlineValues,
 	serveCompletion,
 	serveSignatureHelp,
 	serveDocumentChanges,

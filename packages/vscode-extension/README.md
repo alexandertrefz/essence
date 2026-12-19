@@ -289,7 +289,8 @@ source says, and the call stack and the Variables view speak Essence
 throughout: frames carry the names the author wrote (`greet`, `List.sorted`,
 a `match` reads as one), compiler glue is hidden, and values render the way
 `Terminal.inspect` spells them — `3/4`, `"text"`, `Ordering#Less`,
-`{ width = 3, height = 4 }` — expanded children included.
+`{ width = 3, height = 4 }` — expanded children included. The values of the
+names in scope also stand at the end of their lines.
 
 The session is the Essence Debug Adapter, which ships inside the extension with
 the compiler. It compiles the program and drives it under Node's inspector,

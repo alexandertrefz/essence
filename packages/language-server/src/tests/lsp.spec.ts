@@ -516,6 +516,7 @@ describe("LSP", () => {
 				selectionRangeProvider: true,
 				codeLensProvider: { resolveProvider: false },
 				inlayHintProvider: { resolveProvider: true },
+				inlineValueProvider: true,
 				linkedEditingRangeProvider: true,
 				callHierarchyProvider: true,
 				typeHierarchyProvider: true,

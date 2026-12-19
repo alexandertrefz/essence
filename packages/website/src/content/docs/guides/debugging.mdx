@@ -186,6 +186,8 @@ The Variables view's Local scope holds what `warmest` has bound so far:
 | `readings` | `[ { day = "Monday", degrees = 3 }, … ]` |
 | `initial` | `{ day = "none", degrees = 0 }` |
 
+The same values stand in the text, at the end of each line down to the one you are on: `constant initial … initial = { day = "none", degrees = 0 }`. The `debug.inlineValues` setting turns that off.
+
 Values are rendered the way [`Terminal.inspect`](/docs/library/terminal#inspect) prints them: a record reads as a record, and a string is quoted. A long value is cut to one line with `…`, which `Terminal.inspect` does not do. Expand `readings` and its items appear under `0`, `1` and `2`. Expand `initial` and you get `day` and `degrees`.
 
 Right-click a breakpoint and choose **Edit Breakpoint** to give it a rule of its own:

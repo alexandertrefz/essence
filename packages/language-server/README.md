@@ -13,8 +13,8 @@ bundles it.
 It serves diagnostics (with stable codes and Quick Fixes), completion,
 signature help, hovers, go-to-definition, go-to-type-definition,
 go-to-implementation, references, document highlight,
-renaming, linked editing, call and type hierarchy, semantic tokens, inlay hints, code
-lenses, document links, folding and selection ranges, an outline, and formatting via
+renaming, linked editing, call and type hierarchy, semantic tokens, inlay hints, inline
+values, code lenses, document links, folding and selection ranges, an outline, and formatting via
 [`@essence-lang/formatter`](https://www.npmjs.com/package/@essence-lang/formatter) — all
 running on the same compiler stages `essence build` compiles with, so the
 editor and the build can never disagree about a program.

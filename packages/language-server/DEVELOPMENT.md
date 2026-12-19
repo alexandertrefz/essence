@@ -794,6 +794,15 @@ Spelling is the costly part, since each name in the Type is looked up in the Sco
 - A value Hint, which a test run recorded, has no edit to spell. Neither has a bare `_` Parameter, which no annotation
   can follow.
 
+## Inline Values
+
+While its debugger is paused, an Editor asks which values to show in the text. `findInlineValues` in
+`src/inlineValues.ts` answers with names, and the Editor evaluates each in the paused frame.
+
+Only a name that means the same declaration as it does at the paused place is answered. Two functions may each have a
+`count`, and the debugger knows the value of one. A read counts up to the paused line and only in the bodies around it.
+The definition counts wherever it stands, so a Constant of the file shows its value where it is declared.
+
 ## Snippets
 
 `src/snippets.ts` holds every snippet once. Completion offers them in the blocks they parse in. The

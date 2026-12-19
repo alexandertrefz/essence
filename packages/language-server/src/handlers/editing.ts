@@ -11,8 +11,9 @@ import { toCursor, toLspRange, toRange } from "../conversion"
 import { findFoldingRanges } from "../foldingRanges"
 import { findFormattingEdits, findRangeFormattingEdits } from "../formatting"
 import { findInlayHints } from "../inlayHints"
+import { findInlineValues } from "../inlineValues"
 import { javascriptFilesOf } from "../javascriptFiles"
-import { identifierPattern } from "../rename"
+import { identifierPattern, indexProgram } from "../rename"
 import { findSelectionRanges } from "../selectionRanges"
 import { encodeSemanticTokens, findSemanticTokens } from "../semanticTokens"
 import {
@@ -306,6 +307,35 @@ export function serveInlayHints(server: Server): void {
 			hint,
 			parseAndEnrich(data.uri, { cancellation: token })?.enrichedProgram,
 		)
+	})
+}
+
+// Asked by an Editor while its debugger is paused in the document. It evaluates
+// the names itself.
+export function serveInlineValues(server: Server): void {
+	let { connection, workspace, parsedOf, isCurrent, abandoned } = server
+
+	connection.languages.inlineValue.on(async (params, token) => {
+		let { uri } = params.textDocument
+
+		if (!(await isCurrent(uri, token))) {
+			return abandoned(token)
+		}
+
+		let program = parsedOf(uri)
+
+		if (program === null) {
+			return null
+		}
+
+		return findInlineValues(
+			workspace.indexOf(filePathOfUri(uri)) ?? indexProgram(program),
+			toRange(params.range),
+			toCursor(params.context.stoppedLocation.start),
+		).map(({ position, name }) => ({
+			range: toLspRange(position),
+			expression: name,
+		}))
 	})
 }
 
