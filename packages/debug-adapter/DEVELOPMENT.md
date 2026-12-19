@@ -53,6 +53,12 @@ another Module's binding a second name, and two Modules may each have a `count`.
 V8 keeps a top level binding for a function only where the function reads it. One it does not read can not be
 evaluated while the function is paused.
 
+## Breakpoints inside a line
+
+A line may hold several statements, since the body of a Function literal is one of its own. `statementsIn` in
+`src/bundle.ts` lists them for `breakpointLocations`, and a breakpoint that names a column goes to the statement around
+it. One without a column goes to the first statement of its line.
+
 ## Breakpoints that decide
 
 A condition, a hit count and a log message are all decided inside the program. If the adapter paused, looked and
@@ -150,6 +156,21 @@ it starts on and a budget of 50 pauses. While budget remains, a pause in unmappe
 into, a next or step-out steps out. A next that lands on the line it started from steps over again, since one
 source line can be several generated statements. When the budget is spent, the session stops where it is rather
 than run on without the user seeing it.
+
+### Choosing a call
+
+`callTargets` in `src/bundle.ts` lists the calls of the paused statement that are still to come. The source says how
+each is written, and the bundle which function it enters, so the two are paired. The map gives a call the place where
+its source call starts, and the calls of a chain all start at one. The name, and how deep a call stands among the others
+of that name, tell them apart.
+
+A call into the runtime is listed only where it is handed a Function literal, which is then what the step enters. There
+is nothing to step into in any other.
+
+V8 can not stop at a call itself, since an outer call shares its place with the statement. `stepIntoTarget` therefore
+sets a breakpoint on the first statement of the function and steps over the line. When the breakpoint is hit, the
+calling frame has to stand at the chosen call. Another call may enter the same function first, as in `f(f(1))`, and
+then the session steps out and over again. A call that is never made ends as a step over does, on the next line.
 
 ### The entry pause
 

@@ -47,12 +47,23 @@ export async function debugProgram(
 	})
 
 	let initialized = client.waitForEvent("initialized")
+
+	initialized.catch(() => {})
+
 	let launched = client.launch({
 		program: path.join(directory, "Main.es"),
 		...launch,
 	} as never)
 
-	await initialized
+	// A program that does not compile says why on the way to failing.
+	await Promise.race([
+		initialized,
+		launched.catch((error: Error) => {
+			throw new Error(
+				`${error.message}\n${output.map((each) => each.output).join("")}`,
+			)
+		}),
+	])
 
 	let pathOf = (file: string) => path.join(directory, file)
 	let lineOf = (text: string, file = "Main.es") => {

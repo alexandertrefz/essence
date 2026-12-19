@@ -302,7 +302,10 @@ A breakpoint can have a condition (`count > 4`), a hit count (`3`, `> 5`, `% 10`
 or a log message (`{name} has {count}`), which prints without stopping. The
 expressions are JavaScript, where an Integer, a String and a Boolean read as the
 JavaScript value they hold. **Add Function Breakpoint** takes a name, `greet` or
-`Circle.area`, and stops on the first line of the body.
+`Circle.area`, and stops on the first line of the body. **Add Inline Breakpoint**
+puts one inside a line, on the body of a function literal.
+
+Where a line makes several calls, **Step Into Target** lists the ones to enter.
 
 A launch configuration takes `program` (the `.es` file), `args`, `cwd`,
 `env`, `stopOnEntry`, `runtimeExecutable` to run the program on a particular

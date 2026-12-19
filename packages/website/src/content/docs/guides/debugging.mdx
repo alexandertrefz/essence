@@ -281,6 +281,10 @@ Weather.es   Weather.es:33:18
 
 Step Into on line 22 goes straight into `warmer`, although it is `reduce` that calls it. When the bundle loads, the session tells V8, Node's JavaScript engine, to blackbox every range the map does not cover. A step runs through blackboxed code without stopping, the way `skipFiles: ["<node_internals>/**"]` keeps VS Code's JavaScript debugger out of Node's own code. Your code is mapped; the runtime and the standard library are not. On top of that, the adapter steps again when a step lands on unmapped code, and when a Step Over lands on the line it started from. Step Out works the same way: it does not stop inside `reduce`, and returns to `warmest` once the whole walk has finished.
 
+A line such as `terminal::print(warmest(week))` makes several calls. Right-click the line while paused on it and choose **Step Into Target** to pick the one to enter. The list holds the calls that have something to step into: a function or method of yours, or a library method that is handed a function literal.
+
+A function literal on one line has a statement of its own. Right-click the gutter, choose **Add Inline Breakpoint**, and the breakpoint can stand on `<-` inside `map((each) { <- each::add(1) })`. It then stops once for each item.
+
 Set `"stopOnEntry": true` in a launch configuration, and the session pauses before anything else runs, on the first statement your source contains: line 27, `constant week`. The `type` and the two functions above it are declarations, and run nothing.
 
 Run Without Debugging (Ctrl+F5) goes through the same adapter and the same compile, but nothing pauses. VS Code sends no breakpoints, exceptions do not break, and `stopOnEntry` is ignored.

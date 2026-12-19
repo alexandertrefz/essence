@@ -97,6 +97,11 @@ export class BundleMap {
 		}
 	}
 
+	// The Essence text of a source, which the compiler puts into the map.
+	sourceText(source: string): string | null {
+		return this.consumer.sourceContentFor(source, true) ?? null
+	}
+
 	// Every mapping of the bundle, with 0-based generated lines, from which
 	// stepping derives its blackboxed ranges.
 	eachMapping(

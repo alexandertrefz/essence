@@ -35,6 +35,8 @@ to spell a name written with a leading `_` as the bundle does, and the rewriter'
 `mangledNamePrefix`, `reservedJavaScriptWords` and `escapeName`, to read an
 emitted name back as the author spelled it and to spell a name typed into the
 debug console the way the bundle does. It parses the bundle with `acorn` to undo
-the names the bundler changed. Debugging requires Node: the
+the names the bundler changed. To list the calls a step can enter, it reads the
+source as well, with `parseWithDiagnostics` and the `forEachParserChild` walk
+over each `ParserNode`. Debugging requires Node: the
 adapter speaks the V8 inspector
 protocol to the debuggee.

@@ -20,7 +20,7 @@ import {
 import type { DebugProtocol } from "@vscode/debugprotocol"
 
 import { planBreakpoints } from "./breakpoints"
-import { Bundle } from "./bundle"
+import { Bundle, type CallTarget } from "./bundle"
 import { CdpConnection } from "./cdp"
 import { ClientPaths } from "./clientPaths"
 import type { CompileDiagnostic, CompileFunction } from "./compile"
@@ -70,6 +70,8 @@ export const adapterCapabilities: DebugProtocol.Capabilities = {
 	supportsDelayedStackTraceLoading: true,
 	supportsTerminateRequest: true,
 	supportsFunctionBreakpoints: true,
+	supportsBreakpointLocationsRequest: true,
+	supportsStepInTargetsRequest: true,
 	supportsConditionalBreakpoints: true,
 	supportsHitConditionalBreakpoints: true,
 	supportsLogPoints: true,
@@ -346,7 +348,14 @@ export class EssenceDebugSession extends DebugSession {
 		stopReason: "step" | "entry"
 		origin: { source: string; line: number } | null
 		budget: number
+		// Set while a step runs to the call it was asked to enter.
+		target?: { places: Array<GeneratedPosition>; depth: number }
+		// Set while it climbs out of a call that was not the chosen one.
+		returns?: boolean
 	} | null = null
+
+	// The breakpoints that catch the chosen call, gone with the step.
+	private targetBreakpoints: Array<string> = []
 
 	private onPaused(params: PausedParameters): void {
 		if (!this.entryPauseSeen) {
@@ -356,6 +365,16 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
+		if (this.continuesToTarget(params)) {
+			return
+		}
+
+		// The client knows nothing of the breakpoints a step sets for itself.
+		let hits = (params.hitBreakpoints ?? []).filter(
+			(identifier) => !this.targetBreakpoints.includes(identifier),
+		)
+
+		this.removeTargetBreakpoints()
 		this.lastPause = params
 		this.variableHandles.reset()
 		this.releaseVariableObjects()
@@ -363,9 +382,9 @@ export class EssenceDebugSession extends DebugSession {
 		let reason =
 			params.reason === "exception"
 				? "exception"
-				: (params.hitBreakpoints?.length ?? 0) === 0
+				: hits.length === 0
 					? "step"
-					: params.hitBreakpoints!.some(
+					: hits.some(
 								(identifier) =>
 									!this.functionBreakpoints.includes(
 										identifier,
@@ -462,10 +481,197 @@ export class EssenceDebugSession extends DebugSession {
 
 	protected override async stepInRequest(
 		response: DebugProtocol.StepInResponse,
+		args: DebugProtocol.StepInArguments,
 	): Promise<void> {
-		this.beginStep("stepIn")
-		await this.debuggee?.cdp.send("Debugger.stepInto").catch(() => {})
+		let target =
+			args.targetId === undefined
+				? undefined
+				: this.callTargets[args.targetId]
+
+		if (target === undefined) {
+			this.beginStep("stepIn")
+			await this.debuggee?.cdp.send("Debugger.stepInto").catch(() => {})
+		} else {
+			await this.stepIntoTarget(target)
+		}
+
 		this.sendResponse(response)
+	}
+
+	// The calls offered at this pause. A target's id is its index here.
+	private callTargets: Array<CallTarget> = []
+
+	protected override stepInTargetsRequest(
+		response: DebugProtocol.StepInTargetsResponse,
+		args: DebugProtocol.StepInTargetsArguments,
+	): void {
+		let frame = this.presentedFrames[args.frameId]
+		let raw =
+			frame === undefined
+				? undefined
+				: this.lastPause?.callFrames[frame.callFrameIndex]
+
+		// Only the top frame has calls still to come. One further down is in the
+		// middle of one.
+		this.callTargets =
+			raw === undefined || frame?.callFrameIndex !== 0
+				? []
+				: (this.debuggee?.bundle?.callTargets(positionOf(raw)) ?? [])
+
+		response.body = {
+			targets: this.callTargets.map(
+				({ call: { label, position } }, id) => ({
+					id,
+					label,
+					line: position.start.line,
+					column: position.start.column,
+					endLine: position.end.line,
+					endColumn: position.end.column,
+				}),
+			),
+		}
+		this.sendResponse(response)
+	}
+
+	// Runs on until the chosen call enters its function. The step over the line
+	// goes along with it, so a call that is never made ends on the next line.
+	private async stepIntoTarget(target: CallTarget): Promise<void> {
+		let { callFrames } = this.lastPause!
+		let { scriptId } = callFrames[0]!.location
+		let entries = [...target.entries]
+
+		if (target.value !== null) {
+			let entry = await this.entryOfValue(
+				target.value,
+				callFrames[0]!.callFrameId,
+			)
+
+			entries.push(...(entry === null ? [] : [entry]))
+		}
+
+		for (let { line, column } of entries) {
+			await this.debuggee?.cdp
+				.send<{ breakpointId: string }>("Debugger.setBreakpoint", {
+					location: {
+						scriptId,
+						lineNumber: line,
+						columnNumber: column,
+					},
+				})
+				.then(({ breakpointId }) =>
+					this.targetBreakpoints.push(breakpointId),
+				)
+				// One of the client's own stands there and stops as well.
+				.catch(() => {})
+		}
+
+		this.beginStep("next")
+		this.pendingStep!.target = {
+			places: target.places,
+			depth: callFrames.length,
+		}
+		await this.debuggee?.cdp.send("Debugger.stepOver").catch(() => {})
+	}
+
+	private async entryOfValue(
+		name: string,
+		callFrameId: string,
+	): Promise<GeneratedPosition | null> {
+		let { cdp, bundle } = this.debuggee!
+
+		try {
+			let { result } = await cdp.send<{ result: RemoteObject }>(
+				"Debugger.evaluateOnCallFrame",
+				{ callFrameId, expression: name },
+			)
+			let { internalProperties } = await cdp.send<{
+				internalProperties?: Array<{
+					name: string
+					value?: {
+						value?: { lineNumber: number; columnNumber: number }
+					}
+				}>
+			}>("Runtime.getProperties", {
+				objectId: result.objectId,
+				ownProperties: true,
+			})
+			let place = internalProperties?.find(
+				(each) => each.name === "[[FunctionLocation]]",
+			)?.value?.value
+
+			return place === undefined
+				? null
+				: (bundle?.entryOfFunctionAt({
+						line: place.lineNumber,
+						column: place.columnNumber,
+					}) ?? null)
+		} catch {
+			return null
+		}
+	}
+
+	// Whether a pause is only on the way to the chosen call. Another call may
+	// enter the same function first, as the inner one of `f(f(1))` does.
+	private continuesToTarget(params: PausedParameters): boolean {
+		let step = this.pendingStep
+		let target = step?.target
+		let isOwn = (params.hitBreakpoints ?? []).some((identifier) =>
+			this.targetBreakpoints.includes(identifier),
+		)
+
+		if (step === null || target === undefined) {
+			return false
+		}
+
+		if (isOwn) {
+			let caller = params.callFrames.at(-target.depth)?.location
+			let isChosen = target.places.some(
+				({ line, column }) =>
+					caller?.lineNumber === line &&
+					caller.columnNumber === column,
+			)
+
+			if (isChosen || step.budget === 0) {
+				// Inside the call now, where a Function literal may stand on the
+				// line the step began on. A step in ends there all the same.
+				step.kind = "stepIn"
+
+				return false
+			}
+
+			step.budget -= 1
+			step.returns = true
+			this.debuggee?.cdp.send("Debugger.stepOut").catch(() => {})
+
+			return true
+		}
+
+		// Back from such a call, in the statement the step began in.
+		if (
+			(params.hitBreakpoints?.length ?? 0) === 0 &&
+			params.reason !== "exception" &&
+			params.callFrames.length === target.depth &&
+			step.budget > 0 &&
+			step.returns === true
+		) {
+			step.returns = false
+			step.budget -= 1
+			this.debuggee?.cdp.send("Debugger.stepOver").catch(() => {})
+
+			return true
+		}
+
+		return false
+	}
+
+	private removeTargetBreakpoints(): void {
+		for (let breakpointId of this.targetBreakpoints) {
+			this.debuggee?.cdp
+				.send("Debugger.removeBreakpoint", { breakpointId })
+				.catch(() => {})
+		}
+
+		this.targetBreakpoints = []
 	}
 
 	protected override async stepOutRequest(
@@ -568,9 +774,16 @@ export class EssenceDebugSession extends DebugSession {
 				continue
 			}
 
+			let { column, ...rules } = requested[index]!
 			let placed = await this.placeBreakpoint(
-				plan.generated,
-				requested[index]!,
+				(column === undefined
+					? null
+					: this.statementAt(
+							clientPath,
+							plan.requestedLine,
+							column,
+						)) ?? plan.generated,
+				rules,
 			)
 
 			if ("problem" in placed) {
@@ -581,9 +794,14 @@ export class EssenceDebugSession extends DebugSession {
 				})
 			} else {
 				identifiers.push(placed.identifier)
+				// A column in the answer makes the client draw it inside the line,
+				// so only one that was asked for has one.
 				breakpoints.push({
 					verified: true,
 					line: placed.original?.line ?? plan.line,
+					...(column === undefined || placed.original === null
+						? {}
+						: { column: placed.original.column + 1 }),
 				})
 			}
 		}
@@ -591,6 +809,29 @@ export class EssenceDebugSession extends DebugSession {
 		this.breakpointLedger.set(clientPath, identifiers)
 		response.body = { breakpoints }
 		this.sendResponse(response)
+	}
+
+	// The last statement of a line that starts at a column or before it, or else
+	// the line's first.
+	private statementAt(
+		clientPath: string,
+		line: number,
+		column: number,
+	): GeneratedPosition | null {
+		let { map, bundle } = this.debuggee!
+		let source = map?.sourceFor(clientPath)
+		let statements =
+			source == null
+				? []
+				: (bundle?.statementsIn(source, line, line) ?? [])
+
+		return (
+			(
+				statements.findLast(
+					({ original }) => original.column < column,
+				) ?? statements[0]
+			)?.generated ?? null
+		)
 	}
 
 	// The CDP breakpoints of the client's function breakpoints, which each request
@@ -644,6 +885,29 @@ export class EssenceDebugSession extends DebugSession {
 	// How many of the client's breakpoints each CDP breakpoint stands for, where
 	// more than one does.
 	private sharedBreakpoints = new Map<string, number>()
+
+	protected override breakpointLocationsRequest(
+		response: DebugProtocol.BreakpointLocationsResponse,
+		args: DebugProtocol.BreakpointLocationsArguments,
+	): void {
+		let source = this.debuggee?.map?.sourceFor(args.source.path ?? "")
+		let statements =
+			source == null
+				? []
+				: (this.debuggee?.bundle?.statementsIn(
+						source,
+						args.line,
+						args.endLine ?? args.line,
+					) ?? [])
+
+		response.body = {
+			breakpoints: statements.map(({ original: { line, column } }) => ({
+				line,
+				column: column + 1,
+			})),
+		}
+		this.sendResponse(response)
+	}
 
 	private async removeBreakpoints(identifiers: Array<string>): Promise<void> {
 		for (let breakpointId of identifiers) {

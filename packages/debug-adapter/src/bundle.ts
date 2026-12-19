@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 
 import * as acorn from "acorn"
 
-import type { BundleMap, GeneratedPosition } from "./maps"
+import { callsOf, type SourceCall } from "./calls"
+import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
 import { demangleName } from "./names"
 import {
 	type Binding,
@@ -34,20 +35,57 @@ type BundleFunction = {
 	entry: number | null
 }
 
+// A call of the bundle: where the name it calls stands, which is where V8 says
+// the calling frame is while the call runs.
+type BundleCall = {
+	place: number
+	start: number
+	end: number
+	callee: acorn.Identifier | acorn.MemberExpression
+	// The Function values it is handed, which a call of the runtime may enter.
+	closures: Array<number>
+	statement: Span | null
+}
+
+// A statement, or the body of an arrow function that is an expression.
+type Span = { start: number; end: number }
+
+// One call of the paused statement that a step can enter.
+export type CallTarget = {
+	call: SourceCall
+	// Where the calling frame stands while the call runs.
+	places: Array<GeneratedPosition>
+	// The first statement of each function the call may enter.
+	entries: Array<GeneratedPosition>
+	// The bundle's name of a Function value, whose entry only the program knows.
+	value: string | null
+}
+
 export class Bundle {
 	private readonly lineStarts: Array<number>
+	// What the map says of each place: the name written there, where the bundler
+	// changed it, and the file.
+	private readonly names = new Map<
+		number,
+		{ name: string | null; source: string }
+	>()
 	private readonly origins = new Map<Binding, Origin>()
 	// What each file can name at the top of its Module, declared there or
 	// imported, by the name the compiler gives it.
 	private readonly topLevel = new Map<string, Map<string, Binding>>()
 	private readonly functions: Array<BundleFunction>
+	private readonly calls: Array<BundleCall>
+	private readonly statements: Array<Span>
+	private readonly sourceCalls = new Map<string, Array<SourceCall>>()
 
 	private constructor(
 		readonly text: string,
 		private readonly tree: ScopeTree,
-		functions: Array<BoundFunction>,
+		{ functions, calls, statements }: Collected,
 		private readonly map: BundleMap,
 	) {
+		this.calls = calls
+		this.statements = statements
 		this.lineStarts = lineStartsOf(text)
 		let bound = (name: acorn.Identifier | null) =>
 			name === null
@@ -80,7 +118,7 @@ export class Bundle {
 	}
 
 	static parse(text: string, map: BundleMap): Bundle {
-		let functions: Array<BoundFunction> = []
+		let collected: Collected = { functions: [], calls: [], statements: [] }
 		let program = acorn.parse(text, {
 			ecmaVersion: "latest",
 			sourceType: "module",
@@ -95,26 +133,36 @@ export class Bundle {
 				node.type === "FunctionExpression" ||
 				node.type === "ArrowFunctionExpression"
 			) {
-				functions.push({
+				collected.functions.push({
 					node,
 					name: nameOf(node, parent),
 					method: methodOf(parent, parents),
 				})
 			}
+
+			if (isStep(node, parent)) {
+				collected.statements.push({ start: node.start, end: node.end })
+			}
+
+			if (node.type === "CallExpression") {
+				let call = callOf(node, parents)
+
+				if (call !== null) {
+					collected.calls.push(call)
+				}
+			}
 		})
 
-		return new Bundle(text, tree, functions, map)
+		return new Bundle(text, tree, collected, map)
 	}
 
 	// The map names an identifier the bundler renamed, at its declaration and at
 	// each use. A Method's Parameter has no mapping of its own, so a use names it.
 	private readOrigins(): void {
-		let mapped = new Map<number, { name: string | null; source: string }>()
-
 		this.map.eachMapping(
 			({ generatedLine, generatedColumn, source, name }) => {
 				if (source !== null) {
-					mapped.set(
+					this.names.set(
 						this.offsetOf({
 							line: generatedLine,
 							column: generatedColumn,
@@ -126,7 +174,7 @@ export class Bundle {
 		)
 
 		let note = (binding: Binding, start: number) => {
-			let found = mapped.get(start)
+			let found = this.names.get(start)
 
 			if (found === undefined) {
 				return
@@ -232,19 +280,13 @@ export class Bundle {
 	// What the compiler called the function around a place, or null where V8's
 	// own name is the better one.
 	functionNameAt(position: GeneratedPosition): string | null {
-		let offset = this.offsetOf(position)
-		let innermost: BundleFunction | null = null
+		let binding = this.functionAt(position)?.binding ?? null
 
-		// A function follows the one it stands in.
-		for (let each of this.functions) {
-			if (each.start <= offset && offset < each.end) {
-				innermost = each
-			}
-		}
+		return binding === null ? null : this.compiledName(binding)
+	}
 
-		return innermost?.binding == null
-			? null
-			: this.compiledName(innermost.binding)
+	private functionAt(position: GeneratedPosition): BundleFunction | null {
+		return innermostAt(this.functions, this.offsetOf(position))
 	}
 
 	// Where a breakpoint on a function by its name goes: the first statement of
@@ -258,21 +300,232 @@ export class Bundle {
 		return this.functions.flatMap((each) => {
 			let path = this.pathOf(each)
 
+			return path !== null &&
+				(path === wanted || path.endsWith(`.${wanted}`))
+				? // The runtime's functions have names too, and no source to stop in.
+					this.mappedEntry(each.entry)
+				: []
+		})
+	}
+
+	// Where a breakpoint can stand between two lines of a source, counted from 1.
+	// Each statement has a place, also one in the body of a Function literal.
+	statementsIn(
+		source: string,
+		from: number,
+		to: number,
+	): Array<{ generated: GeneratedPosition; original: OriginalPosition }> {
+		let found = new Map<
+			string,
+			{ generated: GeneratedPosition; original: OriginalPosition }
+		>()
+
+		for (let { start } of this.statements) {
+			let generated = this.positionOf(start)
+			let original = this.map.originalPositionFor(generated)
+
 			if (
-				each.entry === null ||
-				path === null ||
-				(path !== wanted && !path.endsWith(`.${wanted}`))
+				original === null ||
+				original.source !== source ||
+				original.line < from ||
+				original.line > to
 			) {
-				return []
+				continue
 			}
 
-			let position = this.positionOf(each.entry)
+			let key = `${original.line}:${original.column}`
 
-			// The runtime's functions have names too, and no source to stop in.
-			return this.map.originalPositionFor(position) === null
-				? []
-				: [position]
-		})
+			if (!found.has(key)) {
+				found.set(key, { generated, original })
+			}
+		}
+
+		return [...found.values()].sort(
+			({ original: left }, { original: right }) =>
+				left.line - right.line || left.column - right.column,
+		)
+	}
+
+	// The calls still to come in the statement a frame stands in, as the source
+	// writes them. One of the runtime's that takes no Function is left out: there
+	// is nothing in it to step into.
+	callTargets(position: GeneratedPosition): Array<CallTarget> {
+		let offset = this.offsetOf(position)
+		let source = this.map.originalPositionFor(position)?.source
+		let statement = innermostAt(this.statements, offset)
+
+		if (source === undefined || statement === null) {
+			return []
+		}
+
+		// A call is made after its arguments, so a frame that stands in those has
+		// it still to come.
+		let calls = this.calls.filter(
+			(call) =>
+				call.end > offset &&
+				call.statement?.start === statement.start &&
+				call.statement.end === statement.end,
+		)
+		let targets = new Map<SourceCall, CallTarget>()
+
+		for (let call of calls) {
+			let written = this.sourceCallOf(call, calls, source)
+
+			if (written === null) {
+				continue
+			}
+
+			let { entries, value } = this.enteredBy(call)
+
+			if (entries.length === 0 && value === null) {
+				continue
+			}
+
+			// A call on a Union's value is one call for each of its members.
+			let target = targets.get(written) ?? {
+				call: written,
+				places: [],
+				entries: [],
+				value: null,
+			}
+
+			target.places.push(this.positionOf(call.place))
+			target.entries.push(...entries)
+			target.value ??= value
+			targets.set(written, target)
+		}
+
+		return [...targets.values()].sort(
+			({ call: left }, { call: right }) =>
+				left.position.start.line - right.position.start.line ||
+				left.position.start.column - right.position.start.column,
+		)
+	}
+
+	// A call is mapped to where the source's call starts, and calls the same name.
+	// The calls of a chain start at one place, the outermost in both first.
+	private sourceCallOf(
+		call: BundleCall,
+		calls: Array<BundleCall>,
+		source: string,
+	): SourceCall | null {
+		let original = this.map.originalPositionFor(this.positionOf(call.place))
+		let name = this.calledName(call)
+
+		if (original === null) {
+			return null
+		}
+
+		let written = this.callsIn(source).filter(
+			(each) =>
+				each.name === name &&
+				each.start.line === original.line &&
+				each.start.column === original.column + 1,
+		)
+		let depth = calls.filter((each) => {
+			let other = this.map.originalPositionFor(
+				this.positionOf(each.place),
+			)
+
+			return (
+				each !== call &&
+				each.start <= call.start &&
+				each.end >= call.end &&
+				this.calledName(each) === name &&
+				other?.line === original.line &&
+				other.column === original.column
+			)
+		}).length
+
+		return (
+			written.sort(
+				({ end: left }, { end: right }) =>
+					right.line - left.line || right.column - left.column,
+			)[depth] ?? null
+		)
+	}
+
+	private callsIn(source: string): Array<SourceCall> {
+		let known = this.sourceCalls.get(source)
+
+		if (known === undefined) {
+			let text = this.map.sourceText(source)
+
+			known = text === null ? [] : callsOf(text)
+			this.sourceCalls.set(source, known)
+		}
+
+		return known
+	}
+
+	// The name a call calls, without its Namespace.
+	private calledName({ callee, place }: BundleCall): string {
+		let name =
+			callee.type === "Identifier"
+				? (this.names.get(place)?.name ?? callee.name)
+				: (callee.property as acorn.Identifier).name
+
+		return demangleName(name).split(".").at(-1)!
+	}
+
+	private enteredBy({ callee, closures }: BundleCall): {
+		entries: Array<GeneratedPosition>
+		value: string | null
+	} {
+		let owner = callee.type === "Identifier" ? callee : callee.object
+		let binding =
+			owner.type === "Identifier"
+				? bindingOf(owner.name, scopeAt(this.tree.root, owner.start))
+				: undefined
+		let own = this.functions.filter((each) =>
+			callee.type === "Identifier"
+				? binding !== undefined && each.binding === binding
+				: each.method !== null &&
+					each.method.owner === binding &&
+					each.method.name ===
+						(callee.property as acorn.Identifier).name,
+		)
+		let mapped = own.flatMap(({ entry }) => this.mappedEntry(entry))
+
+		if (mapped.length > 0) {
+			return { entries: mapped, value: null }
+		}
+
+		// A Parameter or a Constant that holds a Function.
+		if (
+			own.length === 0 &&
+			callee.type === "Identifier" &&
+			binding !== undefined &&
+			this.origins.has(binding)
+		) {
+			return { entries: [], value: callee.name }
+		}
+
+		return {
+			entries: this.functions
+				.filter(({ start }) => closures.includes(start))
+				.flatMap(({ entry }) => this.mappedEntry(entry)),
+			value: null,
+		}
+	}
+
+	private mappedEntry(entry: number | null): Array<GeneratedPosition> {
+		if (entry === null) {
+			return []
+		}
+
+		let position = this.positionOf(entry)
+
+		return this.map.originalPositionFor(position) === null ? [] : [position]
+	}
+
+	// The first statement of the function that starts at a place, as V8 says where
+	// a Function value was written.
+	entryOfFunctionAt(position: GeneratedPosition): GeneratedPosition | null {
+		return (
+			this.mappedEntry(this.functionAt(position)?.entry ?? null)[0] ??
+			null
+		)
 	}
 
 	// How the author names a function, `greet` or `Circle.area`.
@@ -322,6 +575,12 @@ type FunctionNode =
 	| acorn.FunctionExpression
 	| acorn.ArrowFunctionExpression
 
+type Collected = {
+	functions: Array<BoundFunction>
+	calls: Array<BundleCall>
+	statements: Array<Span>
+}
+
 type BoundFunction = {
 	node: FunctionNode
 	name: acorn.Identifier | null
@@ -367,6 +626,91 @@ function methodOf(
 						owner === null ? null : (parents.get(owner) ?? null),
 					),
 		name: parent.key.name,
+	}
+}
+
+// Of functions or statements in written order, the innermost around an offset:
+// each follows the one it stands in.
+function innermostAt<Each extends Span>(
+	all: Array<Each>,
+	offset: number,
+): Each | null {
+	return (
+		all.findLast(({ start, end }) => start <= offset && offset < end) ??
+		null
+	)
+}
+
+const steps = new Set<acorn.AnyNode["type"]>([
+	"ExpressionStatement",
+	"VariableDeclaration",
+	"ReturnStatement",
+	"ThrowStatement",
+	"IfStatement",
+	"SwitchStatement",
+	"WhileStatement",
+	"DoWhileStatement",
+	"ForStatement",
+	"ForOfStatement",
+	"ForInStatement",
+])
+
+// What a program runs one at a time.
+function isStep(node: acorn.AnyNode, parent: acorn.AnyNode | null): boolean {
+	return (
+		steps.has(node.type) ||
+		(parent?.type === "ArrowFunctionExpression" &&
+			parent.body === node &&
+			node.type !== "BlockStatement")
+	)
+}
+
+function callOf(
+	node: acorn.CallExpression,
+	parents: Map<acorn.AnyNode, acorn.AnyNode | null>,
+): BundleCall | null {
+	let { callee } = node
+	let name =
+		callee.type === "Identifier"
+			? callee
+			: callee.type === "MemberExpression" &&
+				  !callee.computed &&
+				  callee.property.type === "Identifier"
+				? callee.property
+				: null
+
+	if (
+		name === null ||
+		(callee.type !== "Identifier" && callee.type !== "MemberExpression")
+	) {
+		return null
+	}
+
+	let statement: acorn.AnyNode | null = node
+
+	while (
+		statement !== null &&
+		!isStep(statement, parents.get(statement) ?? null)
+	) {
+		statement = parents.get(statement) ?? null
+	}
+
+	return {
+		place: name.start,
+		start: node.start,
+		end: node.end,
+		callee,
+		closures: node.arguments
+			.filter(
+				({ type }) =>
+					type === "FunctionExpression" ||
+					type === "ArrowFunctionExpression",
+			)
+			.map(({ start }) => start),
+		statement:
+			statement === null
+				? null
+				: { start: statement.start, end: statement.end },
 	}
 }
 
