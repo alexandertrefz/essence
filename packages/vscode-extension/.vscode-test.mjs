@@ -13,9 +13,14 @@ if (ESSENCE_PACKAGE === undefined) {
 export default defineConfig({
 	// In this order, which a glob would leave to the file system. The walkthrough
 	// writes a program into the workspace, so it comes last.
-	files: ["testExplorer", "debugger", "tasks", "editing", "walkthrough"].map(
-		(name) => `hostTests/${name}.host.js`,
-	),
+	files: [
+		"testExplorer",
+		"debugger",
+		"tasks",
+		"editing",
+		"navigation",
+		"walkthrough",
+	].map((name) => `hostTests/${name}.host.js`),
 	version: ESSENCE_VSCODE,
 	extensionDevelopmentPath: [ESSENCE_PACKAGE, "hostTests"],
 	workspaceFolder: ESSENCE_WORKSPACE,
