@@ -74,7 +74,7 @@ let linker: ShikiTransformer = {
 	}
 
 	.sig__label {
-		padding: 8px 16px;
+		padding: 8px 20px;
 		border-bottom: 1px solid rgba(var(--accent-rgb), 0.18);
 		font-family: var(--font-mono);
 		font-size: 11px;
@@ -85,12 +85,18 @@ let linker: ShikiTransformer = {
 
 	/*
 	 * `.code-bare` strips the block surface Shiki's own theme background would
-	 * paint; the card underneath is the surface. The measurements are 1h's.
+	 * paint; the card underneath is the surface. The padding is an article
+	 * block's, in every variant, and the label lines up with it.
 	 */
 	.sig__code {
 		--code-padding: 18px 20px;
 		--code-font-size: 15px;
 		--code-line-height: 24px;
+	}
+
+	/* The card's own margin spaces it, not the one `.prose` gives a `<pre>`. */
+	.sig__code :global(pre.astro-code) {
+		margin: 0;
 	}
 
 	/* An entry among dozens, and an example: the code surface, not the accent. */
@@ -104,7 +110,7 @@ let linker: ShikiTransformer = {
 
 	.sig--compact .sig__label,
 	.sig--example .sig__label {
-		padding: 6px 14px;
+		padding-block: 6px;
 		border-bottom-color: var(--hairline-softest);
 		font-size: 10.5px;
 		color: var(--text-faint);
@@ -112,7 +118,6 @@ let linker: ShikiTransformer = {
 
 	.sig--compact .sig__code,
 	.sig--example .sig__code {
-		--code-padding: 10px 14px;
 		--code-font-size: 13.5px;
 		--code-line-height: 22px;
 	}
@@ -133,6 +138,10 @@ let linker: ShikiTransformer = {
 			margin-top: 20px;
 		}
 
+		.sig__label {
+			padding-inline: 16px;
+		}
+
 		.sig__code {
 			--code-padding: 14px 16px;
 			--code-font-size: 13px;
@@ -141,7 +150,6 @@ let linker: ShikiTransformer = {
 
 		.sig--compact .sig__code,
 		.sig--example .sig__code {
-			--code-padding: 9px 12px;
 			--code-font-size: 12.5px;
 			--code-line-height: 20px;
 		}

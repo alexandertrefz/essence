@@ -88,8 +88,11 @@ pre.astro-code {
 	--code-radius: 6px;
 }
 
-.code-bare,
-.code-bare pre.astro-code {
+/*
+ * On the wrapper alone, so the component that draws the frame can still set its
+ * own padding there. Set on the `<pre>` too, these would beat what it inherits.
+ */
+.code-bare {
 	--code-surface: transparent;
 	--code-padding: 0;
 	--code-radius: 0;
