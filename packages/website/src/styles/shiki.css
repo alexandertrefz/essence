@@ -102,6 +102,58 @@ pre.astro-code {
 	border: 0;
 }
 
+/*
+ * The copy button of a fence and of a code window. A window and a named file
+ * have a rail for it. A plain fence has none, so it lies over the corner.
+ */
+.copy-button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 8px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: none;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 1;
+	color: var(--text-faintest);
+	cursor: pointer;
+}
+
+.copy-button:hover {
+	color: var(--text-body);
+	border-color: var(--border);
+}
+
+.code-fence {
+	position: relative;
+}
+
+.code-fence > .copy-button {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	background: var(--code-bg);
+}
+
+/*
+ * Room for the button at the end of the first line, the only one it covers. A
+ * line that needs the room scrolls until its end is clear of the button.
+ */
+.code-fence .line:first-child {
+	padding-right: 76px;
+}
+
+/* The button is a script's, so without one there is nothing to press. */
+@media (scripting: none) {
+	.copy-button {
+		display: none;
+	}
+}
+
 /* Mobile, per 1l/1m. The fallbacks move; a wrapper's own value still wins. */
 @media (max-width: 800px) {
 	pre.astro-code {
@@ -115,5 +167,20 @@ pre.astro-code {
 		--code-font-size: 12.5px;
 		--code-line-height: 22px;
 		--code-padding: 14px 16px;
+	}
+
+	/* Only the icon, until there is something to say. The word stays in the
+	   button's name. */
+	.copy-button:not([data-copied]) .copy-button__label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.code-fence .line:first-child {
+		padding-right: 42px;
 	}
 }

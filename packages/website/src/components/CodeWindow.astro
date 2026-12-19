@@ -49,6 +49,7 @@ import { Code } from "astro:components"
 import essenceGrammar from "../../../vscode-extension/syntaxes/essence.tmLanguage.json"
 import essenceDark from "../lib/shiki/essence-dark.json"
 import essenceLight from "../lib/shiki/essence-light.json"
+import { COPY_ICON_PATHS } from "../lib/codeFence.ts"
 
 let essenceLang = { ...essenceGrammar, name: "essence", aliases: ["es"] } as any
 let themes = { light: essenceLight, dark: essenceDark } as any
@@ -118,6 +119,7 @@ function keyFor(file: CodeFile) {
 	]}
 	data-variant={variant}
 	data-group={group}
+	data-copy-frame
 >
 	{
 		hasRail && (
@@ -160,7 +162,7 @@ function keyFor(file: CodeFile) {
 				})}
 
 				{copy && (
-					<button class="cw__copy" type="button" data-copy>
+					<button class="copy-button" type="button" data-copy>
 						<svg
 							width="15"
 							height="15"
@@ -170,11 +172,13 @@ function keyFor(file: CodeFile) {
 							stroke-width="1.5"
 							stroke-linecap="round"
 							stroke-linejoin="round"
+							aria-hidden="true"
 						>
-							<path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
-							<path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" />
+							{COPY_ICON_PATHS.map((d) => (
+								<path d={d} />
+							))}
 						</svg>
-						<span class="cw__copy-label" data-copy-label>
+						<span class="copy-button__label" data-copy-label>
 							Copy
 						</span>
 					</button>
@@ -204,9 +208,10 @@ function keyFor(file: CodeFile) {
 </div>
 
 <script>
+	import "../lib/copyCode.ts"
+
 	// One listener for every window on the page: tabs swap which panel and
-	// which rail badge is hidden, copy reads the visible panel's own text so
-	// nothing has to carry a second copy of the source.
+	// which rail badge is hidden. `copyCode.ts` copies whichever panel shows.
 	//
 	// A window given a `group` switches every other window in that group with
 	// it, by tab name rather than by position — the picker for a package
@@ -291,33 +296,7 @@ function keyFor(file: CodeFile) {
 			} else {
 				show(frame, Number(tab.dataset.tab))
 			}
-
-			return
 		}
-
-		if (!target?.closest("[data-copy]")) {
-			return
-		}
-
-		let visible = panelsOf(frame).find((panel) => !panel.hidden)
-		let source = visible?.querySelector("pre")?.textContent
-
-		if (!source) {
-			return
-		}
-
-		void navigator.clipboard.writeText(source).then(() => {
-			let label = frame.querySelector<HTMLElement>("[data-copy-label]")
-
-			if (!label) {
-				return
-			}
-
-			label.textContent = "Copied"
-			setTimeout(() => {
-				label.textContent = "Copy"
-			}, 1600)
-		})
 	})
 
 	// Whatever was picked last time, applied once per group on the page. This
@@ -395,7 +374,7 @@ function keyFor(file: CodeFile) {
 	}
 
 	.cw[data-variant="command"] .cw__tab,
-	.cw[data-variant="command"] .cw__copy {
+	.cw[data-variant="command"] .copy-button {
 		border-radius: 4px;
 	}
 
@@ -420,13 +399,10 @@ function keyFor(file: CodeFile) {
 	/*
 	 * And every item in it is that same 24px, centred by flex rather than by a
 	 * line height — so the rail's padding is the item's inset on all four
-	 * edges, whatever the item holds. The copy button holds an icon and a word
-	 * on wide screens and only the icon on narrow ones, which used to make it a
-	 * pixel shorter than the tabs beside it.
+	 * edges, whatever the item holds. The copy button is 24px of its own.
 	 */
 	.cw__tab,
-	.cw__title,
-	.cw__copy {
+	.cw__title {
 		display: flex;
 		align-items: center;
 		height: 24px;
@@ -483,22 +459,6 @@ function keyFor(file: CodeFile) {
 		white-space: nowrap;
 	}
 
-	.cw__copy {
-		gap: 6px;
-		padding: 0 8px;
-		border: 1px solid transparent;
-		border-radius: 5px;
-		background: none;
-		font: inherit;
-		color: var(--text-faintest);
-		cursor: pointer;
-	}
-
-	.cw__copy:hover {
-		color: var(--text-body);
-		border-color: var(--border);
-	}
-
 	.cw__body {
 		min-width: 0;
 	}
@@ -550,10 +510,6 @@ function keyFor(file: CodeFile) {
 	@media (max-width: 800px) {
 		.cw__rail {
 			padding: 7px 10px;
-		}
-
-		.cw__copy-label {
-			display: none;
 		}
 
 		.cw__body :global(pre) {

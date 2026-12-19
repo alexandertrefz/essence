@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import mdx from "@astrojs/mdx"
 import { defineConfig } from "astro/config"
 
+import { type FrameElement, frameFence } from "./src/lib/codeFence.ts"
 import { readSampleMarker } from "./src/lib/samples.ts"
 import { SITE_URL } from "./src/lib/site.ts"
 
@@ -52,11 +53,11 @@ export default defineConfig({
 			themes: { light: essenceLight, dark: essenceDark },
 			defaultColor: false,
 			// A sample's marker line is for the docs-examples gate, read through
-			// `src/lib/samples.ts`. It is dropped before highlighting, and a named
-			// file becomes the block's caption.
+			// `src/lib/samples.ts`. It is dropped before highlighting, so a reader
+			// neither sees nor copies it. A named file becomes the block's caption.
 			transformers: [
 				{
-					name: "essence:sample-markers",
+					name: "essence:fences",
 					preprocess(code, options) {
 						if (
 							options.lang !== "essence" &&
@@ -74,33 +75,16 @@ export default defineConfig({
 						return marker.code
 					},
 					root(hast) {
-						let file = sampleFiles.get(this.meta)
 						let pre = hast.children[0]
 
-						if (file === undefined || pre?.type !== "element") {
-							return
+						if (pre?.type === "element") {
+							hast.children = [
+								frameFence(
+									pre as FrameElement,
+									sampleFiles.get(this.meta),
+								),
+							]
 						}
-
-						hast.children = [
-							{
-								type: "element",
-								tagName: "figure",
-								properties: { className: ["code-file"] },
-								children: [
-									{
-										type: "element",
-										tagName: "figcaption",
-										properties: {
-											className: ["code-file__name"],
-										},
-										children: [
-											{ type: "text", value: file },
-										],
-									},
-									pre,
-								],
-							},
-						]
 					},
 				},
 			],

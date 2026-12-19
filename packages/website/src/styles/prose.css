@@ -174,8 +174,12 @@
 	margin: 20px 0 0;
 }
 
+.prose .code-fence,
 .prose pre {
 	margin: 20px 0 0;
+}
+
+.prose pre {
 	padding: 18px 20px;
 	border-radius: 8px;
 	border: 1px solid var(--code-border);
@@ -202,10 +206,9 @@
  * window's rail on top, so the name reads as the file's tab rather than as a
  * heading, and the `<pre>` inside gives its border and radius back to it.
  *
- * `figure.code-file > pre` rather than `.code-file pre`: a guide step
- * sets its fences' top margin from a scoped selector exactly as specific as
- * the shorter one, and which of the two won would come down to the order the
- * stylesheets were bundled in.
+ * `div.code-fence > pre` and `figure.code-file > pre` name their element so
+ * that they beat any component's rule for a `<pre>`, whatever the order the
+ * stylesheets are bundled in.
  */
 .prose .code-file {
 	margin: 20px 0 0;
@@ -216,13 +219,21 @@
 }
 
 .prose .code-file__name {
-	padding: 8px 20px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 5px 8px 5px 20px;
 	border-bottom: 1px solid var(--hairline);
 	background: var(--code-chrome-bg);
 	font-family: var(--font-mono);
 	font-size: 12px;
 	line-height: 18px;
 	color: var(--text-muted);
+}
+
+.prose div.code-fence > pre {
+	margin: 0;
 }
 
 .prose figure.code-file > pre {
@@ -242,6 +253,10 @@
 	font-size: 13.5px;
 	line-height: 24px;
 	color: var(--text-body);
+}
+
+.prose .error-output .copy-button {
+	background: var(--code-output-bg);
 }
 
 .prose pre.error-output .severity {

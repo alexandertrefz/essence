@@ -53,6 +53,10 @@ imported by that name). The Shiki transformer in `astro.config.ts` drops the
 line and turns a file's name into the block's caption. It reads the marker
 through `src/lib/samples.ts`, the module the samples gate reads it through too.
 
+**Every fence has a copy button.** The same transformer puts each block in the
+frame `src/lib/codeFence.ts` builds. `src/lib/copyCode.ts` is the script behind
+the button, there and in `CodeWindow.astro`, and it copies what the block shows.
+
 ## The doc gates
 
 The pages are held to the toolchain they document, under plain `bun test`. Each
@@ -68,6 +72,7 @@ resolves inside an Astro build.
 | `cliHelp.spec.ts` | `/docs/reference/cli` has one entry per flag an `essence help` screen lists, and every address a screen prints is a page |
 | `projectSchema.spec.ts` | the served JSON Schema, one `/docs/reference/project-file` entry per setting, and what `essence init` writes and prints, as the pages show it |
 | `stdlibMembers.spec.ts` | the generated library pages against the standard library, member by member |
+| `codeFence.spec.ts` | the frame around a fence: one labelled copy button, and neither it nor the caption inside the source it copies |
 | `pageSyntax.spec.ts` | every page parses as MDX, and every `{…}` on a page is a comment or starts from a name the page imports, so a brace meant as text cannot break the build or render as JavaScript |
 | `navigation.spec.ts` | the sidebar and its groups — every top-level page of a grouped section, Language's included, names one — the reading chain and the on-this-page lists |
 
