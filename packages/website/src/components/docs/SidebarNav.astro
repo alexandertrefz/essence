@@ -1,7 +1,8 @@
 ---
 /*
- * The docs tree — screens 1e/1f/1h (the rail) and 1m (the same tree inside the
- * mobile menu).
+ * The pages of one section: the rail (1f/1h), and the same list inside the
+ * mobile menu (1m). The sections themselves are the header's tabs, so the rail
+ * has only the one you are in.
  *
  * One component with two skins rather than two trees: the mobile menu gets the
  * exact list the rail shows, so a page can never be reachable on one and
@@ -15,68 +16,52 @@
  */
 
 import SidebarBranch from "./SidebarBranch.astro"
-import { DOCS_ROOT, type SidebarSection } from "../../lib/navigation.ts"
+import type { SidebarSection } from "../../lib/navigation.ts"
 
 interface Props {
-	sections: SidebarSection[]
-	/** Collection id of the page being read, if any. */
+	section: SidebarSection
+	/** Collection id of the page being read. */
 	activeId?: string
 	variant?: "rail" | "mobile"
 }
 
-let { sections, activeId, variant = "rail" } = Astro.props
-let overviewActive = activeId === undefined
+let { section, activeId, variant = "rail" } = Astro.props
+let mono = section.id === "reference"
 ---
 
-<nav class="tree" data-variant={variant} aria-label="Documentation">
-	<a
-		class="overview"
-		class:list={{ "is-active": overviewActive }}
-		href={DOCS_ROOT}
-		aria-current={overviewActive ? "page" : undefined}
-	>
-		Overview
-	</a>
+<nav class="tree" data-variant={variant} aria-label={`${section.label} pages`}>
+	{variant === "mobile" && <div class="tree__label">{section.label}</div>}
 
 	{
-		sections.map((section) => (
-			<div class="group">
-				<div class="group__label">{section.label}</div>
-				{section.groups.length === 0 ? (
-					<SidebarBranch
-						items={section.items}
-						activeId={activeId}
-						mono={section.id === "reference"}
-						variant={variant}
-					/>
-				) : (
-					section.groups.map((group, index) => {
-						// The tree is drawn twice on every page — the
-						// rail and the mobile menu — so the variant is part
-						// of the id, or the two runs' labels would collide.
-						let labelId = `sidebar-${variant}-${section.id}-${index + 1}`
+		section.groups.length === 0 ? (
+			<SidebarBranch
+				items={section.items}
+				activeId={activeId}
+				mono={mono}
+				variant={variant}
+			/>
+		) : (
+			section.groups.map((group, index) => {
+				// The tree is drawn twice on every page — the rail and the
+				// mobile menu — so the variant is part of the id, or the
+				// labels of the two would collide.
+				let labelId = `sidebar-${variant}-${index + 1}`
 
-						return (
-							<div
-								class="subgroup"
-								role="group"
-								aria-labelledby={labelId}
-							>
-								<div class="subgroup__label" id={labelId}>
-									{group.label}
-								</div>
-								<SidebarBranch
-									items={group.items}
-									activeId={activeId}
-									mono={section.id === "reference"}
-									variant={variant}
-								/>
-							</div>
-						)
-					})
-				)}
-			</div>
-		))
+				return (
+					<div class="subgroup" role="group" aria-labelledby={labelId}>
+						<div class="subgroup__label" id={labelId}>
+							{group.label}
+						</div>
+						<SidebarBranch
+							items={group.items}
+							activeId={activeId}
+							mono={mono}
+							variant={variant}
+						/>
+					</div>
+				)
+			})
+		)
 	}
 </nav>
 
@@ -89,32 +74,8 @@ let overviewActive = activeId === undefined
 	/* The rail — 1f. The rail around it draws the grid's vertical rule. */
 
 	.tree[data-variant="rail"] {
-		gap: 26px;
+		gap: 2px;
 		padding: 32px 24px 64px 0;
-	}
-
-	.tree[data-variant="rail"] .overview {
-		padding: 8px 12px;
-		border-radius: 7px;
-		font-family: var(--font-body);
-		font-size: 14px;
-		font-weight: 500;
-		color: var(--text-body);
-	}
-
-	.tree[data-variant="rail"] .group {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
-
-	.tree[data-variant="rail"] .group__label {
-		padding: 0 0 3px 12px;
-		font-family: var(--font-mono);
-		font-size: 11px;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--text-faintest);
 	}
 
 	/*
@@ -125,38 +86,30 @@ let overviewActive = activeId === undefined
 	.tree[data-variant="rail"] .subgroup {
 		display: flex;
 		flex-direction: column;
-		gap: 9px;
+		gap: 2px;
 	}
 
 	.tree[data-variant="rail"] .subgroup + .subgroup {
-		margin-top: 10px;
+		margin-top: 14px;
 	}
 
 	/*
-	 * The run's label is the section label's quieter sibling: the same mono
-	 * face in sentence case, with no tracking, so it can never be mistaken for
-	 * the section that holds it — nor, being smaller and fainter than a row,
-	 * for a page.
+	 * A run's label is smaller and fainter than a row, and in the mono face, so
+	 * it can not be mistaken for a page.
 	 */
 	.tree[data-variant="rail"] .subgroup__label {
-		padding: 0 0 0 12px;
+		padding: 0 0 4px 12px;
 		font-family: var(--font-mono);
 		font-size: 11px;
 		color: var(--text-faint);
 	}
 
-	/* The mobile tree — 1m. Same order, touch-sized rows. */
+	/*
+	 * The mobile tree — 1m. Same order, touch-sized rows, under the name of the
+	 * section, since the sections stand right above it in the menu.
+	 */
 
-	.tree[data-variant="mobile"] .overview {
-		padding: 11px 12px;
-		border-radius: 8px;
-		font-family: var(--font-heading);
-		font-weight: 500;
-		font-size: 15px;
-		color: var(--text-strong);
-	}
-
-	.tree[data-variant="mobile"] .group__label {
+	.tree__label {
 		padding: 18px 12px 6px;
 		font-family: var(--font-mono);
 		font-size: 11px;
@@ -165,9 +118,7 @@ let overviewActive = activeId === undefined
 		color: var(--text-faintest);
 	}
 
-	.tree[data-variant="mobile"] .group {
-		display: flex;
-		flex-direction: column;
+	.tree[data-variant="mobile"] {
 		gap: 2px;
 	}
 
@@ -182,26 +133,5 @@ let overviewActive = activeId === undefined
 		font-family: var(--font-mono);
 		font-size: 11px;
 		color: var(--text-faint);
-	}
-
-	/*
-	 * Shared states. Written with the same weight as the variant rules above
-	 * and placed after them, so the colour a state sets is the one that lands.
-	 */
-
-	.tree .overview:hover {
-		color: var(--text-hero);
-		background: var(--surface-hover);
-	}
-
-	/*
-	 * The ring is an inset shadow rather than a border: a real border would add
-	 * two pixels to the active row and nudge every label beside it.
-	 */
-	.tree .overview.is-active {
-		font-weight: 500;
-		color: var(--text-hero);
-		background: var(--accent-soft-bg-strong);
-		box-shadow: inset 0 0 0 1px var(--accent-active-border);
 	}
 </style>

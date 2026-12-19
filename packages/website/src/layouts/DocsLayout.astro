@@ -45,6 +45,9 @@ let {
 	variant = "entry",
 } = Astro.props
 
+// The overview is in no section, so it has no rail either.
+let section = sections.find((candidate) => candidate.id === activeSection)
+
 let hasAside =
 	variant === "entry" &&
 	(toc.length > 0 ||
@@ -83,7 +86,15 @@ let hasAside =
 			variant="menu"
 		/>
 		<Fragment slot="mobile-tree">
-			<SidebarNav sections={sections} activeId={activeId} variant="mobile" />
+			{
+				section !== undefined && (
+					<SidebarNav
+						section={section}
+						activeId={activeId}
+						variant="mobile"
+					/>
+				)
+			}
 			<a
 				class="docs__from-js"
 				data-variant="mobile"
@@ -102,24 +113,29 @@ let hasAside =
 		data-aside={hasAside ? "true" : "false"}
 		data-bar={toc.length > 0 ? "true" : "false"}
 	>
-		<div class="docs__rail" data-docs-rail>
-			<SidebarNav sections={sections} activeId={activeId} />
-			{
-				/*
-				 * Under the tree on every page, not only in Getting started: the
-				 * reader this site is written for arrives with JavaScript habits,
-				 * and the page that names each of them has to be one click away
-				 * from wherever a habit trips them up.
-				 */
-			}
-			<a
-				class="docs__from-js"
-				data-variant="rail"
-				href={ROUTES.comingFromJavaScript}
-			>
-				Coming from JavaScript?
-			</a>
-		</div>
+		{
+			section !== undefined && (
+				<div class="docs__rail" data-docs-rail={section.id}>
+					<SidebarNav section={section} activeId={activeId} />
+					{
+						/*
+						 * Under the tree in every section, not only in Getting
+						 * started: the reader this site is written for arrives with
+						 * JavaScript habits, and the page that names each of them
+						 * has to be one click away from wherever a habit trips them
+						 * up.
+						 */
+					}
+					<a
+						class="docs__from-js"
+						data-variant="rail"
+						href={ROUTES.comingFromJavaScript}
+					>
+						Coming from JavaScript?
+					</a>
+				</div>
+			)
+		}
 
 		<main class="docs__main">
 			<slot />
@@ -156,6 +172,11 @@ let hasAside =
 		grid-template-columns: 264px minmax(0, 1fr);
 	}
 
+	.docs[data-variant="overview"] {
+		grid-template-columns: minmax(0, 860px);
+		justify-content: center;
+	}
+
 	/* Everything sits above the wash; nothing needs to clip it. */
 	.docs__rail,
 	.docs__main,
@@ -165,7 +186,7 @@ let hasAside =
 	}
 
 	/*
-	 * The rail scrolls on its own: the tree is longer than any screen, and
+	 * The rail scrolls on its own: a section can be longer than the screen, and
 	 * riding along with the page put the reader's place in it out of sight.
 	 * It holds the height of the viewport under the header, so its right
 	 * rule — the grid's only vertical one — still runs top to bottom however
@@ -239,7 +260,7 @@ let hasAside =
 	 * both rows, or it would scroll away with the article's end.
 	 */
 	@media (min-width: 801px) and (max-width: 1199px) {
-		.docs {
+		.docs[data-variant="entry"] {
 			grid-template-columns: 264px minmax(0, 1fr);
 			row-gap: 0;
 		}
@@ -261,7 +282,8 @@ let hasAside =
 
 	@media (max-width: 800px) {
 		.docs,
-		.docs[data-aside="false"] {
+		.docs[data-aside="false"],
+		.docs[data-variant="overview"] {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0;
 			padding: 0 var(--gutter-mobile);
@@ -288,16 +310,16 @@ let hasAside =
 	import "../lib/copyCode.ts"
 
 	/*
-	 * The rail keeps its place across pages. Every page is a fresh document,
-	 * so without this the tree would snap back to its top on each click and
-	 * hide the row just chosen. The stored offset is restored first; the
+	 * The rail keeps its place across the pages of a section. Every page is a
+	 * fresh document, so without this the tree would snap back to its top on
+	 * each click and hide the row just chosen. The stored offset is restored first; the
 	 * current row is then brought into view only if that offset leaves it
 	 * out — arriving from outside the docs, or from a far branch.
 	 */
 	let rail = document.querySelector<HTMLElement>("[data-docs-rail]")
 
 	if (rail !== null) {
-		let key = "essence:docs-rail-scroll"
+		let key = `essence:docs-rail-scroll:${rail.dataset.docsRail}`
 
 		try {
 			let stored = Number(sessionStorage.getItem(key))
