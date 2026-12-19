@@ -10,7 +10,7 @@ import {
 	frameFence,
 } from "./src/lib/codeFence.ts"
 import { markFrame, markLines, markResults } from "./src/lib/codeLines.ts"
-import { foldReports } from "./src/lib/markdownPlugins.ts"
+import { foldReports, pairComparisons } from "./src/lib/markdownPlugins.ts"
 import {
 	markedLines,
 	type ProgramFrame,
@@ -57,7 +57,7 @@ export default defineConfig({
 		},
 	},
 	markdown: {
-		processor: satteri({ hastPlugins: [foldReports] }),
+		processor: satteri({ hastPlugins: [foldReports, pairComparisons] }),
 		shikiConfig: {
 			langs: [{ ...essenceGrammar, name: "essence", aliases: ["es"] }],
 			// Both themes become CSS variables with no inline colour, so
@@ -112,6 +112,10 @@ export default defineConfig({
 
 						let block = pre as FrameElement
 						let sample = samples.get(this.meta)
+
+						if (/\balone\b/.test(this.options.meta?.__raw ?? "")) {
+							block.properties["data-alone"] = ""
+						}
 
 						markLines(
 							block,

@@ -269,7 +269,13 @@
 	margin: 0;
 }
 
-.prose :is(figure, div).code-file > pre {
+.prose .code-tabs {
+	display: flex;
+	gap: 4px;
+	margin-right: auto;
+}
+
+.prose :is(figure, div):is(.code-file, .code-panel) > pre {
 	margin: 0;
 	border: 0;
 	border-radius: 0;
