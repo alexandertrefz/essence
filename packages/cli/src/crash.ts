@@ -19,7 +19,13 @@ import { link, visibleLength } from "./layout"
 import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import { nameFiles } from "./report"
-import { headOf, shownFrame, systemFailureOf, topFrame } from "./trace"
+import {
+	headOf,
+	shownFrame,
+	systemFailureOf,
+	topFrame,
+	withoutRuntimeFrames,
+} from "./trace"
 
 // What the command line says when the toolchain itself throws. See "Crash reports" in
 // DEVELOPMENT.md.
@@ -184,7 +190,15 @@ function writeReport(
 	crashes: Array<Crash>,
 ): WrittenReport {
 	let id = createHash("sha256")
-		.update(JSON.stringify([context.version, crashes]))
+		.update(
+			JSON.stringify([
+				context.version,
+				crashes.map((each) => ({
+					...each,
+					trace: withoutRuntimeFrames(each.trace),
+				})),
+			]),
+		)
 		.digest("hex")
 		.slice(0, 8)
 

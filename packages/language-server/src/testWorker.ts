@@ -15,6 +15,7 @@ import {
 	writeSnapshots,
 } from "@essence-lang/compiler/testing"
 import { writeInlineSnapshots } from "@essence-lang/formatter/snapshots"
+import { stackOf } from "@essence-lang/runtime/errorText"
 import {
 	type entryPoints,
 	pathOf,
@@ -99,9 +100,7 @@ function hostOf(overlays: Record<string, string>): ModuleHost {
 }
 
 function rendered(error: unknown): string {
-	return error instanceof Error
-		? (error.stack ?? error.message)
-		: String(error)
+	return error instanceof Error ? stackOf(error) : String(error)
 }
 
 // The tests of one Module, read off its manifest rather than off a run, even

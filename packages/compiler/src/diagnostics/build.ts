@@ -1,4 +1,5 @@
 import type { common } from "@essence-lang/interfaces"
+import { stackOf } from "@essence-lang/runtime/errorText"
 
 // Building a Diagnostic, apart from where it lands. See "Diagnostics" in
 // packages/compiler/DEVELOPMENT.md.
@@ -131,7 +132,7 @@ export function traceOf(error: unknown, depth = CAUSE_DEPTH): string {
 	]
 
 	return [
-		error.stack || `${error.name}: ${error.message}`,
+		stackOf(error),
 		...(depth === 0
 			? []
 			: causes.map((cause) => `Caused by: ${traceOf(cause, depth - 1)}`)),

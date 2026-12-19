@@ -1,5 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { stackOf } from "./errorText"
 import { memoryFiles } from "./Files"
 import {
 	decode,
@@ -2302,7 +2303,7 @@ async function runOne(
 				thrown instanceof GenerationFailure
 					? thrown.message
 					: thrown instanceof Error
-						? (thrown.stack ?? thrown.message)
+						? stackOf(thrown)
 						: String(thrown)
 		}
 	}

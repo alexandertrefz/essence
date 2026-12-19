@@ -379,6 +379,7 @@ of its run off the `trace` of each refusal.
   as the project's once `loadBundles` has run.
 
 The report is named by a hash of the version and the crashes, so a session that crashes at every save writes one file.
+The hash leaves out the frames of the runtime itself, whose place can differ between two equal crashes.
 It is written at once, since the process may be about to end. A report that can not be written is printed.
 
 `src/crashIssue.ts` fills in the address of a new issue. That text can end up in public, so it is put together from

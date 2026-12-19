@@ -7,6 +7,7 @@ import {
 } from "@essence-lang/compiler/configuration"
 import { isStdlibDocument } from "@essence-lang/compiler/documents"
 import type { common, parser } from "@essence-lang/interfaces"
+import { stackOf } from "@essence-lang/runtime/errorText"
 import { TextDocument } from "vscode-languageserver-textdocument"
 import {
 	type CancellationToken,
@@ -659,9 +660,7 @@ function requestHelpers(core: ReturnType<typeof serverCore>) {
 	function logInternalError(filePath: string, error: unknown): void {
 		connection.console.error(
 			`essence: the Compiler threw while enriching ${filePath}: ${
-				error instanceof Error
-					? (error.stack ?? error.message)
-					: String(error)
+				error instanceof Error ? stackOf(error) : String(error)
 			}`,
 		)
 	}

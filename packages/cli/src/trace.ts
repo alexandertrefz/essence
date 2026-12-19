@@ -50,6 +50,17 @@ export function framesOf(trace: string): Array<Frame> {
 	})
 }
 
+// A trace without the frames of the runtime itself, such as `(native:7:39)`. Their place
+// can read differently each time the same thing is thrown.
+export function withoutRuntimeFrames(trace: string): string {
+	return trace
+		.split("\n")
+		.filter(
+			(line) => !/^\s+at .*\((?:native|unknown)(?::\d+)*\)$/.test(line),
+		)
+		.join("\n")
+}
+
 // The first lines of a trace, which hold what went wrong.
 export function headOf(trace: string): string {
 	let lines = trace.split("\n")

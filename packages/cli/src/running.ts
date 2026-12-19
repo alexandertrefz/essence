@@ -1,5 +1,7 @@
 import { format } from "node:util"
 
+import { stackOf } from "@essence-lang/runtime/errorText"
+
 // How running a bundle's code in this process redirects its output and reports
 // what it throws. A leaf, so the mutant Worker can use it without importing
 // `test.ts`.
@@ -94,7 +96,5 @@ export function redirectOutput(
 // A thrown thing as a reader needs it: an Error's stack, or how anything else
 // renders. The Language Server's `testWorker.ts` has a twin of this.
 export function rendered(error: unknown): string {
-	return error instanceof Error
-		? (error.stack ?? error.message)
-		: String(error)
+	return error instanceof Error ? stackOf(error) : String(error)
 }

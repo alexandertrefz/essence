@@ -31,6 +31,7 @@ import {
 	packagePath,
 	systemFailureOf,
 	topFrame,
+	withoutRuntimeFrames,
 } from "../trace"
 import { onTerminal, withFiles } from "./harness"
 
@@ -830,6 +831,18 @@ describe("a trace", () => {
 		"    at async enrichNode (file:///home/me/app/node_modules/@essence-lang/compiler/dist/enricher/enrich.js:12:3)",
 		"    at /home/me/app/node_modules/@essence-lang/cli/dist/pipeline.js:4:5",
 	].join("\n")
+
+	it("is the same with the runtime's own frames left out", () => {
+		let calls = (runtime: string) =>
+			`Error: mine\n    at own (/a/own.js:1:2)\n    at processTicksAndRejections (${runtime}:7:39)\nCaused by: Error: why\n    at own (/a/own.js:3:4)`
+
+		expect(withoutRuntimeFrames(calls("native"))).toBe(
+			"Error: mine\n    at own (/a/own.js:1:2)\nCaused by: Error: why\n    at own (/a/own.js:3:4)",
+		)
+		expect(withoutRuntimeFrames(calls("unknown"))).toBe(
+			withoutRuntimeFrames(calls("native")),
+		)
+	})
 
 	it("is read line by line", () => {
 		expect(headOf(trace)).toBe("TypeError: two\nlines")
