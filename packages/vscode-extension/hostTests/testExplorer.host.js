@@ -1,5 +1,5 @@
-// The Test Explorer walkthrough. `testObserver` is the proposed API that reads
-// what the Testing view holds, which the released API only writes.
+// The Test Explorer walkthrough. The test observer API is a proposed one, and it
+// reads what the Testing view holds. The released API only writes it.
 const assert = require("node:assert/strict")
 
 const vscode = require("vscode")
