@@ -179,11 +179,24 @@ const statusByState = {
 function setStatus(state) {
 	status.setServer({
 		...state,
-		detail:
-			currentServer === null
-				? "No Language Server found"
-				: `${describeServer(currentServer)}${currentServer.fellBack ? " (fallback — the configured server could not run)" : ""}`,
+		detail: serverDetail(),
 	})
+}
+
+// Which server it is, in a few words. The output channel has the whole path of a
+// bundled one and what runs it.
+function serverDetail() {
+	if (currentServer === null) {
+		return "None found"
+	}
+
+	if (currentServer.configured) {
+		return currentServer.path
+	}
+
+	return currentServer.fellBack
+		? "Bundled, since the configured one could not run"
+		: "Bundled"
 }
 
 function setFailure(text) {
