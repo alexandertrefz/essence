@@ -72,6 +72,11 @@ let toc = isGuide
 	? getGuideToc(entry.body ?? "", headings, entry.data.tocDepth)
 	: getToc(headings, entry.data.tocDepth)
 
+// A page of many sections rules them off from each other, so that a reader who
+// scrolls sees where one ends. A short page has no need of it.
+const LONG_PAGE = 4
+let isLong = toc.filter((item) => item.depth === 2).length >= LONG_PAGE
+
 let isType = entry.data.template === "type"
 /*
  * A type page wears the reference head — a title and a lede — set in mono,
@@ -174,13 +179,17 @@ let components = {
 				{isType && <Conformances conformsTo={entry.data.conformsTo} />}
 
 				<article
-					class:list={["prose", "ref__body", { "ref__body--type": isType }]}
+					class:list={[
+						"prose",
+						"ref__body",
+						{ "ref__body--type": isType, "prose--long": isLong },
+					]}
 				>
 					<Content components={components} />
 				</article>
 			</>
 		) : (
-			<article class="prose">
+			<article class:list={["prose", { "prose--long": isLong }]}>
 				<h1>{entry.data.title}</h1>
 				<p class="lede">
 					<RichText text={entry.data.description} />
@@ -250,14 +259,18 @@ let components = {
 	}
 
 	.ref__badge {
-		font-family: var(--font-mono);
-		font-size: 11px;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
+		font-family: var(--font-body);
+		font-weight: 500;
+		font-size: 13px;
 		color: var(--text-muted);
 		border: 1px solid var(--divider);
 		border-radius: 4px;
-		padding: 3px 7px;
+		padding: 2px 8px;
+	}
+
+	/* The manifest spells a kind in lower case. */
+	.ref__badge::first-letter {
+		text-transform: uppercase;
 	}
 
 
@@ -281,21 +294,14 @@ let components = {
 	}
 
 	/*
-	 * A type page's body is a lookup table set as prose. Its groups are ruled
-	 * off from each other, and its member headings are names, so they are
-	 * code. The text of a heading carries the name verbatim in a span of its
+	 * A type page's body is a lookup table set as prose. Its member headings are
+	 * names, so they are code. The text of a heading carries the name verbatim in a span of its
 	 * own (`#firstItem`) beside the lowercase id Astro gives the heading
 	 * (`#firstitem`), and the span needs the heading's clearance under the
 	 * sticky header too.
 	 */
 	.ref__body--type {
 		margin-top: 28px;
-	}
-
-	.ref__body--type :global(h2) {
-		margin-top: 64px;
-		padding-top: 26px;
-		border-top: 1px solid var(--hairline-softest);
 	}
 
 	.ref__body--type :global(h3) {
