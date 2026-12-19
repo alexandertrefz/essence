@@ -12,7 +12,7 @@
  * rather than everything there is.
  */
 
-import type { SidebarItem } from "../../lib/navigation.ts"
+import { holdsPage, type SidebarItem } from "../../lib/navigation.ts"
 
 interface Props {
 	items: SidebarItem[]
@@ -24,18 +24,11 @@ interface Props {
 }
 
 let { items, activeId, depth = 0, mono = false, variant = "rail" } = Astro.props
-
-/** Whether the page being read is this item or anywhere beneath it. */
-function holdsActive(item: SidebarItem): boolean {
-	return (
-		item.id === activeId || item.children.some((child) => holdsActive(child))
-	)
-}
 ---
 
 {
 	items.map((item) => {
-		let shown = holdsActive(item) ? item.children : []
+		let shown = holdsPage(item, activeId) ? item.children : []
 
 		return (
 			<>

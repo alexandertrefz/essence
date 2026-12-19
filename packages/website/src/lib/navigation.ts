@@ -77,6 +77,19 @@ export interface SidebarGroup {
 	items: SidebarItem[]
 }
 
+/** Whether a page is this item or anywhere beneath it. */
+export function holdsPage(item: SidebarItem, id: string | undefined): boolean {
+	return item.id === id || item.children.some((child) => holdsPage(child, id))
+}
+
+/**
+ * Whether a group is one page under that page's own name. Such a group has
+ * nothing to fold, so the rail shows the page alone.
+ */
+export function isOnePage(group: SidebarGroup): boolean {
+	return group.items.length === 1 && group.items[0]?.title === group.label
+}
+
 export interface SidebarSection extends Section {
 	/** The section's first page, where its tab and its crumb lead. */
 	href: string

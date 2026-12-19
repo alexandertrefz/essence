@@ -10,6 +10,8 @@ import {
 	getReadingChain,
 	getSidebar,
 	getToc,
+	holdsPage,
+	isOnePage,
 	stepAnchor,
 } from "../src/lib/navigation.ts"
 
@@ -243,6 +245,31 @@ describe("the sidebar's groups", () => {
 
 		expect(records.children.map((child) => child.id)).toEqual([
 			"language/records/with",
+		])
+	})
+})
+
+describe("what the rail folds", () => {
+	it("finds the page being read anywhere under a row", () => {
+		let nested = [...withGroups, entry("language/records/with", 55)]
+		let rows = getSidebar(nested).find((s) => s.id === "language")!.items
+		let holding = (id: string | undefined) =>
+			rows.filter((row) => holdsPage(row, id)).map((row) => row.id)
+
+		expect(holding("language/records")).toEqual(["language/records"])
+		expect(holding("language/records/with")).toEqual(["language/records"])
+		expect(holding(undefined)).toEqual([])
+	})
+
+	it("folds a group into its page only where it has one page of that name", () => {
+		let groups = getSidebar([
+			...withGroups,
+			grouped("language/asynchrony", 240, "asynchrony"),
+			grouped("language/modules", 250, "Files and tests"),
+		]).find((s) => s.id === "language")!.groups
+
+		expect(groups.filter(isOnePage).map((group) => group.label)).toEqual([
+			"asynchrony",
 		])
 	})
 })

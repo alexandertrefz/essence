@@ -9,14 +9,18 @@
  * missing from the other.
  *
  * A section whose pages name groups (see `getSidebar`) is drawn as its runs,
- * each under a label of its own. A run is a `role="group"` named by that
- * label rather than a list: the rows are bare links on every section, and a
- * group is what lets a screen reader say "Basics" on the way into the pages
- * under it without changing how any other section is written.
+ * each a `<details>` under its label. So a group folds by mouse and keyboard
+ * without a script, and a screen reader says its name and whether it is open.
+ * The group of the page being read starts open. The script only remembers
+ * which others the reader opened.
  */
 
 import SidebarBranch from "./SidebarBranch.astro"
-import type { SidebarSection } from "../../lib/navigation.ts"
+import {
+	holdsPage,
+	isOnePage,
+	type SidebarSection,
+} from "../../lib/navigation.ts"
 
 interface Props {
 	section: SidebarSection
@@ -41,24 +45,27 @@ let mono = section.id === "reference"
 				variant={variant}
 			/>
 		) : (
-			section.groups.map((group, index) => {
-				// The tree is drawn twice on every page — the rail and the
-				// mobile menu — so the variant is part of the id, or the
-				// labels of the two would collide.
-				let labelId = `sidebar-${variant}-${index + 1}`
+			section.groups.map((group) => {
+				let branch = (
+					<SidebarBranch
+						items={group.items}
+						activeId={activeId}
+						mono={mono}
+						variant={variant}
+					/>
+				)
 
-				return (
-					<div class="subgroup" role="group" aria-labelledby={labelId}>
-						<div class="subgroup__label" id={labelId}>
-							{group.label}
-						</div>
-						<SidebarBranch
-							items={group.items}
-							activeId={activeId}
-							mono={mono}
-							variant={variant}
-						/>
-					</div>
+				return isOnePage(group) ? (
+					<div class="single">{branch}</div>
+				) : (
+					<details
+						class="fold"
+						data-fold={`${section.id}/${group.label}`}
+						open={group.items.some((item) => holdsPage(item, activeId))}
+					>
+						<summary class="fold__label">{group.label}</summary>
+						<div class="fold__pages">{branch}</div>
+					</details>
 				)
 			})
 		)
@@ -79,29 +86,69 @@ let mono = section.id === "reference"
 	}
 
 	/*
-	 * A labelled run inside a section — the Language section's "Basics" and
-	 * the rest. A column of its own, spaced like the section it sits in, so its
-	 * rows keep the rhythm of an ungrouped section's.
+	 * A group: its label, set like a row and a step stronger, over its pages,
+	 * which stand in from it. The chevron is drawn, so the browser's own marker
+	 * has to go, twice for Safari.
 	 */
-	.tree[data-variant="rail"] .subgroup {
+	.fold__label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 500;
+		color: var(--text-strong);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.fold__label::-webkit-details-marker {
+		display: none;
+	}
+
+	.fold__label::before {
+		content: "";
+		flex: none;
+		width: 6px;
+		height: 6px;
+		margin: 0 2px 0 -2px;
+		border: solid var(--text-faint);
+		border-width: 0 1.5px 1.5px 0;
+		transform: rotate(-45deg);
+		transition: transform 120ms ease;
+	}
+
+	.fold[open] > .fold__label::before {
+		transform: translateY(-2px) rotate(45deg);
+	}
+
+	.fold__label:hover {
+		color: var(--text-hero);
+		background: var(--surface-hover);
+	}
+
+	.fold__pages,
+	.single {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 	}
 
-	.tree[data-variant="rail"] .subgroup + .subgroup {
-		margin-top: 14px;
+	.fold__pages {
+		margin: 2px 0 6px 12px;
 	}
 
-	/*
-	 * A run's label is smaller and fainter than a row, and in the mono face, so
-	 * it can not be mistaken for a page.
-	 */
-	.tree[data-variant="rail"] .subgroup__label {
-		padding: 0 0 4px 12px;
-		font-family: var(--font-mono);
-		font-size: 11px;
-		color: var(--text-faint);
+	.tree[data-variant="rail"] .fold__label {
+		padding: 4px 12px;
+		border-radius: 6px;
+		font-family: var(--font-body);
+		font-size: 13.5px;
+		line-height: 20px;
+	}
+
+	.tree[data-variant="mobile"] .fold__label {
+		padding: 11px 12px;
+		border-radius: 8px;
+		font-family: var(--font-heading);
+		font-size: 15px;
 	}
 
 	/*
@@ -122,16 +169,53 @@ let mono = section.id === "reference"
 		gap: 2px;
 	}
 
-	.tree[data-variant="mobile"] .subgroup {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.tree[data-variant="mobile"] .subgroup__label {
-		padding: 12px 12px 4px;
-		font-family: var(--font-mono);
-		font-size: 11px;
-		color: var(--text-faint);
+	@media (prefers-reduced-motion: reduce) {
+		.fold__label::before {
+			transition: none;
+		}
 	}
 </style>
+
+<script>
+	/*
+	 * Which groups the reader opened and closed, kept for the visit. The group
+	 * of the page being read is left open whatever was said of it before, or
+	 * the rail would hide the page you just went to.
+	 */
+	let key = "essence:docs-folds"
+	let folds = Array.from(
+		document.querySelectorAll<HTMLDetailsElement>("[data-fold]"),
+	)
+
+	function stored(): Record<string, boolean> {
+		try {
+			return JSON.parse(sessionStorage.getItem(key) ?? "{}")
+		} catch {
+			return {}
+		}
+	}
+
+	let choices = stored()
+
+	for (let fold of folds) {
+		let choice = choices[fold.dataset.fold!]
+
+		if (choice !== undefined && !fold.open) {
+			fold.open = choice
+		}
+
+		// A press of Enter or Space is a click here too, and only a reader's
+		// own choice is one. It comes before the group opens or closes.
+		fold.querySelector("summary")?.addEventListener("click", () => {
+			try {
+				sessionStorage.setItem(
+					key,
+					JSON.stringify({
+						...stored(),
+						[fold.dataset.fold!]: !fold.open,
+					}),
+				)
+			} catch {}
+		})
+	}
+</script>
