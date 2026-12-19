@@ -79,6 +79,7 @@ import {
 	type InlayHint as InlayHintEntry,
 	findInlayHints,
 } from "./inlayHints"
+import { LoadingProgress } from "./loadingProgress"
 import { Publisher } from "./publisher"
 import {
 	findOccurrence,
@@ -98,7 +99,7 @@ export const IDLE_REQUEST = "essence/idle"
 
 // One macrotask, so a `$/cancelRequest` sent behind the request is read
 // first. See "Where the Server suspends" in DEVELOPMENT.md.
-function yieldToConnection(): Promise<void> {
+export function yieldToConnection(): Promise<void> {
 	return new Promise((resolve) => {
 		setImmediate(resolve)
 	})
@@ -224,6 +225,8 @@ export type ClientSupport = {
 	configuration: boolean
 	documentChanges: boolean
 	createsFiles: boolean
+	// Whether it shows progress the Server starts.
+	workDoneProgress: boolean
 	// Whether it resolves an Inlay Hint's `textEdits` lazily.
 	resolvesHintEdits: boolean
 }
@@ -327,12 +330,18 @@ function serverCore(options: { connection?: Connection }) {
 		openProjectFiles,
 	)
 
+	let progress = new LoadingProgress(
+		connection,
+		() => state.client.workDoneProgress,
+	)
+
 	let loop = new AnalysisLoop(
 		publisher,
 		documents,
 		workspace,
 		openPaths,
 		testDiagnosticsFor,
+		progress,
 	)
 
 	// What changes while the Server runs. See `ServerState`.
@@ -342,6 +351,7 @@ function serverCore(options: { connection?: Connection }) {
 			configuration: false,
 			documentChanges: false,
 			createsFiles: false,
+			workDoneProgress: false,
 			resolvesHintEdits: false,
 		},
 		tags: null,
@@ -554,6 +564,7 @@ function serverCore(options: { connection?: Connection }) {
 		openProjectFiles,
 		workspace,
 		publisher,
+		progress,
 		loop,
 		state,
 		session,

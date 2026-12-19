@@ -62,9 +62,22 @@ describe("the compilation seam", () => {
 	})
 
 	// A handler checks its document's version after its one suspension. A
-	// second would let it answer against a version nobody checked. See "Where
-	// the Server suspends" in packages/language-server/DEVELOPMENT.md.
+	// second would let it answer against a version nobody checked. `initialize`
+	// is about no document, so it may suspend for itself. See "Where the Server
+	// suspends" in packages/language-server/DEVELOPMENT.md.
 	it("should suspend in exactly one place", () => {
+		let initialize =
+			/export function serveInitialize\(.*?\n\}\n/s.exec(
+				readFileSync(
+					path.join(sourceDirectory, "handlers", "lifecycle.ts"),
+					"utf-8",
+				),
+			)?.[0] ?? ""
+
+		expect(initialize.match(/await\s+[A-Za-z]+/g)).toEqual([
+			"await yieldToConnection",
+		])
+
 		let server = productionSources()
 			.filter(
 				({ name }) =>
@@ -73,6 +86,7 @@ describe("the compilation seam", () => {
 			)
 			.map(({ text }) => text)
 			.join("\n")
+			.replace(initialize, "")
 		let suspensions = [...server.matchAll(/await\s+([A-Za-z]+)/g)].map(
 			(match) => match[1],
 		)

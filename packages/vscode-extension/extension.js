@@ -264,6 +264,8 @@ async function launch(server) {
 				},
 			],
 			outputChannel,
+			// Shows the Server's message while it loads the standard library.
+			progressOnInitialization: true,
 			initializationFailedHandler: (error) => {
 				reportedByHandler = true
 

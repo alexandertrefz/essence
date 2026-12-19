@@ -135,6 +135,22 @@ suspends, so the answer reads the version that was checked. `compilationSeam.spe
 straight through would read its token before that message was read off the socket. A microtask runs before any I/O, so
 yielding to one would read nothing.
 
+`initialize` is about no document, and it suspends for another reason. Loading the standard library blocks the process,
+so the handler yields once before it. The message that says so leaves first.
+
+### Loading progress
+
+`LoadingProgress` in `src/loadingProgress.ts` tells the client how far the workspace is, which VS Code shows in its
+status bar. `onInitialized` starts it, and every sweep takes it over, counts the files its entries cover and ends it.
+Files are counted rather than entries, since one root may reach the whole project. On 400 files of 25 Functions the
+sweep took 1.2 of the 1.8 seconds until the Server was idle, so that is the part worth counting.
+
+The client is asked for a token with the first step. It answers once the loop is free, so it is shown the newest step
+by then. A client without `window.workDoneProgress` is asked nothing, and one that refuses is not asked again.
+
+The standard library loads before the client may be asked anything. That step goes out on the token of `initialize`
+itself, which the extension sends through `progressOnInitialization`.
+
 ### Waiting for idle
 
 `essence/idle` answers once neither the window timer nor a sweep callback is armed. Nothing is pending without one of

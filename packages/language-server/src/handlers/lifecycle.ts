@@ -16,6 +16,7 @@ import {
 	IDLE_REQUEST,
 	type Server,
 	serverCapabilities,
+	yieldToConnection,
 } from "../server"
 import { type TestSettings } from "../testProtocol"
 
@@ -28,8 +29,18 @@ import { type TestSettings } from "../testProtocol"
 export function serveInitialize(server: Server): void {
 	let { connection, workspace, state } = server
 
-	connection.onInitialize((params) => {
+	connection.onInitialize(async (params, _token, progress) => {
+		// Reported on the request's own token, which a client may leave out.
+		// Loading blocks the process, so the message goes out before it starts.
+		progress.begin(
+			"Essence",
+			undefined,
+			"Loading the standard library",
+			false,
+		)
+		await yieldToConnection()
 		loadStdlib()
+		progress.done()
 		state.client = clientSupportOf(params.capabilities)
 
 		workspace.setFolders(
@@ -46,9 +57,13 @@ export function serveInitialize(server: Server): void {
 }
 
 export function serveInitialized(server: Server): void {
-	let { connection, workspace, publisher, loop, state, session } = server
+	let { connection, workspace, publisher, progress, loop, state, session } =
+		server
 
 	connection.onInitialized(() => {
+		// The sweep this schedules takes over from here and ends it.
+		progress.step("Reading the workspace", 0, 0)
+
 		// Sources change on disk without a document event, for example on a
 		// branch switch. `essence.json` moves which files are sources. A
 		// `package.json` is watched only to report an `essence` key it still has.
@@ -335,6 +350,7 @@ function clientSupportOf(capabilities: ClientCapabilities): ClientSupport {
 		createsFiles:
 			documentChanges &&
 			(workspaceEdit?.resourceOperations ?? []).includes("create"),
+		workDoneProgress: capabilities.window?.workDoneProgress === true,
 		resolvesHintEdits: (
 			capabilities.textDocument?.inlayHint?.resolveSupport?.properties ??
 			[]

@@ -3,6 +3,7 @@ import type { TextDocuments } from "vscode-languageserver"
 import type { TextDocument } from "vscode-languageserver-textdocument"
 
 import { analyseDocument } from "./analyse"
+import type { LoadingProgress } from "./loadingProgress"
 import type { Publisher } from "./publisher"
 import type { Workspace } from "./workspace"
 
@@ -21,6 +22,10 @@ type Sweep = {
 	// The files the queue's entries should have judged and did not, collected
 	// right after each entry runs.
 	uncovered: Set<string>
+	// How many files the entries reach between them, and which of those an entry
+	// that ran has covered. The client is shown the two counts.
+	total: number
+	covered: Set<string>
 	// The focus the sweep started with. A root is linked once, so the focus is
 	// named to every callback of the queue.
 	focus: string | undefined
@@ -32,6 +37,8 @@ function emptySweep(): Sweep {
 		reaches: new Map(),
 		phase: "entries",
 		uncovered: new Set(),
+		total: 0,
+		covered: new Set(),
 		focus: undefined,
 	}
 }
@@ -50,6 +57,7 @@ export class AnalysisLoop {
 		private readonly testDiagnosticsFor: (
 			filePath: string,
 		) => Array<common.Diagnostic>,
+		private readonly progress: LoadingProgress,
 	) {}
 
 	// Changed files by analysis deadline. One timer serves them all, armed for
@@ -135,6 +143,7 @@ export class AnalysisLoop {
 		this.pendingSweep = null
 		this.sweep = emptySweep()
 		this.sweepDropped.clear()
+		this.progress.end()
 
 		// A waiter left in the list would wait for a cancelled callback.
 		this.answerIdle()
@@ -267,9 +276,13 @@ export class AnalysisLoop {
 			reaches,
 			phase: "entries",
 			uncovered: new Set(),
+			total: new Set([...reaches.values()].flatMap((each) => [...each]))
+				.size,
+			covered: new Set(),
 			focus,
 		}
 
+		this.reportSweep()
 		this.armSweepChunk()
 	}
 
@@ -310,6 +323,7 @@ export class AnalysisLoop {
 			this.sweepDropped.clear()
 			this.sweep = emptySweep()
 			this.publisher.publishConfiguration()
+			this.progress.end()
 			// After the last publish. A window armed mid-sweep keeps this a no-op.
 			this.answerIdle()
 
@@ -323,13 +337,19 @@ export class AnalysisLoop {
 				this.sweepDropped,
 			)
 
+			let reached = this.sweep.reaches.get(entryPath) ?? []
+
 			// Collected now and analysed once every entry has run, since a later
 			// root may read what this one could not.
-			for (let filePath of this.uncoveredIn(
-				this.sweep.reaches.get(entryPath) ?? [],
-			)) {
+			for (let filePath of this.uncoveredIn(reached)) {
 				this.sweep.uncovered.add(filePath)
 			}
+
+			for (let filePath of reached) {
+				this.sweep.covered.add(filePath)
+			}
+
+			this.reportSweep()
 		} else if (this.needsOwnAnalysis(entryPath)) {
 			// A later entry or a change batch may have covered it since it was
 			// queued.
@@ -341,6 +361,17 @@ export class AnalysisLoop {
 		}
 
 		this.armSweepChunk()
+	}
+
+	// Tells the client how many files the sweep is through.
+	private reportSweep(): void {
+		let { covered, total } = this.sweep
+
+		this.progress.step(
+			`Analysing ${covered.size} of ${total}`,
+			covered.size,
+			total,
+		)
 	}
 
 	// #endregion

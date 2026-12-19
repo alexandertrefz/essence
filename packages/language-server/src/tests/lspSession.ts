@@ -137,11 +137,12 @@ export function startSession() {
 			},
 		},
 		textDocument: object = {},
+		window: object = {},
 	): Promise<void> {
 		await client.sendRequest(InitializeRequest.type, {
 			processId: null,
 			rootUri: null,
-			capabilities: { workspace, textDocument },
+			capabilities: { workspace, textDocument, window },
 			workspaceFolders: folders.map((folder) => ({
 				uri: uriOf(folder),
 				name: path.basename(folder),
