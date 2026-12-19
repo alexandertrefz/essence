@@ -31,6 +31,7 @@ import {
 	type AnyType,
 	boundConformance,
 	createCase,
+	distinctKeySymbol,
 	typeKeySymbol,
 } from "../type"
 
@@ -437,6 +438,154 @@ describe("the encoded path answers what the scan path answers", () => {
 			)
 		}
 	})
+})
+
+// The first levels of a composite are spelled by recursion and the rest by a walk.
+// Wrapping a value moves it from one to the other, and must only add the
+// wrapper's own text. Values are built afresh, since a List remembers its text.
+describe("the recursion and the walk spell one text", () => {
+	const wrappers: Array<
+		[string, (inner: AnyType) => AnyType, (inner: string) => string]
+	> = [
+		[
+			"Records",
+			(inner) => createRecord({ z: integer(1), inner }),
+			(inner) => `R{5:inner=${inner}1:z=i1;};`,
+		],
+		[
+			"distinct Records",
+			(inner) =>
+				Object.assign(createRecord({ inner }), {
+					[distinctKeySymbol]: ["Outer", "Inner"],
+				}),
+			(inner) => `d5:Outer{5:inner=${inner}};`,
+		],
+		[
+			"Cases",
+			(inner) => asValue(createCase("Nest#Deeper", { inner })),
+			(inner) => `c11:Nest#Deeper{5:inner=${inner}};`,
+		],
+		[
+			"Lists",
+			(inner) => prepend(createList([inner]), integer(1)),
+			(inner) => `l2:i1;${inner}`,
+		],
+	]
+	const limit = 16
+	const textOf = (value: AnyType): string | null =>
+		(encodeKey(value, equality) as { text: string } | null)?.text ?? null
+
+	// Never a scalar on its own, whose encoding is no text.
+	const drawnBy = (seed: number) =>
+		createRecord({ drawn: draw(seededRandom(seed), 4) })
+
+	test.each(wrappers)("a value inside %s", (_, wrap, wrapText) => {
+		let declined = 0
+
+		for (let seed = 1; seed <= 60; seed++) {
+			let expected = textOf(drawnBy(seed))
+
+			for (let levels = 1; levels <= limit + 3; levels++) {
+				let value: AnyType = drawnBy(seed)
+
+				for (let level = 0; level < levels; level++) {
+					value = wrap(value)
+				}
+
+				expected = expected === null ? null : wrapText(expected)
+				declined += expected === null ? 1 : 0
+
+				expect(textOf(value)).toBe(expected)
+			}
+		}
+
+		expect(declined).toBeGreaterThan(0)
+	})
+
+	test("a pair on either side of the limit is equal as its texts are", () => {
+		for (let levels = limit - 3; levels <= limit + 2; levels++) {
+			const population = () =>
+				Array.from({ length: 40 }, (_, index) => {
+					let value: AnyType = draw(seededRandom(index + 1), 2)
+
+					for (let level = 0; level < levels; level++) {
+						value = wrappers[level % wrappers.length][1](value)
+					}
+
+					return value
+				})
+			let lefts = population()
+			let rights = population()
+
+			for (let left of lefts) {
+				for (let right of rights) {
+					let leftText = textOf(left)
+					let rightText = textOf(right)
+
+					if (leftText !== null && rightText !== null) {
+						expect(leftText === rightText).toBe(anyIs(left, right))
+					}
+				}
+			}
+		}
+	})
+
+	test("a payload-free Case first met by the walk", () => {
+		let value = asValue(createCase("FirstMetDeep#Only"))
+		let expected = "c17:FirstMetDeep#Only{};"
+
+		for (let level = 0; level <= limit; level++) {
+			value = createRecord({ a: value })
+			expected = `R{1:a=${expected}};`
+		}
+
+		expect(textOf(value)).toBe(expected)
+		expect(textOf(asValue(createCase("FirstMetDeep#Only")))).toBe(
+			"c17:FirstMetDeep#Only{};",
+		)
+	})
+
+	const remembers = (value: AnyType) =>
+		Object.getOwnPropertySymbols(value).some(
+			(symbol) => symbol.description === "text",
+		)
+
+	// `with` spreads a Record, Symbols included, so a remembered text would be
+	// copied onto a Record it does not spell.
+	test("a Record and a Case with a payload remember nothing", () => {
+		let record = createRecord({ a: integer(1) })
+		let held = asValue(createCase("Nest#Deeper", { inner: record }))
+
+		expect(textOf(held)).toBe("c11:Nest#Deeper{5:inner=R{1:a=i1;};};")
+		expect([record, held].some(remembers)).toBe(false)
+		expect(textOf(createRecord({ ...record, a: integer(2) }))).toBe(
+			"R{1:a=i2;};",
+		)
+	})
+
+	// A List inside another never remembers its text, on either side of the limit.
+	// The outermost one does, wherever it stands.
+	test.each([0, limit - 1, limit, limit + 1])(
+		"only the outermost List remembers, %i Records deep",
+		(records) => {
+			let lists: Array<AnyType> = [createList<AnyType>([integer(1)])]
+
+			for (let level = 0; level < limit + 3; level++) {
+				lists.push(createList([lists[lists.length - 1]]))
+			}
+
+			let value = lists[lists.length - 1]
+
+			for (let record = 0; record < records; record++) {
+				value = createRecord({ a: value })
+			}
+
+			let first = textOf(value)
+
+			expect(lists.filter(remembers)).toEqual([lists[lists.length - 1]])
+			expect(textOf(value)).toBe(first)
+		},
+	)
 })
 
 function heldOf(answer: {

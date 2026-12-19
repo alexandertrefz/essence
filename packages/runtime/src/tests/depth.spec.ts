@@ -6,6 +6,7 @@ import { createInteger } from "../Integer"
 import { anyIs } from "../internalHelpers"
 import { encodeKey } from "../keyEncoding"
 import { createList } from "../List"
+import { createEmpty, createValue } from "../Optional"
 import { createRecord } from "../Record"
 import { createString } from "../String"
 import { getStringRepresentation } from "../Terminal"
@@ -42,6 +43,23 @@ function nested(last: AnyType): AnyType {
 			index % 2 === 0
 				? createList([value])
 				: createRecord({ inner: value, tag: createString("r") })
+	}
+
+	return value
+}
+
+// One kind nested `DEPTH` times around `last`, for a walk that forgot a kind.
+const wrappers: Array<[string, (inner: AnyType) => AnyType]> = [
+	["Records", (inner) => createRecord({ inner })],
+	["Cases", (inner) => caseValue("Nest#Deeper", { inner })],
+	["Lists", (inner) => createList([inner])],
+]
+
+function wrappedIn(wrap: (inner: AnyType) => AnyType, last: AnyType): AnyType {
+	let value = last
+
+	for (let index = 0; index < DEPTH; index++) {
+		value = wrap(value)
 	}
 
 	return value
@@ -112,6 +130,48 @@ describe("a deep value as a Dictionary key", () => {
 				) as unknown as AnyType,
 			),
 		).toBe("Optional#Value(1)")
+	})
+
+	describe.each(wrappers)("of %s", (_, wrap) => {
+		const key = (last: number) => wrappedIn(wrap, createInteger(last))
+
+		test("is found by its encoding", () => {
+			let held = createDictionary<AnyType, AnyType>(
+				[[key(1), createInteger(7)]],
+				equality,
+			)
+
+			expect(encodeKey(key(1), equality)).not.toBeNull()
+			expect(valueAt(held, key(1), equality)).toEqual(
+				createValue(createInteger(7)),
+			)
+			expect(valueAt(held, key(2), equality)).toEqual(createEmpty())
+		})
+
+		// A Dictionary at the bottom has no encoding, so the key has none.
+		test("is found by a scan", () => {
+			const scanned = (last: number) =>
+				wrappedIn(
+					wrap,
+					createDictionary<AnyType, AnyType>(
+						[[createString("a"), createInteger(last)]],
+						equality,
+					),
+				)
+			let held = createDictionary<AnyType, AnyType>(
+				[
+					[scanned(1), createInteger(7)],
+					[scanned(2), createInteger(8)],
+				],
+				equality,
+			)
+
+			expect(encodeKey(scanned(1), equality)).toBeNull()
+			expect(valueAt(held, scanned(2), equality)).toEqual(
+				createValue(createInteger(8)),
+			)
+			expect(valueAt(held, scanned(3), equality)).toEqual(createEmpty())
+		})
 	})
 })
 

@@ -80,7 +80,7 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 
 	// Most comparisons push nothing, and those skip the loop.
 	if (!sameAtTop(a, b)) {
-		pendingPairs.length = base
+		dropPairs(base)
 
 		return false
 	}
@@ -100,6 +100,15 @@ function drainPairs(base: number): boolean {
 
 		return true
 	} finally {
+		dropPairs(base)
+	}
+}
+
+// Empties the stack back to `base`. Setting an Array's length is slow even where
+// it changes nothing. A scan for a key is mostly comparisons that fail before
+// they push anything, so those must not pay for it.
+function dropPairs(base: number): void {
+	if (pendingPairs.length > base) {
 		pendingPairs.length = base
 	}
 }

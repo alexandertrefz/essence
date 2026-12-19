@@ -230,3 +230,30 @@ describe("comparing two Dictionaries", () => {
 		expect(anyIs(dictionaryOf([]), createRecord({}))).toBeFalse()
 	})
 })
+
+// Both Dictionaries are scanned, since their keys hold a Dictionary. The first
+// candidate fails after it has pushed its `held` pair. Were the pair left on the
+// shared stack, the comparison around the scan would read it as its own.
+describe("a comparison that fails inside another one", () => {
+	test("leaves no pair behind for the one around it", () => {
+		const key = (count: number) =>
+			createRecord({
+				held: createDictionary<AnyType, AnyType>(
+					[[createString("a"), createInteger(count)]],
+					null,
+				),
+				row: createInteger(count),
+			})
+		const keyed = () =>
+			createDictionary<AnyType, AnyType>(
+				[
+					[key(1), createInteger(1)],
+					[key(2), createInteger(2)],
+				],
+				{ is: (a, b) => createBoolean(anyIs(a, b)) },
+			)
+
+		expect(anyIs(key(1), key(2))).toBe(false)
+		expect(anyIs(keyed(), keyed())).toBe(true)
+	})
+})

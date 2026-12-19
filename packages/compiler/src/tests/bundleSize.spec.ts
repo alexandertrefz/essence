@@ -84,7 +84,7 @@ describe("Bundle Size", () => {
 	// `Dictionary.ts` gaining a top-level side effect, would move the other
 	// figures too.
 	it("charges a Dictionary Program for the container it uses", async () => {
-		expect(await bundleSizeOf("Dictionary.es")).toBeLessThan(66_200)
+		expect(await bundleSizeOf("Dictionary.es")).toBeLessThan(68_200)
 	})
 
 	// The set-shaped List Methods rest on `keyEncoding.ts` alone, without the
@@ -100,7 +100,7 @@ implementation {
 
 	terminal::print(names::removeDuplicates()::join(with ", "))
 }`),
-		).toBeLessThan(19_500)
+		).toBeLessThan(21_500)
 	})
 
 	// `mode` counts by the key encoding rather than through a Dictionary, so a
@@ -116,7 +116,7 @@ implementation {
 
 	terminal::print(numbers::mode(defaultingTo 0)::toString())
 }`),
-		).toBeLessThan(17_500)
+		).toBeLessThan(19_300)
 	})
 
 	// What one `http::get` carries, mostly the Dictionary of its headers. A
@@ -135,7 +135,7 @@ implementation {
 
 	terminal::print(answered::hasValue())
 }`),
-		).toBeLessThan(30_300)
+		).toBeLessThan(31_700)
 	})
 
 	// A bundle of several Modules carries one copy of each prelude Method. The

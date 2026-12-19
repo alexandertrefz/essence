@@ -1200,9 +1200,15 @@ The text of a composite is injective. Every part is length-prefixed or terminate
 exactly when all their parts do. A Record's members are written in sorted order, since `Record::is` ignores order. A
 List's text starts with its item count. Without it `[[], []]` and `[[[]]]` would spell the same text.
 
-A composite is spelled from a stack of its own, so a deep value never deepens the engine stack. The text is gathered
-as an Array of parts and joined once at the end. A payload-free Case that remembers its text answers before either
-Array is built, since a Dictionary keyed by such a Choice reads nothing else.
+The first 16 levels of a composite are spelled by recursion, in `compositeText`. Whatever lies deeper is handed to
+`walkedText`, which spells from a stack of its own. So a deep value never deepens the engine stack by more than those
+levels. The walk alone would do, but it builds two Arrays and a `join` per key, which costs a lookup by a small
+Record about a quarter of its time. A part's text does not depend on where the part stands, so both spell the same
+one, and they share the functions that write it. `keyEncoding.spec.ts` holds them to that around the limit.
+
+The recursion concatenates a Record or a Case and joins a List. A concatenated text is a rope until something reads
+it, and reading the text around it does not flatten it. A List that remembered a rope would be walked piece by piece
+at every lookup of a Record holding it, which measured 13 times slower for 10,000 items.
 
 A composite is only encoded under a branded witness, which compares these kinds structurally. A List is compared by
 `List::is` as a key, and by `anyIs` inside a Record or a Case payload. The two agree, since a branded item witness is
@@ -1211,7 +1217,7 @@ Program writes, takes the scan path.
 
 Three texts are remembered, because a lookup would otherwise spell its key again every time. A payload-free Case
 keeps its text on the shared instance under a Symbol. The head of a Case with a payload, `c<length>:<tag>`, is
-remembered per tag in `caseHeads`. A List keeps its text on the box under a Symbol. A Symbol key is invisible to
+remembered per tag in `caseHeads`. A List keeps its text on the box under the same Symbol. A Symbol key is invisible to
 `Object.keys`, which is all the structural comparison and the encoding read. Only a List outside every other List
 remembers its text. Remembering every List in a deep nest would copy the inner texts once per level.
 
@@ -1259,7 +1265,9 @@ A recursive Type admits values deeper than the engine stack, so `anyIs` walks fr
 `pendingPairs`. Comparing two composites pushes the pairs of parts they hold, and the loop pops and compares pairs
 until none is left. A pair of Integers, Strings or Booleans is answered at once rather than pushed, so a flat List
 costs no more than it did. Each call starts from the depth it found and empties the stack back to it, even when a
-registered kind throws. A comparison of two scalars never enters the loop.
+registered kind throws. A comparison of two scalars never enters the loop. `dropPairs` does the emptying, and writes
+the stack's length only where pairs are left. Writing an Array's length is slow even where it changes nothing. A scan
+for a Dictionary key mostly fails on its first member, so that write alone once made scans 40 % slower.
 
 It asks identity first. Equality here is reflexive: there is no NaN, and a Function compares by identity anyway. And
 identical operands are common, since Booleans, payload-free Cases and pooled literals are shared instances. A

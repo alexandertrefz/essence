@@ -60,11 +60,11 @@ export function canonicalEncoding(key: AnyType): EncodedKey | null {
 		return (key as BooleanType).value
 	}
 
-	// A composite encodes as text when every part of it encodes. A payload-free
-	// Case that remembers its text skips the walk, which allocates.
+	// A composite encodes as text when every part of it encodes. One that
+	// remembers its text needs nothing else.
 	let text =
-		(key as { [unitCaseTextKey]?: string })[unitCaseTextKey] ??
-		compositeText(key)
+		(key as TextMemo)[textKey] ??
+		compositeText(key, tag, recursedLevels, false)
 
 	if (text !== null) {
 		return { text }
@@ -74,18 +74,126 @@ export function canonicalEncoding(key: AnyType): EncodedKey | null {
 	return null
 }
 
-// A List's text, remembered on its box once spelled. It can not go stale,
-// since a box's items never change. See "Composite key texts" in
-// DEVELOPMENT.md.
-const listTextKey: unique symbol = Symbol("listText")
+// A text remembered on the value it spells: a List's box, or the shared
+// instance of a payload-free Case. It can not go stale, since neither ever holds
+// anything else. See "Composite key texts" in DEVELOPMENT.md.
+const textKey: unique symbol = Symbol("text")
+
+type TextMemo = { [textKey]?: string }
 
 // Where a List's text began, as a count of parts, so its box remembers the
 // text once its last item is spelled. A class, so no Record is taken for one.
 class ListMark {
 	constructor(
-		readonly list: { [listTextKey]?: string },
+		readonly list: TextMemo,
 		readonly start: number,
 	) {}
+}
+
+// How many levels of a composite are spelled by recursion, which allocates far
+// less than the walk does. What lies deeper is walked, so no depth overflows the
+// engine stack. See "Composite key texts" in DEVELOPMENT.md.
+const recursedLevels = 16
+
+// The text of one part, or `null` for a part with no encoding. `inList` says
+// that a List around it will remember the text.
+function partText(
+	value: AnyType,
+	levels: number,
+	inList: boolean,
+): string | null {
+	// A Function compares by identity, which no text can spell.
+	if (typeof value === "function") {
+		return null
+	}
+
+	let tag = value[typeKeySymbol]
+
+	return scalarText(value, tag) ?? compositeText(value, tag, levels, inList)
+}
+
+function compositeText(
+	value: AnyType,
+	tag: unknown,
+	levels: number,
+	inList: boolean,
+): string | null {
+	if (levels === 0) {
+		return walkedText(value, inList)
+	}
+
+	if (tag === "List") {
+		return listText(value as ListType<AnyType>, levels, inList)
+	}
+
+	let text = headOf(value, tag)
+
+	if (text === null) {
+		return null
+	}
+
+	let names = Object.keys(value).sort()
+
+	for (let index = 0; index < names.length; index++) {
+		let name = names[index]
+		let member = partText(
+			(value as Record<string, AnyType>)[name],
+			levels - 1,
+			inList,
+		)
+
+		if (member === null) {
+			return null
+		}
+
+		text += `${name.length}:${name}=${member}`
+	}
+
+	text += "};"
+
+	if (names.length === 0 && tag !== "Record") {
+		;(value as TextMemo)[textKey] = text
+	}
+
+	return text
+}
+
+// Joined rather than concatenated, so the text a box remembers is flat.
+function listText(
+	value: ListType<AnyType>,
+	levels: number,
+	inList: boolean,
+): string | null {
+	let view = runsOf(value)
+	let parts = [`l${view.total}:`]
+
+	for (let index = view.frontCount - 1; index >= 0; index--) {
+		let item = partText(view.front[index], levels - 1, true)
+
+		if (item === null) {
+			return null
+		}
+
+		parts.push(item)
+	}
+
+	for (let index = 0; index < view.backCount; index++) {
+		let item = partText(view.back[index], levels - 1, true)
+
+		if (item === null) {
+			return null
+		}
+
+		parts.push(item)
+	}
+
+	let text = parts.join("")
+
+	if (!inList) {
+		;(value as TextMemo)[textKey] = text
+	}
+
+	return text
 }
 
 // A composite spelled from a stack of its own, so no depth overflows it. Each
@@ -94,11 +202,11 @@ class ListMark {
 //
 // Only a List outside every other List remembers its text. The remembered
 // texts never overlap, so a deep List costs time linear in its size.
-function compositeText(root: AnyType): string | null {
+function walkedText(root: AnyType, inList: boolean): string | null {
 	let parts: Array<string> = []
 	let pending: Array<AnyType | string | ListMark> = []
 	let next: AnyType | string | ListMark | undefined = root
-	let openLists = 0
+	let openLists = inList ? 1 : 0
 
 	for (; next !== undefined; next = pending.pop()) {
 		if (typeof next === "string") {
@@ -108,7 +216,7 @@ function compositeText(root: AnyType): string | null {
 		}
 
 		if (next instanceof ListMark) {
-			next.list[listTextKey] = parts.slice(next.start).join("")
+			next.list[textKey] = parts.slice(next.start).join("")
 			openLists--
 
 			continue
@@ -126,34 +234,30 @@ function compositeText(root: AnyType): string | null {
 
 		if (scalar !== null) {
 			parts.push(scalar)
-		} else if (tag === "Record") {
-			parts.push(`${recordHead(value as RecordType)}{`)
-			pushMembers(value, pending)
 		} else if (tag === "List") {
-			let memo = value as { [listTextKey]?: string }
-			let remembered = memo[listTextKey]
-
-			if (remembered !== undefined) {
-				parts.push(remembered)
-			} else {
-				if (openLists === 0) {
-					pending.push(new ListMark(memo, parts.length))
-					openLists++
-				}
-
-				parts.push(listStart(value as ListType<AnyType>, pending))
+			if (openLists === 0) {
+				pending.push(new ListMark(value as TextMemo, parts.length))
+				openLists++
 			}
-		} else if (typeof tag === "string" && tag.includes("#")) {
-			parts.push(caseStart(value, tag, pending))
+
+			parts.push(listStart(value as ListType<AnyType>, pending))
 		} else {
-			return null
+			let head = headOf(value, tag)
+
+			if (head === null) {
+				return null
+			}
+
+			parts.push(head)
+			pushMembers(value, pending)
 		}
 	}
 
 	return parts.join("")
 }
 
-// A part that holds no other value, or `null` for one that does.
+// The text of a part that needs no look inside: one that holds no other value,
+// or that remembers its text. `null` for any other.
 function scalarText(value: AnyType, tag: unknown): string | null {
 	if (tag === "String") {
 		let form = normalisedFormOf(value as StringType)
@@ -177,7 +281,7 @@ function scalarText(value: AnyType, tag: unknown): string | null {
 		return (value as BooleanType).value ? "t;" : "f;"
 	}
 
-	return null
+	return (value as TextMemo)[textKey] ?? null
 }
 
 // The members by name, each after its name's length and the name itself.
@@ -217,52 +321,34 @@ function listStart(
 	return `l${view.total}:`
 }
 
-// A payload-free Case's text, remembered on its shared instance. See
-// "Composite key texts" in DEVELOPMENT.md.
-const unitCaseTextKey: unique symbol = Symbol("unitCaseText")
-
-// The head of a Case's text, `c<length>:<tag>`, remembered per tag for the
-// Cases that carry a payload.
+// The head of a Case's text, `c<length>:<tag>{`, remembered per tag.
 const caseHeads = new Map<string, string>()
 
-function caseStart(
-	value: AnyType,
-	tag: string,
-	pending: Array<AnyType | string | ListMark>,
-): string {
-	let memo = value as { [unitCaseTextKey]?: string }
-	let remembered = memo[unitCaseTextKey]
+// What the members of a Record or a Case are written after, or `null` for a
+// value that is neither. A Record's head carries the distinct Type it was built
+// as, since `is` tells two such Records apart. The outermost identity settles
+// it.
+function headOf(value: AnyType, tag: unknown): string | null {
+	if (tag === "Record") {
+		let identity = (value as RecordType)[distinctKeySymbol]?.[0]
 
-	if (remembered !== undefined) {
-		return remembered
+		return identity === undefined
+			? "R{"
+			: `d${identity.length}:${identity}{`
+	}
+
+	if (typeof tag !== "string" || !tag.includes("#")) {
+		return null
 	}
 
 	let head = caseHeads.get(tag)
 
 	if (head === undefined) {
-		head = `c${tag.length}:${tag}`
+		head = `c${tag.length}:${tag}{`
 		caseHeads.set(tag, head)
 	}
 
-	if (Object.keys(value).length === 0) {
-		let text = `${head}{};`
-
-		memo[unitCaseTextKey] = text
-
-		return text
-	}
-
-	pushMembers(value, pending)
-
-	return `${head}{`
-}
-
-// A Record's head carries the distinct Type it was built as, since `is` tells
-// two such Records apart. The outermost identity settles it.
-function recordHead(value: RecordType): string {
-	let identity = value[distinctKeySymbol]?.[0]
-
-	return identity === undefined ? "R" : `d${identity.length}:${identity}`
+	return head
 }
 
 // The canonical encoding under a branded witness, and `null` otherwise, so a
