@@ -34,6 +34,7 @@ bindings the compiler made from the ones the author wrote,
 to spell a name written with a leading `_` as the bundle does, and the rewriter's
 `mangledNamePrefix`, `reservedJavaScriptWords` and `escapeName`, to read an
 emitted name back as the author spelled it and to spell a name typed into the
-debug console the way the bundle does. Debugging requires Node: the
+debug console the way the bundle does. It parses the bundle with `acorn` to undo
+the names the bundler changed. Debugging requires Node: the
 adapter speaks the V8 inspector
 protocol to the debuggee.

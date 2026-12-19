@@ -20,12 +20,19 @@ import {
 import type { DebugProtocol } from "@vscode/debugprotocol"
 
 import { planBreakpoints } from "./breakpoints"
+import { Bundle } from "./bundle"
 import { CdpConnection } from "./cdp"
 import { ClientPaths } from "./clientPaths"
 import type { CompileDiagnostic, CompileFunction } from "./compile"
-import { type CdpCallFrame, type PresentedFrame, presentFrames } from "./frames"
+import { rewriteNames } from "./expressions"
+import {
+	type CdpCallFrame,
+	positionOf,
+	type PresentedFrame,
+	presentFrames,
+} from "./frames"
 import { launchProgram } from "./launcher"
-import { BundleMap } from "./maps"
+import { BundleMap, type GeneratedPosition } from "./maps"
 import { isSingleWord } from "./names"
 import {
 	type DescribedValue,
@@ -37,9 +44,9 @@ import { blackboxPositions } from "./stepping"
 import { testRunnerSource } from "./testRunner"
 import {
 	fallbackDisplay,
-	isPresentableScope,
 	presentScopeVariableName,
 	type RemoteObject,
+	scopeTitle,
 	toCallArgument,
 } from "./variables"
 
@@ -105,6 +112,8 @@ type Debuggee = {
 	// is addressed to.
 	bundleUrl: string
 	map: BundleMap | null
+	// Null where the bundle has no map to name its bindings by.
+	bundle: Bundle | null
 	scratchDirectory: string | null
 	keepArtifacts: boolean
 }
@@ -118,10 +127,10 @@ type PausedParameters = {
 
 // What a `variablesReference` stands for: a scope's bindings, an object's own
 // members, or a List or Dictionary, whose view the debuggee is asked for.
-type VariableContainer = {
-	kind: "scope" | "members" | "list" | "dictionary"
-	objectId: string
-}
+type VariableContainer =
+	| { kind: "members" | "list" | "dictionary"; objectId: string }
+	// `position` is where the frame stands, which says what a binding is called.
+	| { kind: "scope"; objectId: string; position: GeneratedPosition }
 
 export class EssenceDebugSession extends DebugSession {
 	protected compile: CompileFunction | null
@@ -197,12 +206,15 @@ export class EssenceDebugSession extends DebugSession {
 					this.sendEvent(new OutputEvent(text, "stderr")),
 			})
 
+			let map = BundleMap.load(bundlePath!)
+
 			this.debuggee = {
 				child: launched.child,
 				cdp: await CdpConnection.connect(launched.webSocketUrl),
 				bundlePath: bundlePath!,
 				bundleUrl: pathToFileURL(bundlePath!).href,
-				map: BundleMap.load(bundlePath!),
+				map,
+				bundle: map === null ? null : Bundle.load(bundlePath!, map),
 				scratchDirectory,
 				keepArtifacts: args.keepArtifacts === true,
 			}
@@ -615,6 +627,7 @@ export class EssenceDebugSession extends DebugSession {
 			pause.callFrames,
 			debuggee.map,
 			this.glueFramesMode,
+			debuggee.bundle,
 		)
 
 		let start = args.startFrame ?? 0
@@ -666,30 +679,27 @@ export class EssenceDebugSession extends DebugSession {
 				? undefined
 				: this.lastPause?.callFrames[frame.callFrameIndex]
 
+		let bundle = this.debuggee?.bundle ?? null
+
 		response.body = {
-			scopes: (raw?.scopeChain ?? [])
-				.filter(
-					(scope) =>
-						isPresentableScope(scope.type) &&
-						scope.object.objectId !== undefined,
-				)
-				.map(
-					(scope) =>
-						new Scope(
-							scope.type === "local"
-								? "Local"
-								: scope.type === "closure"
-									? "Closure"
-									: scope.type === "block"
-										? "Block"
-										: "Catch",
-							this.variableHandles.create({
-								kind: "scope",
-								objectId: scope.object.objectId!,
-							}),
-							false,
-						),
-				),
+			scopes: (raw?.scopeChain ?? []).flatMap((scope) => {
+				let title = scopeTitle(scope, bundle !== null)
+				let { objectId } = scope.object
+
+				return title === null || objectId === undefined
+					? []
+					: [
+							new Scope(
+								title,
+								this.variableHandles.create({
+									kind: "scope",
+									objectId,
+									position: positionOf(raw!),
+								}),
+								false,
+							),
+						]
+			}),
 		}
 		this.sendResponse(response)
 	}
@@ -711,9 +721,19 @@ export class EssenceDebugSession extends DebugSession {
 		let entries: Array<{ name: string; value: RemoteObject }>
 
 		if (container.kind === "scope") {
+			let { position } = container
+			let { bundle } = debuggee
+
 			entries = (await this.ownProperties(container.objectId)).flatMap(
 				(entry) => {
-					let name = presentScopeVariableName(entry.name)
+					let compiled =
+						bundle === null
+							? entry.name
+							: bundle.compiledNameAt(entry.name, position)
+					let name =
+						compiled === null
+							? null
+							: presentScopeVariableName(compiled)
 
 					return name === null ? [] : [{ ...entry, name }]
 				},
@@ -947,6 +967,7 @@ export class EssenceDebugSession extends DebugSession {
 								pause.callFrames,
 								this.debuggee?.map ?? null,
 								this.glueFramesMode,
+								this.debuggee?.bundle ?? null,
 							)
 								.map((frame) =>
 									frame.source === null
@@ -995,12 +1016,19 @@ export class EssenceDebugSession extends DebugSession {
 				expression,
 			})
 
-		// The console evaluates JavaScript in the compiled frame. A single word
-		// is tried first under the spelling the bundle gives an author's name,
-		// such as `ok?`, `new` or `Object`, and then as JavaScript.
+		// The console evaluates JavaScript in the compiled frame, over the names
+		// the author wrote. A name the bundle does not know, such as a global of
+		// JavaScript, stays as it is.
+		let raw = this.lastPause!.callFrames[frame?.callFrameIndex ?? 0] ?? null
+		let generated = (name: string) =>
+			raw === null
+				? null
+				: (debuggee.bundle?.generatedName(name, positionOf(raw)) ??
+					null)
 		let escaped = isSingleWord(args.expression)
-			? escapeName(writtenName(args.expression))
-			: args.expression
+			? (generated(args.expression) ??
+				escapeName(writtenName(args.expression)))
+			: (rewriteNames(args.expression, generated) ?? args.expression)
 		let result = await evaluate(escaped)
 
 		if (

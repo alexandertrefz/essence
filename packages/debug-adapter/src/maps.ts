@@ -105,6 +105,7 @@ export class BundleMap {
 			generatedColumn: number
 			source: string | null
 			originalLine: number | null
+			name: string | null
 		}) => void,
 	): void {
 		this.consumer.eachMapping((mapping) => {
@@ -113,6 +114,7 @@ export class BundleMap {
 				generatedColumn: mapping.generatedColumn,
 				source: mapping.source,
 				originalLine: mapping.originalLine,
+				name: mapping.name ?? null,
 			})
 		})
 	}

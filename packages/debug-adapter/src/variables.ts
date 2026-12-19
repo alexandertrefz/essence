@@ -21,15 +21,36 @@ export function presentScopeVariableName(name: string): string | null {
 	return demangleName(name)
 }
 
-// Which of a paused frame's scopes get a row. The module and global scopes
-// hold the bundle's imports and prelude, none of which the author wrote.
-export function isPresentableScope(scopeType: string): boolean {
-	return (
-		scopeType === "local" ||
-		scopeType === "block" ||
-		scopeType === "closure" ||
-		scopeType === "catch"
-	)
+const scopeTitles: Record<string, string> = {
+	local: "Local",
+	closure: "Closure",
+	block: "Block",
+	catch: "Catch",
+}
+
+// What a paused frame's scope is called, or null for one that gets no row. The
+// scope around the whole bundle holds the top level of every Module, the
+// runtime's included. Only a Bundle can tell which of its rows to show.
+export function scopeTitle(
+	{
+		type,
+		startLocation,
+	}: {
+		type: string
+		startLocation?: { lineNumber: number; columnNumber?: number }
+	},
+	hasBundle: boolean,
+): string | null {
+	let isWhole =
+		type === "module" ||
+		(startLocation?.lineNumber === 0 &&
+			(startLocation.columnNumber ?? 0) === 0)
+
+	if (isWhole && hasBundle) {
+		return "Module"
+	}
+
+	return scopeTitles[type] ?? null
 }
 
 export type RemoteObject = {

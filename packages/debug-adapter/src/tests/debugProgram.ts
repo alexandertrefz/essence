@@ -1,0 +1,154 @@
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import * as path from "node:path"
+
+import { DebugClient } from "@vscode/debugadapter-testsupport"
+import type { DebugProtocol } from "@vscode/debugprotocol"
+
+// A program of several files under the real adapter, for a spec about what a
+// client sees. Lines are named by a text on them rather than by number.
+
+const adapterBinary = path.resolve(
+	import.meta.dirname,
+	"..",
+	"..",
+	"bin",
+	"esdap",
+)
+
+export type DebuggedProgram = Awaited<ReturnType<typeof debugProgram>>
+
+// `Main.es` is launched and held before its first statement, so a spec sets its
+// breakpoints and then calls `run`.
+export async function debugProgram(
+	files: Record<string, string>,
+	launch: object = {},
+) {
+	let directory = realpathSync(
+		mkdtempSync(path.join(tmpdir(), "essence-dap-spec-")),
+	)
+
+	for (let [name, text] of Object.entries(files)) {
+		writeFileSync(path.join(directory, name), text)
+	}
+
+	let client = new DebugClient("bun", adapterBinary, "essence")
+	let output: Array<DebugProtocol.OutputEvent["body"]> = []
+
+	client.defaultTimeout = 30_000
+	client.on("output", (event) => output.push(event.body))
+
+	await client.start()
+	await client.initializeRequest({
+		adapterID: "essence",
+		linesStartAt1: true,
+		columnsStartAt1: true,
+		pathFormat: "path",
+	})
+
+	let initialized = client.waitForEvent("initialized")
+	let launched = client.launch({
+		program: path.join(directory, "Main.es"),
+		...launch,
+	} as never)
+
+	await initialized
+
+	let pathOf = (file: string) => path.join(directory, file)
+	let lineOf = (text: string, file = "Main.es") => {
+		let index = files[file]!.split("\n").findIndex((line) =>
+			line.includes(text),
+		)
+
+		if (index === -1) {
+			throw new Error(`No line of ${file} holds '${text}'.`)
+		}
+
+		return index + 1
+	}
+
+	// The next pause or the program's end, which an event that comes before
+	// anybody listens would hide.
+	let next = async (go: () => Promise<unknown>) => {
+		let stopped = client
+			.waitForEvent("stopped")
+			.then((event) => event.body.reason as string)
+		let ended = client.waitForEvent("terminated").then(() => "ended")
+
+		// The one that never comes is rejected once the client stops.
+		stopped.catch(() => {})
+		ended.catch(() => {})
+		await go()
+
+		return Promise.race([stopped, ended])
+	}
+	let frames = async () =>
+		(await client.stackTraceRequest({ threadId: 1 })).body.stackFrames
+
+	return {
+		client,
+		pathOf,
+		lineOf,
+		frames,
+		breakpoints: async (
+			breakpoints: Array<DebugProtocol.SourceBreakpoint>,
+			file = "Main.es",
+		) =>
+			(
+				await client.setBreakpointsRequest({
+					source: { path: pathOf(file) },
+					breakpoints,
+				})
+			).body.breakpoints,
+		run: () =>
+			next(async () => {
+				await client.configurationDoneRequest()
+				await launched
+			}),
+		next,
+		resume: () => next(() => client.continueRequest({ threadId: 1 })),
+		// Where the program stands, as `name:line`.
+		place: async () => {
+			let [top] = await frames()
+
+			return `${top!.name}:${top!.line}`
+		},
+		evaluate: async (expression: string) =>
+			(
+				await client.evaluateRequest({
+					expression,
+					frameId: (await frames())[0]!.id,
+					context: "watch",
+				})
+			).body.result,
+		// The rows of each scope of the top frame, as `name = value`.
+		scopes: async () => {
+			let { scopes } = (
+				await client.scopesRequest({ frameId: (await frames())[0]!.id })
+			).body
+			let rows: Record<string, Array<string>> = {}
+
+			for (let { name, variablesReference } of scopes) {
+				let { variables } = (
+					await client.variablesRequest({ variablesReference })
+				).body
+
+				rows[name] = variables.map(
+					(variable) => `${variable.name} = ${variable.value}`,
+				)
+			}
+
+			return rows
+		},
+		output: (category: string) =>
+			output
+				.filter((each) => each.category === category)
+				.map((each) => each.output)
+				.join(""),
+		outputs: output,
+		stop: async () => {
+			await client.stop()
+			rmSync(directory, { recursive: true, force: true })
+		},
+	}
+}

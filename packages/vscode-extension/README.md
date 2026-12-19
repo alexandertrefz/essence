@@ -305,8 +305,8 @@ debug a precompiled bundle without compiling at all. "Uncaught
 Exceptions" under Breakpoints pauses runtime failures on the mapped line with
 the failure's own message. The Debug Console evaluates JavaScript in the
 compiled frame — documented rather than hidden — though results render as
-Essence values, and a lone identifier like `ok?`, `new` or `Object` is tried
-first under its compiled name, then as JavaScript.
+Essence values, and a name like `ok?`, `new` or `Object` means the binding it
+means in the source at the paused line.
 
 `essence.cli.path` debugs through an `essence` CLI of your own instead, and a
 checkout of the Essence repository open in the workspace debugs through its own.

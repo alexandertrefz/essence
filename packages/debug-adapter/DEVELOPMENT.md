@@ -32,6 +32,25 @@ The compiler names each source by its real path, and a client may have opened th
 client spells the program and each file it set a breakpoint in, and answers frames in that spelling. A file the client
 never named is spelled by the symlink its project was reached through. Otherwise the editor would open it twice.
 
+## Names in the bundle
+
+The bundler puts every Module into one scope. It then renames a binding whose name another one in reach has, the
+runtime's included, so a local `count` may be `count3`. `Bundle` in `src/bundle.ts` undoes that in both directions. It
+parses the bundle with `acorn`, and `scopesOf` in `src/scopes.ts` says which binding each name means.
+
+The map's `names` hold what a renamed identifier was called, at its declaration and at each use. A binding the map
+does not mention belongs to the runtime, and a file can not name it. The top level is read per file: an import may give
+another Module's binding a second name, and two Modules may each have a `count`.
+
+- `generatedName` goes from the author's name to the bundle's. Watches, hovers and the console use it, also for each
+  free name of a longer JavaScript expression, through `rewriteNames` in `src/expressions.ts`.
+- `compiledNameAt` goes back, for the rows of the Variables view. The scope around the whole bundle holds every
+  Module's top level, so it only shows what the paused file can name, under the title Module.
+- `functionNameAt` names a frame by the function it stands in.
+
+V8 keeps a top level binding for a function only where the function reads it. One it does not read can not be
+evaluated while the function is paused.
+
 ## Rendering values
 
 The Variables view, watch and hover show values as `Terminal.inspect` spells them. The rendering runs inside the

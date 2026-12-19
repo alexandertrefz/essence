@@ -198,7 +198,7 @@ The Debug Console evaluates what you type in the frame you have selected. It spe
 | `readings.length` | `undefined` |
 | `readings.value.length` | `3` |
 
-Results still render as Essence values. A single name that the bundle spells differently, such as `warm?`, `new` or `Object`, is tried first under its compiled spelling and then as JavaScript, so typing it shows your binding. Watch expressions and hovers go through the same evaluation, so an Essence expression fails there too.
+Results still render as Essence values. A name means what it means in the source at that line, whatever the bundle calls it, so `warm?`, `new` or `Object` shows your binding. That also holds inside a longer JavaScript expression. A name your source does not bind there, such as `Math`, is JavaScript's. Watch expressions and hovers go through the same evaluation, so an Essence expression fails there too.
 
 **Compared with JavaScript.**
 
@@ -241,7 +241,7 @@ Save it as `Forecast.es` and stop on line 12, `<- counts`. Local shows:
 | `self` | `{ days = [ "sun", "rain", "sun" ] }` |
 | `counts` | `[ "sun" = 2, "rain" = 1 ]` |
 
-Inside a method, [`@`](/docs/reference/syntax-glossary#at), the value the method was called on, appears as `self`. In the Debug Console it is `_self`, and `self` is not defined. A dictionary shows the way `Terminal.inspect` prints it. It expands into its entries, each a record: `0 = { key = "sun", value = 2 }` and `1 = { key = "rain", value = 1 }`.
+Inside a method, [`@`](/docs/reference/syntax-glossary#at), the value the method was called on, appears as `self`, also in the Debug Console. A dictionary shows the way `Terminal.inspect` prints it. It expands into its entries, each a record: `0 = { key = "sun", value = 2 }` and `1 = { key = "rain", value = 1 }`.
 
 </StepItem>
 
@@ -453,7 +453,7 @@ Stop on line 13, inside the literal. In the console, `limit` returns `4`, becaus
 
 **A function literal the library calls is named `match`.** Where a JavaScript debugger shows an anonymous frame, this one shows `match`. The literal above, which [`everyItem`](/docs/library/list#everyItem) calls, appears as `match` in the Call Stack. Under `glueFrames: "subtle"`, a glue frame with no name of its own is shown as `match` too. A declared function, such as `warmer`, keeps its own name.
 
-**Runtime names show through.** The Closure scope of each function lists the runtime's helpers, such as `typeKeySymbol`, `createCase` and `createInteger`, 44 of them in `Weather.es`. Local is the scope to read. At a file's top level there is no function to be local to, so Local holds Node's module bindings (`exports`, `require`, `module`) followed by the same helpers.
+**Module lists what a function uses.** Under Local, the Module scope holds the top level of the paused file, with what it imports. Inside a function, V8 keeps only the top-level bindings that some function reads, so the others are missing there.
 
 **No attach, and plain breakpoints only.** There is no `attach`, no conditional breakpoint, no hit count and no logpoint. You cannot set a value from the Variables view, restart a frame or step backwards.
 

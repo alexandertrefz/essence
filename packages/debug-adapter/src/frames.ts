@@ -1,4 +1,5 @@
-import type { BundleMap, OriginalPosition } from "./maps"
+import type { Bundle } from "./bundle"
+import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
 import { demangleName } from "./names"
 
 // How a CDP stack becomes the one the user reads: user, standard library and
@@ -15,6 +16,7 @@ export type CdpCallFrame = {
 		type: string
 		name?: string
 		object: { objectId?: string }
+		startLocation?: { lineNumber: number; columnNumber?: number }
 	}>
 }
 
@@ -40,22 +42,28 @@ function classify(
 	return frame.functionName.startsWith("$es_") ? "stdlib" : "glue"
 }
 
+export function positionOf({ location }: CdpCallFrame): GeneratedPosition {
+	return { line: location.lineNumber, column: location.columnNumber ?? 0 }
+}
+
 export function presentFrames(
 	frames: Array<CdpCallFrame>,
 	map: BundleMap | null,
 	glueFrames: "hide" | "subtle",
+	// Tells what the author called a function the bundler renamed.
+	bundle: Bundle | null = null,
 ): Array<PresentedFrame> {
 	let annotated = frames.map((frame, index) => {
-		let original =
-			map?.originalPositionFor({
-				line: frame.location.lineNumber,
-				column: frame.location.columnNumber ?? 0,
-			}) ?? null
+		let position = positionOf(frame)
+		let original = map?.originalPositionFor(position) ?? null
+		let kind = classify(frame, original)
 
 		return {
 			callFrameIndex: index,
-			name: frame.functionName,
-			kind: classify(frame, original),
+			name:
+				(kind === "user" ? bundle?.functionNameAt(position) : null) ??
+				frame.functionName,
+			kind,
 			source: original,
 		}
 	})
