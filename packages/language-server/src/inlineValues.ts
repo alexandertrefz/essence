@@ -36,12 +36,14 @@ export function findInlineValues(
 
 	for (let { name, position, declaration } of index) {
 		let { start } = position
-		let { builtin, definition, kind } = declaration
+		let { builtin, definition, isCapability, kind } = declaration
 		let isDefinition =
 			definition !== null && samePosition(position, definition)
 
 		if (
 			builtin ||
+			// A capability is the same at every pause, and has no value to read.
+			isCapability === true ||
 			!valueKinds.has(kind) ||
 			start.line > stoppedAt.line ||
 			!contains(range, start) ||

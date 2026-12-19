@@ -107,6 +107,8 @@ export type Declaration = {
 	// Set on a Record member whose `definition` is written in a named Record
 	// Type, which Go to Definition prefers from any file.
 	inNamedType?: true
+	// Set on a name `from host { … }` binds.
+	isCapability?: true
 }
 
 export type Scope = {
@@ -668,6 +670,7 @@ function declareImports(
 			let declaration: Declaration = {
 				builtin: false,
 				kind: "import",
+				isCapability: true,
 				definition: name.position,
 				visibleFrom: null,
 				occurrences: [],

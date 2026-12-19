@@ -194,68 +194,29 @@ Right-click a breakpoint and choose **Edit Breakpoint** to give it a rule of its
 
 | Kind | You write | It does |
 | --- | --- | --- |
-| Expression | `count > 4`, or `ok?` | Stops where this holds. |
+| Expression | `count::isGreaterThan(4)`, or `ok?` | Stops where this holds. |
 | Hit Count | `3`, `> 5` or `% 10` | Stops at the third hit, at each hit after the fifth, or at every tenth. With an expression, only the hits where it holds count. |
-| Log Message | `{name} has {count * 2}` | Prints the line to the Debug Console and goes on. |
+| Log Message | `{name} has {count::add(1)}` | Prints the line to the Debug Console and goes on. |
 
 To stop in a function without opening its file, choose **Add Function Breakpoint** in the Breakpoints view and type its name: `warmer`, or `Forecast.tallied` for a method. `tallied` alone stops in the method of that name of every namespace. The program stops on the first line of the body.
 
-Expressions are JavaScript here too. An `Integer`, a `String` and a `Boolean` read as the JavaScript value they hold, so `count > 4` and `name === "Ada"` work without `.value`. In a log message, a name alone prints its value as Essence spells it. An expression that fails does not stop the program, and the Debug Console says once why.
+Expressions are Essence, read as if they stood on the line of the breakpoint. One that does not compile, or a condition that is not a [`Boolean`](/docs/library/boolean), leaves the breakpoint unbound, and hovering it says why. An expression that fails while the program runs does not stop it, and the Debug Console says once why.
 
-The Debug Console evaluates what you type in the frame you have selected. It speaks JavaScript over the compiled frame, not Essence. At the stop on line 22:
+The Debug Console evaluates what you type in the frame you have selected. It speaks Essence, as if you had written the expression in front of the line the program is paused on. At the stop on line 22:
 
 | You type | You get |
 | --- | --- |
 | `initial` | `{ day = "none", degrees = 0 }` |
-| `initial.degrees` | `0` |
-| `initial.degrees::isEven()` | `SyntaxError: Unexpected token ':'` |
-| `readings.length` | `undefined` |
-| `readings.value.length` | `3` |
+| `initial.degrees::isEven()` | `true` |
+| `readings::map(.degrees)` | `[ 3, 9, 5 ]` |
+| `readings::reduce(startingWith initial, warmer).day` | `"Tuesday"` |
+| `degrees` | `'degrees' is not declared.` |
 
-Results still render as Essence values. A name means what it means in the source at that line, whatever the bundle calls it, so `warm?`, `new` or `Object` shows your binding. That also holds inside a longer JavaScript expression. A name your source does not bind there, such as `Math`, is JavaScript's. Watch expressions and hovers go through the same evaluation, so an Essence expression fails there too.
+The compiler checks each expression, with the types your names have at that line, so a mistake gets the message the editor would show. You can call any method and any function in scope, also one the program itself never calls. Watch expressions go through the same evaluation.
 
-**Compared with JavaScript.**
+A name alone shows its value even where the language would not let that line read it. `week` is declared below `warmest`, and still shows the list.
 
-```ts
-// The same stop in a TypeScript version of Weather.es
-readings.length // 3
-initial.degrees + 1 // 1
-```
-
-In TypeScript, `readings` is an Array and `degrees` a number. In the Essence console, a list is an object that keeps its items in a backing array, `value`, which other lists may share. `readings.value.length` is `3` here. When `ys` is `xs::append(4)`, the two can share one array, and `xs.value.length` counts the item only `ys` holds. Read a list's items in the Variables view. An [`Integer`](/docs/library/integer) is an object whose `value` is a `number`, or a `bigint` past `Number.MAX_SAFE_INTEGER`. So `initial.degrees + 1` returns the string `[object Object]1`. Reach through `value` for the JavaScript number: `initial.degrees.value + 1` returns `1`. How lists and numbers differ from arrays and numbers in the language itself is under [collections](/docs/getting-started/coming-from-javascript#collections).
-
-A [dictionary](/docs/language/dictionaries) and a [method](/docs/language/namespaces-and-methods) read a little differently. This program counts the days of a forecast into a [`Dictionary`](/docs/library/dictionary), from inside a method:
-
-```essence whole {12}
-import {
-	from host { terminal }
-}
-
-implementation {
-	type Forecast = { days: List<String> }
-
-	namespace Forecast for Forecast {
-		tallied() -> Dictionary<String, Integer> {
-			constant counts = @.days::tally()
-
-			<- counts
-		}
-	}
-
-	constant forecast: Forecast = { days = ["sun", "rain", "sun"] }
-
-	terminal::print(forecast::tallied()) // ["sun" = 2, "rain" = 1]
-}
-```
-
-Save it as `Forecast.es` and stop on line 12, `<- counts`. Local shows:
-
-| Name | Value |
-| --- | --- |
-| `self` | `{ days = [ "sun", "rain", "sun" ] }` |
-| `counts` | `[ "sun" = 2, "rain" = 1 ]` |
-
-Inside a method, [`@`](/docs/reference/syntax-glossary#at), the value the method was called on, appears as `self`, also in the Debug Console. A dictionary shows the way `Terminal.inspect` prints it. It expands into its entries, each a record: `0 = { key = "sun", value = 2 }` and `1 = { key = "rain", value = 1 }`.
+An expression runs in the paused program, so one that prints does print. It can not wait for a [`Future`](/docs/language/asynchrony), since nothing else runs while the program is paused.
 
 </StepItem>
 
@@ -468,11 +429,9 @@ implementation {
 }
 ```
 
-Stop on line 13, inside the literal. In the console, `limit` returns `4`, because the literal uses it. `label` fails with `ReferenceError: label is not defined`, because the literal never mentions it. Select the `warmDays` frame, one below, and `label` returns `"warm days"`. This is V8's behaviour, not Essence's. A JavaScript callback paused at the same spot gives the same `ReferenceError`.
+Stop on line 13, inside the literal. In the console, `limit` returns `4`, because the literal uses it. `label` fails with `'label' can not be read here, since the paused function does not use it.` Select the `warmDays` frame, one below, and `label` returns `"warm days"`. This is V8's behaviour, not Essence's. A JavaScript callback paused at the same spot gives the same `ReferenceError`.
 
 **A function literal the library calls is named `match`.** Where a JavaScript debugger shows an anonymous frame, this one shows `match`. The literal above, which [`everyItem`](/docs/library/list#everyItem) calls, appears as `match` in the Call Stack. Under `glueFrames: "subtle"`, a glue frame with no name of its own is shown as `match` too. A declared function, such as `warmer`, keeps its own name.
-
-**Module lists what a function uses.** Under Local, the Module scope holds the top level of the paused file, with what it imports. Inside a function, V8 keeps only the top-level bindings that some function reads, so the others are missing there.
 
 **No attach.** The debugger starts programs and can not attach to a running one. You cannot set a value from the Variables view, restart a frame or step backwards.
 

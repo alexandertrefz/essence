@@ -169,8 +169,7 @@ describe("a debug session", () => {
 
 		expect(greetee?.value).toBe('""')
 
-		// The console evaluates JavaScript, but an Essence value it answers
-		// renders as one.
+		// A name alone is read off the frame, and rendered as Essence.
 		let evaluated = await client.evaluateRequest({
 			expression: "greetee",
 			frameId: top.id,

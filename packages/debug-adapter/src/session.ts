@@ -4,8 +4,6 @@ import { tmpdir } from "node:os"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { writtenName } from "@essence-lang/compiler/helpers"
-import { escapeName } from "@essence-lang/compiler/rewriter/names"
 import {
 	DebugSession,
 	ExitedEvent,
@@ -25,13 +23,12 @@ import { CdpConnection } from "./cdp"
 import { ClientPaths } from "./clientPaths"
 import type { CompileDiagnostic, CompileFunction } from "./compile"
 import {
-	BREAKPOINT_BINDING,
 	breakpointExpression,
 	type BreakpointReport,
 	type BreakpointRules,
-	INSTALL_CHECKER_SOURCE,
 } from "./conditions"
-import { rewriteNames } from "./expressions"
+import { DEBUGGER_GLOBAL, INSTALL_DOOR_SOURCE } from "./door"
+import { type Evaluation, Evaluator, failureOf } from "./evaluation"
 import {
 	type CdpCallFrame,
 	positionOf,
@@ -135,6 +132,9 @@ type Debuggee = {
 	map: BundleMap | null
 	// Null where the bundle has no map to name its bindings by.
 	bundle: Bundle | null
+	// Null where the session did not build the bundle, and can not know what it
+	// was built from.
+	evaluator: Evaluator | null
 	scratchDirectory: string | null
 	keepArtifacts: boolean
 }
@@ -228,6 +228,7 @@ export class EssenceDebugSession extends DebugSession {
 			})
 
 			let map = BundleMap.load(bundlePath!)
+			let bundle = map === null ? null : Bundle.load(bundlePath!, map)
 
 			this.debuggee = {
 				child: launched.child,
@@ -236,7 +237,19 @@ export class EssenceDebugSession extends DebugSession {
 				bundleUrl: pathToFileURL(bundlePath!).href,
 				scriptId: null,
 				map,
-				bundle: map === null ? null : Bundle.load(bundlePath!, map),
+				bundle,
+				evaluator:
+					map === null ||
+					bundle === null ||
+					args.artifact !== undefined ||
+					args.program === undefined
+						? null
+						: new Evaluator(
+								args.program,
+								map,
+								bundle,
+								args.tests !== undefined,
+							),
 				scratchDirectory,
 				keepArtifacts: args.keepArtifacts === true,
 			}
@@ -310,16 +323,16 @@ export class EssenceDebugSession extends DebugSession {
 		cdp.on<{ name: string; payload: string }>(
 			"Runtime.bindingCalled",
 			({ name, payload }) => {
-				if (name === BREAKPOINT_BINDING) {
+				if (name === DEBUGGER_GLOBAL) {
 					this.reportBreakpoint(JSON.parse(payload))
 				}
 			},
 		)
-		await cdp.send("Runtime.addBinding", { name: BREAKPOINT_BINDING })
+		await cdp.send("Runtime.addBinding", { name: DEBUGGER_GLOBAL })
 		await cdp.send("Runtime.runIfWaitingForDebugger")
 		await entryPause
 		await cdp.send("Runtime.evaluate", {
-			expression: INSTALL_CHECKER_SOURCE,
+			expression: INSTALL_DOOR_SOURCE,
 		})
 
 		this.sendEvent(new InitializedEvent())
@@ -976,20 +989,24 @@ export class EssenceDebugSession extends DebugSession {
 		| { identifier: string; original: OriginalPosition | null }
 		| { problem: string }
 	> {
-		let { cdp, bundle, bundleUrl, map } = this.debuggee!
+		let { cdp, bundleUrl, map } = this.debuggee!
 
 		// The same breakpoint keeps its key, and so its hit count, when the client
 		// sends a file's breakpoints again.
 		let rules = { condition, hitCondition, logMessage }
 		let key = JSON.stringify([position, rules])
-		let checked = breakpointExpression(
-			key,
-			rules,
-			(name) => bundle?.generatedName(name, position) ?? null,
+		let checked = await breakpointExpression(key, rules, (text, use) =>
+			this.evaluated(text, position, use),
 		)
 
 		if ("problem" in checked) {
 			return checked
+		}
+
+		for (let [own, make] of checked.definitions) {
+			await cdp.send("Runtime.evaluate", {
+				expression: `${DEBUGGER_GLOBAL}.define(${JSON.stringify(own)}, ${make})`,
+			})
 		}
 
 		let place = `${position.line}:${position.column}`
@@ -1054,7 +1071,7 @@ export class EssenceDebugSession extends DebugSession {
 		let place = this.reportingBreakpoints.get(key)
 		let event: DebugProtocol.OutputEvent = new OutputEvent(
 			text === undefined
-				? `The breakpoint could not be checked and does not stop: ${error}\n`
+				? `The breakpoint could not be checked and does not stop: ${failureOf(error!)}\n`
 				: `${text}\n`,
 			text === undefined ? "stderr" : "console",
 		)
@@ -1473,6 +1490,23 @@ export class EssenceDebugSession extends DebugSession {
 		response: DebugProtocol.EvaluateResponse,
 		args: DebugProtocol.EvaluateArguments,
 	): Promise<void> {
+		try {
+			await this.answerEvaluation(response, args)
+		} catch {
+			// Compiling takes a while, and the frame is gone once the program is
+			// continued in the meantime.
+			this.sendProblem(
+				response,
+				1006,
+				"The program went on before this was evaluated.",
+			)
+		}
+	}
+
+	private async answerEvaluation(
+		response: DebugProtocol.EvaluateResponse,
+		args: DebugProtocol.EvaluateArguments,
+	): Promise<void> {
 		let debuggee = this.debuggee
 		let frame =
 			args.frameId !== undefined
@@ -1493,49 +1527,40 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
-		let evaluate = (expression: string) =>
-			debuggee.cdp.send<{
-				result: RemoteObject
-				exceptionDetails?: {
-					text?: string
-					exception?: RemoteObject
-				}
-			}>("Debugger.evaluateOnCallFrame", {
-				callFrameId,
-				expression,
-			})
+		let position = positionOf(
+			this.lastPause!.callFrames[frame?.callFrameIndex ?? 0]!,
+		)
+		let evaluated = await this.evaluated(args.expression, position, "shown")
 
-		// The console evaluates JavaScript in the compiled frame, over the names
-		// the author wrote. A name the bundle does not know, such as a global of
-		// JavaScript, stays as it is.
-		let raw = this.lastPause!.callFrames[frame?.callFrameIndex ?? 0] ?? null
-		let generated = (name: string) =>
-			raw === null
-				? null
-				: (debuggee.bundle?.generatedName(name, positionOf(raw)) ??
-					null)
-		let escaped = isSingleWord(args.expression)
-			? (generated(args.expression) ??
-				escapeName(writtenName(args.expression)))
-			: (rewriteNames(args.expression, generated) ?? args.expression)
-		let result = await evaluate(escaped)
+		if ("problem" in evaluated) {
+			this.sendProblem(response, 1005, evaluated.problem)
 
-		if (
-			result.exceptionDetails !== undefined &&
-			escaped !== args.expression
-		) {
-			result = await evaluate(args.expression)
+			return
 		}
 
+		let result = await debuggee.cdp.send<{
+			result: RemoteObject
+			exceptionDetails?: {
+				text?: string
+				exception?: RemoteObject
+			}
+		}>("Debugger.evaluateOnCallFrame", {
+			callFrameId,
+			expression:
+				"name" in evaluated
+					? evaluated.name
+					: `${DEBUGGER_GLOBAL}.start(${evaluated.make})(${evaluated.arguments.join(", ")})`,
+		})
+
 		if (result.exceptionDetails !== undefined) {
-			this.sendErrorResponse(
+			this.sendProblem(
 				response,
 				1004,
-				result.exceptionDetails.exception?.description?.split(
-					"\n",
-				)[0] ??
-					result.exceptionDetails.text ??
-					"the expression failed.",
+				failureOf(
+					result.exceptionDetails.exception?.description ??
+						result.exceptionDetails.text ??
+						"The expression failed.",
+				),
 			)
 
 			return
@@ -1574,6 +1599,43 @@ export class EssenceDebugSession extends DebugSession {
 			variablesReference: reference,
 		}
 		this.sendResponse(response)
+	}
+
+	// Essence as JavaScript for a place of the bundle.
+	private async evaluated(
+		text: string,
+		position: GeneratedPosition,
+		use: "condition" | "shown",
+	): Promise<{ name: string } | Evaluation | { problem: string }> {
+		let { bundle, evaluator } = this.debuggee!
+		let word = text.trim()
+		let name =
+			(use === "shown" || evaluator === null) && isSingleWord(word)
+				? (bundle?.generatedName(word, position) ?? null)
+				: null
+
+		if (name !== null) {
+			return { name }
+		}
+
+		return (
+			(await evaluator?.evaluation(text, position)) ?? {
+				problem:
+					"Only names can be evaluated in a bundle that was built before the session.",
+			}
+		)
+	}
+
+	// The text goes in as a variable, since a client reads braces in a format as
+	// places to fill. Without the `_`, the response would leave it out as private.
+	private sendProblem(
+		response: DebugProtocol.Response,
+		id: number,
+		message: string,
+	): void {
+		this.sendErrorResponse(response, id, "{_message}", {
+			_message: message,
+		})
 	}
 
 	protected override terminateRequest(

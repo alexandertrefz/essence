@@ -38,6 +38,8 @@ emitted name back as the author spelled it and to spell a name typed into the
 debug console the way the bundle does. It parses the bundle with `acorn` to undo
 the names the bundler changed. To list the calls a step can enter, it reads the
 source as well, with `parseWithDiagnostics` and the `forEachParserChild` walk
-over each `ParserNode`. Debugging requires Node: the
+over each `ParserNode`. Essence typed into the debugger goes through the
+`FragmentCompiler`, which compiles one expression as if it stood at the paused
+place. Debugging requires Node: the
 adapter speaks the V8 inspector
 protocol to the debuggee.

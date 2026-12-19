@@ -299,11 +299,10 @@ Into goes into the methods the standard library writes in Essence, and
 `"justMyCode": true` steps over those too. `stopOnEntry` pauses on the first
 statement the author wrote, not on the bundle's bootstrap.
 
-A breakpoint can have a condition (`count > 4`), a hit count (`3`, `> 5`, `% 10`)
-or a log message (`{name} has {count}`), which prints without stopping. The
-expressions are JavaScript, where an Integer, a String and a Boolean read as the
-JavaScript value they hold. **Add Function Breakpoint** takes a name, `greet` or
-`Circle.area`, and stops on the first line of the body. **Add Inline Breakpoint**
+A breakpoint can have a condition (`count::isGreaterThan(4)`), a hit count (`3`,
+`> 5`, `% 10`) or a log message (`{name} has {count}`), which prints without
+stopping. **Add Function Breakpoint** takes a name, `greet` or `Circle.area`, and
+stops on the first line of the body. **Add Inline Breakpoint**
 puts one inside a line, on the body of a function literal.
 
 Where a line makes several calls, **Step Into Target** lists the ones to enter.
@@ -314,10 +313,11 @@ Node, `glueFrames: "subtle"` to see the hidden frames greyed out,
 `keepArtifacts` to keep the compiled JavaScript for reading, and `artifact` to
 debug a precompiled bundle without compiling at all. "Uncaught
 Exceptions" under Breakpoints pauses runtime failures on the mapped line with
-the failure's own message. The Debug Console evaluates JavaScript in the
-compiled frame — documented rather than hidden — though results render as
-Essence values, and a name like `ok?`, `new` or `Object` means the binding it
-means in the source at the paused line.
+the failure's own message.
+
+The Debug Console, watches, conditions and log messages take Essence. An
+expression means what it would mean on the paused line, and the compiler says what
+is wrong with one that has a mistake.
 
 `essence.cli.path` debugs through an `essence` CLI of your own instead, and a
 checkout of the Essence repository open in the workspace debugs through its own.

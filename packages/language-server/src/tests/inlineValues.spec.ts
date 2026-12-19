@@ -56,6 +56,29 @@ function valuesAt(text: string, range = { from: 1, to: lines.length }) {
 }
 
 describe("Inline Values", () => {
+	it("should leave out a capability of the host", () => {
+		let { program } = parseDocument(
+			[
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
+				"implementation {",
+				"\tconstant count = 1",
+				"\tterminal::print(count)",
+				"}",
+			].join("\n"),
+			"/nowhere/Main.es",
+		)
+		let found = findInlineValues(
+			indexProgram(program),
+			{ start: { line: 1, column: 1 }, end: { line: 8, column: 2 } },
+			{ line: 7, column: 2 },
+		)
+
+		expect(found.map(({ name }) => name)).toEqual(["count", "count"])
+	})
+
 	it("should show each name in scope up to the paused line", () => {
 		expect(valuesAt("<- count::add(before)").sort()).toEqual(
 			[

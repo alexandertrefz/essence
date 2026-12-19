@@ -801,7 +801,8 @@ While its debugger is paused, an Editor asks which values to show in the text. `
 
 Only a name that means the same declaration as it does at the paused place is answered. Two functions may each have a
 `count`, and the debugger knows the value of one. A read counts up to the paused line and only in the bodies around it.
-The definition counts wherever it stands, so a Constant of the file shows its value where it is declared.
+The definition counts wherever it stands, so a Constant of the file shows its value where it is declared. A capability
+such as `terminal` is left out: it is the same at every pause, and is no value a reader looks for.
 
 ## Snippets
 

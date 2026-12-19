@@ -43,8 +43,9 @@ The map's `names` hold what a renamed identifier was called, at its declaration 
 does not mention belongs to the runtime, and a file can not name it. The top level is read per file: an import may give
 another Module's binding a second name, and two Modules may each have a `count`.
 
-- `generatedName` goes from the author's name to the bundle's. Watches, hovers and the console use it, also for each
-  free name of a longer JavaScript expression, through `rewriteNames` in `src/expressions.ts`.
+- `generatedName` goes from the author's name to the bundle's. Hovers use it, and so does any name alone.
+- `localName` goes from the compiler's name to the bundle's, for a binding of the paused function. Evaluating Essence
+  uses it.
 - `compiledNameAt` goes back, for the rows of the Variables view. The scope around the whole bundle holds every
   Module's top level, so it only shows what the paused file can name, under the title Module.
 - `functionNameAt` names a frame by the function it stands in.
@@ -54,6 +55,28 @@ another Module's binding a second name, and two Modules may each have a `count`.
 V8 keeps a top level binding for a function only where some function reads it. A launch compiles with `debuggable`, so
 the bundle holds a getter for each one, and all of them can be read while any function is paused. See "Debuggable
 bundles" in packages/compiler/src/rewriter/DEVELOPMENT.md.
+
+## Evaluating Essence
+
+The console, watches, conditions and log messages take Essence. `Evaluator` in `src/evaluation.ts` hands the text and
+the source position of the frame to the compiler's `FragmentCompiler`. See "Fragments" in
+packages/compiler/DEVELOPMENT.md. Its sources come out of the bundle's map, so an edit made since the launch changes
+nothing. The compiler is loaded and the Program linked for the first expression, which takes most of a second. Each
+later one takes a few milliseconds.
+
+What comes back is JavaScript with the author's names free in it. `evaluation` makes it a Function over the runtime,
+which answers a Function over those names. A name of the paused function is passed as `localName` finds it. Any other is
+read off the Module that declares it, through `read` of the object described next.
+
+`installDoor` in `src/door.ts` runs in the program at the entry pause, and extends the function under the global name
+`$essenceDebugger`. A debuggable bundle calls its `adopt` and `expose` as it starts. The expression gets the bundle's own
+runtime from there, since a second copy would mark its values with other Type keys.
+
+A name alone is not compiled. It is read as `generatedName` finds it, which is quick enough for inline values. It also
+shows a Constant that is declared further down, which the language would not let the place read. A bundle the session did
+not build, given as `artifact`, has no sources to trust, so only names are evaluated there.
+
+`failureOf` rewords what V8 says. A name the paused function did not capture is a `ReferenceError` there.
 
 ## Breakpoints inside a line
 
@@ -66,14 +89,13 @@ it. One without a column goes to the first statement of its line.
 A condition, a hit count and a log message are all decided inside the program. If the adapter paused, looked and
 resumed instead, a breakpoint that does not stop would still break off a step that passes over it.
 
-At the entry pause the session installs one function under the global name `$essenceDebugger`, through
-`INSTALL_CHECKER_SOURCE` in `src/conditions.ts`. `breakpointExpression` writes the condition V8 gets: a call of its
-`check` with the breakpoint's key and its expressions as closures. `check` counts, compares and logs, and answers
+`breakpointExpression` in `src/conditions.ts` writes the condition V8 gets: a call of `check`, one of the functions of
+`installDoor`, with the breakpoint's key and its expressions as closures. `check` counts, compares and logs, and answers
 whether to stop. What it logs, and the first error of each breakpoint, come back through `Runtime.bindingCalled`.
 
-The expressions are JavaScript over the bundle's names. A name whose value is read becomes `plain(name)`, which takes
-an Integer, a String and a Boolean out of their box. Without that, `count > 3` would compare an object and never hold.
-A name whose member is read stays as it is, so `count.value > 3` works as well.
+Each expression is compiled when the breakpoint is set, so a mistake leaves the breakpoint unbound with the compiler's
+message. Its Function is sent ahead with `define`, before the program has a runtime to give it, and `defined` makes it at
+the first hit. A condition is compiled even where it is a name alone, since only a Boolean can decide.
 
 A count belongs to the breakpoint's place and rules rather than to one request, since a client sends all breakpoints of
 a file again whenever one of them changes.

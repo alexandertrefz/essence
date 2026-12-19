@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test"
 
 import { breakpointExpression, logParts } from "../conditions"
+import { DEBUGGER_GLOBAL } from "../door"
 import { type DebuggedProgram, debugProgram } from "./debugProgram"
 
 describe("logParts", () => {
@@ -22,30 +23,45 @@ describe("logParts", () => {
 })
 
 describe("breakpointExpression", () => {
-	let problemOf = (rules: object) => {
-		let result = breakpointExpression("key", rules, () => null)
+	let asked = (rules: object, type = "Boolean") =>
+		breakpointExpression("key", rules, async (text) =>
+			text === "name"
+				? { name: "name3" }
+				: {
+						make: "make",
+						arguments: ["count3"],
+						isBoolean: type === "Boolean",
+						type,
+					},
+		)
 
-		return "problem" in result ? result.problem : null
-	}
-
-	it("asks nothing of a plain breakpoint", () => {
-		expect(
-			breakpointExpression(
-				"key",
-				{ condition: "", hitCondition: " " },
-				() => null,
-			),
-		).toEqual({ expression: null })
+	it("asks nothing of a plain breakpoint", async () => {
+		expect(await asked({ condition: "", hitCondition: " " })).toEqual({
+			expression: null,
+			definitions: [],
+		})
 	})
 
-	it("says what it can not read", () => {
-		expect(problemOf({ condition: "count::is(3)" })).toContain(
-			"'count::is(3)' is no JavaScript expression",
-		)
-		expect(problemOf({ logMessage: "at {count +}" })).toContain("'count +'")
-		expect(problemOf({ hitCondition: "often" })).toContain(
-			"'often' is no hit count",
-		)
+	it("sends each expression to the program once", async () => {
+		expect(
+			await asked({ condition: "a", logMessage: "{b} is {name}" }),
+		).toEqual({
+			definitions: [
+				["key 0", "make"],
+				["key 1", "make"],
+			],
+			expression: `${DEBUGGER_GLOBAL}.check("key", null, () => (${DEBUGGER_GLOBAL}.defined("key 0")(count3)), () => ([[${DEBUGGER_GLOBAL}.defined("key 1")(count3)], " is ", [name3]]))`,
+		})
+	})
+
+	it("says what it can not decide by", async () => {
+		expect(await asked({ condition: "count" }, "Integer")).toEqual({
+			problem:
+				"A condition is a Boolean, and 'count' is of Type 'Integer'.",
+		})
+		expect(await asked({ hitCondition: "often" })).toEqual({
+			problem: expect.stringContaining("'often' is no hit count"),
+		})
 	})
 })
 
@@ -97,15 +113,17 @@ describe("a breakpoint that decides", () => {
 	}
 
 	it("stops where a condition holds, over the names of the source", async () => {
-		expect(await stopsOf({ condition: "count > 4" })).toEqual(["5", "6"])
+		expect(await stopsOf({ condition: "count::isGreaterThan(4)" })).toEqual(
+			["5", "6"],
+		)
 	}, 60_000)
 
-	it("reads a Boolean and a String as JavaScript does", async () => {
+	it("takes any Boolean, also a name alone", async () => {
 		expect(await stopsOf({ condition: "odd?" })).toEqual(["1", "3", "5"])
 		await program!.stop()
 		expect(
 			await stopsOf({
-				condition: 'name === "no. 2" || name.value.endsWith("3")',
+				condition: 'name::is("no. 2")::or(name::contains("3"))',
 			}),
 		).toEqual(["2", "3"])
 	}, 60_000)
@@ -117,15 +135,19 @@ describe("a breakpoint that decides", () => {
 		await program!.stop()
 		// Only the hits that meet the condition count.
 		expect(
-			await stopsOf({ condition: "count > 2", hitCondition: ">= 3" }),
+			await stopsOf({
+				condition: "count::isGreaterThan(2)",
+				hitCondition: ">= 3",
+			}),
 		).toEqual(["5", "6"])
 	}, 60_000)
 
 	it("logs without stopping, as Essence spells a value", async () => {
 		expect(
 			await stopsOf({
-				condition: "count < 3",
-				logMessage: "{name}: {half}, {count * 2}, {odd?} \\{}",
+				condition: "count::isLessThan(3)",
+				logMessage:
+					"{name}: {half}, {count::multiply(with 2)}, {odd?} \\{}",
 			}),
 		).toEqual([])
 		expect(program!.output("console")).toBe(
@@ -139,10 +161,31 @@ describe("a breakpoint that decides", () => {
 		})
 	}, 60_000)
 
-	it("says once that a condition fails, and goes on", async () => {
-		expect(await stopsOf({ condition: "cuont > 2" })).toEqual([])
+	it("says once that a value can not be read, and goes on", async () => {
+		program = await debugProgram({
+			"Main.es": [
+				"implementation {",
+				"\tfunction count(_ unread: Integer) -> Integer {",
+				"\t\t<- [1, 2]::map((each) {",
+				"\t\t\t<- each // inner",
+				"\t\t})::length()",
+				"\t}",
+				"\tTerminal.inspect(count(3))",
+				"}",
+			].join("\n"),
+		})
+		await program.breakpoints([
+			{
+				line: program.lineOf("// inner"),
+				logMessage: "{each}: {unread::add(1)}",
+			},
+		])
+
+		expect(await program.run()).toBe("ended")
 		expect(
-			program!.output("stderr").match(/cuont is not defined/g),
+			program
+				.output("stderr")
+				.match(/'unread' can not be read here, since/g),
 		).toHaveLength(1)
 	}, 60_000)
 
@@ -189,11 +232,23 @@ describe("a breakpoint that decides", () => {
 	it("leaves a breakpoint it can not read unbound, with the reason", async () => {
 		program = await debugProgram({ "Main.es": main })
 
-		let [breakpoint] = await program.breakpoints([
-			{ line: program.lineOf("// here"), condition: "count::is(3)" },
-		])
+		let line = program.lineOf("// here")
+		let messageOf = async (rules: object) => {
+			let [breakpoint] = await program!.breakpoints([{ line, ...rules }])
 
-		expect(breakpoint!.verified).toBe(false)
-		expect(breakpoint!.message).toContain("is no JavaScript expression")
+			expect(breakpoint!.verified).toBe(false)
+
+			return breakpoint!.message
+		}
+
+		expect(await messageOf({ condition: "cuont::is(3)" })).toContain(
+			"'cuont' is not declared",
+		)
+		expect(await messageOf({ condition: "count" })).toContain(
+			"'count' is of Type 'Integer'",
+		)
+		expect(await messageOf({ logMessage: "{count::ad(1)}" })).toContain(
+			"'ad'",
+		)
 	}, 60_000)
 })

@@ -250,6 +250,30 @@ export class Bundle {
 		return null
 	}
 
+	// What the bundle calls a binding of the function around a place, given the
+	// compiler's name for it. Null for one that is declared further out.
+	localName(compiled: string, position: GeneratedPosition): string | null {
+		let offset = this.offsetOf(position)
+
+		for (
+			let scope = scopeAt(this.tree.root, offset);
+			scope.parent !== null;
+			scope = scope.parent
+		) {
+			for (let binding of scope.bindings.values()) {
+				if (
+					(binding.declaredUntil === null ||
+						binding.declaredUntil <= offset) &&
+					this.compiledName(binding) === compiled
+				) {
+					return binding.name
+				}
+			}
+		}
+
+		return null
+	}
+
 	// What the compiler called a binding in reach of a place. Null for one the
 	// file at the place can not name, such as the runtime's.
 	compiledNameAt(

@@ -683,7 +683,7 @@ function namedExport(
 	}
 }
 
-function rewriteImplementationSection(
+export function rewriteImplementationSection(
 	implementation: common.typedSimple.ImplementationSectionNode,
 	rewriting: Rewriting,
 ): Array<estree.ModuleDeclaration | estree.Statement> {

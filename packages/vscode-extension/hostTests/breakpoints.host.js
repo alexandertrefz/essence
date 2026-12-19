@@ -36,7 +36,7 @@ describe("A paused program", () => {
 	}
 
 	it("stops only where a breakpoint's condition holds", async () => {
-		breakAt(program, doubleBody, { condition: "value === 6" })
+		breakAt(program, doubleBody, { condition: "value::is(6)" })
 		await start()
 
 		let { session } = await recorded.event("stopped")

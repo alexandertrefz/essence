@@ -103,6 +103,23 @@ Both results go through `throughSnapshot` in `cache/snapshot.ts`, which stores t
 the `optimiserOptionsKey`. `ESSENCE_COMPILER_CACHE` moves the directory, and `ESSENCE_COMPILER_CACHE=off`
 turns snapshots off. A library installed with `useStdlib` is never snapshotted.
 
+## Fragments
+
+A debugger evaluates an expression in a Program that runs already. `FragmentCompiler` in `src/fragments/index.ts`
+compiles it as if it stood in front of the Statement the Program is paused at. The expression becomes the value of a
+Constant, `FRAGMENT_ANSWER`, written into the Module's source at that place. `slotAt` in `src/fragments/place.ts` finds
+it. The Module is then parsed, linked against the finished graph with `linkModuleAgainst` and validated as any source is.
+So the expression sees the names, the narrowed Types and the Type Parameters of its place, and its mistakes get the
+Diagnostics the editor shows.
+
+Only the Constant goes on to the Simplifier and the Rewriter. `rewriteFragment` in `src/rewriter/fragment.ts` emits it
+together with the standard library it reaches, since the bundle may hold none of that. It reads the runtime off a
+variable, and the Program's own names stay free for the debugger to fill in. The rewriting has the spellings and provided
+Methods of the bundle's, so a Case built in a fragment equals one of the Program's.
+
+A text such as `1 } constant x = { 2` would change the source around it. `holdsOneExpression` refuses any that leaves more
+in its place than the one Constant.
+
 ## The three ASTs
 
 All three live in `packages/interfaces/src`.

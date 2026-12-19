@@ -31,8 +31,6 @@ export type Reference = {
 	start: number
 	end: number
 	scope: Scope
-	// What the name stands in, so a rewrite can tell `count.value` from `count`.
-	parent: acorn.AnyNode
 }
 
 export type ScopeTree = { root: Scope; references: Array<Reference> }
@@ -172,7 +170,6 @@ function walkNode(
 				start: node.start,
 				end: node.end,
 				scope: walk.scope,
-				parent: parent ?? node,
 			})
 
 			return

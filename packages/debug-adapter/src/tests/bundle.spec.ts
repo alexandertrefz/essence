@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { SourceMapGenerator } from "source-map"
 
 import { Bundle } from "../bundle"
-import { rewriteNames } from "../expressions"
 import { BundleMap } from "../maps"
 import { type DebuggedProgram, debugProgram } from "./debugProgram"
 
@@ -109,37 +108,6 @@ describe("Bundle", () => {
 	})
 })
 
-describe("rewriteNames", () => {
-	let renamed = (text: string) =>
-		rewriteNames(text, (name) => (name === "count" ? "count3" : null))
-
-	it("renames what is read, and nothing else", () => {
-		expect(renamed("count + 1")).toBe("count3 + 1")
-		expect(renamed("a.count + b['count'] + count.count")).toBe(
-			"a.count + b['count'] + count3.count",
-		)
-		expect(renamed("{ count, count: count }")).toBe(
-			"{ count: count3, count: count3 }",
-		)
-		expect(renamed("'count' + `count ${count}`")).toBe(
-			"'count' + `count ${count3}`",
-		)
-	})
-
-	it("leaves a name alone that the expression binds itself", () => {
-		expect(renamed("names.map((count) => count + 1)")).toBe(
-			"names.map((count) => count + 1)",
-		)
-	})
-
-	it("refuses what is no expression", () => {
-		expect(renamed("count +")).toBeNull()
-		expect(renamed("count::add(1)")).toBeNull()
-		expect(renamed("count) + (1")).toBeNull()
-		expect(renamed("")).toBeNull()
-	})
-})
-
 // The bundler renames every binding whose name another one in reach has.
 describe("names two bindings share", () => {
 	let program: DebuggedProgram | null = null
@@ -208,8 +176,7 @@ describe("names two bindings share", () => {
 			"count = 2",
 		])
 		expect(await program.evaluate("count")).toBe("2")
-		expect(await program.evaluate("count.value + 1")).toBe("3")
+		expect(await program.evaluate("count::add(1)")).toBe("3")
 		expect(await program.evaluate("names")).toBe('[ "Ada", "Grace" ]')
-		expect(await program.evaluate("Math.max(1, 2)")).toBe("2")
 	}, 60_000)
 })

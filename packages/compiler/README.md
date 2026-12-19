@@ -17,6 +17,7 @@ than one barrel — a front end composes the stages it needs:
 | `@essence-lang/compiler/rewriter` | typed simple AST → JavaScript module text |
 | `@essence-lang/compiler/bundler` | module texts → one self-contained ES module, via esbuild |
 | `@essence-lang/compiler/embed` | the whole pipeline in memory, for an embedding host |
+| `@essence-lang/compiler/fragments` | one expression, compiled at a place of a Program that runs already |
 | `@essence-lang/compiler/modules` | module graph resolution |
 | `@essence-lang/compiler/diagnostics` | the Diagnostic type, codes and rendering |
 | `@essence-lang/compiler/documents` | position and text-document helpers |

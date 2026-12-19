@@ -50,6 +50,7 @@
 		"./compileMode": "./src/compileMode.ts",
 		"./configuration": "./src/configuration.ts",
 		"./documents": "./src/documents.ts",
+		"./fragments": "./src/fragments/index.ts",
 		"./helpers": "./src/helpers/index.ts",
 		"./types": "./src/types/index.ts",
 		"./printType": "./src/printType.ts",
