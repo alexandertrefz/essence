@@ -19,6 +19,7 @@ import {
 	messagesOf,
 	outputOf,
 	tagsOf,
+	tallyOf,
 	TEST_RUN_VERSION,
 	treeOf,
 } from "./testModel.js"
@@ -121,6 +122,12 @@ function lineRanges(marks) {
 	}
 
 	return ranges
+}
+
+// The items a controller holds for these ids. One it has not heard of is left
+// out.
+function itemsWith(ids, items) {
+	return ids.map((id) => items.get(id)).filter((item) => item !== undefined)
 }
 
 function testItemsUnder(item, into) {
@@ -705,9 +712,7 @@ export function createTestView(options) {
 
 	// What the Debug lens sends: its ids, or its file before any id is known.
 	async function debugIds(ids, files) {
-		let covered = ids
-			.map((id) => items.get(id))
-			.filter((item) => item !== undefined)
+		let covered = itemsWith(ids, items)
 
 		await debugConfigurations(
 			covered.length === 0
@@ -894,6 +899,7 @@ export function createTestView(options) {
 		syncTagProfiles()
 		report(notification)
 		redraw()
+		options.onTally?.(tallyOf(state))
 		log(describeBatch(notification))
 
 		if (applied.covered.length > 0) {
@@ -912,9 +918,7 @@ export function createTestView(options) {
 			return
 		}
 
-		let covered = ids
-			.map((id) => items.get(id))
-			.filter((item) => item !== undefined)
+		let covered = itemsWith(ids, items)
 
 		await ask(
 			enqueue(
@@ -929,9 +933,7 @@ export function createTestView(options) {
 	// What the Run lens sends, through the Test Explorer like every other run.
 	// Before any id is known, it runs the lens's file.
 	async function runIds(ids, files) {
-		let covered = ids
-			.map((id) => items.get(id))
-			.filter((item) => item !== undefined)
+		let covered = itemsWith(ids, items)
 
 		// Both ids and files. See "Runs and cycles" in DEVELOPMENT.md.
 		await ask(
@@ -948,9 +950,7 @@ export function createTestView(options) {
 	// tests produce. Sources come back through `workspace/applyEdit`, so the
 	// change can be undone.
 	async function acceptSnapshots(ids, files) {
-		let covered = ids
-			.map((id) => items.get(id))
-			.filter((item) => item !== undefined)
+		let covered = itemsWith(ids, items)
 
 		await ask(
 			enqueue(
@@ -985,6 +985,7 @@ export function createTestView(options) {
 		// No test carries a tag any more.
 		syncTagProfiles()
 		redraw()
+		options.onTally?.(tallyOf(state))
 	}
 
 	function dispose() {

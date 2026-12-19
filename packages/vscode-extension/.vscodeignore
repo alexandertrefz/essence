@@ -15,6 +15,7 @@ node_modules/**
 extension.js
 launch.js
 renameAt.js
+status.js
 testView.js
 testModel.ts
 

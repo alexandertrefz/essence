@@ -20,6 +20,7 @@ import {
 	resolveServer,
 } from "./launch.js"
 import { revealForRename } from "./renameAt.js"
+import { createStatus } from "./status.js"
 import { createTestView } from "./testView.js"
 
 let client
@@ -30,10 +31,11 @@ let testView
 // on and is made again for each new client.
 let testListener
 // The `onDidChangeState` subscription, disposed with its client so a dead
-// client stops driving the status item.
+// client stops driving the status.
 let stateListener
 let outputChannel
-let statusItem
+// The entries of the `{ }` area. Created once on activation.
+let status
 let currentServer = null
 // A failure outranks the "stopped" state that follows it when the client
 // stops after refusing to initialise. Cleared by the next start.
@@ -165,43 +167,41 @@ function serverOptions(server) {
 }
 
 const statusByState = {
-	[State.Starting]: { icon: "sync~spin", detail: "starting" },
-	[State.Running]: { icon: "check", detail: "running" },
-	[State.Stopped]: { icon: "error", detail: "stopped" },
+	[State.Starting]: { text: "Language Server starting", busy: true },
+	[State.Running]: { text: "Language Server running" },
+	[State.Stopped]: { text: "Language Server stopped", failed: true },
 }
 
-function setStatus(icon, detail) {
-	statusItem.text = `$(${icon}) Essence`
-	statusItem.tooltip =
-		`Essence Language Server — ${detail}\n` +
-		(currentServer === null
-			? "No Language Server resolved.\n"
-			: `Using the ${describeServer(currentServer)}${currentServer.fellBack ? " (fallback — the configured server could not run)" : ""}.\n`) +
-		"Click to restart it."
-
-	statusItem.show()
+function setStatus(state) {
+	status.setServer({
+		...state,
+		detail:
+			currentServer === null
+				? "No Language Server found"
+				: `${describeServer(currentServer)}${currentServer.fellBack ? " (fallback — the configured server could not run)" : ""}`,
+	})
 }
 
-function setFailure(detail) {
-	failure = detail
+function setFailure(text) {
+	failure = text
 
-	setStatus("error", detail)
+	setStatus({ text, failed: true })
 }
 
 function setStatusFromState(state) {
-	let status = statusByState[state]
+	let next = statusByState[state]
 
-	if (status === undefined) {
+	if (next === undefined) {
 		return
 	}
 
 	if (state === State.Stopped && failure !== null) {
-		setStatus("error", failure)
+		setStatus({ text: failure, failed: true })
 
 		return
 	}
 
-	setStatus(status.icon, status.detail)
+	setStatus(next)
 }
 
 // The message also goes to the output channel, and the button leads there. A
@@ -272,7 +272,7 @@ async function launch(server) {
 				// Where a standard library that could not be loaded is
 				// reported; its message names the directory searched. `false`,
 				// since a second attempt would fail the same way.
-				setFailure("initialisation failed")
+				setFailure("Language Server could not initialise")
 				reportFailure(error?.message ?? String(error))
 
 				return false
@@ -303,7 +303,7 @@ async function launch(server) {
 
 		let message = error instanceof Error ? error.message : String(error)
 
-		setFailure("failed to start")
+		setFailure("Language Server failed to start")
 		outputChannel.appendLine(
 			`could not start the ${describeServer(server)} — ${message}`,
 		)
@@ -347,7 +347,7 @@ async function startClient(context) {
 			return
 		}
 
-		setFailure("no server to run")
+		setFailure("No Language Server to run")
 		reportFailure(resolution.error)
 
 		return
@@ -582,16 +582,12 @@ export async function activate(context) {
 	// of what it started and why a start failed.
 	outputChannel = vscode.window.createOutputChannel("Essence")
 
-	statusItem = vscode.window.createStatusBarItem(
-		vscode.StatusBarAlignment.Right,
-		100,
-	)
-	statusItem.name = "Essence Language Server"
-	statusItem.command = "essence.restartServer"
+	status = createStatus()
 
 	// Built before the client, since the session's first `essence/testRun`
 	// follows `initialized` at once.
 	testView = createTestView({
+		onTally: status.setTests,
 		// The Server answers with the cycle the results will arrive under. No
 		// running client answers null, which the view reports as nothing ran.
 		runTests: async (selection) => {
@@ -613,7 +609,7 @@ export async function activate(context) {
 
 	context.subscriptions.push(
 		outputChannel,
-		statusItem,
+		status,
 		testView,
 		// Decorations belong to an editor, not a document, so a newly visible
 		// editor is drawn on.

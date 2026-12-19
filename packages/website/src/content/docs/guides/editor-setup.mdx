@@ -195,7 +195,7 @@ The extension adds three commands to the Command Palette:
 - **Essence: Re-run Failed Tests** runs only the tests that failed last.
 - **Essence: Show Test Session Output** opens the channel where each test cycle writes its summary.
 
-An item on the right of the status bar reads **Essence**. Its icon spins while the server starts, shows a tick while it runs, and shows an error when the server has stopped or failed to start. Its tooltip names the server in use and what runs it. Clicking the item restarts the server.
+The status bar shows `{ }` beside the language name while an Essence file is open. Hover it for three entries. The first names the server in use and can restart it. The second names the `essence.json` that applies to the file and opens it. The third counts the tests that pass and fail, and can run the failed ones again. The `{ }` itself is marked while the server has stopped or a test fails. A spinning icon there means the server is starting.
 
 The **Essence** channel in the Output panel logs each start: which server, which runtime ran it, and where that runtime was found. It also holds the server's log, the traffic `essence.trace.server` asks for, and the text of any failure. A failure shows as a notification as well, with a **Show Output** button. When a runtime cannot be found, the channel lists every directory searched and the PATH that VS Code started with.
 

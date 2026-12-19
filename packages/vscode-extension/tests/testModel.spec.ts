@@ -23,6 +23,7 @@ import {
 	type Span,
 	suiteKey,
 	tagsOf,
+	tallyOf,
 	TEST_RUN_VERSION,
 	type TestEvent,
 	type TestRunNotification,
@@ -474,6 +475,7 @@ describe("the tree", () => {
 
 		expect(tagsOf(state)).toEqual(["network", "slow"])
 		expect(failedIdsOf(state)).toEqual([slow.id])
+		expect(tallyOf(state)).toMatchObject({ failed: 1 })
 	})
 })
 

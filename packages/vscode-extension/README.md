@@ -281,7 +281,9 @@ names it outright. Bun is needed, and looked for the same way, only where
 `essence.server.path` or `essence.cli.path` names source. `essence.server.path` and `essence.cli.path` accept
 `${workspaceFolder}`, `~` and paths relative to the workspace.
 
-The status bar shows whether the server is running; clicking it restarts it.
+The `{ }` in the status bar of an Essence file shows whether the server is
+running, which `essence.json` applies and how many tests pass. The server entry
+restarts it.
 `Essence` in the Output panel carries the server's log, which runtime was used
 and where it was found, and any startup failure — including the PATH the
 extension host saw and every directory searched. When a configured server

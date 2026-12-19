@@ -1030,6 +1030,25 @@ describe("starting over", () => {
 		expect(open.ends).toBeGreaterThan(0)
 	})
 
+	// The status entry counts what the view holds, so it hears of every change.
+	it("tells how the tests stand, and that none are left", () => {
+		let tallies: Array<unknown> = []
+		let view = createTestView({
+			onTally: (tally: unknown) => tallies.push(tally),
+		})
+		let one = site()
+
+		view.handle(
+			batch({ sites: [one], events: [started(one), passed(one)] }),
+		)
+		view.reset()
+
+		expect(tallies).toEqual([
+			{ passed: 1, failed: 0, skipped: 0 },
+			{ passed: 0, failed: 0, skipped: 0 },
+		])
+	})
+
 	it("gives back everything it took", () => {
 		let session = live()
 

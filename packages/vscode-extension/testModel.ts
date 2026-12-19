@@ -619,6 +619,30 @@ export function tagsOf(state: ClientState): Array<string> {
 	return [...tags].sort()
 }
 
+export type Tally = { passed: number; failed: number; skipped: number }
+
+// How the workspace's tests stand, over every file the client holds. A test a
+// filter or a focus left out counts as nothing.
+export function tallyOf(state: ClientState): Tally {
+	let tally: Tally = { passed: 0, failed: 0, skipped: 0 }
+
+	for (let entry of state.files.values()) {
+		for (let site of entry.sites) {
+			let outcome = entry.records.get(site.id)?.state
+
+			if (
+				outcome === "passed" ||
+				outcome === "failed" ||
+				outcome === "skipped"
+			) {
+				tally[outcome] += 1
+			}
+		}
+	}
+
+	return tally
+}
+
 // What "re-run failed" runs: the failed tests' ids, not their files.
 export function failedIdsOf(state: ClientState): Array<string> {
 	let ids = []

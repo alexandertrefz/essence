@@ -275,6 +275,16 @@ Extension Development Host, over a workspace holding at least two files that wri
   once there is nothing left to accept.
 - `Essence: Restart Language Server` empties the tree and fills it in again.
 
+## The status entries
+
+`status.js` puts three entries into the `{ }` area of the status bar: the Language Server, the project file that
+applies to the open file, and the count of its workspace's tests. Each has one command. VS Code shows them for
+Essence files only. An error of the server or a failing test marks the `{ }` itself, so it shows without a click.
+
+The entry for the project file looks for the nearest `essence.json` above the file, as `findProjectFile` of the
+compiler does. The extension does not import that one, since it would bundle the compiler's reader of the whole file
+to find a path.
+
 ## Applying a batch
 
 `applyBatch` in `testModel.ts` applies one `essence/testRun` batch to what the

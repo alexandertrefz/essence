@@ -223,6 +223,22 @@ export type StubShownDocument = {
 	options: { selection?: StubRange } | undefined
 }
 
+// An entry of the `{ }` area, as `languages.createLanguageStatusItem` answers it.
+export type StubStatusItem = {
+	id: string
+	selector: unknown
+	name: string | undefined
+	text: string
+	detail: string | undefined
+	busy: boolean
+	severity: number
+	command:
+		| { command: string; title: string; arguments?: Array<unknown> }
+		| undefined
+	disposals: number
+	dispose: () => void
+}
+
 export type Stub = {
 	module: Record<string, unknown>
 	controller: {
@@ -249,6 +265,9 @@ export type Stub = {
 	// What `commands.executeCommand` was asked to run, in order.
 	executedCommands: Array<{ command: string; arguments: Array<unknown> }>
 	deletions: Array<(uri: StubUri) => void>
+	statusItems: Array<StubStatusItem>
+	// Makes an editor the active one and tells who listens.
+	activate: (editor: StubEditor) => void
 	// The client's settings, so a spec can read back one the view wrote, such
 	// as `essence.tests.coverage`.
 	settings: Record<string, unknown>
@@ -295,6 +314,9 @@ export function createStub(): Stub {
 		arguments: Array<unknown>
 	}> = []
 	let deletions: Array<(uri: StubUri) => void> = []
+	let statusItems: Array<StubStatusItem> = []
+	let activeEditor: StubEditor | undefined = undefined
+	let editorChanges: Array<() => void> = []
 	let answer: string | undefined = undefined
 	let settings: Record<string, unknown> = {}
 	let updates: Array<{
@@ -358,9 +380,40 @@ export function createStub(): Stub {
 				return controller
 			},
 		},
+		languages: {
+			createLanguageStatusItem: (id: string, selector: unknown) => {
+				let item: StubStatusItem = {
+					id,
+					selector,
+					name: undefined,
+					text: "",
+					detail: undefined,
+					busy: false,
+					severity: 0,
+					command: undefined,
+					disposals: 0,
+					dispose: () => {
+						item.disposals += 1
+					},
+				}
+
+				statusItems.push(item)
+
+				return item
+			},
+		},
+		LanguageStatusSeverity: { Information: 0, Warning: 1, Error: 2 },
 		window: {
 			get visibleTextEditors() {
 				return editors
+			},
+			get activeTextEditor() {
+				return activeEditor
+			},
+			onDidChangeActiveTextEditor: (listener: () => void) => {
+				editorChanges.push(listener)
+
+				return { dispose: () => {} }
 			},
 			createOutputChannel: () => ({
 				appendLine: (line: string) => channel.lines.push(line),
@@ -475,7 +528,10 @@ export function createStub(): Stub {
 					return Promise.resolve()
 				},
 			}),
+			asRelativePath: (filePath: string) =>
+				filePath.replace(/^\/repo\//, ""),
 			createFileSystemWatcher: () => ({
+				onDidCreate: () => ({ dispose: () => {} }),
 				onDidDelete: (listener: (uri: StubUri) => void) => {
 					deletions.push(listener)
 
@@ -675,6 +731,14 @@ export function createStub(): Stub {
 		shownDocuments,
 		executedCommands,
 		deletions,
+		statusItems,
+		activate: (editor) => {
+			activeEditor = editor
+
+			for (let listener of editorChanges) {
+				listener()
+			}
+		},
 		settings,
 		updates,
 		answerMessageWith: (action) => {
@@ -695,6 +759,9 @@ export function createStub(): Stub {
 			shownDocuments.length = 0
 			executedCommands.length = 0
 			deletions.length = 0
+			statusItems.length = 0
+			activeEditor = undefined
+			editorChanges.length = 0
 			answer = undefined
 
 			for (let key of Object.keys(settings)) {
