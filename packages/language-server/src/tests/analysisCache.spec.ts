@@ -746,6 +746,59 @@ describe("the Server's request loop", () => {
 		}
 	})
 
+	// What an Editor sends for a keystroke: ranges in UTF-16 units, each against
+	// the text the edit before it left. The emoji is two units wide.
+	it("should apply the edits of a change in order", async () => {
+		let broken = [
+			"implementation {",
+			'\tconstant label = "🙂"  constant amount: Integer = "two"',
+			"}",
+			"",
+		].join("\n")
+		let files = makeSessionWorkspace({ "Edited.es": broken })
+		let session = startSession()
+		let edit = (
+			line: number,
+			start: number,
+			end: number,
+			text: string,
+		) => ({
+			range: {
+				start: { line, character: start },
+				end: { line, character: end },
+			},
+			text,
+		})
+
+		try {
+			await session.initialize([files.root])
+			await session.open(files.pathOf("Edited.es"), broken)
+
+			let value = broken.split("\n")[1]!.indexOf('"two"')
+
+			await session.change(files.pathOf("Edited.es"), [
+				edit(1, value, value + 5, "2"),
+				// Two spaces after the emoji become a line break of their own.
+				edit(1, 22, 24, "\n\t"),
+			])
+			await session.settle()
+
+			expect(session.codesFor(files.pathOf("Edited.es"))).toEqual([])
+
+			let { result } = await session.request<{
+				contents: { value: string }
+			}>(HoverRequest.type, {
+				textDocument: { uri: uriFor(files.pathOf("Edited.es")) },
+				position: { line: 2, character: 12 },
+			})
+
+			expect(result.contents.value).toContain("amount: Integer")
+		} finally {
+			await session.dispose()
+			files.dispose()
+		}
+	})
+
 	it("should compile nothing during a typing burst and once in the debounce window", async () => {
 		let files = makeSessionWorkspace(chain)
 		let session = startSession()

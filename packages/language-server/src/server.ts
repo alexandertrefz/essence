@@ -107,7 +107,7 @@ function yieldToConnection(): Promise<void> {
 // Module level so a spec can read what the Server advertises. A capability
 // that stops being announced disables its feature while its handler still works.
 export const serverCapabilities: ServerCapabilities = {
-	textDocumentSync: TextDocumentSyncKind.Full,
+	textDocumentSync: TextDocumentSyncKind.Incremental,
 	renameProvider: {
 		prepareProvider: true,
 	},

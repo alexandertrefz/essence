@@ -20,6 +20,7 @@ import {
 	PublishDiagnosticsNotification,
 	RegistrationRequest,
 	ShutdownRequest,
+	type TextDocumentContentChangeEvent,
 	UnregistrationRequest,
 } from "vscode-languageserver/node"
 
@@ -169,14 +170,20 @@ export function startSession() {
 		})
 	}
 
-	async function change(filePath: string, text: string): Promise<void> {
+	// The whole text, or the edits an Editor sends, each against the text the
+	// one before it left.
+	async function change(
+		filePath: string,
+		change: string | Array<TextDocumentContentChangeEvent>,
+	): Promise<void> {
 		let version = (versions.get(filePath) ?? 1) + 1
 
 		versions.set(filePath, version)
 
 		await client.sendNotification(DidChangeTextDocumentNotification.type, {
 			textDocument: { uri: uriOf(filePath), version },
-			contentChanges: [{ text }],
+			contentChanges:
+				typeof change === "string" ? [{ text: change }] : change,
 		})
 	}
 

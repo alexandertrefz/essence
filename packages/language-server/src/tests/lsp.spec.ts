@@ -418,7 +418,7 @@ describe("LSP", () => {
 	describe("capabilities", () => {
 		it("should announce every feature the Server implements", () => {
 			expect(serverCapabilities).toEqual({
-				textDocumentSync: TextDocumentSyncKind.Full,
+				textDocumentSync: TextDocumentSyncKind.Incremental,
 				renameProvider: { prepareProvider: true },
 				definitionProvider: true,
 				hoverProvider: true,
