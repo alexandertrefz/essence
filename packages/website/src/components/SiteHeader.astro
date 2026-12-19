@@ -249,7 +249,7 @@ function current(href: string): "page" | undefined {
 
 	/* Same height as the marketing row — only the measure differs, because the
 	   documentation's chrome sits over a sidebar rather than a centred column. */
-	.header[data-variant="docs"] .header__row {
+	.header[data-variant="docs"] .header__row--wide {
 		gap: 32px;
 		height: var(--header-height-docs);
 		padding: 0 var(--gutter-docs);
@@ -468,8 +468,8 @@ function current(href: string): "page" | undefined {
 	 * is also one less number to keep in mind.
 	 */
 	@media (max-width: 1180px) {
-		.header__row,
-		.header[data-variant="docs"] .header__row {
+		.header__row--wide,
+		.header[data-variant="docs"] .header__row--wide {
 			gap: 24px;
 		}
 
