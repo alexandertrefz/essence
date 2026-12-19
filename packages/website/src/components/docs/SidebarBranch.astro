@@ -12,7 +12,12 @@
  * rather than everything there is.
  */
 
-import { holdsPage, type SidebarItem } from "../../lib/navigation.ts"
+import Toc from "./Toc.astro"
+import {
+	holdsPage,
+	type SidebarItem,
+	type TocItem,
+} from "../../lib/navigation.ts"
 
 interface Props {
 	items: SidebarItem[]
@@ -21,9 +26,18 @@ interface Props {
 	depth?: number
 	mono?: boolean
 	variant?: "rail" | "mobile"
+	/** The headings of the page being read, listed under its row. */
+	toc?: TocItem[]
 }
 
-let { items, activeId, depth = 0, mono = false, variant = "rail" } = Astro.props
+let {
+	items,
+	activeId,
+	depth = 0,
+	mono = false,
+	variant = "rail",
+	toc = [],
+} = Astro.props
 ---
 
 {
@@ -46,6 +60,8 @@ let { items, activeId, depth = 0, mono = false, variant = "rail" } = Astro.props
 					{item.title}
 				</a>
 
+				{item.id === activeId && toc.length > 0 && <Toc items={toc} />}
+
 				{shown.length > 0 && (
 					<div class="branch" data-variant={variant}>
 						<Astro.self
@@ -54,6 +70,7 @@ let { items, activeId, depth = 0, mono = false, variant = "rail" } = Astro.props
 							depth={depth + 1}
 							mono={mono}
 							variant={variant}
+							toc={toc}
 						/>
 					</div>
 				)}

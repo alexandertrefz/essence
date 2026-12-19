@@ -130,6 +130,16 @@ export function getToc(
 	)
 }
 
+// More than these push the section's other pages out of sight in the rail.
+const LONGEST_FULL_OUTLINE = 10
+
+/** The outline as the rail shows it: a long one keeps only its `##` headings. */
+export function getRailToc(items: readonly TocItem[]): TocItem[] {
+	return items.length > LONGEST_FULL_OUTLINE
+		? items.filter((item) => item.depth === 2)
+		: [...items]
+}
+
 /** The anchor a guide step's title is reached by, unless the step names its own. */
 export function stepAnchor(title: string): string {
 	return title

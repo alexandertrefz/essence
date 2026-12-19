@@ -7,6 +7,7 @@ import {
 	getCrumbs,
 	getGuideToc,
 	getPrevNext,
+	getRailToc,
 	getReadingChain,
 	getSidebar,
 	getToc,
@@ -355,6 +356,27 @@ describe("breadcrumbs and the on-this-page list", () => {
 		expect(getToc(headings, 3).map((h) => h.slug)).toEqual([
 			"group",
 			"member",
+		])
+	})
+})
+
+describe("the outline in the rail", () => {
+	let outline = (length: number) =>
+		Array.from({ length }, (_, index) => ({
+			depth: index % 2 === 0 ? 2 : 3,
+			slug: `heading-${index}`,
+			text: `Heading ${index}`,
+		}))
+
+	it("shows a short outline whole and only the ## headings of a long one", () => {
+		expect(getRailToc(outline(10))).toEqual(outline(10))
+		expect(getRailToc(outline(11)).map((item) => item.slug)).toEqual([
+			"heading-0",
+			"heading-2",
+			"heading-4",
+			"heading-6",
+			"heading-8",
+			"heading-10",
 		])
 	})
 })

@@ -23,6 +23,7 @@ import ModeEntry from "../../components/docs/ModeEntry.astro"
 import Note from "../../components/docs/Note.astro"
 import PackageManagers from "../../components/docs/PackageManagers.astro"
 import ParamTable from "../../components/docs/ParamTable.astro"
+import PageLinks from "../../components/docs/PageLinks.astro"
 import PrevNext from "../../components/docs/PrevNext.astro"
 import ProtocolEntry from "../../components/docs/ProtocolEntry.astro"
 import RefinementEntry from "../../components/docs/RefinementEntry.astro"
@@ -65,7 +66,7 @@ let crumbs = getCrumbs(entries, entry.id)
 let { previous, next } = getPrevNext(entries, entry.id)
 let isGuide = entry.data.template === "guide"
 // A guide's list carries its steps as well as its headings — see
-// `getGuideToc` — so on every template the rail is what is on the page.
+// `getGuideToc` — so on every template the outline is what is on the page.
 let toc = isGuide
 	? getGuideToc(entry.body ?? "", headings, entry.data.tocDepth)
 	: getToc(headings, entry.data.tocDepth)
@@ -140,11 +141,7 @@ let components = {
 	activeId={entry.id}
 	activeSection={entry.data.section}
 	toc={toc}
-	editUrl={editUrl}
-	issueUrl={issueUrl}
 >
-	{isGuide && <StuckCard slot="aside" />}
-
 	<Breadcrumbs crumbs={crumbs} />
 
 	{
@@ -199,7 +196,10 @@ let components = {
 		)
 	}
 
+	{isGuide && <StuckCard />}
+
 	<PrevNext previous={previous} next={next} />
+	<PageLinks editUrl={editUrl} issueUrl={issueUrl} />
 </DocsLayout>
 
 <style>

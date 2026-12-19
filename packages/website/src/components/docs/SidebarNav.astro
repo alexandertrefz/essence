@@ -20,6 +20,7 @@ import {
 	holdsPage,
 	isOnePage,
 	type SidebarSection,
+	type TocItem,
 } from "../../lib/navigation.ts"
 
 interface Props {
@@ -27,9 +28,11 @@ interface Props {
 	/** Collection id of the page being read. */
 	activeId?: string
 	variant?: "rail" | "mobile"
+	/** The headings of the page being read, listed under its row. */
+	toc?: TocItem[]
 }
 
-let { section, activeId, variant = "rail" } = Astro.props
+let { section, activeId, variant = "rail", toc } = Astro.props
 let mono = section.id === "reference"
 ---
 
@@ -43,6 +46,7 @@ let mono = section.id === "reference"
 				activeId={activeId}
 				mono={mono}
 				variant={variant}
+				toc={toc}
 			/>
 		) : (
 			section.groups.map((group) => {
@@ -52,6 +56,7 @@ let mono = section.id === "reference"
 						activeId={activeId}
 						mono={mono}
 						variant={variant}
+						toc={toc}
 					/>
 				)
 

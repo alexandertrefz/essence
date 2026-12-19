@@ -1,0 +1,37 @@
+---
+/*
+ * What a reader can do about the page itself, under its end: edit it, or say
+ * that something on it is wrong.
+ */
+
+interface Props {
+	editUrl?: string
+	issueUrl: string
+}
+
+let { editUrl, issueUrl } = Astro.props
+---
+
+<div class="links">
+	{editUrl !== undefined && <a href={editUrl}>Edit this page</a>}
+	<a href={issueUrl}>Report an issue</a>
+</div>
+
+<style>
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 24px;
+		margin-top: 28px;
+		font-family: var(--font-mono);
+		font-size: 12px;
+	}
+
+	.links a {
+		color: var(--text-dimmer);
+	}
+
+	.links a:hover {
+		color: var(--accent);
+	}
+</style>

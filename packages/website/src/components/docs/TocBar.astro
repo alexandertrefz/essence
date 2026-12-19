@@ -1,61 +1,89 @@
 ---
 /*
- * The sticky "on this page" strip of screen 1k, shown below 1200px, where the
- * on-this-page column has no room.
+ * The sticky strip under the header below 1200px, where the rail has no room —
+ * screen 1k. It has the page's outline, and above 800px also the button that
+ * opens the rail as a drawer. Below that the header's own menu has the pages.
  *
- * A `<details>` rather than a scripted panel: it opens without JavaScript, and
- * the label on the right is the heading the scroll spy is currently on — the
- * same `data-toc-link` anchors the rail uses, so both stay in step.
+ * The outline is a `<details>` rather than a scripted panel: it opens without
+ * JavaScript, and the text on the right is the heading the scroll spy is
+ * currently on — the same `data-toc-link` anchors the rail uses, so both stay
+ * in step.
  */
 
 import type { TocItem } from "../../lib/navigation.ts"
 
 interface Props {
 	items: TocItem[]
+	/** The section whose pages the drawer lists. */
+	sectionLabel: string
+	/** The id of the drawer, a popover. */
+	drawerId: string
 }
 
-let { items } = Astro.props
+let { items, sectionLabel, drawerId } = Astro.props
 let first = items[0]
 ---
 
-{
-	items.length > 0 && (
-		<details class="bar">
-			<summary class="bar__row">
-				<span class="bar__label">on this page</span>
-				<span class="bar__current">
-					<svg
-						class="bar__chevron"
-						width="14"
-						height="14"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M6 9l6 6l6 -6" />
-					</svg>
-					<span data-toc-current>{first?.text}</span>
-				</span>
-			</summary>
+<div class="bar" data-outline={items.length > 0 ? "true" : "false"}>
+	<button class="bar__pages" type="button" popovertarget={drawerId}>
+		<svg
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.5"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M4 6l16 0"></path>
+			<path d="M4 12l16 0"></path>
+			<path d="M4 18l16 0"></path>
+		</svg>
+		{sectionLabel}
+		<span class="visually-hidden">pages</span>
+	</button>
 
-			<nav class="bar__list" aria-label="On this page">
-				{items.map((item) => (
-					<a
-						class="bar__link"
-						class:list={{ "bar__link--nested": item.depth > 2 }}
-						href={`#${item.slug}`}
-						data-toc-link={item.slug}
-					>
-						{item.text}
-					</a>
-				))}
-			</nav>
-		</details>
-	)
-}
+	{
+		items.length > 0 && (
+			<details class="bar__outline">
+				<summary class="bar__row">
+					<span class="bar__label">on this page</span>
+					<span class="bar__current">
+						<svg
+							class="bar__chevron"
+							width="14"
+							height="14"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M6 9l6 6l6 -6" />
+						</svg>
+						<span data-toc-current>{first?.text}</span>
+					</span>
+				</summary>
+
+				<nav class="bar__list" aria-label="On this page">
+					{items.map((item) => (
+						<a
+							class="bar__link"
+							class:list={{ "bar__link--nested": item.depth > 2 }}
+							href={`#${item.slug}`}
+							data-toc-link={item.slug}
+						>
+							{item.text}
+						</a>
+					))}
+				</nav>
+			</details>
+		)
+	}
+</div>
 
 <style>
 	.bar {
@@ -67,6 +95,10 @@ let first = items[0]
 		background: var(--header-bg-mobile);
 		-webkit-backdrop-filter: blur(28px) saturate(150%);
 		backdrop-filter: blur(28px) saturate(150%);
+	}
+
+	.bar__pages {
+		display: none;
 	}
 
 	.bar__row {
@@ -106,7 +138,7 @@ let first = items[0]
 		transition: transform 120ms ease;
 	}
 
-	.bar[open] .bar__chevron {
+	.bar__outline[open] .bar__chevron {
 		transform: rotate(180deg);
 	}
 
@@ -138,20 +170,79 @@ let first = items[0]
 		}
 	}
 
-	/* Beside the rail the page is shorter than its list can be, on List say. */
 	@media (min-width: 801px) and (max-width: 1199px) {
+		.bar {
+			display: flex;
+			align-items: center;
+			height: calc(var(--toc-bar-height) + 1px);
+		}
+
+		.bar__pages {
+			display: flex;
+			flex: none;
+			align-items: center;
+			gap: 8px;
+			height: 28px;
+			margin-left: calc(var(--gutter-docs) - 8px);
+			padding: 0 8px;
+			border: 0;
+			border-radius: 6px;
+			background: none;
+			font-family: var(--font-body);
+			font-size: 13.5px;
+			font-weight: 500;
+			color: var(--text-strong);
+			cursor: pointer;
+		}
+
+		.bar__pages:hover {
+			color: var(--text-hero);
+			background: var(--surface-hover);
+		}
+
+		.bar__outline {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.bar__row {
+			justify-content: flex-end;
+		}
+
+		/* Said and not shown: the button has the place it would stand in. */
+		.bar__label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		/*
+		 * Over the page rather than in the bar, which is as tall as the button.
+		 * Opaque, since a blur inside the bar's own blur sees nothing to blur.
+		 * A list longer than the window scrolls, as List's does.
+		 */
 		.bar__list {
+			position: absolute;
+			inset: 100% 0 auto;
 			max-height: calc(
-				100dvh - var(--header-height-docs) - var(--toc-bar-height)
+				100dvh - var(--header-height-docs) - var(--toc-bar-height) - 1px
 			);
 			overflow-y: auto;
 			overscroll-behavior: contain;
+			border-bottom: 1px solid var(--border);
+			background: var(--bg);
 		}
 	}
 
 	@media (max-width: 800px) {
 		.bar {
 			top: var(--header-height-mobile);
+		}
+
+		.bar[data-outline="false"] {
+			display: none;
 		}
 	}
 
