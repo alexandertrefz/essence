@@ -4,7 +4,7 @@ export {
 	type CompileDiagnostic,
 	type CompileFunction,
 	type CompileResult,
-	compileViaCli,
+	compileInProcess,
 } from "./compile"
 export { adapterCapabilities, EssenceDebugSession } from "./session"
 export type { AdapterOptions }

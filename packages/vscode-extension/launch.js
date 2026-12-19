@@ -42,8 +42,7 @@ export function expandPath(raw, { workspaceRoot, home } = {}) {
 }
 
 // Where each installer writes, which the user's shell would have added to
-// `PATH`: Bun's installer, Homebrew and the Node version managers. A global
-// `essence` may land in any of them.
+// `PATH`: Bun's installer, Homebrew and the Node version managers.
 function usualDirectories(name, { env, home, platform, list }) {
 	let directories = []
 	let add = (...segments) => {
@@ -52,12 +51,27 @@ function usualDirectories(name, { env, home, platform, list }) {
 		}
 	}
 
-	let bunDirectories = () => {
+	if (platform === "win32") {
+		if (name === "bun") {
+			add(env.BUN_INSTALL, "bin")
+			add(env.USERPROFILE, ".bun", "bin")
+			add(env.USERPROFILE, "scoop", "shims")
+		}
+
+		if (name === "node") {
+			add(env.ProgramFiles, "nodejs")
+			add(env.LOCALAPPDATA, "Volta", "bin")
+		}
+
+		return directories
+	}
+
+	if (name === "bun") {
 		add(env.BUN_INSTALL, "bin")
 		add(home, ".bun", "bin")
 	}
 
-	let nodeDirectories = () => {
+	if (name === "node") {
 		add(home, ".volta", "bin")
 		add(home, ".local", "share", "fnm", "aliases", "default", "bin")
 		add(home, ".fnm", "aliases", "default", "bin")
@@ -75,37 +89,9 @@ function usualDirectories(name, { env, home, platform, list }) {
 		}
 	}
 
-	if (platform === "win32") {
-		if (name === "bun" || name === "essence") {
-			add(env.BUN_INSTALL, "bin")
-			add(env.USERPROFILE, ".bun", "bin")
-			add(env.USERPROFILE, "scoop", "shims")
-		}
-
-		if (name === "node" || name === "essence") {
-			add(env.ProgramFiles, "nodejs")
-			add(env.LOCALAPPDATA, "Volta", "bin")
-			add(env.APPDATA, "npm")
-		}
-
-		return directories
-	}
-
-	if (name === "bun" || name === "essence") {
-		bunDirectories()
-	}
-
-	if (name === "node" || name === "essence") {
-		nodeDirectories()
-	}
-
 	add("/opt/homebrew/bin")
 	add("/usr/local/bin")
 	add("/home/linuxbrew/.linuxbrew/bin")
-
-	if (name === "essence") {
-		add(home, ".npm-global", "bin")
-	}
 
 	return directories
 }
@@ -196,7 +182,7 @@ export async function probeLoginShell(name, { platform, shell, run, exists }) {
 	return undefined
 }
 
-// Which `bun`, `node` or `essence` to run. A configured path that does not
+// Which `bun` or `node` to run. A configured path that does not
 // exist is an error rather than a reason to look elsewhere. See "Finding the
 // runtimes" in DEVELOPMENT.md.
 export async function resolveRuntime(
@@ -328,10 +314,13 @@ export function describeServer(server) {
 		: `${which}, run with '${server.command}'`
 }
 
-// Which CLI the Debug Adapter runs through: the setting, then a checkout open
-// in the workspace, then an installed `essence`. `kind` says what is left to
-// resolve: nothing for a `module`, Bun for `bun`, `essence` for `installed`.
-export function resolveCli(configured, { workspaceRoot, home, exists }) {
+// Which Debug Adapter to run, and how. The setting's CLI comes first, then that
+// of a checkout open in the workspace, then the bundled adapter. A `module` runs
+// on VS Code's own Node, and `bun` is left to be found for the rest.
+export function resolveDebugAdapter(
+	configured,
+	{ workspaceRoot, extensionPath, home, exists },
+) {
 	if (!isBlank(configured)) {
 		let cliPath = expandPath(configured, { workspaceRoot, home })
 
@@ -343,7 +332,7 @@ export function resolveCli(configured, { workspaceRoot, home, exists }) {
 
 		return {
 			kind: isBundle(cliPath) ? "module" : "bun",
-			path: cliPath,
+			args: [cliPath, "dap"],
 			description: `configured CLI '${cliPath}'`,
 		}
 	}
@@ -360,11 +349,23 @@ export function resolveCli(configured, { workspaceRoot, home, exists }) {
 		if (exists(checkoutBinary)) {
 			return {
 				kind: "bun",
-				path: checkoutBinary,
+				args: [checkoutBinary, "dap"],
 				description: `workspace checkout CLI '${checkoutBinary}'`,
 			}
 		}
 	}
 
-	return { kind: "installed", description: "the installed 'essence'" }
+	let bundledPath = path.join(extensionPath, "server", "debugAdapter.js")
+
+	if (!exists(bundledPath)) {
+		return {
+			error: "the bundled Debug Adapter is missing. Run 'bun run build' in packages/vscode-extension, or set 'essence.cli.path'.",
+		}
+	}
+
+	return {
+		kind: "module",
+		args: [bundledPath],
+		description: `bundled Debug Adapter '${bundledPath}'`,
+	}
 }

@@ -7,7 +7,7 @@ import {
 	expandPath,
 	findExecutable,
 	probeLoginShell,
-	resolveCli,
+	resolveDebugAdapter,
 	resolveRuntime,
 	resolveServer,
 } from "../launch.js"
@@ -344,53 +344,79 @@ describe("resolveServer", () => {
 	})
 })
 
-describe("resolveCli", () => {
+describe("resolveDebugAdapter", () => {
+	const bundled = path.join("/ext", "server", "debugAdapter.js")
 	const context = (existing: Array<string>) => ({
 		workspaceRoot: "/repo",
+		extensionPath: "/ext",
 		home: "/home/ada",
 		exists: (candidate: string) => existing.includes(candidate),
 	})
 
-	it("runs a configured bundle as a module and anything else with bun", () => {
+	it("runs the bundled adapter when nothing else is named", () => {
+		let expected = {
+			kind: "module",
+			args: [bundled],
+			description: `bundled Debug Adapter '${bundled}'`,
+		}
+
+		expect(resolveDebugAdapter(undefined, context([bundled]))).toEqual(
+			expected,
+		)
 		expect(
-			resolveCli("/tools/essence.js", context(["/tools/essence.js"])),
+			resolveDebugAdapter("", {
+				...context([bundled]),
+				workspaceRoot: undefined,
+			}),
+		).toEqual(expected)
+	})
+
+	it("runs a configured CLI bundle as a module and anything else with bun", () => {
+		expect(
+			resolveDebugAdapter(
+				"/tools/essence.js",
+				context(["/tools/essence.js", bundled]),
+			),
 		).toEqual({
 			kind: "module",
-			path: "/tools/essence.js",
+			args: ["/tools/essence.js", "dap"],
 			description: "configured CLI '/tools/essence.js'",
 		})
 
 		let launcher = "/repo/packages/cli/bin/essence"
 
 		expect(
-			resolveCli(
+			resolveDebugAdapter(
 				"${workspaceFolder}/packages/cli/bin/essence",
-				context([launcher]),
-			).kind,
-		).toBe("bun")
+				context([launcher, bundled]),
+			),
+		).toEqual({
+			kind: "bun",
+			args: [launcher, "dap"],
+			description: `configured CLI '${launcher}'`,
+		})
 	})
 
 	it("refuses a configured path that does not exist", () => {
-		let result = resolveCli("/nowhere/essence", context([]))
+		let result = resolveDebugAdapter("/nowhere/essence", context([bundled]))
 
 		expect(result.error).toContain("/nowhere/essence")
 		expect(result.kind).toBeUndefined()
 	})
 
-	it("finds a checkout's own launcher in the workspace", () => {
+	it("prefers a checkout's own launcher in the workspace", () => {
 		let launcher = path.join("/repo", "packages", "cli", "bin", "essence")
 
-		expect(resolveCli("", context([launcher]))).toEqual({
+		expect(resolveDebugAdapter("", context([launcher, bundled]))).toEqual({
 			kind: "bun",
-			path: launcher,
+			args: [launcher, "dap"],
 			description: `workspace checkout CLI '${launcher}'`,
 		})
 	})
 
-	it("otherwise wants the installed essence found", () => {
-		expect(resolveCli(undefined, context([]))).toEqual({
-			kind: "installed",
-			description: "the installed 'essence'",
-		})
+	it("says how to build a missing bundle", () => {
+		expect(resolveDebugAdapter("", context([])).error).toContain(
+			"bun run build",
+		)
 	})
 })

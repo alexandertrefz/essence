@@ -15,7 +15,7 @@ import {
 import {
 	describeEnvironment,
 	describeServer,
-	resolveCli,
+	resolveDebugAdapter,
 	resolveRuntime,
 	resolveServer,
 } from "./launch.js"
@@ -437,62 +437,52 @@ function queue(work) {
 	return lifecycle
 }
 
-// The Debug Adapter is the CLI's `dap` command, so the binary that compiles
-// also debugs. A bundle runs on the extension host's own executable as plain
-// Node, through `ELECTRON_RUN_AS_NODE`; Bun or `essence` is found otherwise.
-async function createDebugAdapter() {
-	let cli = resolveCli(settings().get("cli.path"), {
+// A bundled adapter runs on the extension host's own executable as plain Node,
+// through `ELECTRON_RUN_AS_NODE`, so it needs nothing installed. A CLI run from
+// source needs Bun.
+async function createDebugAdapter(context) {
+	let adapter = resolveDebugAdapter(settings().get("cli.path"), {
 		workspaceRoot: workspaceRoot(),
+		extensionPath: context.extensionPath,
 		home: os.homedir(),
 		exists: fs.existsSync,
 	})
 
-	if (cli.error !== undefined) {
-		reportFailure(cli.error)
+	if (adapter.error !== undefined) {
+		reportFailure(adapter.error)
 
 		return undefined
 	}
 
-	if (cli.kind === "module") {
+	if (adapter.kind === "module") {
 		outputChannel.appendLine(
-			`Starting the Debug Adapter through the ${cli.description}, run on VS Code's own Node.`,
+			`Debugging through the ${adapter.description}, run on VS Code's own Node.`,
 		)
 
 		return new vscode.DebugAdapterExecutable(
 			process.execPath,
-			[cli.path, "dap"],
+			adapter.args,
 			{ env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
 		)
 	}
 
-	let runtimeName = cli.kind === "bun" ? "bun" : "essence"
-	// An installed `essence` is only searched for, since `essence.cli.path`
-	// is the setting that names a CLI.
-	let runtime =
-		cli.kind === "bun"
-			? await findRuntime("bun")
-			: await resolveRuntime("essence", undefined, runtimeContext())
+	let bun = await findRuntime("bun")
 
-	reportRuntimeLookup(runtimeName, runtime)
+	reportRuntimeLookup("bun", bun)
 
-	if (runtime.error !== undefined) {
+	if (bun.error !== undefined) {
 		reportFailure(
-			cli.kind === "bun"
-				? `the ${cli.description} needs Bun to run, but ${runtime.error} Set 'essence.bun.path', or point 'essence.cli.path' at a built bundle.`
-				: `${runtime.error} Install the Essence CLI, or set 'essence.cli.path'.`,
+			`the ${adapter.description} needs Bun to run, but ${bun.error} Set 'essence.bun.path', or point 'essence.cli.path' at a built bundle.`,
 		)
 
 		return undefined
 	}
 
 	outputChannel.appendLine(
-		`Starting the Debug Adapter through the ${cli.description}, run with '${runtime.path}'.`,
+		`Debugging through the ${adapter.description}, run with '${bun.path}'.`,
 	)
 
-	return new vscode.DebugAdapterExecutable(
-		runtime.path,
-		cli.kind === "bun" ? [cli.path, "dap"] : ["dap"],
-	)
+	return new vscode.DebugAdapterExecutable(bun.path, adapter.args)
 }
 
 // What the Run and Debug view offers before any launch.json exists: the same
@@ -697,7 +687,7 @@ export async function activate(context) {
 			vscode.DebugConfigurationProviderTriggerKind.Dynamic,
 		),
 		vscode.debug.registerDebugAdapterDescriptorFactory("essence", {
-			createDebugAdapterDescriptor: () => createDebugAdapter(),
+			createDebugAdapterDescriptor: () => createDebugAdapter(context),
 		}),
 		// A restart drops diagnostics for a moment, so it is offered, not
 		// forced. vscode-languageclient applies `essence.trace.server` itself.

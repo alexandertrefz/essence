@@ -8,7 +8,8 @@ Start it as `essence dap` from
 [`@essence-lang/cli`](https://www.npmjs.com/package/@essence-lang/cli), or through this
 package's own `esdap` launcher. The
 [Essence VS Code extension](https://github.com/alexandertrefz/essence/tree/master/packages/vscode-extension)
-spawns it for every debug session; any DAP client can do the same.
+bundles it and spawns it for every debug session; any DAP client can do the
+same.
 
 A launch compiles the `.es` program (or takes a precompiled `artifact`), runs
 the bundle under Node's inspector, and translates between the two protocols
@@ -19,10 +20,15 @@ author wrote — a `match` reads as one frame, standard-library frames as
 the runtime and the prelude, and the Variables view renders values the way
 `Terminal.inspect` spells them, live inside the debuggee.
 
-The adapter compiles nothing itself. What compiling *means* is a capability
-the host injects: `essence dap` hands in the CLI's in-process pipeline, and
-the standalone `esdap` falls back to spawning `essence build`. From the
-compiler it imports only naming rules: `isSynthesizedName`, to tell the
+What compiling *means* is a capability the host injects. `essence dap` hands in
+the CLI's pipeline, with its bundle cache. `esdap` and the VS Code extension hand
+in this package's own `compileInProcess`, which needs no CLI. It builds the
+bundle and its map with the compiler's `compileToOutputs` under
+`unoptimisedOptions`, writes them with `writeOutputs`, stops esbuild with
+`stopBundler`, and reports a compiler that throws as an `internalError`.
+
+The session itself imports only naming rules from the compiler:
+`isSynthesizedName`, to tell the
 bindings the compiler made from the ones the author wrote,
 `withoutOverloadSuffix`, to drop an Overload's mangled suffix, `writtenName`,
 to spell a name written with a leading `_` as the bundle does, and the rewriter's

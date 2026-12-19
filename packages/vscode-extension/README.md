@@ -246,9 +246,9 @@ a `match` reads as one), compiler glue is hidden, and values render the way
 `Terminal.inspect` spells them — `3/4`, `"text"`, `Ordering#Less`,
 `{ width = 3, height = 4 }` — expanded children included.
 
-The session is the Essence Debug Adapter, `essence dap`: the same binary that
-compiles the program drives it under Node's inspector, reading the compiler's
-source maps. Stepping is carried over the standard library prelude and the
+The session is the Essence Debug Adapter, which ships inside the extension with
+the compiler. It compiles the program and drives it under Node's inspector,
+reading the compiler's source maps. Stepping is carried over the standard library prelude and the
 inlined runtime; `stopOnEntry` pauses on the first statement the author
 wrote, not on the bundle's bootstrap.
 
@@ -263,8 +263,8 @@ compiled frame — documented rather than hidden — though results render as
 Essence values, and a lone identifier like `ok?`, `new` or `Object` is tried
 first under its compiled name, then as JavaScript.
 
-Debugging needs the `essence` CLI: `essence.cli.path` names it explicitly,
-and otherwise the installed `essence` is used.
+`essence.cli.path` debugs through an `essence` CLI of your own instead, and a
+checkout of the Essence repository open in the workspace debugs through its own.
 
 ## Requirements
 
@@ -272,12 +272,12 @@ None for the language features. The Language Server is bundled and runs on the
 Node that ships with VS Code — it is forked from the extension host itself, so
 it needs nothing on PATH and cannot be broken by a PATH VS Code failed to read.
 
-Debugging additionally needs the `essence` CLI (see above) and a Node to run
-the compiled program on. Neither has to be on PATH: each is looked for on PATH
-first, then where its installer puts it (`~/.bun/bin`, Homebrew, volta, fnm,
-nvm), then by asking the login shell — the question VS Code asks at launch,
-and sometimes gives up on. `essence.bun.path` and `essence.node.path` name
-either outright. `essence.server.path` and `essence.cli.path` accept
+Debugging additionally needs a Node to run the compiled program on. It does not
+have to be on PATH: it is looked for on PATH first, then where its installer
+puts it (Homebrew, volta, fnm, nvm), then by asking the login shell — the
+question VS Code asks at launch, and sometimes gives up on. `essence.node.path`
+names it outright. Bun is needed, and looked for the same way, only where
+`essence.server.path` or `essence.cli.path` names source. `essence.server.path` and `essence.cli.path` accept
 `${workspaceFolder}`, `~` and paths relative to the workspace.
 
 The status bar shows whether the server is running; clicking it restarts it.

@@ -175,7 +175,7 @@
 				"essence.cli.path": {
 					"type": "string",
 					"default": "",
-					"markdownDescription": "Use a specific `essence` CLI for debugging. Leave empty to use the one installed on this machine."
+					"markdownDescription": "Use a specific `essence` CLI for debugging. Leave empty to use the debugger bundled with the extension."
 				}
 			}
 		},
@@ -300,10 +300,12 @@
 	},
 	"devDependencies": {
 		"@essence-lang/compiler": "0.6.0",
+		"@essence-lang/debug-adapter": "0.6.0",
 		"@essence-lang/language-server": "0.6.0",
 		"@essence-lang/runtime": "0.6.0",
 		"@essence-lang/standard-library": "0.6.0",
 		"@types/vscode": "1.100.0",
+		"@vscode/debugadapter-testsupport": "1.68.0",
 		"@vscode/vsce": "3.9.2",
 		"esbuild-wasm": "0.28.1",
 		"minimatch": "10.2.5",

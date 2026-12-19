@@ -30,7 +30,7 @@ bun run --cwd packages/vscode-extension package
 
 The command writes `essence-language-<version>.vsix` into `packages/vscode-extension`, with the server bundled inside. Install that file with **Extensions: Install from VSIX…** in the Command Palette, or pass its path to `code --install-extension`.
 
-Debugging needs more: the `essence` command, and a Node to run your program on. The extension looks for both on your PATH, then in the directories their installers use, then through your login shell. `essence.cli.path` and `essence.node.path` name them outright, and `essence.bun.path` names the Bun a checkout's `essence` runs on. [Debugging](/docs/guides/debugging) covers the debugger and where the extension looks.
+Debugging needs one thing more, a Node to run your program on. The debugger itself ships inside the extension. The extension looks for `node` on your PATH, then in the directories its installers use, then through your login shell. `essence.node.path` names it outright. [Debugging](/docs/guides/debugging) covers the debugger and where the extension looks.
 
 The bundled server is also the fallback. If the `essence.server.path` setting names a server of your own that cannot run, the extension runs its bundled server instead and shows a warning.
 
@@ -181,7 +181,7 @@ The extension has nine settings. The server reads four of them and applies a cha
 | `essence.tests.debounce` | `450` | server | How many milliseconds the server waits after your last keystroke before it runs the tests again. |
 | `essence.server.path` | `""` | extension | A language server to run instead of the bundled one. A `.js`, `.cjs` or `.mjs` file runs on VS Code's Node; anything else is source and runs with Bun. |
 | `essence.bun.path` | `""` | extension | Where Bun is, for an `essence.server.path` or `essence.cli.path` that names source. |
-| `essence.cli.path` | `""` | extension | The `essence` command the debugger runs. |
+| `essence.cli.path` | `""` | extension | An `essence` command to debug through instead of the bundled debugger. |
 | `essence.node.path` | `""` | extension | The Node the debugger runs your program on. A launch configuration's `runtimeExecutable` overrides it. |
 | `essence.trace.server` | `"off"` | extension | Logs the traffic between VS Code and the server to the output channel. Set it to `"messages"` or `"verbose"`. |
 

@@ -658,6 +658,43 @@ describe("a debug session", () => {
 		}
 	}, 60_000)
 
+	// The extension starts the adapter on VS Code's executable under this
+	// variable, which is not the program's to inherit.
+	it("keeps ELECTRON_RUN_AS_NODE out of the program's environment", async () => {
+		client = new DebugClient("bun", adapterBinary, "essence", {
+			env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+		})
+		client.defaultTimeout = 30_000
+
+		await client.start()
+		await client.initializeRequest()
+
+		let directory = mkdtempSync(path.join(tmpdir(), "essence-dap-spec-"))
+		let artifactPath = path.join(directory, "environment.js")
+		let output: Array<string> = []
+
+		writeFileSync(
+			artifactPath,
+			'console.log("ELECTRON_RUN_AS_NODE" in process.env, process.env.ASKED)\n',
+		)
+		client.on("output", (event) => output.push(event.body.output))
+
+		try {
+			await Promise.all([
+				client.launch({
+					artifact: artifactPath,
+					env: { ASKED: "yes" },
+				} as never),
+				client.configurationSequence(),
+				client.waitForEvent("terminated"),
+			])
+
+			expect(output.join("")).toBe("false yes\n")
+		} finally {
+			rmSync(directory, { recursive: true, force: true })
+		}
+	}, 60_000)
+
 	it("fails the launch of a program that does not compile", async () => {
 		client = await startedClient()
 

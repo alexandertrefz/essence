@@ -1,5 +1,5 @@
-// Bundles the server from the `@essence-lang/language-server` dependency, so
-// the build works inside the monorepo and outside it. The standard library's
+// Bundles the server and the Debug Adapter from their `@essence-lang`
+// dependencies, so the build works inside the monorepo and outside it. The standard library's
 // `.es` sources are copied beside the bundle, since the loader reads them with
 // `readdirSync`.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -15,17 +15,20 @@ let serverEntry = fileURLToPath(
 let workerEntry = fileURLToPath(
 	import.meta.resolve("@essence-lang/language-server/testWorker"),
 )
+let debugAdapterEntry = fileURLToPath(
+	import.meta.resolve("@essence-lang/debug-adapter/adapterEntry"),
+)
 let stdlibEntry = fileURLToPath(
 	import.meta.resolve("@essence-lang/standard-library"),
 )
 let stdlibSources = path.resolve(path.dirname(stdlibEntry), "../sources")
-// The runtime's TypeScript sources go beside the bundle too, since the Bundler
-// reads them off disk when the test session's Worker compiles a Program.
+// The runtime's TypeScript sources go beside the bundles too. The Bundler reads
+// them off disk when the test session or the debugger compiles a Program, and
 // `RUNTIME_DIRECTORY` looks for them here.
 let runtimeEntry = fileURLToPath(import.meta.resolve("@essence-lang/runtime"))
 let runtimeSources = path.dirname(runtimeEntry)
 
-// The Worker bundles each Program with esbuild, whose native binary differs per
+// Each Program is bundled with esbuild, whose native binary differs per
 // platform. The extension ships esbuild's WebAssembly build instead. See "The
 // test session's esbuild" in DEVELOPMENT.md.
 let esbuildWasmPackage = path.dirname(
@@ -146,12 +149,13 @@ function copyESBuildWasm(directory) {
 	)
 }
 
-// Writes `server.js`, `testWorker.js` and what they read at run time into
-// `directory`.
+// Writes `server.js`, `testWorker.js`, `debugAdapter.js` and what they read at
+// run time into `directory`.
 export async function buildServer(directory) {
 	for (let [entry, name] of [
 		[serverEntry, "server.js"],
 		[workerEntry, "testWorker.js"],
+		[debugAdapterEntry, "debugAdapter.js"],
 	]) {
 		let build = await Bun.build({
 			entrypoints: [entry],

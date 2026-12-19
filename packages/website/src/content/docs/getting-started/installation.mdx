@@ -111,7 +111,7 @@ code --install-extension essence.essence-language
 
 Nothing has to be on your path for the language features. The language server ships inside the extension. It runs on the Node that VS Code carries, the way VS Code's TypeScript support works without a `typescript` package installed. Every feature and setting is on [Editor setup](/docs/guides/editor-setup).
 
-Only debugging needs the `essence` command, and a Node to run your program on. The extension uses the `essence.cli.path` setting when you set it, then a checkout open in the workspace, then an `essence` on your path. A project install is not on your path, so point `essence.cli.path` at `node_modules/@essence-lang/cli/bin/essence.js`.
+Debugging needs a Node to run your program on. The debugger itself ships inside the extension, so it needs no `essence` command.
 
 The extension is not on Open VSX, the registry VS Code's forks install from. For those editors, build the `.vsix` file from a checkout, as below.
 

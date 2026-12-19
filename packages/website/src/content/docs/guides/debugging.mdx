@@ -136,10 +136,10 @@ A debug adapter is the program between the editor and your running program: it s
 
 | Program | What runs it |
 | --- | --- |
-| The debug adapter, `essence dap`, which compiles `Weather.es` and drives the session | The Essence CLI |
+| The debug adapter, which compiles `Weather.es` and drives the session | VS Code's own Node |
 | Your compiled program | Node |
 
-The extension runs the CLI that the `essence.cli.path` setting names. Without the setting, it runs `packages/cli/bin/essence` when the first workspace folder is a checkout of the Essence repository. Otherwise it runs an installed `essence`, looked for the way `node` is. An installed `essence` runs on Node. A `.js` file named by the setting runs on VS Code's own Node. A checkout's `packages/cli/bin/essence`, or any other file the setting names, runs on Bun, which the `essence.bun.path` setting can name. The `Essence` channel of the Output panel records which CLI started, on a line that begins `Starting the Debug Adapter through the`.
+The adapter ships inside the extension, with the compiler, so debugging needs no `essence` command. The `essence.cli.path` setting names a CLI to debug through instead. Without the setting, a checkout of the Essence repository debugs through its own `packages/cli/bin/essence` when it is the first workspace folder. A `.js` file named by the setting runs on VS Code's own Node. A checkout's `packages/cli/bin/essence`, or any other file the setting names, runs on Bun, which the `essence.bun.path` setting can name. The `Essence` channel of the Output panel records which adapter started, on a line that begins `Debugging through the`.
 
 If the program does not compile, nothing runs. Change line 20 so that `degrees` holds a string:
 
@@ -414,9 +414,9 @@ Three attributes help when the session itself seems wrong:
 
 ## `essence dap` and `esdap`
 
-The adapter speaks the Debug Adapter Protocol over standard input and output, so any editor with a client for that protocol can start it. [`essence dap`](/docs/reference/cli#dap) is the adapter run by the CLI, compiling with the CLI's own pipeline in the same process. It is what VS Code starts.
+The adapter speaks the Debug Adapter Protocol over standard input and output, so any editor with a client for that protocol can start it. [`essence dap`](/docs/reference/cli#dap) is the adapter run by the CLI. VS Code starts the copy inside the extension.
 
-`esdap` is the same adapter as a command of its own, from the `@essence-lang/debug-adapter` package. It compiles by running `essence build` with `--sourcemap` and `--no-optimise`, and with `--tests` for a test session. It runs that build in the program's directory, so a compile error names the file relative to it: `Weather.es:20:57` instead of the full path.
+`esdap` is the same adapter as a command of its own, from the `@essence-lang/debug-adapter` package. Both compile the program in their own process, as `essence build` does with `--sourcemap` and `--no-optimise`, and with `--tests` for a test session.
 
 ## Restricted Mode
 

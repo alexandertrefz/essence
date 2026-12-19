@@ -631,6 +631,12 @@
 
 ### Editor
 
+- Debugging needs no `essence` command. The debugger ships inside the extension
+  with the compiler, so F5 only needs Node to run the program on.
+  `essence.cli.path` still names a CLI to debug through instead. An installed
+  `essence` is no longer looked for.
+- `esdap` compiles in its own process instead of running `essence build`, and
+  names a file in a compile error by its full path.
 - A capability used but never named, such as `terminal`, gets the Quick Fix
   **Add 'terminal' to 'from host'**. Completion offers the capabilities
   inside `from host { … }` and in a test's `with { … }`, and offers one the

@@ -70,8 +70,8 @@ export const adapterCapabilities: DebugProtocol.Capabilities = {
 const VARIABLE_OBJECT_GROUP = "essence-variables"
 
 export type AdapterOptions = {
-	// `essence dap` injects its in-process pipeline, `bin/esdap` a spawn of
-	// the CLI. Without one, a launch needs a precompiled `artifact`.
+	// `essence dap` injects the CLI's pipeline, every other host
+	// `compileInProcess`. Without one, a launch needs a precompiled `artifact`.
 	compile?: CompileFunction
 }
 
@@ -184,7 +184,7 @@ export class EssenceDebugSession extends DebugSession {
 				entryPath: entryPath ?? bundlePath!,
 				programArguments: args.args ?? [],
 				cwd: args.cwd ?? path.dirname(sourcePath),
-				env: { ...process.env, ...args.env },
+				env: { ...programEnvironment(), ...args.env },
 				onStdout: (text) =>
 					this.sendEvent(new OutputEvent(text, "stdout")),
 				onStderr: (text) =>
@@ -1218,6 +1218,16 @@ export class EssenceDebugSession extends DebugSession {
 			})
 		}
 	}
+}
+
+// The environment the program inherits. The VS Code extension runs the adapter
+// on the editor's own executable, and this variable is what makes that one act
+// as Node. It is the adapter's alone: an Electron app the program starts would
+// come up as Node too.
+function programEnvironment(): Record<string, string | undefined> {
+	let { ELECTRON_RUN_AS_NODE: _, ...environment } = process.env
+
+	return environment
 }
 
 function renderDiagnostic(diagnostic: CompileDiagnostic): string {

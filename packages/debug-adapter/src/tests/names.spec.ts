@@ -157,8 +157,8 @@ describe("isCompilerBinding", () => {
 	})
 })
 
-// The README says the adapter borrows only the compiler's naming rules, and
-// names each one, so an import it adds must be named there too. An import of
+// The README names everything the adapter takes from the compiler, so an import
+// it adds must be named there too. An import of
 // another shape could hide a name, so every import is held to the braced one.
 describe("the compiler imports", () => {
 	it("are each named in the README", () => {

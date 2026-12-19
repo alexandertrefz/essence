@@ -2,11 +2,12 @@
 
 The extension is one package of the [Essence
 monorepo](https://github.com/alexandertrefz/essence), but what it bundles is a
-DEPENDENCY: `@essence-lang/language-server`, pinned by exact version in
-`devDependencies` — the published, compiled package. Inside the monorepo the
-workspace satisfies that pin, so `buildServer.js` resolves to the sibling
-package's TypeScript sources; anywhere else, `bun install` fetches the
-published package and the same build bundles its compiled `dist/`. The
+DEPENDENCY: `@essence-lang/language-server` and `@essence-lang/debug-adapter`,
+pinned by exact version in `devDependencies` — the published, compiled packages.
+Inside the monorepo the workspace satisfies those pins, so `buildServer.js`
+resolves to the sibling packages' TypeScript sources; anywhere else, `bun
+install` fetches the published packages and the same build bundles their compiled
+`dist/`. The
 standard library's `.es` sources are copied beside the bundle the same way,
 resolved off `@essence-lang/standard-library` rather than a relative path — and
 so are the runtime's, which the Bundler writes absolute paths to and reads back
@@ -17,6 +18,11 @@ The live test session's Worker is bundled BESIDE the server as
 as one file with nothing to resolve out of. The Worker's one import from
 outside its bundle is esbuild, copied beside it as `server/esbuild-wasm/` (see
 "The test session's esbuild").
+
+The Debug Adapter is bundled beside them as `server/debugAdapter.js`, with the
+compiler inside. It compiles the program in its own process, reading the same
+copies of the standard library, the runtime and esbuild. So F5 needs no
+`essence` CLI, only a Node to run the program on.
 
 The bundle runs on the Node VS Code ships, not on Bun. A dependency whose
 `main` is a UMD build, as `jsonc-parser`'s is, requires its own files from
@@ -38,8 +44,9 @@ checkout.
 
 ```sh
 bun install        # links the workspace, or fetches the published packages
-bun run build      # server/server.js, server/testWorker.js, dist/extension.js,
-                   # and what each of them reads at run time
+bun run build      # server/server.js, server/testWorker.js,
+                   # server/debugAdapter.js, dist/extension.js, and what each
+                   # of them reads at run time
 ```
 
 Press `F5` ("Extension") to open an Extension Development Host.
@@ -81,7 +88,8 @@ slow `.zshrc`, every extension host of the session runs on the bare launchd
 `PATH`. Neither Bun nor a user-installed Node is on it.
 
 So a bundle runs on the Node that VS Code ships, which needs no lookup. That
-covers the bundled server, a configured `.js` server and a `.js` CLI. Anything
+covers the bundled server and Debug Adapter, a configured `.js` server and a
+`.js` CLI. Anything
 that needs a runtime is resolved by `resolveRuntime`, in this order:
 
 1. The explicit setting, such as `essence.bun.path`. A path that does not
@@ -104,10 +112,15 @@ When a configured server cannot run, `resolveServer` offers the bundled one as
 `fallback`. The extension runs it with a warning, so diagnostics keep coming
 while the setting is fixed.
 
-`resolveCli` picks the CLI the debug adapter runs through. The setting comes
-first, then a checkout open in the workspace, whose `bin/essence` runs on Bun,
-then an installed `essence`. `resolveRuntime` finds that one without a setting
-of its own, since `essence.cli.path` is the setting that names a CLI.
+`resolveDebugAdapter` picks the Debug Adapter. The CLI that `essence.cli.path`
+names comes first, then that of a checkout open in the workspace, whose
+`bin/essence` runs on Bun. Each is the adapter through its `dap` command.
+Otherwise the bundled adapter runs. An installed `essence` is never looked for:
+it may be of another version than the server that reports the file's errors.
+
+The bundled adapter runs on the extension host's own executable, under
+`ELECTRON_RUN_AS_NODE`. The adapter keeps that variable for esbuild, which it
+starts on the same executable, and takes it out of the program's environment.
 
 ## Restarting the server
 
@@ -144,8 +157,9 @@ hand, in the Extension Development Host:
   runs without debugging or pausing.
 - A Program with a Diagnostic fails the launch with the Diagnostics in the
   Debug Console; the Problems view carries the same details.
-- `essence.cli.path` pointed at a checkout's `packages/cli/bin/essence` is
-  used and named in the Essence output channel.
+- The Essence output channel names the bundled Debug Adapter. With
+  `essence.cli.path` pointed at a checkout's `packages/cli/bin/essence`, it
+  names that CLI instead.
 
 ## The test walkthrough
 

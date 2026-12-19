@@ -3,6 +3,7 @@ import * as path from "node:path"
 import type { common } from "@essence-lang/interfaces"
 
 import { analyseLinkedModules } from "../analysis"
+import type { BundleOutput } from "../bundler/index"
 import { type CompileMode, modeKey, modeOf } from "../compileMode"
 import { containsErrors } from "../diagnostics/index"
 import { loadModuleGraph, type ModuleGraph } from "../modules/graph"
@@ -147,6 +148,12 @@ export type MemoryEmitResult = MemoryLinkResult & {
 	sources: ModuleSources
 }
 
+// A compile's answer as the files a build writes: the bundle, and its linked
+// map beside it. Empty exactly when the compile stopped.
+export type MemoryOutputsResult = MemoryLinkResult & {
+	outputs: Array<BundleOutput>
+}
+
 export function linkToMemory(
 	entryPath: string,
 	options: EmbedOptions = {},
@@ -195,10 +202,42 @@ export async function compileToMemory(
 	entryPath: string,
 	options: EmbedOptions = {},
 ): Promise<MemoryCompileResult> {
+	// Inline, since a host is handed one string and nothing beside it.
+	let { outputs, ...result } = await compileOutputs(
+		entryPath,
+		options,
+		"inline",
+	)
+	let primary = outputs.find((output) => !output.path.endsWith(".map"))
+
+	return {
+		code:
+			primary === undefined
+				? ""
+				: new TextDecoder().decode(primary.contents),
+		...result,
+	}
+}
+
+// The compile for a host that runs the bundle from a file, as the debug adapter
+// does. The outputs carry their paths, and `writeOutputs` of the Bundler writes
+// them.
+export async function compileToOutputs(
+	entryPath: string,
+	options: EmbedOptions & { outputFileName: string },
+): Promise<MemoryOutputsResult> {
+	return compileOutputs(entryPath, options, "linked")
+}
+
+async function compileOutputs(
+	entryPath: string,
+	options: EmbedOptions,
+	sourcemapMode: "linked" | "inline",
+): Promise<MemoryOutputsResult> {
 	let prepared = validateGraph(entryPath, options)
 
 	if ("stopped" in prepared) {
-		return { code: "", ...prepared.stopped }
+		return { outputs: [], ...prepared.stopped }
 	}
 
 	let bundled = await emitBundle({
@@ -206,26 +245,14 @@ export async function compileToMemory(
 		sourceFileName: entryPath,
 		outputFileName:
 			options.outputFileName ?? defaultOutputFileName(prepared.entry),
-		// Inline, since a host is handed one string and nothing beside it.
 		sourcemap: true,
-		sourcemapMode: "inline",
+		sourcemapMode,
 		transformSources: options.transformSources,
 	})
 
 	// A bundling failure is a compiler bug, so it goes under the entry.
-	if (containsErrors(bundled.diagnostics)) {
-		return { code: "", ...prepared.answer(bundled.diagnostics) }
-	}
-
-	let primary = bundled.outputs.find(
-		(output) => !output.path.endsWith(".map"),
-	)
-
 	return {
-		code:
-			primary === undefined
-				? ""
-				: new TextDecoder().decode(primary.contents),
+		outputs: containsErrors(bundled.diagnostics) ? [] : bundled.outputs,
 		...prepared.answer(bundled.diagnostics),
 	}
 }

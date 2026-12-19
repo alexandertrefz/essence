@@ -14,6 +14,8 @@ import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { DebugClient } from "@vscode/debugadapter-testsupport"
+
 import { buildExtension } from "../buildExtension.js"
 import { buildServer } from "../buildServer.js"
 
@@ -250,7 +252,7 @@ function directoriesAbove(start: string): Array<string> {
 	return directories
 }
 
-describe("The bundled Language Server", () => {
+describe("The bundled Language Server and Debug Adapter", () => {
 	it.skipIf(node === null)(
 		"starts under Node and answers `initialize`",
 		async () => {
@@ -358,6 +360,110 @@ describe("The bundled Language Server", () => {
 
 			expect(staged[0]).toHaveLength(1)
 			expect(staged[1]).toEqual(staged[0]!)
+		},
+	)
+
+	// F5 on a machine with only the extension: nothing to resolve a package
+	// from, and neither `essence` nor `node` on `PATH`.
+	it.skipIf(node === null)(
+		"debugs a program with no essence installed",
+		async () => {
+			await built()
+
+			// The canonical path, since macOS's temporary directory is a symlink
+			// and a breakpoint binds on the path the source map names.
+			let program = path.join(realpathSync(workspace), "Greeting.es")
+
+			writeFileSync(
+				program,
+				[
+					"import {",
+					"\tfrom host { terminal }",
+					"}",
+					"",
+					"implementation {",
+					"\tfunction greet(_ name: String) -> String {",
+					'\t\tconstant greeting = "Hello, {name}!"',
+					"",
+					"\t\t<- greeting",
+					"\t}",
+					"",
+					'\tterminal::print(greet("Ada"))',
+					"}",
+					"",
+				].join("\n"),
+			)
+
+			let executable = Bun.spawnSync([
+				node as string,
+				"-p",
+				"process.execPath",
+			])
+				.stdout.toString()
+				.trim()
+			let { NODE_PATH: _, ...environment } = process.env
+			let client = new DebugClient(
+				executable,
+				path.join(directory, "debugAdapter.js"),
+				"essence",
+				{
+					cwd: workspace,
+					env: {
+						...environment,
+						ESSENCE_COMPILER_CACHE: "off",
+						PATH: workspace,
+					},
+				},
+			)
+			let output: Array<string> = []
+
+			client.defaultTimeout = 30_000
+			client.on("output", (event) => output.push(event.body.output))
+
+			try {
+				await client.start()
+				await client.initializeRequest()
+
+				let initialized = client.waitForEvent("initialized")
+				let launched = client.launch({
+					program,
+					runtimeExecutable: executable,
+				} as never)
+
+				await Promise.race([initialized, launched])
+
+				let { body } = await client.setBreakpointsRequest({
+					source: { path: program },
+					breakpoints: [{ line: 7 }],
+				})
+
+				expect(body.breakpoints).toMatchObject([
+					{ verified: true, line: 7 },
+				])
+
+				let stopped = client.waitForEvent("stopped")
+
+				await client.configurationDoneRequest()
+				await launched
+
+				expect((await stopped).body.reason).toBe("breakpoint")
+
+				let stack = await client.stackTraceRequest({ threadId: 1 })
+
+				expect(stack.body.stackFrames[0]).toMatchObject({
+					name: "greet",
+					line: 7,
+				})
+
+				await Promise.all([
+					client.continueRequest({ threadId: 1 }),
+					client.waitForEvent("terminated"),
+				])
+
+				expect(output.join("")).toBe("Hello, Ada!\n")
+			} finally {
+				await client.stop()
+			}
 		},
 	)
 
