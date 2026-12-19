@@ -117,6 +117,9 @@
 	--gutter: 120px;
 	--gutter-docs: 48px;
 	--gutter-mobile: 20px;
+	/* A line of text holds about 80 characters. Code and tables need more. */
+	--measure: 660px;
+	--measure-wide: 820px;
 	--header-height: 72px;
 	/* The same height as the marketing header, so the two do not jump against
 	   each other across a navigation. Kept as its own name because the heading

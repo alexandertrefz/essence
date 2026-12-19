@@ -244,7 +244,7 @@ const RAIL_ID = "docs-rail"
 
 	.docs__main {
 		padding: 40px 0 72px;
-		max-width: 720px;
+		max-width: var(--measure-wide);
 		min-width: 0;
 	}
 
@@ -256,7 +256,7 @@ const RAIL_ID = "docs-rail"
 	/* No room for the rail beside the page: it is a drawer over it. */
 	@media (max-width: 1199px) {
 		.docs {
-			grid-template-columns: minmax(0, 720px);
+			grid-template-columns: minmax(0, var(--measure-wide));
 			justify-content: center;
 		}
 
