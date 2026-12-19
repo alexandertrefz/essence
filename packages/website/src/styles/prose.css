@@ -230,15 +230,13 @@
 }
 
 /*
- * One file of a program the page splits into modules — a sample that opened
- * with `// file: Name.es`, which the Shiki transformer in `astro.config.ts`
- * turns into this caption. The frame is the fence's own box with the code
- * window's rail on top, so the name reads as the file's tab rather than as a
- * heading, and the `<pre>` inside gives its border and radius back to it.
+ * A block with a bar above it: the name of its file, or the button that shows
+ * the whole program. The Shiki transformer in `astro.config.ts` writes it. The
+ * frame is the fence's own box with the code window's rail on top, and the
+ * `<pre>` inside gives its border and radius back to it.
  *
- * `div.code-fence > pre` and `figure.code-file > pre` name their element so
- * that they beat any component's rule for a `<pre>`, whatever the order the
- * stylesheets are bundled in.
+ * The rules for the `<pre>` name their element so that they beat any
+ * component's rule for one, whatever the order the stylesheets are bundled in.
  */
 .prose .code-file {
 	margin: 20px 0 0;
@@ -248,14 +246,19 @@
 	background: var(--code-bg);
 }
 
-.prose .code-file__name {
+.prose .code-file__bar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 5px 8px 5px 20px;
+	justify-content: flex-end;
+	gap: 4px;
+	padding: 5px 8px;
 	border-bottom: 1px solid var(--hairline);
 	background: var(--code-chrome-bg);
+}
+
+.prose .code-file__name {
+	margin-right: auto;
+	padding-left: 12px;
 	font-family: var(--font-mono);
 	font-size: 12px;
 	line-height: 18px;
@@ -266,7 +269,7 @@
 	margin: 0;
 }
 
-.prose figure.code-file > pre {
+.prose :is(figure, div).code-file > pre {
 	margin: 0;
 	border: 0;
 	border-radius: 0;

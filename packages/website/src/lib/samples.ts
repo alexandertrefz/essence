@@ -16,6 +16,11 @@
  * The published page hides the line and captions a named file. A `// …` comment
  * ending a `terminal::print` line stays, since it shows the output.
  *
+ * Most samples are programs whose frame says nothing: host imports and the
+ * `implementation` block. The page folds that frame. A fence opened with
+ * ```` ```essence whole ```` starts with it shown, for a program a reader is
+ * told to save or that the text cites by line.
+ *
  * Nothing here imports Astro or Shiki, so the root `tsc` program can check it
  * on a fresh clone.
  */
@@ -61,7 +66,41 @@ export function readSampleMarker(code: string): SampleMarker {
 	return { code, fragment: false, file: undefined }
 }
 
-// The pages open every Essence fence at a line's start with no meta string.
+/** How many lines of a program are its frame, before and after the body. */
+export interface ProgramFrame {
+	head: number
+	tail: number
+}
+
+const HOST_IMPORTS = /^import \{\n(?:\tfrom host \{[^}]*\}\n)+\}\n\n/
+
+const IMPLEMENTATION = "implementation {\n"
+
+/**
+ * The frame of a program that is one `implementation` block, with nothing but
+ * host imports above it. Any other import or section is part of what a sample
+ * shows, so a program with one has no frame to fold.
+ */
+export function programFrame(code: string): ProgramFrame | undefined {
+	let imports = HOST_IMPORTS.exec(code)?.[0] ?? ""
+	let program = code.slice(imports.length).trimEnd()
+
+	if (!program.startsWith(IMPLEMENTATION) || !program.endsWith("\n}")) {
+		return undefined
+	}
+
+	let body = program.slice(IMPLEMENTATION.length, -"\n}".length).split("\n")
+
+	// A line at the margin is another section or the rest of a String, and
+	// neither can lose an indent.
+	if (body.some((line) => line !== "" && !line.startsWith("\t"))) {
+		return undefined
+	}
+
+	return { head: imports.split("\n").length, tail: 1 }
+}
+
+// The pages open every Essence fence at a line's start.
 const ESSENCE_FENCE = /```essence[^\n]*\n([\s\S]*?)```/g
 
 const EXPECTED_OUTPUT =

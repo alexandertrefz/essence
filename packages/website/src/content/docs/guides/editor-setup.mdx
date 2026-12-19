@@ -40,7 +40,7 @@ The bundled server is also the fallback. If the `essence.server.path` setting na
 
 Open a folder in VS Code and save this program in it as `lights.es`. Open the folder rather than the lone file, because references, renames and the project-wide Problems list work from the workspace folders.
 
-```essence
+```essence whole
 import {
 	from host { terminal }
 }
@@ -119,7 +119,7 @@ The new arm's body is empty on purpose, because the Quick Fix does not guess wha
 
 Write `<- true` into the new arm, then run **Format Document**. The formatter lines up the arms, and `essence run lights.es` prints `true` again:
 
-```essence
+```essence whole
 import {
 	from host { terminal }
 }

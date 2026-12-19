@@ -4,9 +4,18 @@ import { satteri } from "@astrojs/markdown-satteri"
 import mdx from "@astrojs/mdx"
 import { defineConfig } from "astro/config"
 
-import { type FrameElement, frameFence } from "./src/lib/codeFence.ts"
+import {
+	type Fence,
+	type FrameElement,
+	frameFence,
+} from "./src/lib/codeFence.ts"
+import { markFrame } from "./src/lib/codeLines.ts"
 import { foldReports } from "./src/lib/markdownPlugins.ts"
-import { readSampleMarker } from "./src/lib/samples.ts"
+import {
+	type ProgramFrame,
+	programFrame,
+	readSampleMarker,
+} from "./src/lib/samples.ts"
 import { SITE_URL } from "./src/lib/site.ts"
 
 // Read as a file rather than imported: the TextMate grammar belongs to the
@@ -23,10 +32,10 @@ let essenceGrammar = readJson(
 let essenceLight = readJson("./src/lib/shiki/essence-light.json")
 let essenceDark = readJson("./src/lib/shiki/essence-dark.json")
 
-// The file a `// file: Name.es` block names, carried from the hook that reads
-// the marker to the one that draws the caption. Keyed by `meta`, the one object
-// Shiki shares between a block's hooks.
-let sampleFiles = new WeakMap<object, string>()
+// What a block's source says about it, carried from the hook that reads the
+// source to the one that draws the frame. Keyed by `meta`, the one object Shiki
+// shares between a block's hooks.
+let samples = new WeakMap<object, Fence & { frame?: ProgramFrame }>()
 
 export default defineConfig({
 	site: SITE_URL,
@@ -71,23 +80,43 @@ export default defineConfig({
 
 						let marker = readSampleMarker(code)
 
-						if (marker.file !== undefined) {
-							sampleFiles.set(this.meta, marker.file)
-						}
+						// A named file is one of several, so its imports say
+						// how they hang together.
+						let frame =
+							marker.fragment || marker.file !== undefined
+								? undefined
+								: programFrame(marker.code)
+						let isWhole = /\bwhole\b/.test(
+							options.meta?.__raw ?? "",
+						)
+
+						samples.set(this.meta, {
+							file: marker.file,
+							...(frame === undefined
+								? {}
+								: {
+										frame,
+										program: isWhole ? "whole" : "body",
+									}),
+						})
 
 						return marker.code
 					},
 					root(hast) {
 						let pre = hast.children[0]
 
-						if (pre?.type === "element") {
-							hast.children = [
-								frameFence(
-									pre as FrameElement,
-									sampleFiles.get(this.meta),
-								),
-							]
+						if (pre?.type !== "element") {
+							return
 						}
+
+						let block = pre as FrameElement
+						let sample = samples.get(this.meta)
+
+						if (sample?.frame !== undefined) {
+							markFrame(block, sample.frame)
+						}
+
+						hast.children = [frameFence(block, sample)]
 					},
 				},
 			],
