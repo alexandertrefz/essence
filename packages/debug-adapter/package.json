@@ -30,6 +30,7 @@
 	"dependencies": {
 		"@essence-lang/compiler": "workspace:*",
 		"@essence-lang/interfaces": "workspace:*",
+		"@essence-lang/language-server": "workspace:*",
 		"@essence-lang/standard-library": "workspace:*",
 		"@vscode/debugadapter": "1.68.0",
 		"@vscode/debugprotocol": "1.68.0",

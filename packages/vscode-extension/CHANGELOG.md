@@ -660,7 +660,8 @@
 - An editor sends the server each edit rather than the whole file.
 - The Debug Console, watch expressions, breakpoint conditions and log messages take
   Essence, such as `fee::isGreaterThan(1)`, checked by the compiler as if written
-  on the paused line. Any function or method in scope can be called.
+  on the paused line. Any function or method in scope can be called, and the Debug
+  Console completes names, members, methods and cases as the editor does.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

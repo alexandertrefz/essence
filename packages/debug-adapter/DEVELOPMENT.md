@@ -76,6 +76,11 @@ A name alone is not compiled. It is read as `generatedName` finds it, which is q
 shows a Constant that is declared further down, which the language would not let the place read. A bundle the session did
 not build, given as `artifact`, has no sources to trust, so only names are evaluated there.
 
+`completions` answers the console with what the editor would offer there. `document` of the `FragmentCompiler` hands the
+spliced source and the linked graph to `findExpressionCompletions` in
+packages/language-server/src/expressionCompletions.ts, which leaves out what a lone expression can not take: snippets,
+and names that need an import.
+
 `failureOf` rewords what V8 says. A name the paused function did not capture is a `ReferenceError` there.
 
 ## Breakpoints inside a line

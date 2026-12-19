@@ -96,6 +96,31 @@ describe("A paused program", () => {
 		)
 	})
 
+	it("evaluates and completes Essence where it is paused", async () => {
+		breakAt(program, within)
+		await start()
+
+		let { session } = await recorded.event("stopped")
+		let { stackFrames } = await session.customRequest("stackTrace", {
+			threadId: 1,
+		})
+		let frameId = stackFrames[0].id
+		let { result } = await session.customRequest("evaluate", {
+			expression: "double(total)::add(lowest)",
+			frameId,
+			context: "repl",
+		})
+		let text = "total::isBe"
+		let { targets } = await session.customRequest("completions", {
+			frameId,
+			text,
+			column: text.length + 1,
+		})
+
+		assert.equal(result, "27")
+		assert.ok(targets.some(({ label }) => label === "isBetween"))
+	})
+
 	it("enters the call that is chosen", async () => {
 		breakAt(program, total)
 		await start()

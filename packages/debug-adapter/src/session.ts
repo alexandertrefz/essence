@@ -72,6 +72,8 @@ export const adapterCapabilities: DebugProtocol.Capabilities = {
 	supportsConditionalBreakpoints: true,
 	supportsHitConditionalBreakpoints: true,
 	supportsLogPoints: true,
+	supportsCompletionsRequest: true,
+	completionTriggerCharacters: [".", ":", "#"],
 	exceptionBreakpointFilters: [
 		{
 			filter: "uncaught",
@@ -1597,6 +1599,46 @@ export class EssenceDebugSession extends DebugSession {
 		response.body = {
 			result: described?.display ?? fallbackDisplay(value),
 			variablesReference: reference,
+		}
+		this.sendResponse(response)
+	}
+
+	protected override async completionsRequest(
+		response: DebugProtocol.CompletionsResponse,
+		args: DebugProtocol.CompletionsArguments,
+	): Promise<void> {
+		let frame = this.presentedFrames[args.frameId ?? 0]
+		let raw = this.lastPause?.callFrames[frame?.callFrameIndex ?? 0]
+		// The text may have several lines, of which the request names one.
+		let before = args.text
+			.split("\n")
+			.slice(0, this.convertClientLineToDebugger(args.line ?? 1))
+		let offset =
+			before.join("\n").length +
+			(before.length === 0 ? 0 : 1) +
+			this.convertClientColumnToDebugger(args.column)
+
+		// A half-written expression is no reason for a message.
+		let targets =
+			raw === undefined
+				? []
+				: await (
+						this.debuggee?.evaluator?.completions(
+							args.text,
+							offset,
+							positionOf(raw),
+						) ?? Promise.resolve([])
+					).catch(() => [])
+
+		response.body = {
+			targets: targets.map(({ start, ...target }) => ({
+				...target,
+				start: this.convertDebuggerColumnToClient(
+					start! -
+						offset +
+						this.convertClientColumnToDebugger(args.column),
+				),
+			})),
 		}
 		this.sendResponse(response)
 	}

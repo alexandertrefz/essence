@@ -40,6 +40,6 @@ the names the bundler changed. To list the calls a step can enter, it reads the
 source as well, with `parseWithDiagnostics` and the `forEachParserChild` walk
 over each `ParserNode`. Essence typed into the debugger goes through the
 `FragmentCompiler`, which compiles one expression as if it stood at the paused
-place. Debugging requires Node: the
+place, a `FragmentPlace`. Debugging requires Node: the
 adapter speaks the V8 inspector
 protocol to the debuggee.

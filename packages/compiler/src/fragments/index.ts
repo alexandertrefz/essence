@@ -57,6 +57,16 @@ export type SplicedSource = {
 	end: number
 }
 
+// A spliced source with what is known of it, for an editor's kind of question.
+export type SplicedDocument = SplicedSource & {
+	filePath: string
+	program: parser.Program
+	typed: common.typed.Program
+	linked: LinkedGraph
+	// The name the splice added, which the reader never wrote.
+	answer: string
+}
+
 type Prepared = {
 	linked: LinkedGraph
 	context: ReturnType<typeof linkContextOf>
@@ -102,6 +112,29 @@ export class FragmentCompiler {
 			text: `${head}${text}\n${source.slice(slot.offset)}`,
 			start: head.length,
 			end: head.length + text.length,
+		}
+	}
+
+	// The file with an expression that may be half written. Null where none can
+	// stand there.
+	document(text: string, place: FragmentPlace): SplicedDocument | null {
+		let spliced = this.spliced(text, place)
+
+		if (spliced === null) {
+			return null
+		}
+
+		let { program } = parseDocument(spliced.text, place.filePath)
+
+		return {
+			text: spliced.text,
+			start: spliced.start,
+			end: spliced.end,
+			filePath: place.filePath,
+			program,
+			typed: this.enriched(program, spliced.text, place.filePath).program,
+			linked: this.prepare().linked,
+			answer: FRAGMENT_ANSWER,
 		}
 	}
 

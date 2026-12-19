@@ -172,6 +172,49 @@ describe("Essence in the debug console", () => {
 		await answers({ "double(four)::add(1)": "9" })
 	}, 60_000)
 
+	it("completes an expression as the editor does", async () => {
+		await pausedAt("// priced")
+
+		let completed = async (text: string, line = 1) => {
+			let { targets } = (
+				await program!.client.customRequest("completions", {
+					frameId: (await program!.frames())[0]!.id,
+					text,
+					line,
+					column: text.split("\n")[line - 1]!.length + 1,
+				})
+			).body as {
+				targets: Array<{ label: string; start: number; length: number }>
+			}
+
+			return targets
+		}
+		let labels = async (text: string, line?: number) =>
+			(await completed(text, line)).map(({ label }) => label)
+
+		expect(await labels("")).toEqual(
+			expect.arrayContaining(["fee", "size", "count", "names", "priced"]),
+		)
+		// Nothing of another function, nor the name the compiler added.
+		expect(await labels("")).not.toContain("left")
+		expect((await labels("")).join()).not.toContain("essenceFragment")
+		expect(await labels("fee.")).toContain("amount")
+		expect(await labels("base::")).toEqual(
+			expect.arrayContaining(["doubled", "neverCalled"]),
+		)
+		expect(await labels("priced(base, at #")).toEqual(["Small", "Large"])
+		expect(await labels("count::add(\n\tfee.", 2)).toContain("amount")
+
+		// What is typed already is replaced, and each Overload is one entry.
+		let matching = (await completed("count::isGr")).filter(
+			({ label }) => label === "isGreaterThan",
+		)
+
+		expect(matching).toEqual([
+			expect.objectContaining({ start: 8, length: 4 }),
+		])
+	}, 60_000)
+
 	it("says in the compiler's words what is wrong", async () => {
 		await pausedAt("// priced")
 

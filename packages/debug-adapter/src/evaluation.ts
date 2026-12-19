@@ -1,4 +1,9 @@
-import type { FragmentCompiler } from "@essence-lang/compiler/fragments"
+import type {
+	FragmentCompiler,
+	FragmentPlace,
+} from "@essence-lang/compiler/fragments"
+import type { CompletionKind } from "@essence-lang/language-server/completion"
+import type { DebugProtocol } from "@vscode/debugprotocol"
 import * as acorn from "acorn"
 
 import type { Bundle } from "./bundle"
@@ -38,7 +43,7 @@ export class Evaluator {
 		text: string,
 		position: GeneratedPosition,
 	): Promise<Evaluation | { problem: string }> {
-		let place = this.map.originalPositionFor(position)
+		let place = this.placeOf(position)
 
 		if (place === null) {
 			return { problem: "Essence can not be evaluated at this place." }
@@ -47,11 +52,7 @@ export class Evaluator {
 		let { RUNTIME_PARAMETER, FRAGMENT_ANSWER, isBoolean, typeOf } =
 			await import("@essence-lang/compiler/fragments")
 		let compiler = await (this.compiler ??= this.createCompiler())
-		let fragment = compiler.compile(text, {
-			filePath: place.source,
-			line: place.line,
-			column: place.column + 1,
-		})
+		let fragment = compiler.compile(text, place)
 
 		if ("problem" in fragment) {
 			return fragment
@@ -86,6 +87,54 @@ return ${FRAGMENT_ANSWER}
 		}
 	}
 
+	// What can stand at an offset of an expression that may be half written.
+	async completions(
+		text: string,
+		offset: number,
+		position: GeneratedPosition,
+	): Promise<Array<DebugProtocol.CompletionItem>> {
+		let place = this.placeOf(position)
+
+		if (place === null) {
+			return []
+		}
+
+		let { closedExpression, findExpressionCompletions } =
+			await import("@essence-lang/language-server/expressionCompletions")
+		let compiler = await (this.compiler ??= this.createCompiler())
+		let document = compiler.document(closedExpression(text), place)
+
+		if (document === null) {
+			return []
+		}
+
+		// The part of the word before the cursor, which the entry replaces.
+		let { length } = /[\p{ID_Continue}?$]*$/u.exec(
+			text.slice(0, offset),
+		)![0]
+
+		return findExpressionCompletions(document, offset).map((entry) => ({
+			label: entry.label,
+			type: completionTypes[entry.kind],
+			detail: entry.detail ?? undefined,
+			sortText: `${entry.tier}${entry.label}`,
+			start: offset - length,
+			length,
+		}))
+	}
+
+	private placeOf(position: GeneratedPosition): FragmentPlace | null {
+		let place = this.map.originalPositionFor(position)
+
+		return place === null
+			? null
+			: {
+					filePath: place.source,
+					line: place.line,
+					column: place.column + 1,
+				}
+	}
+
 	// Loaded on first use, since most sessions evaluate nothing but names.
 	private async createCompiler(): Promise<FragmentCompiler> {
 		let [{ FragmentCompiler }, { diskModuleHost }] = await Promise.all([
@@ -104,6 +153,26 @@ return ${FRAGMENT_ANSWER}
 			},
 		})
 	}
+}
+
+// What the client draws beside an entry.
+const completionTypes: Partial<
+	Record<CompletionKind, DebugProtocol.CompletionItemType>
+> = {
+	constant: "variable",
+	variable: "variable",
+	parameter: "variable",
+	function: "function",
+	namespace: "module",
+	protocol: "interface",
+	type: "class",
+	method: "method",
+	staticMethod: "method",
+	property: "property",
+	member: "field",
+	case: "enum",
+	keyword: "keyword",
+	label: "text",
 }
 
 // The names a text reads and does not bind.

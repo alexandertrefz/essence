@@ -212,7 +212,7 @@ The Debug Console evaluates what you type in the frame you have selected. It spe
 | `readings::reduce(startingWith initial, warmer).day` | `"Tuesday"` |
 | `degrees` | `'degrees' is not declared.` |
 
-The compiler checks each expression, with the types your names have at that line, so a mistake gets the message the editor would show. You can call any method and any function in scope, also one the program itself never calls. Watch expressions go through the same evaluation.
+The compiler checks each expression, with the types your names have at that line, so a mistake gets the message the editor would show. You can call any method and any function in scope, also one the program itself never calls. Watch expressions go through the same evaluation. The console completes what you type as the editor does: names, the members after a `.`, the methods after a `::` and the cases after a `#`.
 
 A name alone shows its value even where the language would not let that line read it. `week` is declared below `warmest`, and still shows the list.
 
