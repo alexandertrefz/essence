@@ -8,3 +8,6 @@ node_modules
 # dependencies.
 server/
 dist/
+
+# What `bun run test:host` downloads: each VS Code it runs.
+.vscode-test/

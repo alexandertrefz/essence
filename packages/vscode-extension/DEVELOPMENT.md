@@ -137,17 +137,49 @@ the one before it has finished starting, so it always has that client to stop.
 link would skip every step queued behind it. The start and the stop each
 report their own failures as well.
 
+## The extension-host suite
+
+```sh
+bun run test:host             # the oldest supported VS Code, then stable
+bun run test:host stable      # one version, such as `stable` or `1.101.0`
+```
+
+The specs in `hostTests/` run inside a real VS Code, over the extension as it
+ships. `testHost.js` packages the `.vsix` and unpacks it into a temporary
+directory, so a file the package forgets is missing there too. Each version gets
+an empty profile. VS Code is downloaded into `.vscode-test/` once, and its window
+opens for a few seconds. On a Linux machine without a display, run it through
+`xvfb-run -a`, as CI does on every push.
+
+The oldest version is the one `engines.vscode` names. 1.101 is the first VS Code
+on Node 22, whose global `WebSocket` the bundled Debug Adapter needs to reach
+the program. `stable` is not pinned: it is what a user installs today, so a
+release of VS Code that breaks the extension fails here.
+
+`@vscode/test-cli` starts VS Code with mocha inside its extension host, where
+`bun:test` does not exist. It loads each spec with `require`, and VS Code hands
+`vscode` to an ES module only through `import()`, so the specs are CommonJS.
+
+The released API writes to the Testing view and reads nothing back. The proposed
+`testObserver` reads it. A proposed API is open only to an extension that names
+it, so `hostTests/` is an extension of its own. It needs a `main`, since VS Code
+tells whose file is calling only for an extension that has one.
+
+A wait in a spec ends on an event and never on a clock. A spec that fails prints
+what the Debug Adapter said, and the run prints the extension's output channels.
+
+`tests/` stays the place for anything that can be checked without VS Code.
+
 ## The debugging walkthrough
 
-The debugger has no extension-host test harness, so a release is checked by
-hand, in the Extension Development Host:
+The extension-host suite checks F5 without a launch.json, a breakpoint with the
+frame and the values it shows, and a breakpoint inside a test. The rest is
+checked by hand for a release, in the Extension Development Host:
 
-- `F5` on an open `.es` file with no launch.json compiles and runs it; its
-  output lands in the Debug Console; the same entry appears in the
-  Run and Debug view's picker.
-- A breakpoint set before launching binds (solid red) and is hit; the paused
-  line is the source line, and stepping over a `match` treats it as one
-  statement while stepping in enters the matching Case's body.
+- The entry F5 uses without a launch.json appears in the Run and Debug view's
+  picker too.
+- Stepping over a `match` treats it as one statement while stepping in enters
+  the matching Case's body.
 - The call stack names the author's functions and hides glue;
   `glueFrames: "subtle"` shows it greyed out instead.
 - Variables, watch and hover render Essence values (`3/4`, quoted Strings,
@@ -163,15 +195,17 @@ hand, in the Extension Development Host:
 
 ## The test walkthrough
 
-The Test Explorer has no extension-host harness either. Everything it DECIDES
+Everything the Test Explorer DECIDES
 is `testModel.ts` — folding a batch, merging a narrowed one, building the tree,
 what a failure says, what to mark — and `tests/testModel.spec.ts` covers that
 without VS Code. `testView.js` is the half that calls the API, and
 `tests/testView.spec.ts` drives it against `tests/vscodeStub.ts`, a stand-in
 for the API that records every call: which item was created, which run was
 ended, what was drawn on which editor. What a stand-in cannot say is whether VS
-Code agrees with it, so a release is still checked by hand, in the Extension
-Development Host, over a workspace holding at least two files that write
+Code agrees with it. The extension-host suite checks that the tests are listed,
+that Run All shows a failure with its expected and actual values, and that the
+Debug lens stops inside a test. The rest is checked by hand for a release, in the
+Extension Development Host, over a workspace holding at least two files that write
 `tests { … }`, one of which imports the other, plus a `suite`, a `tagged`, a
 `skipped "reason"` and a `focused`:
 
@@ -389,7 +423,8 @@ self-contained. A source the bundle holds is listed in `.vscodeignore`, so it
 does not ship a second time, loose. `tests/packageContents.spec.ts` pins every
 other file the package ships, so a new one is shipped on purpose or not at all.
 It leaves out `server/` and `dist/`, which only a build writes;
-`tests/serverBundle.spec.ts` checks what they hold.
+`tests/serverBundle.spec.ts` checks what they hold, and `bun run test:host` runs
+the whole package inside VS Code.
 Publishing to the Marketplace is
 
 ```sh

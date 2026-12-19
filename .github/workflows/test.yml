@@ -65,6 +65,21 @@ jobs:
       # core with each file in a global of its own.
       - run: bun run test --shard=${{ matrix.shard }}/3
 
+  # The packaged extension inside a real VS Code, the oldest it supports and
+  # the newest. VS Code needs a display, which `xvfb-run` stands in for.
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile
+
+      - run: xvfb-run -a bun run --cwd packages/vscode-extension test:host
+
   # The Netlify deploy's own build and link check, so a broken link fails
   # the pull request rather than the deploy after it.
   website:

@@ -17,5 +17,9 @@ renameAt.js
 testView.js
 testModel.ts
 
-# Specs run at the repository root and are no part of what ships.
+# Specs run at the repository root, or inside VS Code by `bun run test:host`,
+# and are no part of what ships.
 tests/**
+hostTests/**
+testHost.js
+.vscode-test.mjs
