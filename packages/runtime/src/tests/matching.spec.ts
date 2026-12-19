@@ -255,3 +255,81 @@ describe("matching a Dictionary", () => {
 		).toBe(false)
 	})
 })
+
+// Arms that share a kind are tried in turn, and one that fails leaves nothing
+// behind for the next.
+describe("matching arms that share a kind", () => {
+	const listOf = (kind: "Integer" | "String" | "Boolean"): common.Type => ({
+		kind: "List",
+		itemType: { kind },
+	})
+	const arm = (first: common.Type, second: common.Type): common.Type => ({
+		kind: "Record",
+		members: { first, second },
+	})
+	const numbers = createList([createInteger(1n)])
+	const words = createList([createString("a")])
+	const fits = (value: AnyType, ...types: Array<common.Type>) =>
+		isValueOfType(value, { kind: "Union", types } as common.Type)
+
+	test("the arm that fits is found wherever it stands", () => {
+		let value = createRecord({ first: words, second: numbers })
+		let right = arm(listOf("String"), listOf("Integer"))
+		// Each fails in one member, and has the other still to test.
+		let wrong = [
+			arm(listOf("Integer"), listOf("Integer")),
+			arm(listOf("String"), listOf("String")),
+			arm(listOf("Boolean"), listOf("Boolean")),
+			// This one fails at once, where the first member is still to test.
+			arm(listOf("Integer"), { kind: "Integer" }),
+		]
+
+		for (let place = 0; place <= wrong.length; place++) {
+			expect(fits(value, ...wrong.toSpliced(place, 0, right))).toBe(true)
+		}
+
+		expect(fits(value, ...wrong)).toBe(false)
+	})
+
+	test("an arm fails although one before it fitted in part", () => {
+		let value = createRecord({ first: words, second: words })
+
+		expect(
+			fits(
+				createList([value]),
+				{
+					kind: "List",
+					itemType: arm(listOf("Integer"), listOf("String")),
+				},
+				{
+					kind: "List",
+					itemType: arm(listOf("String"), listOf("Integer")),
+				},
+			),
+		).toBe(false)
+	})
+
+	test("arms are tried inside an arm that is being tried", () => {
+		let inner: common.Type = {
+			kind: "Union",
+			types: [
+				arm(listOf("Integer"), listOf("Integer")),
+				arm(listOf("String"), listOf("Integer")),
+				arm(listOf("Boolean"), listOf("Integer")),
+			],
+		} as common.Type
+		let value = (second: AnyType) =>
+			createRecord({
+				first: createRecord({ first: words, second: numbers }),
+				second,
+			})
+		let types = [
+			arm(inner, listOf("Integer")),
+			arm(inner, listOf("String")),
+		]
+
+		expect(fits(value(numbers), ...types)).toBe(true)
+		expect(fits(value(words), ...types)).toBe(true)
+		expect(fits(value(createList([words])), ...types)).toBe(false)
+	})
+})

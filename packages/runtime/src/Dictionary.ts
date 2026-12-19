@@ -1025,6 +1025,10 @@ const deepestSearch = 16
 let candidatesLeft = 0
 let searchDepth = 0
 
+// What a search without a limit has answered for each candidate and key, or
+// `null` outside one. A key held in several places is then searched for once.
+let searched: Map<AnyType, Map<AnyType, boolean>> | null = null
+
 // The registry's `equalParts`: pairs up the values two Dictionaries hold under
 // equal keys. See "Dictionary equality" in DEVELOPMENT.md.
 function equalParts(
@@ -1061,8 +1065,13 @@ function equalParts(
 	// Some part has no class, as a Dictionary with two equal keys has none. Only
 	// the search can answer then, however long it takes.
 	candidatesLeft = Number.POSITIVE_INFINITY
+	searched = new Map()
 
-	return pairedValues(mine, theirs, sameKey)
+	try {
+		return pairedValues(mine, theirs, sameKey)
+	} finally {
+		searched = null
+	}
 }
 
 // Walks one side and looks each key up in the other, by its canonical encoding
@@ -1116,11 +1125,25 @@ function tried(
 		return false
 	}
 
+	let known = searched?.get(candidate)?.get(key)
+
+	if (known !== undefined) {
+		return known
+	}
+
 	candidatesLeft--
 	searchDepth++
 
 	try {
-		return sameKey(candidate, key)
+		let answer = sameKey(candidate, key)
+
+		if (searched !== null) {
+			let answers = searched.get(candidate) ?? new Map()
+
+			searched.set(candidate, answers.set(key, answer))
+		}
+
+		return answer
 	} finally {
 		searchDepth--
 	}

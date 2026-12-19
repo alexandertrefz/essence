@@ -24,6 +24,7 @@ import {
 	prepend__overload$1 as prepend,
 	removeDuplicates__overload$2 as removeDuplicatesOn,
 } from "../List"
+import { createEmpty, createValue } from "../Optional"
 import { createRational } from "../Rational"
 import { createRecord } from "../Record"
 import { createString } from "../String"
@@ -598,6 +599,91 @@ function heldOf(answer: {
 }
 
 // Attacks a generator is unlikely to draw, written down by hand.
+// A long key is spelled again while its parts are counted, and one that mostly
+// repeats them goes without a text. Two equal keys may then differ in having
+// one, and each still has to find the other.
+describe("a key with a long text", () => {
+	const COUNT = 20_000
+	const item = (value = 1) =>
+		createRecord({ name: text("a name"), value: integer(value) })
+	const separate = (last = 1) =>
+		createList(
+			Array.from({ length: COUNT }, (_, index) =>
+				item(index === COUNT - 1 ? last : 1),
+			),
+		)
+	const repeating = (last = 1) => {
+		let one = item()
+
+		return createList([...Array(COUNT - 1).fill(one), item(last)])
+	}
+
+	test("is spelled whole where its parts are separate", () => {
+		let first = encodeKey(separate(), equality) as { text: string }
+
+		expect(first.text.length).toBeGreaterThan(2 ** 18)
+		expect(encodeKey(separate(), equality)).toEqual(first)
+		expect(encodeKey(separate(2), equality)).not.toEqual(first)
+	})
+
+	test("has no text where it mostly repeats its parts", () => {
+		expect(encodeKey(repeating(), equality)).toBeNull()
+	})
+
+	test("is spelled where it repeats only a few of them", () => {
+		let shared = item()
+		let key = createList(
+			Array.from({ length: COUNT }, (_, index) =>
+				createRecord({ index: integer(index), shared }),
+			),
+		)
+
+		expect(encodeKey(key, equality)).not.toBeNull()
+	})
+
+	test.each([
+		["repeats its parts", repeating, separate],
+		["holds them separately", separate, repeating],
+	])("finds an equal key when it %s", (_, stored, asked) => {
+		let held = createDictionary<AnyType, AnyType>(
+			[
+				[stored(1), integer(10)],
+				[stored(2), integer(20)],
+				[asked(1), integer(30)],
+			],
+			equality,
+		)
+
+		expect(lengthOf(held)).toEqual(integer(2))
+		expect(valueAt(held, asked(1), equality)).toEqual(
+			createValue(integer(30)),
+		)
+		expect(valueAt(held, asked(2), equality)).toEqual(
+			createValue(integer(20)),
+		)
+		expect(valueAt(held, asked(3), equality)).toEqual(createEmpty())
+		expect(lengthOf(removeAt(held, asked(2), equality))).toEqual(integer(1))
+
+		let items = createList([stored(1), asked(1), stored(2), asked(2)])
+
+		expect(
+			materialise(removeDuplicatesOn(items, (key) => key, equality))
+				.length,
+		).toBe(2)
+
+		let other = createDictionary<AnyType, AnyType>(
+			[
+				[asked(2), integer(20)],
+				[asked(1), integer(30)],
+			],
+			equality,
+		)
+
+		expect(anyIs(held, other)).toBe(true)
+		expect(anyIs(other, held)).toBe(true)
+	})
+})
+
 describe("the injectivity attacks, by hand", () => {
 	const textOf = (value: AnyType): EncodedKey =>
 		encodeKey(value, equality) as EncodedKey

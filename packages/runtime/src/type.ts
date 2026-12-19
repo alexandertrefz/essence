@@ -16,6 +16,17 @@ import type { OrderingType } from "./Ordering"
 import type { RandomnessType } from "./Randomness"
 import type { RationalType } from "./Rational"
 import type { RecordType } from "./Record"
+import {
+	answerFor,
+	type Answers,
+	type Attempt,
+	attemptIn,
+	endAttempt,
+	firstStretch,
+	remember,
+	stepsPerRepeat,
+	stretchAfter,
+} from "./repeats"
 import type { StringType } from "./String"
 import type { TranscendentalType } from "./Transcendental"
 
@@ -542,32 +553,144 @@ export function isValueOfType(
 	return pendingTests.length === base || drainTests(base)
 }
 
-// The parts still to test, three entries each, shared by every test. A Union
-// that nests a test leaves the stack as it found it.
+// The parts still to test, three entries each, kept between tests so that a
+// small one allocates nothing.
 const pendingTests: Array<unknown> = []
 
+// A Union whose members share a kind, so that they have to be tried in turn. A
+// part that does not fit ends the try only.
+type Trial = {
+	value: AnyType
+	recursions: Recursions
+	members: Array<TypeDescriptor>
+	// The member being tried, and where its tests begin on the stack.
+	tried: number
+	base: number
+	attempt: Attempt | null
+}
+
+// The innermost trial stands last.
+const trials: Array<Trial> = []
+
 function drainTests(base: number): boolean {
+	let stretch = firstStretch
+	let steps = stretch.steps
+	let met: Answers | null = null
+	let fits = true
+
 	try {
-		while (pendingTests.length > base) {
-			let entered = pendingTests.pop() as Recursions
-			let type = pendingTests.pop() as TypeDescriptor
+		while (true) {
+			let trial =
+				trials.length === 0 ? undefined : trials[trials.length - 1]
 
 			if (
-				!fitsAt(
-					pendingTests.pop() as AnyType,
-					type,
-					entered,
-					pendingTests,
-				)
+				fits &&
+				pendingTests.length > (trial === undefined ? base : trial.base)
 			) {
-				return false
+				// As in `drainPairs` in `internalHelpers.ts`.
+				if (steps <= 0) {
+					stretch = stretchAfter(stretch)
+					steps = stretch.steps
+					met = stretch.met
+				}
+
+				let entered = pendingTests.pop() as Recursions
+				let type = pendingTests.pop() as TypeDescriptor
+				let value = pendingTests.pop() as AnyType
+
+				// A node of a descriptor stands in one place of it, so the node
+				// alone says which recursive Types its back edges name.
+				// Only a back edge leads deeper than the Type is written, so
+				// nothing else can double the work at every level.
+				if (met !== null && type.kind === "BackEdge") {
+					let known = answerFor(met, value, type)
+
+					if (known !== undefined) {
+						fits = known
+						steps += stepsPerRepeat
+
+						continue
+					}
+
+					remember(met, value, type, attemptIn(trial))
+				}
+
+				fits = fitsAt(value, type, entered, pendingTests)
+				steps--
+			} else if (trial === undefined) {
+				return fits
+			} else {
+				fits = triedOn(trial, fits)
 			}
+		}
+	} finally {
+		pendingTests.length = base
+		trials.length = 0
+	}
+}
+
+// Takes the answer for the member a trial tries, and goes on with the next one.
+function triedOn(trial: Trial, fits: boolean): boolean {
+	let { value, members, tried, recursions } = trial
+
+	// Guarded for the reason `dropPairs` gives.
+	if (pendingTests.length > trial.base) {
+		pendingTests.length = trial.base
+	}
+
+	trials.pop()
+	endAttempt(trial, !fits)
+
+	return fits || tryMembers(value, members, tried + 1, recursions)
+}
+
+// Tries the members from `next` on. One that has parts to test waits for them in
+// a trial, except the last, since nothing follows it. A nested Union is pushed,
+// so that its own trials stand above this one.
+function tryMembers(
+	value: AnyType,
+	members: Array<TypeDescriptor>,
+	next: number,
+	recursions: Recursions,
+): boolean {
+	let base = pendingTests.length
+
+	for (let tried = next; tried < members.length - 1; tried++) {
+		let member = members[tried]!
+
+		if (member.kind === "Union") {
+			pendingTests.push(value, member, recursions)
+		} else if (!fitsAt(value, member, recursions, pendingTests)) {
+			if (pendingTests.length > base) {
+				pendingTests.length = base
+			}
+
+			continue
+		}
+
+		if (pendingTests.length > base) {
+			trials.push({
+				value,
+				recursions,
+				members,
+				tried,
+				base,
+				attempt: null,
+			})
 		}
 
 		return true
-	} finally {
-		pendingTests.length = base
 	}
+
+	let last = members[members.length - 1]!
+
+	if (last.kind !== "Union") {
+		return fitsAt(value, last, recursions, pendingTests)
+	}
+
+	pendingTests.push(value, last, recursions)
+
+	return true
 }
 
 // A part tested at once where its Type holds no parts, and otherwise pushed.
@@ -757,39 +880,28 @@ function fitsAt(
 
 		return true
 	} else if (type.kind === "Union") {
-		return unionFits(value, type, recursions, pending)
+		return unionFits(value, type, recursions)
 	}
 
 	return kindFits(value, type)
 }
 
-// A Union narrows its members by the value's own kind first. Where one
-// remains, it is pushed like any part. Only members that share a kind are
-// tried by walks of their own, so only such a Union nests a walk.
+// A Union narrows its members by the value's own kind first. Those that remain
+// are tried in turn.
 function unionFits(
 	value: AnyType,
 	type: common.UnionType,
 	recursions: Recursions,
-	pending: Array<unknown>,
 ): boolean {
-	let candidates = type.types.filter((memberType) =>
+	let members = type.types.filter((memberType) =>
 		mayFit(value, memberType, recursions),
 	)
-	let last = candidates.pop()
 
-	if (last === undefined) {
+	if (members.length === 0) {
 		return false
 	}
 
-	for (let memberType of candidates) {
-		if (isValueOfType(value, memberType, recursions)) {
-			return true
-		}
-	}
-
-	pending.push(value, last, recursions)
-
-	return true
+	return tryMembers(value, members, 0, recursions)
 }
 
 // Whether the value's own kind could fit the Type, without looking at the

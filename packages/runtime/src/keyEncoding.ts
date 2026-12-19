@@ -60,18 +60,22 @@ export function canonicalEncoding(key: AnyType): EncodedKey | null {
 		return (key as BooleanType).value
 	}
 
+	composites = 0
+
 	// A composite encodes as text when every part of it encodes. One that
 	// remembers its text needs nothing else.
 	let text =
 		(key as TextMemo)[textKey] ??
 		compositeText(key, tag, recursedLevels, false)
 
-	if (text !== null) {
-		return { text }
+	if (text === undefined) {
+		composites = 0
+		text = walkedText(key, false, new Set())
 	}
 
-	// The scan path, which asks the witness of every candidate.
-	return null
+	// Without a text it is the scan path, which asks the witness of every
+	// candidate.
+	return typeof text === "string" ? { text } : null
 }
 
 // A text remembered on the value it spells: a List's box, or the shared
@@ -95,13 +99,23 @@ class ListMark {
 // engine stack. See "Composite key texts" in DEVELOPMENT.md.
 const recursedLevels = 16
 
+// How often a key may spell its composites over, on average and in a small one,
+// before it goes without a text. A part held in many places is spelled in each,
+// so the text of a few parts may never end. See "Composite key texts" in
+// DEVELOPMENT.md.
+const repeatAllowance = 16
+const unrepeatedParts = 1024
+
+// The composites spelled so far for the key being encoded.
+let composites = 0
+
+// A text, or `null` for a value with no encoding. `undefined` is for a key with
+// so many composites that the distinct ones have to be counted.
+type Spelled = string | null | undefined
+
 // The text of one part, or `null` for a part with no encoding. `inList` says
 // that a List around it will remember the text.
-function partText(
-	value: AnyType,
-	levels: number,
-	inList: boolean,
-): string | null {
+function partText(value: AnyType, levels: number, inList: boolean): Spelled {
 	// A Function compares by identity, which no text can spell.
 	if (typeof value === "function") {
 		return null
@@ -117,9 +131,13 @@ function compositeText(
 	tag: unknown,
 	levels: number,
 	inList: boolean,
-): string | null {
+): Spelled {
 	if (levels === 0) {
-		return walkedText(value, inList)
+		return walkedText(value, inList, null)
+	}
+
+	if (++composites > repeatAllowance * unrepeatedParts) {
+		return undefined
 	}
 
 	if (tag === "List") {
@@ -142,8 +160,8 @@ function compositeText(
 			inList,
 		)
 
-		if (member === null) {
-			return null
+		if (typeof member !== "string") {
+			return member
 		}
 
 		text += `${name.length}:${name}=${member}`
@@ -163,15 +181,15 @@ function listText(
 	value: ListType<AnyType>,
 	levels: number,
 	inList: boolean,
-): string | null {
+): Spelled {
 	let view = runsOf(value)
 	let parts = [`l${view.total}:`]
 
 	for (let index = view.frontCount - 1; index >= 0; index--) {
 		let item = partText(view.front[index], levels - 1, true)
 
-		if (item === null) {
-			return null
+		if (typeof item !== "string") {
+			return item
 		}
 
 		parts.push(item)
@@ -180,8 +198,8 @@ function listText(
 	for (let index = 0; index < view.backCount; index++) {
 		let item = partText(view.back[index], levels - 1, true)
 
-		if (item === null) {
-			return null
+		if (typeof item !== "string") {
+			return item
 		}
 
 		parts.push(item)
@@ -202,7 +220,12 @@ function listText(
 //
 // Only a List outside every other List remembers its text. The remembered
 // texts never overlap, so a deep List costs time linear in its size.
-function walkedText(root: AnyType, inList: boolean): string | null {
+function walkedText(
+	root: AnyType,
+	inList: boolean,
+	// The composites met so far, where the distinct ones are counted.
+	met: Set<AnyType> | null,
+): Spelled {
 	let parts: Array<string> = []
 	let pending: Array<AnyType | string | ListMark> = []
 	let next: AnyType | string | ListMark | undefined = root
@@ -234,7 +257,20 @@ function walkedText(root: AnyType, inList: boolean): string | null {
 
 		if (scalar !== null) {
 			parts.push(scalar)
-		} else if (tag === "List") {
+
+			continue
+		}
+
+		met?.add(value)
+
+		if (
+			++composites >
+			repeatAllowance * (unrepeatedParts + (met?.size ?? 0))
+		) {
+			return met === null ? undefined : null
+		}
+
+		if (tag === "List") {
 			if (openLists === 0) {
 				pending.push(new ListMark(value as TextMemo, parts.length))
 				openLists++
@@ -253,7 +289,9 @@ function walkedText(root: AnyType, inList: boolean): string | null {
 		}
 	}
 
-	return parts.join("")
+	// A List remembers this very text. Two copies of it would be compared
+	// character by character at every lookup.
+	return (root as TextMemo)[textKey] ?? parts.join("")
 }
 
 // The text of a part that needs no look inside: one that holds no other value,

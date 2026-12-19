@@ -187,8 +187,9 @@ so it looks at what a value holds.
 A recursive Type admits values deeper than the engine stack, so the test keeps a stack of its own, `pendingTests`.
 `fitsAt` tests a value's own kind and pushes its parts, three entries each. A part whose Type holds no parts is
 tested at once rather than pushed, so a `List<Integer>` costs no stack at all. A Union first keeps the members whose
-kind fits, with `mayFit`. Where one remains it is pushed like any part. Only members sharing a kind, such as two
-Record arms, are tried by nested tests, so only such a Union deepens the engine stack.
+kind fits, with `mayFit`. Those that remain, such as two Record arms, are tried in turn. One that has parts to test
+waits for them in a `Trial`, and the trials stand on a stack of their own. A part that does not fit ends the
+innermost trial's member, and the next one is tried. The last member needs no trial, since nothing follows it. A long test remembers what it tested, as "Parts met again" describes.
 
 A Match that no Handler accepts ends in `noCaseMatched`. The Validator refuses a Match that does not cover its Union,
 so reaching it also means a runtime check disagrees with an inferred Type. The error names the value's Type key
@@ -632,10 +633,9 @@ wrote has none either.
 
 So one store may hold both kinds of slot, and `unencoded` counts the second kind. A key with an encoding that misses
 the index still falls through to the scan, over the unencoded slots, while any stand. Where none does, a miss is a
-miss in one step. A fresh store needs the same fallthrough. One branded witness can cover kinds that encode and kinds
-that scan. A `Number` witness covers Integers and Rationals, which encode, and Algebraics and Transcendentals, which
-do not. No such pair is equal under the standard library's `is` today. Relying on that would let a future kind
-silently open two slots for one key.
+miss in one step. A fresh store needs the same fallthrough. Two equal keys need not both have an encoding. A
+long key that mostly repeats its parts has none, and an equal one built from separate parts has a text. Without the
+fallthrough, the two would silently open two slots for one key.
 
 The index holds every slot the store ever opened, including slots opened after a given box. A lookup therefore
 checks that the box can see the slot. On the tip, where every write looks, that check always passes.
@@ -1186,7 +1186,8 @@ candidate is asked through the witness. The scan is correct for every key Type, 
 - A Rational encodes by its reduced parts, so `1/2` and `2/4` are one key. A whole Rational encodes as the Integer it
   equals, so `3` and `3/1` are one key under a `Number` key Type.
 - A Boolean encodes as its value.
-- A Record, a Case or a List encodes as a text when every part of it encodes.
+- A Record, a Case or a List encodes as a text when every part of it encodes, unless the text would be long and
+  mostly repeat the same parts.
 - Every other kind answers `null`: a Dictionary, an Algebraic, a Transcendental, a Function, and a composite holding
   one of those.
 
@@ -1210,6 +1211,17 @@ one, and they share the functions that write it. `keyEncoding.spec.ts` holds the
 The recursion concatenates a Record or a Case and joins a List. A concatenated text is a rope until something reads
 it, and reading the text around it does not flatten it. A List that remembered a rope would be walked piece by piece
 at every lookup of a Record holding it, which measured 13 times slower for 10,000 items.
+
+A text spells a part once for each place that holds it. Where every level holds the next one twice, 24 levels of
+Records spell 250 million characters, and 40 would never end. So the composites of a key are counted while it is
+spelled. After about 16,000 of them `walkedText` starts over, and keeps those it meets in a Set. It gives up, and
+answers no encoding, once it has spelled `repeatAllowance` times more composites than it has met. So the work stays
+linear in what the key holds, and a large key that repeats little keeps its text, though spelling it takes up to
+twice as long. Limiting the length of the text alone would be simpler. But each lookup of a large List would then
+spell it up to the limit again, which measured 10 ms where reading the remembered text takes 0.2 µs.
+
+Whether a key encodes then depends on how it was built, not only on what it equals. The claim above still holds,
+since it speaks of two keys that both encode. Between a key that encodes and one that does not, every lookup scans.
 
 A composite is only encoded under a branded witness, which compares these kinds structurally. A List is compared by
 `List::is` as a key, and by `anyIs` inside a Record or a Case payload. The two agree, since a branded item witness is
@@ -1315,8 +1327,41 @@ A Function, an Algebraic and any other part with no text is compared by `anyIs` 
 kinds of value have no class, and a comparison that meets one goes back to searching, without a limit. One is a
 Dictionary with two keys that `anyIs` calls equal, which only a written `is` can let in. Which of the two a lookup
 meets depends on their order, so equality is not symmetric there. Removed keys count, since a lookup stops at them
-too. The other is a box of an `any P`, which no two values can be compared by. Nesting thousands of levels of either
-through keys still overflows the engine stack.
+too. The other is a box of an `any P`, which no two values can be compared by. Such a
+search remembers its answer for each candidate and key in `searched`, since nested searches would double the work at
+every level here too. Nesting thousands of levels of either through keys still overflows the engine stack.
+
+### Parts met again
+
+Values are shared freely, so `{ left = x, right = x }` holds one `x` in two places. Two values built apart share no
+box with each other, and a comparison that walks them as trees meets the pair of `x`s twice. With that at every
+level the work doubles per level: 24 levels took 350 ms, and 40 would have taken hours. `repeats.ts` holds what the
+walks use against it.
+
+`anyIs` remembers the pairs it meets and skips one it has met before. That can not change an answer. A pair is
+finished before it is met again, since its parts stand above everything else on the stack and no value holds itself.
+Had it differed, the comparison would have ended. Remembering the exact pair also needs no claim that equality is
+transitive, which it is not where a written `is` let equal keys into a Dictionary.
+
+Remembering costs more than comparing a small pair does. Doing it for every pair made comparing 100,000 Records up
+to three times slower. So a walk remembers nothing for its first 1,024 steps, and most end there. After that
+`stretchAfter` alternates: a stretch that remembers, then one twice as long as the last that does not. The stretch
+that remembers is `stretchesPerMemory` times shorter, so a large value that repeats nothing pays for one pair in
+seventeen. A pair met again adds `stepsPerRepeat` to the stretch, which then goes on for as long as it finds
+repeats. The stretches double, so one is in the end long enough for everything two values hold, and the time stays
+linear in the pairs they have.
+
+Those pairs can be more than the parts. Where a level holds `m` equal copies on one side and `n` on the other, there
+are up to `m · n` of them. Classes would avoid that, but they have no answer for some values, and every Program that
+compares would carry `sameClass` and the key encoding with it.
+
+The derived equality of a generic Choice and the type tests do the same. They also try things in turn, and what was
+met in a try that failed may not be finished. So they remember each pair under its `Attempt`, and ignore it where
+that failed. They remember only at a back edge, since nothing else leads deeper than the Type is written. The key
+encoding has a rule of its own; see "Composite key texts".
+
+Printing, the difference of two values, JSON and the JavaScript boundary still take such a value for a tree. Their
+results are trees too, so they are as large as the work.
 
 ### Derived conformances
 
@@ -1339,7 +1384,8 @@ A Dictionary member has its keys searched for, since a written `is` may compare 
 class may stand in for that. The searches have a stack of their own, `searches`. A comparison that fails ends the
 candidate of the innermost search, and that search goes on with the next entry not yet matched. The values under the
 matched keys are compared once the search is done, as part of the comparison around it. A nested search remembers
-each answer, so a key held in several places is compared with another only once. The cost of one search is still the
+each answer, so a key held in several places is compared with another only once. Parts held in several places are
+remembered too, as "Parts met again" describes. The cost of one search is still the
 product of the two sizes. Only a written `is` that reaches a Dictionary again by itself deepens the engine stack,
 one call for each time it does.
 

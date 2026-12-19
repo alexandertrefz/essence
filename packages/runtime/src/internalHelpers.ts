@@ -11,6 +11,19 @@ import { formatAsFraction, type RationalType } from "./Rational"
 import type { RecordType } from "./Record"
 import { sameDistinctType } from "./Record"
 import { kindOf } from "./registry"
+import {
+	answerFor,
+	type Answers,
+	type Attempt,
+	attemptIn,
+	endAttempt,
+	firstStretch,
+	type Met,
+	metBefore,
+	remember,
+	stepsPerRepeat,
+	stretchAfter,
+} from "./repeats"
 import type { StringType } from "./String"
 import { createString, normalisedFormOf } from "./String"
 import { getStringRepresentation } from "./Terminal"
@@ -89,13 +102,34 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 }
 
 function drainPairs(base: number): boolean {
+	let stretch = firstStretch
+	let steps = stretch.steps
+	let met: Met | null = null
+
 	try {
 		while (pendingPairs.length > base) {
-			let second = pendingPairs.pop()!
+			// The stretches take turns inside the loop, since a Function around
+			// each would cost a nested comparison engine stack.
+			if (steps <= 0) {
+				stretch = stretchAfter(stretch)
+				steps = stretch.steps
+				met = stretch.met
+			}
 
-			if (!sameAtTop(pendingPairs.pop()!, second)) {
+			let second = pendingPairs.pop()!
+			let first = pendingPairs.pop()!
+
+			if (met !== null && metBefore(met, first, second)) {
+				steps += stepsPerRepeat
+
+				continue
+			}
+
+			if (!sameAtTop(first, second)) {
 				return false
 			}
+
+			steps--
 		}
 
 		return true
@@ -546,6 +580,8 @@ type KeySearch = {
 	values: Array<AnyType | DescriptorNode>
 	// Where the candidate's comparisons begin on the stack.
 	base: number
+	// The comparison with the candidate, once something is remembered in it.
+	attempt: Attempt | null
 }
 
 // The stack of comparisons, three entries each, and of the searches they stand
@@ -553,10 +589,14 @@ type KeySearch = {
 type DescriptorState = {
 	pending: Array<AnyType | DescriptorNode>
 	searches: Array<KeySearch>
+	descriptor: DerivedEquatableDescriptor
+	witnesses: Array<EquatableWitness>
 	// The answers for keys compared in a nested search. A key held in several
 	// places would otherwise be compared again at every level.
-	answers: Map<DescriptorNode, Map<AnyType, Map<AnyType, boolean>>>
+	answers: NodeAnswers
 }
+
+type NodeAnswers = Map<DescriptorNode, Answers>
 
 function descriptorWalk(
 	a: AnyType,
@@ -567,21 +607,59 @@ function descriptorWalk(
 ): boolean {
 	let pending: Array<AnyType | DescriptorNode> = [a, b, node]
 	let searches: Array<KeySearch> = []
-	let state: DescriptorState = { pending, searches, answers: new Map() }
+	let state: DescriptorState = {
+		pending,
+		searches,
+		descriptor,
+		witnesses,
+		answers: new Map(),
+	}
 	let same = true
+	let stretch = firstStretch
+	let steps = stretch.steps
+	let met: NodeAnswers | null = null
 
 	while (true) {
 		let search = searches[searches.length - 1] as KeySearch | undefined
 		let base = search === undefined ? 0 : search.base
 
 		if (same && pending.length > base) {
+			// As in `drainPairs`.
+			if (steps <= 0) {
+				stretch = stretchAfter(stretch)
+				steps = stretch.steps
+				met = stretch.met
+			}
+
 			let next = pending.pop() as DescriptorNode
 			let second = pending.pop() as AnyType
 			let first = pending.pop() as AnyType
+			let known =
+				state.answers.size === 0
+					? undefined
+					: answerFor(answersBy(next, state.answers), first, second)
 
-			same =
-				answersFor(next, first, state)?.get(second) ??
-				comparedAt(first, second, next, descriptor, witnesses, state)
+			// Only a back edge leads deeper than the descriptor is written, so
+			// nothing else can double the work at every level.
+			if (met !== null && (next.k === "self" || next.k === "again")) {
+				let answers = answersBy(next, met)
+
+				known ??= answerFor(answers, first, second)
+
+				if (known === undefined) {
+					remember(answers, first, second, attemptIn(search))
+				}
+			}
+
+			if (known !== undefined) {
+				same = known
+				steps += stepsPerRepeat
+
+				continue
+			}
+
+			same = comparedAt(first, second, next, state)
+			steps--
 		} else if (search === undefined) {
 			return same
 		} else {
@@ -592,14 +670,16 @@ function descriptorWalk(
 
 // Every back edge to the whole descriptor is a node of its own, and all of them
 // compare alike.
-function answersFor(
-	node: DescriptorNode,
-	first: AnyType,
-	state: DescriptorState,
-): Map<AnyType, boolean> | undefined {
-	return state.answers.size === 0
-		? undefined
-		: state.answers.get(node.k === "self" ? SELF : node)?.get(first)
+function answersBy(node: DescriptorNode, answers: NodeAnswers): Answers {
+	let shared = node.k === "self" ? SELF : node
+	let known = answers.get(shared)
+
+	if (known === undefined) {
+		known = new Map()
+		answers.set(shared, known)
+	}
+
+	return known
 }
 
 // Takes the answer for a search's candidate, and compares the next one. Answers
@@ -618,8 +698,15 @@ function searchedOn(
 		state.pending.length = search.base
 	}
 
+	endAttempt(search, !matched)
+
 	if (state.searches.length > 1) {
-		remember(search, matched, state)
+		remember(
+			answersBy(node.key, state.answers),
+			mine[search.sought]![0],
+			theirs[search.candidate]![0],
+			matched,
+		)
 	}
 
 	if (matched) {
@@ -669,33 +756,15 @@ function nextCandidate(search: KeySearch, state: DescriptorState): boolean {
 	return true
 }
 
-function remember(
-	search: KeySearch,
-	answer: boolean,
-	{ answers }: DescriptorState,
-): void {
-	let key = search.node.key
-	let node = key.k === "self" ? SELF : key
-	let first = search.mine[search.sought]![0]
-	let byFirst = answers.get(node) ?? new Map()
-	let bySecond = byFirst.get(first) ?? new Map()
-
-	answers.set(node, byFirst)
-	byFirst.set(first, bySecond)
-	bySecond.set(search.theirs[search.candidate]![0], answer)
-}
-
 // One comparison: answered here, or split into the comparisons of its parts,
 // pushed onto `pending`.
 function comparedAt(
 	a: AnyType,
 	b: AnyType,
 	node: DescriptorNode,
-	descriptor: DerivedEquatableDescriptor,
-	witnesses: Array<EquatableWitness>,
 	state: DescriptorState,
 ): boolean {
-	let { pending } = state
+	let { pending, descriptor, witnesses } = state
 
 	switch (node.k) {
 		case "eq":
@@ -773,6 +842,7 @@ function comparedAt(
 				candidate: -1,
 				values: [],
 				base: pending.length,
+				attempt: null,
 			}
 
 			state.searches.push(search)

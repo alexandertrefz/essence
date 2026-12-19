@@ -400,6 +400,469 @@ describe("a deep value nested through Dictionary keys", () => {
 	})
 })
 
+// Where every level holds the next one twice, a tree of the value doubles at
+// every level. The values here count how often their innermost part is read,
+// which needs no clock.
+describe("a value that holds one part in many places", () => {
+	const one = createInteger(1)
+	const two = createInteger(2)
+	const dictionary = (...entries: Array<[AnyType, AnyType]>): AnyType =>
+		createDictionary(entries, equality)
+
+	let reads = 0
+	const counted = (): AnyType =>
+		Object.defineProperty(createRecord({}), "item", {
+			enumerable: true,
+			get: () => {
+				reads++
+
+				return one
+			},
+		})
+
+	// What a level holds: the level inside it, and the one inside that.
+	type Level = (inner: AnyType, second: AnyType, index: number) => AnyType
+
+	const kinds: Array<[string, Level]> = [
+		["Records", (inner) => createRecord({ left: inner, right: inner })],
+		[
+			"Cases",
+			(inner) => caseValue("Nest#Two", { left: inner, right: inner }),
+		],
+		["Lists", (inner) => createList([inner, inner])],
+		["Lists of five", (inner) => createList(Array(5).fill(inner))],
+		[
+			"Dictionary values",
+			(inner) => dictionary([one, inner], [two, inner]),
+		],
+		[
+			"Dictionary keys and values",
+			(inner) => dictionary([createRecord({ inner }), inner]),
+		],
+		[
+			"parts that skip a level",
+			(inner, second) => createRecord({ left: inner, right: second }),
+		],
+		[
+			"every kind in turn",
+			(inner, second, index) => kinds[index % 7]![1](inner, second, 0),
+		],
+	]
+
+	// The difference lies in the part compared last, so all the rest is walked.
+	function shared(
+		level: Level,
+		levels: number,
+		innermost: AnyType,
+		last = 1,
+	): AnyType {
+		let second = innermost
+		let inner = innermost
+
+		for (let index = 0; index < levels; index++) {
+			;[second, inner] = [inner, level(inner, second, index)]
+		}
+
+		return createRecord({ last: createList([createInteger(last)]), inner })
+	}
+
+	// Without remembering, 20 levels read it about a million times.
+	const LEVELS = 20
+	const MOST_READS = 20_000
+
+	test.each(kinds)("is compared once for each part, in %s", (_, level) => {
+		let value = shared(level, LEVELS, counted())
+
+		reads = 0
+
+		expect(anyIs(value, shared(level, LEVELS, counted()))).toBe(true)
+		expect(anyIs(value, shared(level, LEVELS, counted(), 2))).toBe(false)
+		expect(reads).toBeLessThan(MOST_READS)
+	})
+
+	test.each(kinds)("is compared at any depth, in %s", (name, level) => {
+		let depth =
+			name.includes("key") || name.includes("turn") ? 5_000 : DEPTH
+		let value = shared(level, depth, one)
+
+		expect(anyIs(value, shared(level, depth, one))).toBe(true)
+		expect(anyIs(value, shared(level, depth, one, 2))).toBe(false)
+		expect(anyIs(value, shared(level, depth, two))).toBe(false)
+	})
+
+	// Both sides are shared, in different ways, so one part has many partners.
+	test("is compared with one that shares its parts another way", () => {
+		// Each level has `width` equal parts, held in a changing order.
+		const woven = (width: number, step: number, last: number) => {
+			let parts: Array<AnyType> = Array.from({ length: width }, () =>
+				createRecord({ last: createInteger(last) }),
+			)
+
+			for (let index = 0; index < 200; index++) {
+				parts = parts.map((part, at) =>
+					createRecord({
+						left: part,
+						right: parts[(at + step) % width]!,
+					}),
+				)
+			}
+
+			return parts[0]!
+		}
+
+		for (let [left, right] of [
+			[woven(1, 0, 1), woven(7, 2, 1)],
+			[woven(7, 2, 1), woven(1, 0, 1)],
+			[woven(5, 1, 1), woven(7, 2, 1)],
+		]) {
+			expect(anyIs(left!, right!)).toBe(true)
+		}
+
+		expect(anyIs(woven(5, 1, 1), woven(7, 2, 2))).toBe(false)
+	})
+
+	// The answers a candidate leaves behind hold for that candidate alone. Here
+	// the first one differs in its last part, after its other parts were met.
+	test("is compared beside Dictionaries that have to be searched", () => {
+		const level: Level = (inner) =>
+			createRecord({
+				found: dictionary(
+					[createRecord({ at: dictionary(), one, inner }), one],
+					[createRecord({ at: dictionary(), one: two, inner }), two],
+				),
+				left: inner,
+				right: inner,
+			})
+		const reversed: Level = (inner) =>
+			createRecord({
+				left: inner,
+				right: inner,
+				found: dictionary(
+					[createRecord({ at: dictionary(), one: two, inner }), two],
+					[createRecord({ at: dictionary(), one, inner }), one],
+				),
+			})
+		let value = shared(level, LEVELS, counted())
+
+		reads = 0
+
+		expect(anyIs(value, shared(reversed, LEVELS, counted()))).toBe(true)
+		expect(anyIs(value, shared(reversed, LEVELS, counted(), 2))).toBe(false)
+		expect(reads).toBeLessThan(MOST_READS)
+	})
+
+	// Two equal keys in one Dictionary have no class, so every key around them
+	// is searched for without a limit.
+	test("is searched for once where a written `is` let equal keys in", () => {
+		const twice = () =>
+			createDictionary<AnyType, AnyType>(
+				[
+					[counted(), one],
+					[createRecord({ item: dictionary() }), one],
+					[createRecord({ item: dictionary() }), one],
+				],
+				{ is: () => createBoolean(false) },
+			)
+		const level: Level = (inner) =>
+			dictionary(
+				[createRecord({ differs: createList([one]), inner }), one],
+				[createRecord({ differs: createList([two]), inner }), two],
+			)
+		const reversed: Level = (inner) =>
+			dictionary(
+				[createRecord({ differs: createList([two]), inner }), two],
+				[createRecord({ differs: createList([one]), inner }), one],
+			)
+		let value = shared(level, 24, twice())
+		let equal = shared(reversed, 24, twice())
+		let different = shared(reversed, 24, twice(), 2)
+
+		reads = 0
+
+		expect(anyIs(value, equal)).toBe(true)
+		expect(anyIs(value, different)).toBe(false)
+		expect(reads).toBeLessThan(MOST_READS)
+	})
+
+	// Enough repeats of one part that the walk remembers what it meets, and goes
+	// on remembering while the rest is compared.
+	const repeated = (part: AnyType) => Array<AnyType>(5_000).fill(part)
+
+	test("is compared again with a partner it has not met", () => {
+		let part = createRecord({ item: one })
+		let equal = createRecord({ item: one })
+		let different = createRecord({ item: two })
+
+		// A List is compared from its last item on.
+		expect(
+			anyIs(
+				createList([part, ...repeated(part)]),
+				createList([different, ...repeated(equal)]),
+			),
+		).toBe(false)
+		expect(
+			anyIs(
+				createList([part, part, ...repeated(part)]),
+				createList([
+					createRecord({ item: one }),
+					different,
+					...repeated(equal),
+				]),
+			),
+		).toBe(false)
+	})
+
+	// `words` is tested against `Nest` in the first arm and fails there, and the
+	// second arm takes the Record around it. The last Record holds it too, and
+	// fits neither arm.
+	test("is tested again after the arm it was met in failed", () => {
+		// `type Nest = List<Nest> | { held: Nest } | { held: List<String>, also: Integer }`
+		const back = { kind: "BackEdge", name: "Nest" }
+		const type = {
+			kind: "Recursion",
+			name: "Nest",
+			body: {
+				kind: "Union",
+				types: [
+					{ kind: "List", itemType: back },
+					{ kind: "Record", members: { held: back } },
+					{
+						kind: "Record",
+						members: {
+							held: {
+								kind: "List",
+								itemType: { kind: "String" },
+							},
+							also: { kind: "Integer" },
+						},
+					},
+				],
+			},
+		} as never
+		let words = createList([createString("a")])
+		let fits = createRecord({ held: words, also: one })
+		let fitsNeither = createRecord({ held: words, also: words })
+
+		expect(isValueOfType(createList(repeated(fits)), type)).toBe(true)
+		expect(
+			isValueOfType(createList([...repeated(fits), fitsNeither]), type),
+		).toBe(false)
+		expect(
+			isValueOfType(createList([fitsNeither, ...repeated(fits)]), type),
+		).toBe(false)
+	})
+
+	test("is tested against a Type once for each part", () => {
+		// `type Two = { left: Two, right: Two } | { item: Integer }`
+		const type = {
+			kind: "Recursion",
+			name: "Two",
+			body: {
+				kind: "Union",
+				types: [
+					{
+						kind: "Record",
+						members: {
+							left: { kind: "BackEdge", name: "Two" },
+							right: { kind: "BackEdge", name: "Two" },
+						},
+					},
+					{ kind: "Record", members: { item: { kind: "Integer" } } },
+				],
+			},
+		} as never
+		const [, level] = kinds[0]!
+		const inside = (levels: number, innermost: AnyType) =>
+			(shared(level, levels, innermost) as Record<string, AnyType>).inner!
+
+		// Both arms are Records, so they are tried in turn at every level.
+		reads = 0
+
+		expect(isValueOfType(inside(LEVELS, counted()), type)).toBe(true)
+		expect(reads).toBeLessThan(MOST_READS)
+		expect(
+			isValueOfType(inside(DEPTH, createRecord({ item: one })), type),
+		).toBe(true)
+		expect(
+			isValueOfType(
+				inside(DEPTH, createRecord({ item: createString("x") })),
+				type,
+			),
+		).toBe(false)
+	})
+
+	describe("as a Dictionary key", () => {
+		const [, level] = kinds[0]!
+		const key = (last: number) => shared(level, 1_000, one, last)
+
+		test("is built with, looked up, set and removed", () => {
+			let held = createDictionary<AnyType, AnyType>(
+				[
+					[key(1), one],
+					[key(2), one],
+					[key(1), two],
+				],
+				equality,
+			)
+
+			expect(lengthOf(held)).toEqual(two)
+			expect(valueAt(held, key(1), equality)).toEqual(createValue(two))
+			expect(valueAt(held, key(3), equality)).toEqual(createEmpty())
+
+			let left = removeAt(
+				setAt(held, key(2), two, equality),
+				key(1),
+				equality,
+			)
+
+			expect(lengthOf(left)).toEqual(one)
+			expect(valueAt(left, key(2), equality)).toEqual(createValue(two))
+		})
+
+		test("is told apart in a List without duplicates", () => {
+			let items = createList([key(1), key(2), key(1), key(2)])
+
+			expect(listLength(removeDuplicates(items, equality))).toEqual(two)
+		})
+
+		test("is compared with another such Dictionary", () => {
+			let held = (...order: Array<number>) =>
+				dictionary(
+					...order.map((last): [AnyType, AnyType] => [
+						key(last),
+						createInteger(last),
+					]),
+				)
+
+			expect(anyIs(held(1, 2), held(2, 1))).toBe(true)
+			expect(anyIs(held(1, 2), held(3, 1))).toBe(false)
+		})
+	})
+
+	describe("of a generic Choice", () => {
+		const self = { k: "self" } as const
+		const treeIs = boundChoiceIs({
+			"Tree#Leaf": { item: { k: "w", i: 0 } },
+			"Tree#Node": {
+				parts: { k: "list", of: self },
+				named: { k: "dictionary", key: self, value: self },
+			},
+		})
+		let asked = 0
+		const counting = {
+			is: (first: AnyType, second: AnyType) => {
+				asked++
+
+				return equality.is(first, second)
+			},
+		}
+		const leaf = (item: number) =>
+			caseValue("Tree#Leaf", { item: createInteger(item) })
+		const node = (
+			parts: Array<AnyType>,
+			...named: Array<[AnyType, AnyType]>
+		) =>
+			caseValue("Tree#Node", {
+				parts: createList(parts),
+				named: dictionary(...named),
+			})
+
+		// The last one has keys that are nearly alike, so a search leaves a
+		// failed candidate behind at every level.
+		const trees: Array<[string, number, (inner: AnyType) => AnyType]> = [
+			["its parts", DEPTH, (inner) => node([inner, inner])],
+			[
+				"the values of a Dictionary",
+				SEARCHED_DEPTH,
+				(inner) => node([], [leaf(1), inner], [leaf(2), inner]),
+			],
+			[
+				"parts beside keys that are nearly alike",
+				1_000,
+				(inner) =>
+					node(
+						[inner, inner],
+						[node([leaf(1), inner]), inner],
+						[node([leaf(2), inner]), leaf(0)],
+					),
+			],
+		]
+
+		const tree = (
+			levels: number,
+			wrap: (inner: AnyType) => AnyType,
+			innermost: number,
+			last = 0,
+		) => {
+			let value = leaf(innermost)
+
+			for (let index = 0; index < levels; index++) {
+				value = wrap(value)
+			}
+
+			return node([leaf(last), value])
+		}
+
+		// The search tries the key around `one` against the key around `other`,
+		// which fails. The same two then stand beside the Dictionary.
+		test("is compared again after the candidate it was met in failed", () => {
+			const part = node([leaf(0)])
+			const beside = (
+				first: AnyType,
+				second: AnyType,
+				last: AnyType,
+			): AnyType =>
+				node([
+					...repeated(part),
+					node(
+						[],
+						[node([first]), leaf(0)],
+						[node([second]), leaf(0)],
+					),
+					last,
+				])
+			let one = node([leaf(1)])
+			let other = node([leaf(2)])
+			let value = beside(one, node([leaf(2)]), one)
+
+			expect(
+				treeIs(value, beside(other, node([leaf(1)]), other), counting)
+					.value,
+			).toBe(false)
+			expect(
+				treeIs(
+					value,
+					beside(other, node([leaf(1)]), node([leaf(1)])),
+					counting,
+				).value,
+			).toBe(true)
+		})
+
+		test.each(trees)("is compared, through %s", (_, depth, wrap) => {
+			let value = tree(LEVELS, wrap, 1)
+
+			asked = 0
+
+			expect(treeIs(value, tree(LEVELS, wrap, 1), counting).value).toBe(
+				true,
+			)
+			expect(
+				treeIs(value, tree(LEVELS, wrap, 1, 2), counting).value,
+			).toBe(false)
+			expect(asked).toBeLessThan(MOST_READS)
+
+			let deep = tree(depth, wrap, 1)
+
+			expect(treeIs(deep, tree(depth, wrap, 1), counting).value).toBe(
+				true,
+			)
+			expect(treeIs(deep, tree(depth, wrap, 3), counting).value).toBe(
+				false,
+			)
+		})
+	})
+})
+
 describe("printing a deep value", () => {
 	let printed = getStringRepresentation(chain(createInteger(0n)))
 	let lines = printed.split("\n")

@@ -410,6 +410,73 @@ describe("Recursive Types", () => {
 			).toEqual(["true", "false"])
 		})
 
+		// Each level holds the next one twice. A walk that takes that for a tree
+		// doubles its work at every level, and never ends here.
+		it("compares, finds and matches values that hold the same part twice", async () => {
+			expect(
+				await run(`
+					type Pair = { parts: List<Pair> }
+					choice Tree<Item> {
+						Leaf { item: Item },
+						Node { left: Tree<Item>, right: Tree<Item> },
+					}
+					type Two = { left: Two, right: Two } | { last: Integer }
+
+					function nested(_ levels: Integer, around start: Pair) -> Pair {
+						<- List.of(integersFrom 1, through levels)::reduce(
+							startingWith start,
+							(pair, level) -> Pair { <- { parts = [pair, pair] } },
+						)
+					}
+
+					function tree(_ levels: Integer, _ item: String) -> Tree<String> {
+						constant leaf: Tree<String> = #Leaf(item)
+
+						<- loop(from 1, through levels, startingWith leaf, (index, inner) {
+							<- #Node({ left = inner, right = inner })
+						})
+					}
+
+					function two(_ levels: Integer) -> Two {
+						constant start: Two = { last = 1 }
+
+						<- loop(from 1, through levels, startingWith start, (index, inner) -> Two {
+							<- { left = inner, right = inner }
+						})
+					}
+
+					constant empty: Pair = { parts = [] }
+					constant filled: Pair = { parts = [empty] }
+					constant pair = nested(1000, around empty)
+					Terminal.inspect(pair::is(nested(1000, around empty)))
+					Terminal.inspect(pair::is(nested(999, around empty)))
+					Terminal.inspect(pair::is(nested(1000, around filled)))
+
+					constant held: Dictionary<Pair, Integer> = [pair = 1, nested(999, around empty) = 2]
+					Terminal.inspect(held::value(at nested(1000, around empty)))
+					Terminal.inspect(held::value(at nested(1000, around filled)))
+
+					Terminal.inspect(tree(1000, "a")::is(tree(1000, "a")))
+					Terminal.inspect(tree(1000, "a")::is(tree(1000, "b")))
+
+					constant either: Two | String = two(1000)
+					Terminal.inspect(match either -> String {
+						case Two { <- "a Two" }
+						case String { <- "a String" }
+					})
+				`),
+			).toEqual([
+				"true",
+				"false",
+				"false",
+				"Optional#Value(1)",
+				"Optional#Empty",
+				"true",
+				"false",
+				'"a Two"',
+			])
+		})
+
 		it("compares Dictionary keys of a generic Choice through a witness without the engine stack", async () => {
 			expect(
 				await run(`
