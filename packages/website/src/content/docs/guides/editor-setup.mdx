@@ -173,8 +173,6 @@ The server also runs your tests while you type, as Wallaby does for a JavaScript
 
 The extension has nine settings. The server reads four of them and applies a change without a restart. The extension reads the other five.
 
-<div class="table-scroll">
-
 | Setting | Default | Read by | What it does |
 | --- | --- | --- | --- |
 | `essence.inlayHints.enabled` | `true` | server | Shows inferred types as inlay hints, and the values a test run recorded. |
@@ -186,8 +184,6 @@ The extension has nine settings. The server reads four of them and applies a cha
 | `essence.cli.path` | `""` | extension | The `essence` command the debugger runs. |
 | `essence.node.path` | `""` | extension | The Node the debugger runs your program on. A launch configuration's `runtimeExecutable` overrides it. |
 | `essence.trace.server` | `"off"` | extension | Logs the traffic between VS Code and the server to the output channel. Set it to `"messages"` or `"verbose"`. |
-
-</div>
 
 `essence.server.path` and `essence.cli.path` accept `${workspaceFolder}`, `~` and paths relative to the workspace. Changing `essence.server.path` or `essence.bun.path` asks whether to restart the server.
 
@@ -242,8 +238,6 @@ No configuration for Neovim, Helix, Zed or any other editor ships with Essence. 
 
 The server announces these capabilities when it starts. Diagnostics need none, because the server pushes them.
 
-<div class="table-scroll">
-
 | Feature | LSP request | What you get |
 | --- | --- | --- |
 | Diagnostics | `textDocument/publishDiagnostics` | Errors and warnings, each with a code, pushed about 200 ms after the last change. Files you have not opened are included. |
@@ -268,8 +262,6 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | File renames | `workspace/willRenameFiles` | The import specifiers a moved `.es` file or folder would break, rewritten before the move. |
 | Workspace folders | `workspace/didChangeWorkspaceFolders` | Folders added and removed while the server runs. |
 | Document sync | `textDocument/didChange` | The whole text of the document on every change. |
-
-</div>
 
 ## What is not there
 

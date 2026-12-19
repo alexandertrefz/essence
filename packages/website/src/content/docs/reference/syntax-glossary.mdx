@@ -39,13 +39,9 @@ implementation {
 
 <h3 id="comment">`//` comment</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A note from `//` to the end of the line. The compiler ignores it. | On a line of its own, or after code on the same line. | Documentation: that is `///`. `# note` reads as a case, and the former `§ note` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). A comment can not stand inside an [interpolation hole](/docs/reference/syntax-glossary#interpolation) ([`comment-in-hole`](/docs/reference/diagnostics#comment-in-hole)). |
-
-</div>
 
 ```essence
 import {
@@ -64,13 +60,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="block-comment">`/* … */` block comment</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A note from `/*` to its matching `*/`, which may span lines. Block comments nest. | Anywhere a `//` comment is, and between the parts of one line. | Documentation: `/** … */` is a plain block comment. A `/*` without its `*/` is [`unclosed-comment`](/docs/reference/diagnostics#unclosed-comment). |
-
-</div>
 
 ```essence
 import {
@@ -90,13 +82,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="doc-comment">`///` documentation comment</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Documentation for the declaration directly below it. The text is Markdown, and the editor shows it on hover. The tags `@param`, `@returns` and `@example` give it structure. | Directly above the declaration it documents. | Inert text: the lines under an `@example` tag run as a test under `essence test`. |
-
-</div>
 
 ```essence
 import {
@@ -120,13 +108,9 @@ Taught on [Documentation comments](/docs/language/documentation-comments).
 
 <h3 id="allow-comment">`//!` allowance</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A line that takes the warnings it names off the element on the next line, with the reason after a `:`. | On a line of its own, directly above a statement, declaration, parameter, match arm or record member, or between a `///` block and its declaration. | A way to allow an Error, which keeps its level ([`unallowable-code`](/docs/reference/diagnostics#unallowable-code)). A `//!` line holds nothing else ([`malformed-allow`](/docs/reference/diagnostics#malformed-allow)). |
-
-</div>
 
 ```essence
 import {
@@ -149,13 +133,9 @@ Taught on [Diagnostics › Allowing a warning](/docs/reference/diagnostics#allow
 
 <h3 id="value-comment">`//?` value comment</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A request for the value of the statement it ends. During a test run the editor shows that value beside the line. To a build it is an ordinary comment. | At the end of a statement inside the `tests` block. | Output: the `essence test` report prints nothing for it. Outside the `tests` block, `essence check` and `essence test` report the Warning [`value-comment-outside-tests`](/docs/reference/diagnostics#value-comment-outside-tests). |
-
-</div>
 
 ```essence
 implementation {
@@ -181,13 +161,9 @@ A sigil is a symbol with a meaning of its own: a call, a return, a case, a fract
 
 <h3 id="at">`@` receiver</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The current value. In a method it is the receiver, as `this` is in a JavaScript method. In a [match arm](/docs/reference/syntax-glossary#case) it is the matched value, and in a [refinement](/docs/reference/syntax-glossary#type)'s `where` the value under test. | In a method body, including a [protocol](/docs/reference/syntax-glossary#protocol)'s provided methods; in a match arm; in the predicate of a checked refinement. | Available everywhere. A [static method](/docs/reference/syntax-glossary#static) has no `@` ([`at-in-static-method`](/docs/reference/diagnostics#at-in-static-method)), and outside a method, a match arm or a refinement's predicate it is [`at-outside-method`](/docs/reference/diagnostics#at-outside-method). |
-
-</div>
 
 ```essence
 import {
@@ -223,13 +199,9 @@ Taught on [Choices and match](/docs/language/choices-and-match), [Checked refine
 
 <h3 id="method-call">`::` method call</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A method call on the value to its left: `receiver::name(arguments)`. The result can be the receiver of the next call. | After any value, a literal included: [`3/4::numerator()`](/docs/library/rational#numerator). | A member read. `.` reads a member, so `price.add(50)` is [`type-without-members`](/docs/reference/diagnostics#type-without-members). |
-
-</div>
 
 ```essence
 import {
@@ -249,13 +221,9 @@ Taught on [Method calls](/docs/language/method-calls).
 
 <h3 id="namespace-pick">`::<Name>` namespace pick</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A method call made through the [namespace](/docs/reference/syntax-glossary#namespace) named between the angle brackets. | Wherever a method call is. It is needed when more than one namespace offers the method for the value. | Optional in that case. Leaving it out where two namespaces fit is [`ambiguous-namespace`](/docs/reference/diagnostics#ambiguous-namespace). |
-
-</div>
 
 ```essence
 import {
@@ -284,13 +252,9 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
 <h3 id="protocol-pick">`::<Protocol>` protocol pick</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A call to a method a protocol provides, made through the protocol's name. The library's protocols provide methods too, as [`Equatable`](/docs/library/protocols#Equatable) does in `5::<Equatable>isNot(3)`. | For a provided method, one that has a body in the protocol or in a protocol it extends, as `5::<Orderable>isLessThan(3)` runs the body `Comparable` provides. The pick chooses the conformance, which runs the body as it does for a bound. On a value of a type parameter bounded by the protocol, for every method it declares, since the bound passes the conformance in. | A way to reach a requirement on a value of a known type. A namespace writes the requirement, so `shelf::<Sized>size()` is [`picked-requirement`](/docs/reference/diagnostics#picked-requirement); name the namespace instead. |
-
-</div>
 
 ```essence
 import {
@@ -325,13 +289,9 @@ Taught on [Protocols](/docs/language/protocols).
 
 <h3 id="return">`<-` return</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Returns a value from the function, method, function literal or match arm it stands in. | In the body of a function, method or function literal, and in a match arm. | `return`, which is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). A `<-` at the top level is [`top-level-return`](/docs/reference/diagnostics#top-level-return). In a match arm it returns from the match, not from the function around it. |
-
-</div>
 
 ```essence
 import {
@@ -356,13 +316,9 @@ Taught on [Functions](/docs/language/functions).
 
 <h3 id="arrow">`->` return type</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The type something returns. | After the parameters of a function, a method, a protocol requirement or an overload entry, where it is required, and after a function literal's parameters. In a function type such as `(_: Integer) -> Rational`. After `match`, where it is required unless the position expects a type, and after `define`, where it is optional. | JavaScript's `=>`. A function literal passed as an argument is `(n) { … }`, with no arrow. |
-
-</div>
 
 ```essence
 import {
@@ -394,13 +350,9 @@ Taught on [Functions](/docs/language/functions).
 
 <h3 id="case-sigil">`#` case</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The name of a case of a [choice](/docs/reference/syntax-glossary#choice). A bare `#Open` takes its choice from the position around it; `Door#Shut` names the choice itself. | Where a value is built, as an argument ([`round(toward #Up)`](/docs/library/rational#round), `terminal::print(message, to #Error)`) and as a matcher (`case #Open`). | A comment. Written flush after a label, `toward#Up` reads as the case `Up` of a choice named `toward`. |
-
-</div>
 
 ```essence
 import {
@@ -426,13 +378,9 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 
 <h3 id="union">`|` union</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A type that holds a value of either type: `Integer \| String`. | Wherever a type is written, including `type Amount = Integer \| Rational`. | An operator; there is no `\|\|`. A union's members are types, never values: `type Bit = 0 \| 1` is a syntax error. Between values or cases in a matcher, `\|` lists [alternatives](/docs/reference/syntax-glossary#pipe-alternatives). |
-
-</div>
 
 ```essence
 import {
@@ -456,13 +404,9 @@ Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases).
 
 <h3 id="pipe-alternatives">`|` alternatives</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A matcher that takes any of several: `case #Red \| #Yellow` runs for either case. Every alternative binds the same names, at the same types. | In a `match` arm and a test's `require`, at the top of the matcher and below it: after `=` in a pattern, in a case's parentheses, after `as`, and as a list pattern's item. | A `switch` fall-through; the arm still runs once. Types side by side stay one union, so `case Integer \| String` is one type matcher. `_` stands alone, never among alternatives. A declaration and a parameter refuse alternatives. |
-
-</div>
 
 ```essence
 import {
@@ -492,13 +436,9 @@ Taught on [Patterns](/docs/language/patterns#alternatives).
 
 <h3 id="fraction">`/` fraction</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A [Rational](/docs/library/rational) literal, written as two integers with `/` between them. It is kept in lowest terms, so `6/8` is `3/4`. | Between digits, written flush: `3/4`, `-3/4`. | Division. `3 / 4` with spaces is [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported) and `3/n` is a syntax error; divide with [`divide(by:)`](/docs/library/integer#divide). `3/0` is [`zero-denominator`](/docs/reference/diagnostics#zero-denominator). |
-
-</div>
 
 ```essence
 import {
@@ -518,13 +458,9 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Numbers
 
 <h3 id="underscore">`_` underscore</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Five things. A parameter without a label, `_ value: Integer`. A digit group, `1_000`. A parameter the body ignores, which binds no name: `(_) { <- 0 }`, `(_: Integer) -> Integer { <- 0 }`, or after a label, `on _: Integer`. The arm for every value left, `case _`. The start of a name that is unused on purpose, `_draft`, which [`unused-name`](/docs/reference/diagnostics#unused-name) leaves alone. | In those five places. | The middle of a name: `constant snake_case = 1` is a syntax error. So are `1__0` and a trailing `1_`. A value: a body that reads `_` is a syntax error. |
-
-</div>
 
 ```essence
 import {
@@ -563,13 +499,9 @@ Taught on [Functions](/docs/language/functions) and [Choices and match](/docs/la
 
 <h3 id="dot">`.` dot</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A member read (`point.x`), a member of a namespace (`Number.pi`, `Rational.add`), the start of a member path (`.price`), and the point of a decimal (`0.75`). | After a record or a namespace's name; at the start of an argument where a one-parameter function is expected; between digits. | A call on a value: `::` calls a method on a value, and `.` reads a member or reaches a namespace's member, which `(…)` then calls (`Clock.hours(13)`). |
-
-</div>
 
 ```essence
 import {
@@ -591,13 +523,9 @@ Taught on [Method calls](/docs/language/method-calls) and [Records](/docs/langua
 
 <h3 id="minus">`-` minus</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The sign of a number literal: `-7`, `-3/4`, `-0.5`. | In front of a number literal. | Subtraction or negation. `-balance` and `10 - 4` are both [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported); call [`negate()`](/docs/library/integer#negate) or [`subtract(…)`](/docs/library/integer#subtract). A `-4` that opens the next line is still a signed literal. |
-
-</div>
 
 ```essence
 import {
@@ -617,13 +545,9 @@ Taught on [Method calls](/docs/language/method-calls).
 
 <h3 id="backslash">`\` escape</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | An escape for the character after it. There are eight: `\"`, `\\`, `\{`, `\}`, `\n`, `\r`, `\t` and `\u{…}`. `\{` and `\}` exist because a bare `{` opens an interpolation hole; `\u{…}` names one character by its code point, written in one to six hexadecimal digits. | Inside a string literal. | A JavaScript `\u00e9`. The braces are not optional: that is [`unbraced-unicode-escape`](/docs/reference/diagnostics#unbraced-unicode-escape). Every other backslash is [`invalid-escape`](/docs/reference/diagnostics#invalid-escape). |
-
-</div>
 
 ```essence
 import {
@@ -646,13 +570,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="braces">`{ }` braces</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Six things. A block. A record type, `{ x: Integer }`. A record value, `{ x = 0 }`, where `{ x }` is short for `{ x = x }`. A [pattern](/docs/reference/syntax-glossary#pattern-name), `constant { x } = point`. An update, `{ origin with x = 5 }`. A hole in a string, `"{x}"`. `{}` is the unit value, the empty record. | Wherever a block, a type or a value stands. | A JavaScript object. A record value writes `=`, so `{ x: 0 }` as a value is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). |
-
-</div>
 
 ```essence
 import {
@@ -675,13 +595,9 @@ Taught on [Records](/docs/language/records).
 
 <h3 id="brackets">`[ ]` brackets</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A list (`[2, 3, 5]`), a dictionary (`["ada" = 36]`), the empty dictionary (`[=]`) and a dictionary update (`[ages with "ada" = 37]`). In a pattern, a [list pattern](/docs/reference/syntax-glossary#pattern-list) (`[first, ...rest]`). | Where a value stands, and where a pattern does. | Indexing. A `[` written flush against a value is refused as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `primes[0]` reads no item, and `primes::item(at 0)` does. `[]` is an empty list, never an empty dictionary. |
-
-</div>
 
 ```essence
 import {
@@ -704,13 +620,9 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Diction
 
 <h3 id="parentheses">`( )` parentheses</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A parameter list, an argument list, a case's payload (`#Value(3)`), a function type (`(_: Integer) -> Integer`) and a function literal's parameters. | After a name that is declared or called, after a case, and where a function type or a function literal starts. | Grouping. A `(` in an expression starts a function literal, so `(1::add(2))` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), "Essence has no grouping parentheses". There are no operators to group. |
-
-</div>
 
 ```essence
 import {
@@ -736,13 +648,9 @@ Taught on [Functions](/docs/language/functions) and [Method calls](/docs/languag
 
 <h3 id="angle-brackets">`< >` angle brackets</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Type parameters where they are declared (`<Item>`), type arguments where they are applied (`List<String>`, `Optional<String>#Empty`, `emptied<String>()`), and a namespace or protocol pick after `::`. | After a type's name; after the name of a function, method or namespace in its declaration; flush between a function's name and its `(` at a call; after `::`. | Comparison, which is [`isLessThan(…)`](/docs/library/integer#isLessThan). A method call can not write type arguments: `names::map<String>(…)` is a `syntax-error`. The `<` stays on the line of the type it applies to. |
-
-</div>
 
 ```essence
 import {
@@ -765,13 +673,9 @@ Taught on [Generics](/docs/language/generics).
 
 <h3 id="colon">`:` colon</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The start of a type: after a constant's or variable's name, a parameter's name, a member of a record type, or a member of a pattern. | Wherever a type follows. | A label separator (`slice(from: 1)` is a syntax error) or a record value (`{ x: 0 }` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax)). |
-
-</div>
 
 ```essence
 import {
@@ -795,13 +699,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="equals">`=` equals</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A binding. It gives a declaration, an assignment, a record member and a dictionary entry their value, and a parameter its default. In a matcher it writes the value to test, `case { x = 0 }`, and in `require` the value to take apart. | In those places. | Comparison. There is no `==`; compare with [`is(…)`](/docs/library/integer#is). |
-
-</div>
 
 ```essence
 import {
@@ -828,13 +728,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="comma">`,` comma</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A separator between entries: list, dictionary and record entries, arguments, parameters, cases, the keys of a `with`, and conformance clauses. A trailing comma is allowed. | Between the entries of those lists. | A statement separator. A comma is refused between the arms of a `define` and between the names in an import group. |
-
-</div>
 
 ```essence
 import {
@@ -857,13 +753,9 @@ Taught on [Method calls](/docs/language/method-calls).
 
 <h3 id="implementation">`implementation`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The block every program is. Its statements run top to bottom. | Once per file, below `import` and above `export` and `tests`. A file with a `tests` block and no `export` block may leave it out and still keep an `import` block. | Optional in a program. A statement above it is a syntax error, and a second `implementation` block is [`unexpected-token`](/docs/reference/diagnostics#unexpected-token). |
-
-</div>
 
 ```essence
 import {
@@ -879,13 +771,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="constant">`constant`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A name bound to a value once. `constant answer: Integer = 42` writes the type, which may be left out. | In any block of statements: `implementation`, a function or method body, a branch, a match arm, `tests`. | Reassignable ([`constant-reassignment`](/docs/reference/diagnostics#constant-reassignment)) or hoisted: a constant used above its line is [`unknown-name`](/docs/reference/diagnostics#unknown-name). |
-
-</div>
 
 ```essence
 import {
@@ -905,13 +793,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="variable">`variable`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A name that a later `name = value` may point at another value. Pointing it elsewhere leaves the old value as it was. | In the same blocks as a constant. It takes its first value where it is declared. | Mutation. Nor can it be exported: a variable in an `export` block is [`export-of-variable`](/docs/reference/diagnostics#export-of-variable). |
-
-</div>
 
 ```essence
 import {
@@ -932,13 +816,9 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 <h3 id="type">`type`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A name for a type: a record shape, a union, an applied generic such as `List<String>`, or a function type. With `where` it declares a checked refinement, a type whose values have passed a check: `type Digit = Integer where @::isBetween(0, and 9)`, which calls [`isBetween`](/docs/library/integer#isBetween). With [`distinct`](#distinct) it declares a new type. | In any block of statements. | A new, separate type without `distinct`. An alias is structural, so two aliases of one record shape are interchangeable. A type may name itself inside a member, an item or a payload, as in `type Node = { value: Integer, children: List<Node> }`. |
-
-</div>
 
 ```essence
 import {
@@ -963,13 +843,9 @@ Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases) and 
 
 <h3 id="distinct">`distinct`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A new type over a base: `type UserId = distinct Integer`. Only its constructor, `UserId(42)`, builds one. A value passes where its base is asked for and keeps the base's methods. A distinct record can be tested for in a `match`. | Right after the `=` of a `type`, before the base. A `where` clause and type parameters work as on any `type`. | A keyword elsewhere: `constant distinct = 1` is an ordinary name. A literal never builds one, so `constant id: UserId = 42` is [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch). |
-
-</div>
 
 ```essence
 import {
@@ -992,13 +868,9 @@ Taught on [Unions and type aliases › A distinct type is a new type](/docs/lang
 
 <h3 id="any">`any`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A box type: `any Printable` holds a value of any type that conforms to `Printable`, with its witness. `any Printable, is Shape` holds one that conforms to both. An associated type is fixed in the bound, as in `any Container<Item = Integer>`. | Wherever a type is written, followed by a protocol on the same line. | A keyword elsewhere: `constant any = 1` is an ordinary name. A protocol whose methods take a `Self`, such as `any Equatable`, is [`unboxable-protocol`](/docs/reference/diagnostics#unboxable-protocol). |
-
-</div>
 
 ```essence
 import {
@@ -1016,13 +888,9 @@ Taught on [Protocols › Boxed values: `any P`](/docs/language/protocols#boxed-v
 
 <h3 id="choice">`choice`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A type with a fixed set of cases. Each case has a name and, optionally, a payload record. | In any block of statements. | Structural, as a TypeScript union is: two choices with the same cases are different types. A case's payload can not name its own choice. |
-
-</div>
 
 ```essence
 import {
@@ -1051,13 +919,9 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 
 <h3 id="protocol">`protocol`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A named set of methods a type can conform to. A signature alone is a requirement. A method with a body is provided to every conforming type. `static` marks a requirement called on the namespace, and `protocol Greeter is Named` extends another protocol. `Self` stands for the conforming type. | In any block of statements. A namespace conforms with `is`. | A type, as a TypeScript interface is: a parameter typed as a protocol is [`protocol-as-type`](/docs/reference/diagnostics#protocol-as-type). A protocol can not require a property, and no protocol method, required or provided, can carry a default value ([`default-on-protocol-method`](/docs/reference/diagnostics#default-on-protocol-method)). |
-
-</div>
 
 ```essence
 import {
@@ -1100,13 +964,9 @@ Taught on [Protocols](/docs/language/protocols).
 
 <h3 id="namespace">`namespace`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The methods and statics for the type named after `for`. `is Printable` declares a conformance, and `where Item is Printable` makes that conformance hold only when the type parameter conforms. | In any block of statements. Any number of namespaces may target one type. A namespace without `for` holds statics only. | A TypeScript `namespace`. With `for`, it adds methods to every value of that type, as a prototype does in JavaScript. Nor is it unrestricted: an instance method in a namespace without `for` is [`untyped-namespace-method`](/docs/reference/diagnostics#untyped-namespace-method), and a namespace's type parameter can not carry a bound on the namespace itself ([`protocol-bound-namespace-generic`](/docs/reference/diagnostics#protocol-bound-namespace-generic)) — a method bounds it for itself, `biggest() -> Optional<Item> where Item is Comparable`. |
-
-</div>
 
 ```essence
 import {
@@ -1139,13 +999,9 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods) and [P
 
 <h3 id="function">`function`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A named function: parameters, a required `-> Type`, and a body. A parameter may declare a default value: `with greeting: String = "Hello"`. | In any block of statements. A function declared directly in `implementation` can be called above its line; one declared inside a function's body or another block only below it. | Overloaded: a program's function has one signature ([`overload-function-outside-stdlib`](/docs/reference/diagnostics#overload-function-outside-stdlib)). Its return type is never inferred, and leaving out `->` is a syntax error. |
-
-</div>
 
 ```essence
 import {
@@ -1166,13 +1022,9 @@ Taught on [Functions](/docs/language/functions).
 
 <h3 id="lazy">`lazy`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A parameter whose argument is held back: `_ other: lazy Boolean`. The argument is evaluated only when the body reads the parameter, and at most once. | Between a parameter's `:` and its type, in a declared `function` or method. | A keyword elsewhere: `constant lazy = 1` is an ordinary name. On a function literal's parameter, in a function type or on a pattern it is [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy). |
-
-</div>
 
 ```essence
 import {
@@ -1192,13 +1044,9 @@ Taught on [Functions › Lazy parameters](/docs/language/functions#lazy-paramete
 
 <h3 id="static">`static`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A value or method that belongs to a namespace rather than to a value, reached as `Clock.noon`. In a protocol, `static` marks a requirement. | In a namespace or a protocol. | Reachable with `::`: `13::hours()` is [`static-method-on-value`](/docs/reference/diagnostics#static-method-on-value). A static method has no `@`, and a static is not in scope under its bare name, even inside its own namespace. |
-
-</div>
 
 ```essence
 import {
@@ -1227,13 +1075,9 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
 <h3 id="overload">`overload`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Several signatures that share one method name, each with its own body, where TypeScript's overload signatures share one. A call's labels and argument types pick one. | In a namespace, as `overload name { … }` or `overload static name { … }`. In a protocol, as signatures without bodies. | A value without a function type to pick one overload: `constant wrap = Wrapping.wrapped` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). A program can not overload a function declared with `function`. |
-
-</div>
 
 ```essence
 import {
@@ -1279,13 +1123,9 @@ Taught on [Generics](/docs/language/generics).
 
 <h3 id="declarations">`declarations`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The standard library's own opening block, in place of `implementation`. | In the standard library's sources only. | A block a program can open. Anywhere else it is [`declarations-outside-stdlib`](/docs/reference/diagnostics#declarations-outside-stdlib). |
-
-</div>
 
 No page teaches it, because a program never writes it. A program opens with [`implementation`](/docs/reference/syntax-glossary#implementation).
 
@@ -1314,13 +1154,9 @@ export {
 
 <h3 id="import">`import`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The block above `implementation` that names what this file takes from other files, one `from` group per file. | Once, at the top of a file. | JavaScript's `import { a } from "./a"`. The path comes first and names the `.es` file, and the names are not separated by commas. `import { Rectangle } from "./Shapes.es"` is a syntax error, `Expected 'from' but found 'Rectangle'`. |
-
-</div>
 
 ```essence
 // file: Main.es
@@ -1343,13 +1179,9 @@ Taught on [Modules](/docs/language/modules).
 
 <h3 id="export">`export`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The block below `implementation` that names what other files may import: a name this file declares, `name as other`, or a `from` group that passes on another file's export. | Once, below `implementation` and above `tests`. | A marker on a declaration: there is no `export function` and no default export. An imported name is passed on only through a `from` group ([`export-of-unknown-name`](/docs/reference/diagnostics#export-of-unknown-name)). |
-
-</div>
 
 ```essence
 // file: Geometry.es
@@ -1371,13 +1203,9 @@ Taught on [Modules](/docs/language/modules).
 
 <h3 id="opaque">`opaque`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A word on an export entry that keeps a type's insides to its module: `export { opaque Token }`. Importers see the name, its namespaces and their conformances, but can't build one, read or update its members, take it apart, match its cases or use it as its base. | Before the name of an export entry for a distinct type, a choice, or an alias of one, in the module that declares it. | A word on a declaration, and an ordinary name elsewhere. On a structural type, a function or a forwarded name it is [`misplaced-opaque`](/docs/reference/diagnostics#misplaced-opaque). |
-
-</div>
 
 ```essence
 // file: Tickets.es
@@ -1399,13 +1227,9 @@ Taught on [Modules › Opaque exports](/docs/language/modules#opaque-exports).
 
 <h3 id="from">`from`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The start of a group of names taken from one file: `from "./Shapes.es" { Rectangle }`. The path is relative to the file that writes it. | In `import` and `export` blocks. | A package name. `"Shapes"` and `"./Shapes"` are [`invalid-module-specifier`](/docs/reference/diagnostics#invalid-module-specifier); write `"./Shapes.es"`. Outside the two blocks, `from` is an ordinary name. |
-
-</div>
 
 ```essence
 // file: Report.es
@@ -1426,13 +1250,9 @@ Taught on [Modules](/docs/language/modules).
 
 <h3 id="from-host">`from host`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A group naming the capabilities the host hands this file: `from host { terminal }`, `from host { random }`, `from host { timer }` or `from host { http }`. Each name is bound for the whole file, as a constant. | In an `import` block. | A module: `host` is not quoted and names no file. A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Outside the group, `host` is an ordinary name. |
-
-</div>
 
 ```essence
 import {
@@ -1448,13 +1268,9 @@ Taught on [Modules › The host's capabilities](/docs/language/modules#the-hosts
 
 <h3 id="as">`as`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A second name. In an import or export entry it renames (`area as surface`). In a [pattern](/docs/reference/syntax-glossary#pattern-as) it renames a member or names the whole value. In a [`define`](/docs/reference/syntax-glossary#define) it starts an arm (`as "pass" if …`). | In those places. | A type cast. Anywhere else, `as` is an ordinary name. |
-
-</div>
 
 ```essence
 // file: Sizes.es
@@ -1475,13 +1291,9 @@ Taught on [Modules](/docs/language/modules) and [Patterns](/docs/language/patter
 
 <h3 id="tests-block">`tests` block</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The block of tests, last in the file. It sees every name the file declares, exported or not. | Once, below `export`. | Part of a build: [`essence build`](/docs/reference/cli#build) drops it, [`essence test`](/docs/reference/cli#test) runs it, and [`essence check`](/docs/reference/cli#check) type-checks it. Above `export` it is [`misplaced-tests-section`](/docs/reference/diagnostics#misplaced-tests-section). |
-
-</div>
 
 ```essence
 implementation {
@@ -1503,13 +1315,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="if">`if`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A block that runs when a [Boolean](/docs/library/boolean) holds. `else if` and `else` add branches. | As a statement. | An expression: `constant label = if …` is a syntax error; use `define`. The condition takes no parentheses and must be a Boolean ([`condition-not-boolean`](/docs/reference/diagnostics#condition-not-boolean)). The braces are required. |
-
-</div>
 
 ```essence
 import {
@@ -1533,13 +1341,9 @@ Taught on [Conditions](/docs/language/conditions).
 
 <h3 id="define">`define`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | An expression that returns the value of its first arm whose condition holds. Each arm is `as value if condition`, and the last is `as value otherwise`. `define -> Type { … }` writes the type it returns. | Wherever a value stands. | A declaration, whatever the name suggests: nothing in it binds a name. It stands where JavaScript writes `c ? a : b`, which is a syntax error here. Its arms are not separated by commas. |
-
-</div>
 
 ```essence
 import {
@@ -1563,13 +1367,9 @@ Taught on [Conditions](/docs/language/conditions).
 
 <h3 id="otherwise">`otherwise`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The last arm of a `define`, the one that always holds. | Once, as the last arm. | Optional ([`define-without-otherwise`](/docs/reference/diagnostics#define-without-otherwise)). An arm below it is [`unreachable-define-arm`](/docs/reference/diagnostics#unreachable-define-arm). Outside a `define` it is an ordinary name. |
-
-</div>
 
 ```essence
 import {
@@ -1591,13 +1391,9 @@ Taught on [Conditions](/docs/language/conditions).
 
 <h3 id="match">`match`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | An expression that takes a value apart, with one `case` for each shape the value can have. `-> Type` says what it returns. | On a choice, a union, or an [Integer](/docs/library/integer) or [String](/docs/library/string) compared with written values. `match … -> {}` stands as a statement. | A `switch`: there is no fallthrough, and every case must be handled ([`missing-case`](/docs/reference/diagnostics#missing-case)). A Boolean can not be matched ([`match-on-non-union`](/docs/reference/diagnostics#match-on-non-union)). |
-
-</div>
 
 ```essence
 import {
@@ -1619,13 +1415,9 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 
 <h3 id="case">`case`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | One arm of a `match`: a matcher, an optional `where` guard, and a block. A matcher is a type (`case Integer`), a written value (`case 0`), a case of a choice (`case #Value(item)`), a record pattern, or `_` for every value left. | Inside a `match`. Arms are tried in order, and the first that fits takes the value. | A list matcher: `case []` is a syntax error. A checked refinement can not be a matcher ([`refinement-as-matcher`](/docs/reference/diagnostics#refinement-as-matcher)). |
-
-</div>
 
 ```essence
 import {
@@ -1652,13 +1444,9 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 
 <h3 id="where-guard">`where` guard</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A Boolean after a matcher that must also hold for the arm to take the value. It can read `@` and the names the arm binds. | After a matcher in a `match` arm. A match that takes an Integer or String apart by written values takes no guard on any arm ([`literal-match-shape`](/docs/reference/diagnostics#literal-match-shape)). | A keyword. The same word refines a `type` and makes a namespace's conformance conditional. Anywhere else it is an ordinary name. |
-
-</div>
 
 ```essence
 import {
@@ -1683,13 +1471,9 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 
 <h3 id="with">`with`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A copy with changes: `{ server with port = 443 }` is JavaScript's `{ ...server, port: 443 }`. Inside brackets it copies a dictionary with entries set. A key is `name = value`, a path (`tls.enabled = true`) or a braced descend (`tls.{ enabled = true }`). One record after `with` is merged whole. | `{ record with … }` and `[dictionary with …]`. | Mutation: the original is unchanged. Unlike spread, it can not add a member: a key the record does not have is [`partial-type-mismatch`](/docs/reference/diagnostics#partial-type-mismatch). |
-
-</div>
 
 ```essence
 import {
@@ -1717,13 +1501,9 @@ Taught on [Records](/docs/language/records) and [Dictionaries](/docs/language/di
 
 <h3 id="start">`start`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A word in front of an expression that puts a [`Future<T>`](/docs/library/future) in flight and answers the `Started<T>` of that one run. It takes the whole method chain after it: `start work::map(f)` starts `work::map(f)`. | Wherever a value stands. It never waits, so no body has to allow for it. As a statement it is fire-and-forget, reported once as [`unobserved-started`](/docs/reference/diagnostics#unobserved-started). | A wait: reading the answer is `complete`. A keyword everywhere — it is an ordinary name unless an expression follows it on the same line, so `constant start = 1` compiles. An argument label, for that same reason: a parameter declared with one is [`reserved-parameter-label`](/docs/reference/diagnostics#reserved-parameter-label). In front of a value that is no Future it is [`needless-start`](/docs/reference/diagnostics#needless-start). |
-
-</div>
 
 ```essence
 import {
@@ -1750,13 +1530,9 @@ Taught on [Asynchrony](/docs/language/asynchrony).
 
 <h3 id="complete">`complete`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A word in front of an expression that waits for what a `Future<T>` or a `Started<T>` answers with, and answers the `T`. A `Future` is started by the wait; a `Started` is running already. It takes the whole method chain after it. | In a function, method or function literal it makes a completing body of — which declares `-> Future<…>` — at a program's or module's top level, and in a [`test`](/docs/reference/syntax-glossary#test) body. | `await`: there is no `async` to pair it with, and the body is what marks the function. Legal in a test's name, a `benchmark` body, a property body or a parameter's default ([`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future)). A grouping: `complete work::map(f)` waits for `work::map(f)`, so a method on the answer needs a constant first. |
-
-</div>
 
 ```essence
 import {
@@ -1779,13 +1555,9 @@ Taught on [Asynchrony](/docs/language/asynchrony).
 
 <h3 id="interpolation">Interpolation `"{…}"`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A hole in a string: `"Hello, {name}!"`. Any expression may stand in it, and the text of its value replaces the hole. | Inside a string literal. | A JavaScript template literal. A hole has no `$`, so `"Hello, ${name}"` compiles and prints `Hello, $Ada`. Nor is it a format language. A value that is not [Printable](/docs/library/protocols#Printable) is [`interpolation-not-printable`](/docs/reference/diagnostics#interpolation-not-printable), and [`"{count::toString()}"`](/docs/library/integer#toString) draws the Warning [`redundant-interpolation-to-string`](/docs/reference/diagnostics#redundant-interpolation-to-string). `\{` writes a brace. |
-
-</div>
 
 ```essence
 import {
@@ -1804,15 +1576,9 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Strings
 
 <h3 id="literals">Literals</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A value written out in the source. | Wherever a value stands. | A floating-point number. `0.75` is the exact Rational `3/4`. |
-
-</div>
-
-<div class="table-scroll">
 
 | Literal | Written | Prints |
 | --- | --- | --- |
@@ -1827,8 +1593,6 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Strings
 | Unit | `{}` | `{}` |
 | Case | `#Empty`, `#Value(3)` | `Empty`, `Value(3)` |
 | Function | `(_ n: Integer) -> Integer { <- n }` | Can not be printed |
-
-</div>
 
 ```essence
 import {
@@ -1853,13 +1617,9 @@ Taught on [Programs and values](/docs/language/programs-and-values), [Numbers](/
 
 <h3 id="labels">Labels</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A word in front of an argument's value that names the parameter it fills: [`clamp(between 1, and 5)`](/docs/library/integer#clamp). A parameter declares one as `label name: Type`, as `name: Type` (the name is the label), or `_ name: Type` for none. | In an argument list, in the order the parameters declare them. An argument with a default value may be left out. A call through a function value writes no labels, since a function type has none: a name in `(amount: Integer) -> Integer` only documents the parameter. | `label: value` or `label = value`, which are syntax errors. A missing or misplaced label is refused ([`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch)). |
-
-</div>
 
 ```essence
 import {
@@ -1880,13 +1640,9 @@ Taught on [Method calls](/docs/language/method-calls) and [Functions](/docs/lang
 
 <h3 id="function-literal">Function literal</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A function written as a value: parameters in parentheses, then a block. Where a function type is expected, as by a parameter or an annotation, it takes its types from it: `(n) { <- n::add(1) }`. Anywhere else it writes every type and its `-> Type`. | Wherever a value stands. | Written with `=>` or `function`. Without types where no function type is expected it is [`uninferable-parameter-type`](/docs/reference/diagnostics#uninferable-parameter-type), and it can not carry a default value ([`default-on-function-literal`](/docs/reference/diagnostics#default-on-function-literal)). |
-
-</div>
 
 ```essence
 import {
@@ -1907,13 +1663,9 @@ Taught on [Functions as values](/docs/language/functions-as-values).
 
 <h3 id="member-path">Member path</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A path that starts with a dot, such as `.price` or `.maker.town`. It stands for a one-parameter function that reads those members off its argument. | As an argument whose parameter is a one-parameter function: [`map(.name)`](/docs/library/list#map), [`sort(on .price)`](/docs/library/list#sort). | A value on its own ([`path-without-context`](/docs/reference/diagnostics#path-without-context)). It reads members and nothing else: `.total::round()` is [`path-is-members-only`](/docs/reference/diagnostics#path-is-members-only). |
-
-</div>
 
 ```essence
 import {
@@ -1939,13 +1691,9 @@ A pattern names the parts of a record or the items of a list. One grammar is wri
 
 <h3 id="pattern-name">`{ x }` member name</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A member name, which binds that member under the same name. Members the pattern leaves out are ignored. | In all six places. | A record rest: `constant { x, ...others } = point` is a syntax error. Only a [list pattern](/docs/reference/syntax-glossary#pattern-list) has a rest. |
-
-</div>
 
 ```essence
 import {
@@ -1964,13 +1712,9 @@ Taught on [Patterns](/docs/language/patterns).
 
 <h3 id="pattern-type">`{ x: Type }` member type</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A member and a type, which binds the member and constrains its type. In a matcher it is a test; in a declaration or a parameter it is an annotation. | In all six places. | JavaScript's rename. After the colon comes a type, so `constant { x: px } = point` is [`unknown-type`](/docs/reference/diagnostics#unknown-type), `Type 'px' is not declared`; rename with `x as px`. Nor is it a cast: in a declaration, a member of another type is [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch). |
-
-</div>
 
 ```essence
 import {
@@ -1995,13 +1739,9 @@ Taught on [Patterns](/docs/language/patterns).
 
 <h3 id="pattern-value">`{ x = value }` member value</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A member and a written value, which constrains the member to that value and binds nothing. The value may be a case, `{ light = #Red }`, which checks the member's case and binds what its own parentheses bind. A case's parentheses take a value or a case the same way: `#Value(0)`, `#Failure(#Cycle)`. Either takes [alternatives](/docs/reference/syntax-glossary#pipe-alternatives): `{ light = #Red \| #Yellow }`. | Where a pattern may decline a value: a match arm, a case's payload, `require`, and a [constant with `else`](/docs/reference/syntax-glossary#constant-else). | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a parameter, or a declaration with no `else`, it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal or a case, never a name or a record pattern. |
-
-</div>
 
 ```essence
 import {
@@ -2027,13 +1767,9 @@ Taught on [Patterns](/docs/language/patterns).
 
 <h3 id="pattern-as">`as` in a pattern</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A rename. `member as other` binds the member under another name, and `member as { … }` takes a nested record apart. | In all six places. | A rename of a case's binder: `#Value(item as v)` is a syntax error. |
-
-</div>
 
 ```essence
 import {
@@ -2052,13 +1788,9 @@ Taught on [Patterns](/docs/language/patterns).
 
 <h3 id="pattern-whole">`{ … } as whole` whole value</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A name for the whole value beside its parts, written as `as name` after the pattern's closing brace. | A declaration, a parameter, a function literal's parameter, a case's payload (`#Value({ x } as point)`), and `require`. | Allowed on a match arm's own record pattern, where `@` already names the value ([`redundant-pattern-binder`](/docs/reference/diagnostics#redundant-pattern-binder)). In `require`, the whole value has only the members the pattern names. |
-
-</div>
 
 ```essence
 import {
@@ -2080,13 +1812,9 @@ Taught on [Patterns](/docs/language/patterns).
 
 <h3 id="pattern-list">`[first, ...rest]` list pattern</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A pattern for a list's items. Items before `...rest` match from the front and items after it from the back, and `rest` binds the items between as a list. Without a rest, it takes only lists of exactly as many items. An item is a pattern of its own, `_` takes one item, and a bare `...` names nothing. | A match arm, a case's payload, after `as`, and `require` take any list pattern. A declaration and a parameter take only `[...items]`, since any other asks for a number of items, unless a constant adds [`else`](/docs/reference/syntax-glossary#constant-else). | A JavaScript array destructuring: `constant [first, second] = items` with no `else` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). Two rests are [`second-list-rest`](/docs/reference/diagnostics#second-list-rest), and a list pattern on a value that is not a list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). |
-
-</div>
 
 ```essence
 import {
@@ -2110,13 +1838,9 @@ Taught on [Patterns](/docs/language/patterns#list-patterns).
 
 <h3 id="constant-else">`constant … else`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A constant whose pattern may decline its value, such as `constant #Value(port) = setting else { <- 80 }`. The block runs where the pattern declines, and the names it binds are read after the statement. | In the same blocks as a constant, with any pattern a match arm takes but a type ([`type-test-in-constant`](/docs/reference/diagnostics#type-test-in-constant)). The block must leave with `<-` ([`else-must-leave`](/docs/reference/diagnostics#else-must-leave)). | A `variable`, which takes no `else`. Nor is the `else` optional outside a test: a case or a literal with no `else` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). In a test's body, a pattern that declines fails the test, so no `else` is needed there. Inside the block, the names the pattern binds are not declared. |
-
-</div>
 
 ```essence
 import {
@@ -2143,13 +1867,9 @@ Taught on [Patterns](/docs/language/patterns#patterns-that-may-decline).
 
 <h3 id="test">`test`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | One test: a name in a string, optional modifiers, and a block of statements and assertions. The name may hold interpolation holes. | In the `tests` block or in a `suite`. | Allowed outside the `tests` block ([`test-outside-tests`](/docs/reference/diagnostics#test-outside-tests)). Two tests of one name in one scope are [`duplicate-test-name`](/docs/reference/diagnostics#duplicate-test-name). |
-
-</div>
 
 ```essence
 implementation {
@@ -2171,13 +1891,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="suite">`suite`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A named group of tests and suites. Its statements are setup shared by the tests inside it. | In the `tests` block or in another suite. | A place for assertions: an `expect` written directly in a suite is [`expect-outside-test`](/docs/reference/diagnostics#expect-outside-test). |
-
-</div>
 
 ```essence
 implementation {
@@ -2203,13 +1919,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="expect">`expect`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | An assertion: a Boolean expression, or a value and a type, as in `expect entry: Integer`. A failing one is recorded and the test carries on, so one test can report several failures. | In a test's body, including its `if` blocks and match arms. | A matcher library. It never binds a name ([`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion)), a value that is not a Boolean is [`expect-not-boolean`](/docs/reference/diagnostics#expect-not-boolean), and inside a function literal it is `expect-outside-test`. |
-
-</div>
 
 ```essence
 implementation {
@@ -2228,13 +1940,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="require">`require`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | An assertion on a `Boolean` that ends the test when it is `false`. `require entry: Integer` tests a type, and narrows `entry` for the rest of the test. | In a test's body. | A way to take a value apart: `require #Value(x) = …` is [`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion), and a test's `constant #Value(x) = …` is the form. |
-
-</div>
 
 ```essence
 implementation {
@@ -2255,13 +1963,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="test-with">`with` on a test</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | The capabilities the host hands a test in place of its doubles, written `name = value` as a record's members are. On a suite it covers the suite's statements and every test inside it. | After a test's or suite's name and modifiers, before `across` or `for any`. | A record update, which `with` is everywhere else. A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability), and a value can not `complete` anything ([`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future)). |
-
-</div>
 
 ```essence
 import {
@@ -2288,13 +1992,9 @@ Taught on [Tests](/docs/language/tests#the-host-in-a-test).
 
 <h3 id="across">`across`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A table test: the body runs once for each row of a written list, and each row is a test of its own. The one parameter may be a pattern, and the name's holes are filled for each row. | After a test's name and modifiers. | Rows held in a constant ([`table-not-written`](/docs/reference/diagnostics#table-not-written)), or more than one parameter or a default on it ([`table-parameters`](/docs/reference/diagnostics#table-parameters)). Outside a test it is an ordinary name. |
-
-</div>
 
 ```essence
 implementation {
@@ -2317,13 +2017,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="for-any">`for any`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A property test: the body runs once for each generated value, 100 by default, drawn from the parameter types. A failure is shrunk to a small value and reported with a seed that replays it. | After a test's name and modifiers. | A loop. Every parameter writes its type ([`property-parameters`](/docs/reference/diagnostics#property-parameters)), and a property test can not record a snapshot ([`snapshot-in-property`](/docs/reference/diagnostics#snapshot-in-property)). |
-
-</div>
 
 ```essence
 implementation {
@@ -2343,13 +2039,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="matches-snapshot">`matches snapshot`</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | A comparison of a value's text with a recorded one. The first run writes the text into the source after `snapshot`. `matches snapshot from "name"` keeps it in a `__snapshots__` folder beside the file instead. | At the end of `expect EXPR` or `require EXPR`. | Allowed after a `require` that takes a value apart ([`snapshot-after-matcher`](/docs/reference/diagnostics#snapshot-after-matcher)). `matches` and `snapshot` are ordinary names elsewhere. |
-
-</div>
 
 ```essence
 implementation {
@@ -2367,13 +2059,9 @@ Taught on [Tests](/docs/language/tests).
 
 <h3 id="modifiers">Modifiers</h3>
 
-<div class="table-scroll">
-
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
 | Words after a test's or suite's name. `skipped "reason"` reports the test as skipped with its reason, `focused` runs only the focused tests, and `tagged fast, slow` names tags that [`--tag`](/docs/reference/cli#test--tag) and [`--skip-tag`](/docs/reference/cli#test--skip-tag) select by. | After the name, before `with`, `across` or `for any`. On a suite they cover every test inside it. | Free-form: `skipped` needs its reason ([`skipped-without-reason`](/docs/reference/diagnostics#skipped-without-reason)). A `focused` test left in a run that nothing narrowed fails that run with exit code 2 ([`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain)). |
-
-</div>
 
 ```essence
 implementation {
@@ -2397,15 +2085,11 @@ Taught on [Tests](/docs/language/tests).
 
 Many of the words the forms above are written with are also ordinary names. Only a short list is reserved.
 
-<div class="table-scroll">
-
 | Words | As a name |
 | --- | --- |
 | `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
 | `case`, `otherwise`, `with`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
 | `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct`, `opaque`, `lazy`, `host` | Allowed. These are ordinary names that a few forms read in position. |
-
-</div>
 
 ```essence
 import {
@@ -2474,8 +2158,6 @@ Each is a keyword where an expression follows it on the same line, and an ordina
 
 ## What there is no syntax for
 
-<div class="table-scroll">
-
 | Not in the language | Write instead | What the compiler says |
 | --- | --- | --- |
 | Operators: `+`, `-`, `*`, `/`, `==`, `<`, `&&`, `\|\|`, `!` | Methods: [`a::add(b)`](/docs/library/integer#add), `a::is(b)`, `a::isLessThan(b)`, [`a::and(b)`](/docs/library/boolean#and), `flag::negate()` | `constant total = 1 + 2` and `terminal::print(1 + 2)` both report [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '+' operator` |
@@ -2485,8 +2167,6 @@ Each is a keyword where an expression follows it on the same line, and an ordina
 | `null` and `undefined` | [`Optional`](/docs/library/optional): `#Value(item)` or `#Empty` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'null' names nothing in Essence` |
 | Loop statements: `for`, `while` | `map`, [`reduce`](/docs/library/list#reduce) and the [`loop`](/docs/library/loop) functions | `for` is a syntax error; `while` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'while' opens no block in Essence` |
 | Type arguments on a method call: `list::map<String>(…)` | Nothing: the receiver and the arguments decide the type | `syntax-error`, `A Method call writes no Type Arguments` |
-
-</div>
 
 Decimal numbers exist and are exact; see [Literals](/docs/reference/syntax-glossary#literals). A literal can not mix the two spellings: `1/2.5` is [`mixed-rational-literal`](/docs/reference/diagnostics#mixed-rational-literal). A decimal needs digits on both sides of its point, so `1.` and `.5` are [`partial-decimal-literal`](/docs/reference/diagnostics#partial-decimal-literal).
 

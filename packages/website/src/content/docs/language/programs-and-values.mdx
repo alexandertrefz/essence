@@ -152,8 +152,6 @@ console.log(inspect("Ada")) // 'Ada'
 
 Every value has both renderings, and every output on this site uses them. Most of these values have their own page later.
 
-<div class="table-scroll">
-
 | Value | `terminal::print` | `Terminal.inspect` |
 | --- | --- | --- |
 | `"text"` | `text` | `"text"` |
@@ -172,8 +170,6 @@ Every value has both renderings, and every output on this site uses them. Most o
 | a [`Result`](/docs/language/result) that failed with `"gone"` | `Failure("gone")` | `Result#Failure("gone")` |
 | a [function](/docs/language/functions) | refused | `Function` |
 | a [union](/docs/language/unions-and-type-aliases) such as `Integer \| String` | refused | the member's form, such as `"one"` |
-
-</div>
 
 `print` takes only a value that knows how to print. A function does not. Neither does a union such as `Integer | String`, even though both members print. Both are refused as [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound), and Unions and type aliases shows how to take a union apart first. `inspect` takes anything.
 

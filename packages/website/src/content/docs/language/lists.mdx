@@ -51,8 +51,6 @@ console.log([10, 9, 1].sort()) // [ 1, 10, 9 ]
 
 `push` and `sort` change the array in place, and `sort()` without a comparison orders items as strings. In Essence no method changes a list: each returns a new one, as spread and `toSorted` do. `sort()` uses the items' own order, and a missing item is an `Optional`, never `undefined`. The `Array` methods you know go by these names:
 
-<div class="table-scroll">
-
 | JavaScript | Essence |
 | --- | --- |
 | `items[0]`, `items.at(-1)` | `items::item(at 0)`, `items::item(fromEnd 0)`: an `Optional`; the brackets are [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
@@ -76,8 +74,6 @@ console.log([10, 9, 1].sort()) // [ 1, 10, 9 ]
 | `items.reverse()` | [`items::reverse()`](/docs/library/list#reverse): a new list |
 | `names.map((name, i) => [name, prices[i]])` | [`names::pair(with prices)`](/docs/library/list#pair): `{ first, second }` [records](/docs/language/records), values with fixed named members, stopping at the shorter list |
 | `const [first, second] = items` | a [list pattern](/docs/language/patterns#list-patterns) in a `match`, `case [first, second, ...] { … }`, with an arm for a shorter list; or `items::item(at 0)` |
-
-</div>
 
 The compiler does not know these JavaScript names, and a near miss is offered only where the call could have meant it. `items::indexOf(2)` is offered nothing: [`index(on:)`](/docs/library/list#index) is one edit away, but it takes a label this call did not write — and it builds a [dictionary](/docs/language/dictionaries) rather than finding a position. What you want is `firstIndex(of:)`. A wrong name passed a [function literal](/docs/reference/syntax-glossary#function-literal) also reports [`uninferable-parameter-type`](/docs/reference/diagnostics#uninferable-parameter-type), and fixing the name clears both.
 

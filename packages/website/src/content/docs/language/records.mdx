@@ -334,8 +334,6 @@ Nested spread writes each level out by hand, where a path key writes the same ne
 
 Every literal, member read and update is checked where it is written, and these are the errors the checks report:
 
-<div class="table-scroll">
-
 | Code | Written | The compiler says |
 | --- | --- | --- |
 | `partial-type-mismatch` | `{ order with shipped = true }`, a member `order` does not have; `{ order with paid = "yes" }`, a member of the wrong type; `{ config with server = { port = 8080 } }`, a replacement that is not a whole `Server` | This is not a Partial of the value it updates |
@@ -348,8 +346,6 @@ Every literal, member read and update is checked where it is written, and these 
 | [`path-on-computed-value`](/docs/reference/diagnostics#path-on-computed-value) | `{ defaults() with server.port = 8080 }`, a path on a call's result; bind the result to a constant first | A path key updates a value it can name |
 | [`path-step-not-a-record`](/docs/reference/diagnostics#path-step-not-a-record) | `{ config with server.port.digits = 3 }` | A path key steps through Records only |
 | [`wrong-update-brackets`](/docs/reference/diagnostics#wrong-update-brackets) | `[order with paid = true]`; `{ ages with "ada" = 37 }`, where `ages` is a [dictionary](/docs/language/dictionaries) | A Record is updated in braces; A key that is a value belongs to a Dictionary |
-
-</div>
 
 The first is the most common. A Partial, as in TypeScript's `Partial<T>`, is a record with some of the original's members, of the same types. The error names the member at fault and points at it:
 
