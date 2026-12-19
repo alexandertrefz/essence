@@ -1,11 +1,10 @@
+// The Test Explorer walkthrough. `testObserver` is the proposed API that reads
+// what the Testing view holds, which the released API only writes.
 const assert = require("node:assert/strict")
 
 const vscode = require("vscode")
 
 const { activated, eventually, workspaceFile } = require("./host.js")
-
-// The Test Explorer walkthrough. `testObserver` is the proposed API that reads
-// what the Testing view holds, which the released API only writes.
 
 // Nests the labels as the Testing view does.
 function tree(result) {

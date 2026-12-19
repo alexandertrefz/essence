@@ -1,10 +1,9 @@
+// The debugging walkthrough, over the debugger the extension bundles.
 const assert = require("node:assert/strict")
 
 const vscode = require("vscode")
 
 const { activated, open, workspaceFile } = require("./host.js")
-
-// The debugging walkthrough, over the debugger the extension bundles.
 
 // Records the messages of the Debug Adapter. Listening starts before the launch,
 // so none is missed.
