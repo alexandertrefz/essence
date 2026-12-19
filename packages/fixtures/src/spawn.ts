@@ -7,7 +7,8 @@ export type SpawnOptions = {
 
 export type Finished = {
 	code: number | null
-	signal: string | null
+	// A number for a signal that has no name.
+	signal: NodeJS.Signals | number | null
 	stdout: string
 	stderr: string
 }

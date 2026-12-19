@@ -38,7 +38,7 @@
 		"@essence-lang/compiler": "workspace:*",
 		"@essence-lang/fixtures": "workspace:*",
 		"@essence-lang/language-server": "workspace:*",
-		"@types/bun": "1.4.2",
+		"@types/bun": "1.4.5",
 		"oxfmt": "0.60.0",
 		"oxlint": "1.75.0",
 		"typescript": "7.0.2"

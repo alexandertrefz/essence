@@ -13,7 +13,7 @@ ignore = "bash ./packages/website/scripts/skipDeploy.sh"
 
 [build.environment]
 # `packages/website/tests/deploy.spec.ts` holds this to `.bun-version`.
-BUN_VERSION = "1.4.2"
+BUN_VERSION = "1.4.5"
 
 # The diagnostics page used to be served at `/diagnostics` by GitHub Pages.
 # Every terminal report and Language Server client that ever printed that URL
