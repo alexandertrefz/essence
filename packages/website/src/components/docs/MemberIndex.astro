@@ -10,6 +10,9 @@
  * with the receiver that puts it there, and links to its one heading. A member
  * nobody writes on the Type — provided by a Protocol, or derived for a Choice —
  * is set in the quieter colour.
+ *
+ * The filter above it hides what does not match. It is a script's, so the page
+ * starts without it and the script brings it in.
  */
 
 import { modesTitle } from "../../../scripts/libraryManifest.ts"
@@ -141,18 +144,34 @@ rows = [
 		manifest.modes.map((mode) => mode.name),
 	),
 ].filter((row): row is Row => row !== undefined)
+
+let count = new Set(rows.flatMap((row) => row.names.map(({ name }) => name))).size
 ---
 
-<nav class="member-index" aria-label={`What ${manifest.title} offers`}>
+<div class="member-filter" data-member-filter hidden>
+	<input
+		class="member-filter__field"
+		type="text"
+		placeholder={`Filter ${count} names`}
+		aria-label={`Filter what ${manifest.title} offers`}
+		aria-controls="member-index"
+		autocomplete="off"
+		autocapitalize="off"
+		spellcheck="false"
+	/>
+	<span class="visually-hidden" role="status" data-member-count></span>
+</div>
+
+<nav class="member-index" id="member-index" aria-label={`What ${manifest.title} offers`}>
 	{
 		rows.map((row) => (
-			<div class="member-index__row">
+			<div class="member-index__row" data-member-row>
 				<a class="member-index__group" href={row.href}>
 					{row.label}
 				</a>
 				<ul class="member-index__names">
 					{row.names.map((name) => (
-						<li>
+						<li data-member-name={name.name.toLowerCase()}>
 							<a
 								class:list={[
 									"member-index__name",
@@ -172,9 +191,53 @@ rows = [
 			</div>
 		))
 	}
+	<p class="member-index__empty" data-member-empty hidden>
+		Nothing on this page has that in its name.
+	</p>
 </nav>
 
 <style>
+	.member-filter {
+		margin-top: 28px;
+	}
+
+	.member-filter + .member-index {
+		margin-top: 10px;
+	}
+
+	.member-filter[hidden] + .member-index {
+		margin-top: 28px;
+	}
+
+	.member-filter__field {
+		width: 100%;
+		max-width: 320px;
+		height: 36px;
+		padding: 0 12px;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--field-bg);
+		font-family: var(--font-body);
+		font-size: 15px;
+		color: var(--text-strong);
+	}
+
+	.member-filter__field::placeholder {
+		color: var(--text-placeholder);
+	}
+
+	/* Both set a display of their own, which would beat the attribute's. */
+	.member-index__row[hidden],
+	.member-index__names > li[hidden] {
+		display: none;
+	}
+
+	.member-index__empty {
+		padding: 11px 0;
+		font-size: 15px;
+		color: var(--text-muted);
+	}
+
 	.member-index {
 		margin-top: 28px;
 		padding: 4px 18px;
@@ -190,7 +253,8 @@ rows = [
 		padding: 11px 0;
 	}
 
-	.member-index__row + .member-index__row {
+	/* Between the rows that show, so the first one left has no line. */
+	.member-index__row:not([hidden]) ~ .member-index__row {
 		border-top: 1px solid var(--hairline-softest);
 	}
 
@@ -264,3 +328,56 @@ rows = [
 		}
 	}
 </style>
+
+<script>
+	let filter = document.querySelector<HTMLElement>("[data-member-filter]")
+	let field = filter?.querySelector("input")
+
+	if (filter != null && field != null) {
+		let input = field
+		let status = filter.querySelector<HTMLElement>("[data-member-count]")!
+		let empty = document.querySelector<HTMLElement>("[data-member-empty]")!
+		let rows = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-member-row]"),
+			(row) => ({
+				row,
+				names: Array.from(
+					row.querySelectorAll<HTMLElement>("[data-member-name]"),
+				),
+			}),
+		)
+
+		let apply = () => {
+			let wanted = input.value.trim().toLowerCase()
+			let shown = 0
+
+			for (let { row, names } of rows) {
+				let matching = 0
+
+				for (let name of names) {
+					name.hidden = !name.dataset.memberName!.includes(wanted)
+					matching += name.hidden ? 0 : 1
+				}
+
+				row.hidden = matching === 0
+				shown += matching
+			}
+
+			empty.hidden = shown > 0
+			status.textContent = wanted === "" ? "" : `${shown} shown`
+		}
+
+		filter.hidden = false
+		input.addEventListener("input", apply)
+		input.addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && input.value !== "") {
+				event.preventDefault()
+				input.value = ""
+				apply()
+			}
+		})
+
+		// A browser that goes back to the page brings the text back with it.
+		apply()
+	}
+</script>
