@@ -24,6 +24,13 @@ import { Bundle } from "./bundle"
 import { CdpConnection } from "./cdp"
 import { ClientPaths } from "./clientPaths"
 import type { CompileDiagnostic, CompileFunction } from "./compile"
+import {
+	BREAKPOINT_BINDING,
+	breakpointExpression,
+	type BreakpointReport,
+	type BreakpointRules,
+	INSTALL_CHECKER_SOURCE,
+} from "./conditions"
 import { rewriteNames } from "./expressions"
 import {
 	type CdpCallFrame,
@@ -32,7 +39,11 @@ import {
 	presentFrames,
 } from "./frames"
 import { launchProgram } from "./launcher"
-import { BundleMap, type GeneratedPosition } from "./maps"
+import {
+	BundleMap,
+	type GeneratedPosition,
+	type OriginalPosition,
+} from "./maps"
 import { isSingleWord } from "./names"
 import {
 	type DescribedValue,
@@ -58,6 +69,9 @@ export const adapterCapabilities: DebugProtocol.Capabilities = {
 	supportsEvaluateForHovers: true,
 	supportsDelayedStackTraceLoading: true,
 	supportsTerminateRequest: true,
+	supportsConditionalBreakpoints: true,
+	supportsHitConditionalBreakpoints: true,
+	supportsLogPoints: true,
 	exceptionBreakpointFilters: [
 		{
 			filter: "uncaught",
@@ -300,8 +314,21 @@ export class EssenceDebugSession extends DebugSession {
 		await cdp.send("Debugger.setPauseOnExceptions", {
 			state: this.pauseOnExceptionsState,
 		})
+
+		cdp.on<{ name: string; payload: string }>(
+			"Runtime.bindingCalled",
+			({ name, payload }) => {
+				if (name === BREAKPOINT_BINDING) {
+					this.reportBreakpoint(JSON.parse(payload))
+				}
+			},
+		)
+		await cdp.send("Runtime.addBinding", { name: BREAKPOINT_BINDING })
 		await cdp.send("Runtime.runIfWaitingForDebugger")
 		await entryPause
+		await cdp.send("Runtime.evaluate", {
+			expression: INSTALL_CHECKER_SOURCE,
+		})
 
 		this.sendEvent(new InitializedEvent())
 		this.sendResponse(response)
@@ -480,6 +507,9 @@ export class EssenceDebugSession extends DebugSession {
 	// source's set, so the previous ones are removed first.
 	private breakpointLedger = new Map<string, Array<string>>()
 
+	// Where each breakpoint that reports something stands, by its key.
+	private reportingBreakpoints = new Map<string, OriginalPosition>()
+
 	protected override async setBreakPointsRequest(
 		response: DebugProtocol.SetBreakpointsResponse,
 		args: DebugProtocol.SetBreakpointsArguments,
@@ -490,14 +520,12 @@ export class EssenceDebugSession extends DebugSession {
 			this.clientPaths.learn(args.source.path)
 		}
 
-		let requestedLines = (args.breakpoints ?? []).map(
-			(breakpoint) => breakpoint.line,
-		)
+		let requested = args.breakpoints ?? []
 		let debuggee = this.debuggee
 
 		if (debuggee === null) {
 			response.body = {
-				breakpoints: requestedLines.map((line) => ({
+				breakpoints: requested.map(({ line }) => ({
 					verified: false,
 					line,
 					message: "no program is running yet",
@@ -508,22 +536,20 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
-		for (let breakpointId of this.breakpointLedger.get(clientPath) ?? []) {
-			await debuggee.cdp
-				.send("Debugger.removeBreakpoint", { breakpointId })
-				.catch(() => {})
-		}
-
+		await this.removeBreakpoints(
+			this.breakpointLedger.get(clientPath) ?? [],
+		)
 		this.breakpointLedger.delete(clientPath)
 
 		let identifiers: Array<string> = []
 		let breakpoints: Array<DebugProtocol.Breakpoint> = []
-
-		for (let plan of planBreakpoints(
+		let plans = planBreakpoints(
 			debuggee.map,
 			clientPath,
-			requestedLines,
-		)) {
+			requested.map(({ line }) => line),
+		)
+
+		for (let [index, plan] of plans.entries()) {
 			if (plan.generated === null) {
 				breakpoints.push({
 					verified: false,
@@ -534,44 +560,22 @@ export class EssenceDebugSession extends DebugSession {
 				continue
 			}
 
-			try {
-				let result = await debuggee.cdp.send<{
-					breakpointId: string
-					locations: Array<{
-						lineNumber: number
-						columnNumber?: number
-					}>
-				}>("Debugger.setBreakpointByUrl", {
-					url: debuggee.bundleUrl,
-					lineNumber: plan.generated.line,
-					columnNumber: plan.generated.column,
-				})
+			let placed = await this.placeBreakpoint(
+				plan.generated,
+				requested[index]!,
+			)
 
-				identifiers.push(result.breakpointId)
-
-				// V8 may slide the breakpoint to the nearest breakable
-				// position, so that position's source line is reported.
-				let actual = result.locations[0]
-				let line = plan.line
-
-				if (actual !== undefined) {
-					let original = debuggee.map?.originalPositionFor({
-						line: actual.lineNumber,
-						column: actual.columnNumber ?? 0,
-					})
-
-					if (original != null) {
-						line = original.line
-					}
-				}
-
-				breakpoints.push({ verified: true, line })
-			} catch (error) {
+			if ("problem" in placed) {
 				breakpoints.push({
 					verified: false,
 					line: plan.requestedLine,
-					message:
-						error instanceof Error ? error.message : String(error),
+					message: placed.problem,
+				})
+			} else {
+				identifiers.push(placed.identifier)
+				breakpoints.push({
+					verified: true,
+					line: placed.original?.line ?? plan.line,
 				})
 			}
 		}
@@ -579,6 +583,97 @@ export class EssenceDebugSession extends DebugSession {
 		this.breakpointLedger.set(clientPath, identifiers)
 		response.body = { breakpoints }
 		this.sendResponse(response)
+	}
+
+	private async removeBreakpoints(identifiers: Array<string>): Promise<void> {
+		for (let breakpointId of identifiers) {
+			await this.debuggee?.cdp
+				.send("Debugger.removeBreakpoint", { breakpointId })
+				.catch(() => {})
+		}
+	}
+
+	// Sets one breakpoint at a place of the bundle, which the bundle's map put
+	// there.
+	private async placeBreakpoint(
+		position: GeneratedPosition,
+		{ condition, hitCondition, logMessage }: BreakpointRules,
+	): Promise<
+		| { identifier: string; original: OriginalPosition | null }
+		| { problem: string }
+	> {
+		let { cdp, bundle, bundleUrl, map } = this.debuggee!
+
+		// The same breakpoint keeps its key, and so its hit count, when the client
+		// sends a file's breakpoints again.
+		let rules = { condition, hitCondition, logMessage }
+		let key = JSON.stringify([position, rules])
+		let checked = breakpointExpression(
+			key,
+			rules,
+			(name) => bundle?.generatedName(name, position) ?? null,
+		)
+
+		if ("problem" in checked) {
+			return checked
+		}
+
+		try {
+			let { breakpointId, locations } = await cdp.send<{
+				breakpointId: string
+				locations: Array<{ lineNumber: number; columnNumber?: number }>
+			}>("Debugger.setBreakpointByUrl", {
+				url: bundleUrl,
+				lineNumber: position.line,
+				columnNumber: position.column,
+				condition: checked.expression ?? undefined,
+			})
+
+			// V8 may slide the breakpoint to the nearest breakable position, so
+			// that position's source line is reported.
+			let [actual] = locations
+			let original =
+				map?.originalPositionFor(
+					actual === undefined
+						? position
+						: {
+								line: actual.lineNumber,
+								column: actual.columnNumber ?? 0,
+							},
+				) ?? null
+
+			if (original !== null) {
+				this.reportingBreakpoints.set(key, original)
+			}
+
+			return { identifier: breakpointId, original }
+		} catch (error) {
+			return {
+				problem: error instanceof Error ? error.message : String(error),
+			}
+		}
+	}
+
+	// What a breakpoint logged, or why it could not decide, with the place it
+	// stands at for the client to link.
+	private reportBreakpoint({ key, text, error }: BreakpointReport): void {
+		let place = this.reportingBreakpoints.get(key)
+		let event: DebugProtocol.OutputEvent = new OutputEvent(
+			text === undefined
+				? `The breakpoint could not be checked and does not stop: ${error}\n`
+				: `${text}\n`,
+			text === undefined ? "stderr" : "console",
+		)
+
+		if (place !== undefined) {
+			event.body.source = {
+				name: path.basename(place.source),
+				path: this.clientPaths.spell(place.source),
+			}
+			event.body.line = place.line
+		}
+
+		this.sendEvent(event)
 	}
 
 	protected override setExceptionBreakPointsRequest(

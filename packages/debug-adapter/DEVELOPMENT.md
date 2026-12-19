@@ -51,6 +51,23 @@ another Module's binding a second name, and two Modules may each have a `count`.
 V8 keeps a top level binding for a function only where the function reads it. One it does not read can not be
 evaluated while the function is paused.
 
+## Breakpoints that decide
+
+A condition, a hit count and a log message are all decided inside the program. If the adapter paused, looked and
+resumed instead, a breakpoint that does not stop would still break off a step that passes over it.
+
+At the entry pause the session installs one function under the global name `$essenceDebugger`, through
+`INSTALL_CHECKER_SOURCE` in `src/conditions.ts`. `breakpointExpression` writes the condition V8 gets: a call of its
+`check` with the breakpoint's key and its expressions as closures. `check` counts, compares and logs, and answers
+whether to stop. What it logs, and the first error of each breakpoint, come back through `Runtime.bindingCalled`.
+
+The expressions are JavaScript over the bundle's names. A name whose value is read becomes `plain(name)`, which takes
+an Integer, a String and a Boolean out of their box. Without that, `count > 3` would compare an object and never hold.
+A name whose member is read stays as it is, so `count.value > 3` works as well.
+
+A count belongs to the breakpoint's place and rules rather than to one request, since a client sends all breakpoints of
+a file again whenever one of them changes.
+
 ## Rendering values
 
 The Variables view, watch and hover show values as `Terminal.inspect` spells them. The rendering runs inside the
