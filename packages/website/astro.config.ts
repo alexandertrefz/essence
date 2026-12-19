@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs"
 
+import { satteri } from "@astrojs/markdown-satteri"
 import mdx from "@astrojs/mdx"
 import { defineConfig } from "astro/config"
 
 import { type FrameElement, frameFence } from "./src/lib/codeFence.ts"
+import { foldReports } from "./src/lib/markdownPlugins.ts"
 import { readSampleMarker } from "./src/lib/samples.ts"
 import { SITE_URL } from "./src/lib/site.ts"
 
@@ -45,6 +47,7 @@ export default defineConfig({
 		},
 	},
 	markdown: {
+		processor: satteri({ hastPlugins: [foldReports] }),
 		shikiConfig: {
 			langs: [{ ...essenceGrammar, name: "essence", aliases: ["es"] }],
 			// Both themes become CSS variables with no inline colour, so

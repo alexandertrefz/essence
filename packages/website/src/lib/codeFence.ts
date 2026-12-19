@@ -24,7 +24,7 @@ export const COPY_ICON_PATHS = [
 	"M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2",
 ]
 
-function element(
+export function element(
 	tagName: string,
 	properties: FrameElement["properties"],
 	children: FrameElement["children"],

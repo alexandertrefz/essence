@@ -293,6 +293,92 @@
 	color: var(--accent);
 }
 
+/*
+ * A report on a reading page, folded under its headline. The headline is the
+ * same sunken surface, and the report opens right under it as one box.
+ */
+.prose .report {
+	margin: 20px 0 0;
+	border: 1px solid var(--code-border);
+	border-radius: 8px;
+	background: var(--code-output-bg);
+	overflow: hidden;
+}
+
+.prose .report__headline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 8px;
+	padding: 11px 16px;
+	font-family: var(--font-mono);
+	font-size: 13px;
+	line-height: 22px;
+	color: var(--text-strong);
+	cursor: pointer;
+	list-style: none;
+}
+
+.prose .report__headline::-webkit-details-marker {
+	display: none;
+}
+
+.prose .report__headline::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	margin-right: 4px;
+	border: solid var(--text-faint);
+	border-width: 0 1.5px 1.5px 0;
+	transform: translateY(-2px) rotate(-45deg);
+	transition: transform 120ms ease;
+}
+
+.prose .report[open] > .report__headline::before {
+	transform: translateY(-3px) rotate(45deg);
+}
+
+.prose .report__headline:hover {
+	background: var(--surface-hover);
+}
+
+.prose .report__headline:focus-visible {
+	outline-offset: -2px;
+	border-radius: 8px;
+}
+
+.prose .report__code {
+	color: var(--accent);
+}
+
+.prose .report__message {
+	flex: 1 1 320px;
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+
+.prose .report__more,
+.prose .report__location {
+	color: var(--text-muted);
+}
+
+.prose .report .code-fence {
+	margin: 0;
+	border-top: 1px solid var(--hairline);
+}
+
+.prose .report .code-fence > pre {
+	border: 0;
+	border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.prose .report__headline::before {
+		transition: none;
+	}
+}
+
 /* Blockquotes read as an aside, in the same shape as the Note callout. */
 
 .prose blockquote {
