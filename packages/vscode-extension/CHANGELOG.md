@@ -658,6 +658,9 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- Go to Implementations on a protocol lists every namespace that conforms to it,
+  in the workspace and the standard library. On a protocol's method it lists the
+  methods that answer it.
 - Call hierarchy crosses files: it lists the callers of a function or method in
   every module, and what a function calls in other modules.
 - Go to Type Definition leads from a value to the record, choice or alias that

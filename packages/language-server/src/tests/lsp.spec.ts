@@ -441,6 +441,7 @@ describe("LSP", () => {
 				renameProvider: { prepareProvider: true },
 				definitionProvider: true,
 				typeDefinitionProvider: true,
+				implementationProvider: true,
 				hoverProvider: true,
 				referencesProvider: true,
 				documentHighlightProvider: true,

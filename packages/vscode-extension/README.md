@@ -101,6 +101,10 @@ Go to Type Definition leads from a value to the record, choice or alias that
 types it. On a function it leads to what a call gives back, and on a list or an
 `Optional` to what it holds.
 
+Go to Implementations (`Ctrl+F12`) on a protocol lists every namespace that
+conforms to it, in the workspace and the standard library. On one of its methods
+it lists the methods that answer it.
+
 Call hierarchy (`Shift+Alt+H`) shows what calls a Function or Method and what
 it calls, across the workspace. Overloads aggregate under the name they share.
 

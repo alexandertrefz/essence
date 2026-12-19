@@ -641,6 +641,18 @@ declared. What a Type says about its declaration differs by kind:
 A List, a Dictionary and a future have no declaration, so they lead to what they hold. A library container does too,
 where what it holds has one: an `Optional<Circle>` leads to `Circle`. A function leads to what it returns.
 
+## Conformances
+
+`src/conformances.ts` answers Go to Implementations. It reads the `is` lists off the parses of every file of the
+workspace and of the standard library, so no file has to be enriched. A name in a list is resolved in the file that
+writes it: to a Protocol declared there, to one it imports, through any re-export, or to a builtin.
+
+A Namespace conforms to a Protocol that its list names and to every Protocol that one extends. A conformance the
+Compiler derives, such as the equality of a Record, is written nowhere and is not listed.
+
+On a member, the answer is each conformer's own method or associated type of that name. A body a Protocol provides is
+listed too, since it answers for every conformer that writes none.
+
 ## The live test session
 
 `createTestSession` in `src/testSession.ts` runs the workspace's tests as they are typed. It watches the buffers an

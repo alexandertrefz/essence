@@ -25,6 +25,7 @@ import {
 	prepareCallHierarchy,
 	singleDocument,
 } from "../callHierarchy"
+import { conformancesAround, findImplementations } from "../conformances"
 import { toCursor, toLspRange } from "../conversion"
 import { findDocumentLinks } from "../documentLinks"
 import {
@@ -249,6 +250,33 @@ export function serveTypeDefinition(server: Server): void {
 							program: found.program,
 						},
 						workspace,
+					),
+					uri,
+				)
+	})
+}
+
+// Where the Protocol under the cursor, or its member, is fulfilled.
+export function serveImplementation(server: Server): void {
+	let { connection, workspace, parsedOf, isCurrent, abandoned } = server
+
+	connection.onImplementation(async (params, token) => {
+		let { uri } = params.textDocument
+
+		if (!(await isCurrent(uri, token))) {
+			return abandoned(token)
+		}
+
+		let filePath = filePathOfUri(uri)
+		let program = parsedOf(uri)
+
+		return program === null
+			? null
+			: toLocations(
+					findImplementations(
+						conformancesAround(workspace, { filePath, program }),
+						filePath,
+						toCursor(params.position),
 					),
 					uri,
 				)
