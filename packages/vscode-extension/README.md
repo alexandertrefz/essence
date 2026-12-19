@@ -13,7 +13,8 @@ from the Essence Language Server.
 
 Parser, Enricher and Validator diagnostics appear as you type, debounced by
 roughly 200ms. Each carries a stable code (`missing-case`, `unreachable-case`,
-`missing-return`, …) so it can be filtered independently of its wording. A
+`missing-return`, …) so it can be filtered independently of its wording, and the
+code links to its section on the website. A
 Match case that can never match is greyed out rather than underlined — it is
 dead, not wrong. A file is analysed together with the Modules it imports, so
 an edit is checked against what its dependencies actually export, and a

@@ -640,6 +640,8 @@
 - The extension needs VS Code 1.101 or newer.
 - `esdap` compiles in its own process instead of running `essence build`, and
   names a file in a compile error by its full path.
+- A diagnostic's code is a link to its section on the website, in hovers and in
+  Problems.
 - An editor sends the server each edit rather than the whole file.
 - A capability used but never named, such as `terminal`, gets the Quick Fix
   **Add 'terminal' to 'from host'**. Completion offers the capabilities

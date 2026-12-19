@@ -1,3 +1,4 @@
+import { referencePage } from "@essence-lang/compiler/diagnostics/reference"
 import type { common } from "@essence-lang/interfaces"
 import {
 	type Diagnostic,
@@ -74,6 +75,10 @@ export function toLspDiagnostic(
 			message: label.message,
 		}))
 
+	// The website's section on the code, which an Editor opens from the code. A
+	// code the site leaves out gets no link.
+	let page = referencePage(diagnostic.code)
+
 	return {
 		range: toLspRange(diagnostic.position),
 		severity:
@@ -85,6 +90,7 @@ export function toLspDiagnostic(
 		message: toLspMessage(diagnostic),
 		source: "essence",
 		code: diagnostic.code,
+		...(page === null ? {} : { codeDescription: { href: page.href } }),
 		tags: diagnostic.tags?.map((tag) =>
 			tag === "unnecessary"
 				? DiagnosticTag.Unnecessary

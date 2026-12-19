@@ -283,8 +283,27 @@ describe("LSP", () => {
 				message: "Some Error.",
 				source: "essence",
 				code: "internal-error",
+				codeDescription: {
+					href: "https://essencelang.org/docs/reference/diagnostics#internal-error",
+				},
 				tags: undefined,
 			})
+		})
+
+		// The website documents no experimental code, so a link would lead
+		// nowhere.
+		it("should link no code the website leaves out", () => {
+			let diagnostic = toLspDiagnostic(
+				testDiagnostic({
+					severity: "error",
+					message: "Some Error.",
+					position: null,
+					code: "ungeneratable-contract",
+				}),
+				"file:///Test.es",
+			)
+
+			expect(diagnostic).not.toHaveProperty("codeDescription")
 		})
 
 		it("should map warning Diagnostics", () => {
