@@ -4,7 +4,7 @@ Eleven packages publish to npm under the `@essence-lang` scope, always together
 and always at one version: `interfaces`, `escodegen` (the vendored fork),
 `ariadne`, `standard-library`, `runtime`, `compiler`, `client`, `formatter`,
 `debug-adapter`, `language-server` and `cli`. `fixtures` and the website stay
-private, and the VS Code extension ships to the Marketplace instead, via
+private, and the VS Code extension ships to the Marketplace and Open VSX instead, via
 `bun run publish` in its own directory (see its `DEVELOPMENT.md`).
 
 ## One-time setup

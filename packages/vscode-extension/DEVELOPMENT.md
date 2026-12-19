@@ -425,16 +425,42 @@ other file the package ships, so a new one is shipped on purpose or not at all.
 It leaves out `server/` and `dist/`, which only a build writes;
 `tests/serverBundle.spec.ts` checks what they hold, and `bun run test:host` runs
 the whole package inside VS Code.
-Publishing to the Marketplace is
+
+## Publishing
 
 ```sh
+bun run publish --dry-run     # names the steps and runs none of them
 bun run publish
 ```
 
-authenticated as the `essence` publisher (`bunx vsce login essence`, or the
-`VSCE_PAT` environment variable). Both scripts pass `--no-dependencies`, and
-a bare `vsce publish` must never be run here: without the flag, vsce asks
-`npm list` for the dependency tree, finds this workspace's link to the
-extension in the repository's `node_modules`, and packs the whole repository
-through it — `.git`, `build/`, every package's sources, some three thousand
-files — or fails on the workspace links before it gets that far.
+One command publishes a release to the Visual Studio Marketplace and to
+[Open VSX](https://open-vsx.org). VSCodium, Cursor and Windsurf install from Open
+VSX, so a release that reaches only the Marketplace never reaches their users.
+`publishExtension.js` checks both logins first, packages once, and sends the same
+file to both. Each registry skips a version it already holds. So when one upload
+fails, run the command again.
+
+It needs a login to each, as the `essence` publisher:
+
+- Marketplace: `bunx vsce login essence`, or the `VSCE_PAT` environment variable.
+- Open VSX: `bunx ovsx login essence`, or the `OVSX_PAT` environment variable,
+  with a token from <https://open-vsx.org/user-settings/tokens>.
+
+Open VSX needs this once, before the first release:
+
+1. Sign in at <https://open-vsx.org> with GitHub, link an Eclipse account, and
+   sign the publisher agreement in the profile. Publishing is refused without it.
+2. Create a token, then run `bunx ovsx create-namespace essence`.
+3. Ask for ownership of the namespace, as Open VSX's documentation describes.
+   Until it is granted, the extension's page shows a warning that the namespace
+   is not verified.
+
+The extension runs in an editor built on VS Code 1.101 or newer. Before raising
+`engines.vscode`, check that VSCodium, Cursor and Windsurf are past the new
+version. Each shows the version it is built on in its About dialog.
+
+A bare `vsce publish` must never be run here. Without `--no-dependencies`, which
+`bun run package` passes, vsce asks `npm list` for the dependency tree, finds this
+workspace's link to the extension in the repository's `node_modules`, and packs
+the whole repository through it: `.git`, `build/`, every package's sources, some
+three thousand files. Or it fails on the workspace links before it gets that far.

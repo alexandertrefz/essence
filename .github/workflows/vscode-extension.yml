@@ -1,7 +1,7 @@
 # This builds the extension and attaches the `.vsix` to a release; it
 # does not publish to the Marketplace or to Open VSX. Publishing is done by
-# hand as the `essence` publisher, as `packages/vscode-extension/DEVELOPMENT.md`
-# describes.
+# hand as the `essence` publisher, with the one `bun run publish` that
+# `packages/vscode-extension/DEVELOPMENT.md` describes.
 #
 # The `.vsix` is self-contained. `bun run package` bundles the Language
 # Server and the extension itself, and `--no-dependencies` stops vsce walking

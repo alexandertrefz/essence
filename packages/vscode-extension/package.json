@@ -48,7 +48,7 @@
 		"build:server": "bun buildServer.js",
 		"build:extension": "bun buildExtension.js",
 		"package": "bun run build && vsce package --no-dependencies",
-		"publish": "bun run build && vsce publish --no-dependencies",
+		"publish": "bun publishExtension.js",
 		"test:host": "bun testHost.js"
 	},
 	"contributes": {
@@ -312,6 +312,7 @@
 		"@vscode/vsce": "3.9.2",
 		"esbuild-wasm": "0.28.1",
 		"minimatch": "10.2.5",
+		"ovsx": "1.5.0",
 		"vscode-languageclient": "9.0.1"
 	}
 }

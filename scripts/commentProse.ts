@@ -108,6 +108,7 @@ const ACRONYMS = new Set([
 	"URL",
 	"UTC",
 	"UTF",
+	"VSX",
 	"WARNING",
 	"ZWJ",
 ])
