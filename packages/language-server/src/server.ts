@@ -72,6 +72,7 @@ import {
 	servePrepareRename,
 	serveReferences,
 	serveRename,
+	serveTypeDefinition,
 	serveWorkspaceSymbols,
 } from "./handlers/navigation"
 import { serveCodeLenses, serveTestRuns } from "./handlers/tests"
@@ -114,6 +115,7 @@ export const serverCapabilities: ServerCapabilities = {
 		prepareProvider: true,
 	},
 	definitionProvider: true,
+	typeDefinitionProvider: true,
 	hoverProvider: true,
 	referencesProvider: true,
 	documentHighlightProvider: true,
@@ -259,6 +261,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveRename,
 	serveWorkspaceSymbols,
 	serveDefinition,
+	serveTypeDefinition,
 	serveHover,
 	serveReferences,
 	serveDocumentHighlights,

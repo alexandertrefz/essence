@@ -614,6 +614,19 @@ A declaration whose name would only repeat itself answers with what the name sta
 
 Everywhere else a value answers with its Type's name, as `printType` prints it.
 
+## Go to Type Definition
+
+`findTypeDefinitions` in `src/typeDefinitions.ts` takes the Type Hover shows for a place and answers where it is
+declared. What a Type says about its declaration differs by kind:
+
+- A Case, a `distinct` Type, a recursive Type and an `any P` carry an identity, which names the Module.
+- A Record and an alias carry the declared name alone. This file and every file its imports lead to are searched for
+  it. Several declarations of one name are told apart by the Type each declares.
+- A name none of those files declares is looked for in the standard library, which `src/library.ts` parses once.
+
+A List, a Dictionary and a future have no declaration, so they lead to what they hold. A library container does too,
+where what it holds has one: an `Optional<Circle>` leads to `Circle`. A function leads to what it returns.
+
 ## The live test session
 
 `createTestSession` in `src/testSession.ts` runs the workspace's tests as they are typed. It watches the buffers an

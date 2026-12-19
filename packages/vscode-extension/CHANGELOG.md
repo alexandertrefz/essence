@@ -658,6 +658,8 @@
 - A diagnostic's code is a link to its section on the website, in hovers and in
   Problems.
 - An editor sends the server each edit rather than the whole file.
+- Go to Type Definition leads from a value to the record, choice or alias that
+  types it, in any module or the standard library.
 - Format Selection changes only the selected lines. With
   `"editor.formatOnSaveMode": "modifications"`, saving formats only the lines
   that changed.

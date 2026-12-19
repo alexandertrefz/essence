@@ -38,6 +38,9 @@ type HoverInfo = {
 	position: common.Position
 	content: string
 	documentation: string | null
+	// The Type of what is described, for Go to Type Definition. Null where no
+	// value has it, as for a Protocol.
+	type: common.Type | null
 }
 
 type State = {
@@ -265,6 +268,9 @@ function visitAnnotations(
 			annotation.position,
 			aliasedRecordShape(annotation.type) ?? annotation.type,
 			null,
+			null,
+			null,
+			annotation.type,
 		)
 	}
 }
@@ -278,6 +284,8 @@ function consider(
 	// A sentence on what a call may leave out, under the documentation. The
 	// signature's `?` still means only that the whole Argument may go.
 	note: string | null = null,
+	// The Type under its own name, where `type` is the shape behind it.
+	named: common.Type = type,
 ) {
 	if (!wins(state, position)) {
 		return
@@ -302,6 +310,7 @@ function consider(
 				),
 				note,
 			),
+			type: named,
 		}
 
 		return
@@ -312,6 +321,7 @@ function consider(
 		content:
 			label === null ? printType(type) : `${label}: ${printType(type)}`,
 		documentation: withNote(renderDocumentation(declared), note),
+		type: named,
 	}
 }
 
@@ -356,6 +366,7 @@ function considerSignatures(
 				: documentation === null
 					? provided
 					: `${documentation}\n\n${provided}`,
+		type: signatures.length === 1 ? signatures[0]!.returnType : null,
 	}
 }
 
@@ -422,6 +433,7 @@ function visitModuleSections(
 								: ` for ${printType(type.targetType)}`
 						}`,
 						documentation: null,
+						type,
 					}
 				}
 
@@ -434,6 +446,9 @@ function visitModuleSections(
 				identifier.position,
 				aliasedRecordShape(type) ?? type,
 				null,
+				null,
+				null,
+				type,
 			)
 		}
 	}
@@ -574,6 +589,7 @@ function visitNode(node: TypedNode, state: State): void {
 					position: node.matcher.matcherPosition,
 					content: printCaseWithPayload(node.matcher.matcher),
 					documentation: null,
+					type: node.matcher.matcher,
 				}
 			}
 
@@ -658,6 +674,7 @@ function visitCaseMatchers(node: common.typed.MatchNode, state: State) {
 					position: test.matcherPosition,
 					content: printCaseWithPayload(test.matcher),
 					documentation: null,
+					type: test.matcher,
 				}
 			}
 		}
@@ -760,6 +777,7 @@ function visitNamespace(
 					position,
 					content,
 					documentation: renderDocumentation(node.documentation),
+					type: node.type,
 				}
 			}
 		}
@@ -796,6 +814,7 @@ function visitNamespace(
 						state.protocolSpelling,
 					),
 					documentation: null,
+					type: null,
 				}
 			}
 
@@ -880,6 +899,8 @@ function visitTypeAlias(
 		declaredType,
 		node.name.content,
 		node.documentation,
+		null,
+		node.type,
 	)
 	consider(
 		state,
@@ -887,6 +908,8 @@ function visitTypeAlias(
 		declaredType,
 		node.name.content,
 		node.documentation,
+		null,
+		node.type,
 	)
 	visitDeclaration(node, state, null)
 }
@@ -907,6 +930,7 @@ function visitProtocol(
 				position,
 				content,
 				documentation: renderDocumentation(node.documentation),
+				type: null,
 			}
 		}
 	}
@@ -997,6 +1021,7 @@ function visitChoice(
 				position,
 				content,
 				documentation: renderDocumentation(node.documentation),
+				type: node.type,
 			}
 		}
 	}
@@ -1013,6 +1038,7 @@ function visitChoice(
 					position: child.position,
 					content: printCaseWithPayload(node.cases[Number(key)].type),
 					documentation: null,
+					type: node.cases[Number(key)].type,
 				}
 			}
 		},
@@ -1036,6 +1062,7 @@ function visitGenericDeclaration(
 				state.protocolSpelling,
 			),
 			documentation: null,
+			type: null,
 		}
 	}
 }
@@ -1184,6 +1211,7 @@ function visitCaseValue(node: common.typed.CaseValueNode, state: State) {
 					position: child.position,
 					content: printCaseWithPayload(node.type),
 					documentation: null,
+					type: node.type,
 				}
 			}
 		},
@@ -1322,6 +1350,7 @@ function visitProtocolReference(
 		position,
 		content: describeProtocol(name, protocolType, state.protocolSpelling),
 		documentation: renderDocumentation(protocolType.documentation ?? null),
+		type: null,
 	}
 }
 

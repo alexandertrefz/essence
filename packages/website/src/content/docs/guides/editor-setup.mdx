@@ -255,6 +255,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Hover | `textDocument/hover` | The type of an expression, or a function's signature with its rendered `///` block. |
 | Inlay hints | `textDocument/inlayHint` | Types the source leaves out, and the values a test run recorded. |
 | Go to definition | `textDocument/definition` | The declaration of a name, in whichever module declares it. |
+| Go to type definition | `textDocument/typeDefinition` | The record, choice or alias that types a value, in whichever module declares it. |
 | Find references | `textDocument/references` | Every use of a name, across the workspace. |
 | Document highlight | `textDocument/documentHighlight` | The occurrences in this file, with the one that binds the name set apart from the reads. |
 | Rename | `textDocument/rename`, `textDocument/prepareRename` | A rename across the workspace, import entries included. |
@@ -278,7 +279,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 - **Sorting in Organize Imports.** The `source.organizeImports` action runs from `editor.codeActionsOnSave` too, but it only removes unused imports. TypeScript's Organize Imports also sorts them. Here `essence format` does the sorting.
 - **Formatting as you type.** Formatting runs when you ask for it, or on save.
 - **Call hierarchy across files.** A caller or callee in another module does not appear.
-- **Go to type definition, go to implementation and type hierarchy.** The server does not announce them, so an editor does not offer them.
+- **Go to implementation and type hierarchy.** The server does not announce them, so an editor does not offer them.
 - **Partial semantic tokens.** Every request returns the tokens for the whole file.
 
 ## Errors in closed files, and rename refusals

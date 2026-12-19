@@ -440,6 +440,7 @@ describe("LSP", () => {
 				textDocumentSync: TextDocumentSyncKind.Incremental,
 				renameProvider: { prepareProvider: true },
 				definitionProvider: true,
+				typeDefinitionProvider: true,
 				hoverProvider: true,
 				referencesProvider: true,
 				documentHighlightProvider: true,

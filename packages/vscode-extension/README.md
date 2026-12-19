@@ -97,6 +97,10 @@ ones nested inside Functions and `if` blocks, and Namespaces expand to their
 Properties and Methods; Go to Symbol in Workspace (`Ctrl+T`) searches the
 declarations of every file at once.
 
+Go to Type Definition leads from a value to the record, choice or alias that
+types it. On a function it leads to what a call gives back, and on a list or an
+`Optional` to what it holds.
+
 Call hierarchy (`Shift+Alt+H`) shows what calls a Function or Method and what
 it calls, within the file. Overloads aggregate under the name they share.
 

@@ -1,6 +1,7 @@
 import { isStdlibDocument } from "@essence-lang/compiler/documents"
 import type { common, parser } from "@essence-lang/interfaces"
 import {
+	type CancellationToken,
 	DocumentHighlightKind,
 	type DocumentSymbol,
 	ErrorCodes,
@@ -36,8 +37,10 @@ import {
 	renameEdits,
 } from "../rename"
 import { type Server } from "../server"
+import { findTypeDefinitions } from "../typeDefinitions"
 import {
 	type Workspace,
+	type WorkspaceDefinition,
 	type WorkspaceOccurrence,
 	type WorkspaceSymbolEntry,
 	dispatchedDefinitionsAt,
@@ -218,35 +221,50 @@ export function serveDefinition(server: Server): void {
 	})
 }
 
+// The Type is the one Hover shows for the place.
+export function serveTypeDefinition(server: Server): void {
+	let { connection, workspace, isCurrent, abandoned } = server
+
+	connection.onTypeDefinition(async (params, token) => {
+		let { uri } = params.textDocument
+
+		if (!(await isCurrent(uri, token))) {
+			return abandoned(token)
+		}
+
+		let found = hoverAt(server, uri, toCursor(params.position), token)
+
+		return found?.hover?.type == null
+			? null
+			: toLocations(
+					findTypeDefinitions(
+						found.hover.type,
+						{
+							filePath: filePathOfUri(uri),
+							program: found.program,
+						},
+						workspace,
+					),
+					uri,
+				)
+	})
+}
+
 export function serveHover(server: Server): void {
-	let { connection, sourceDocument, parseAndEnrich, isCurrent, abandoned } =
-		server
+	let { connection, isCurrent, abandoned } = server
 
 	connection.onHover(async (params, token) => {
 		if (!(await isCurrent(params.textDocument.uri, token))) {
 			return abandoned(token)
 		}
 
-		let parsed = parseAndEnrich(params.textDocument.uri, {
-			annotations: true,
-			cancellation: token,
-		})
-
-		if (parsed?.enrichedProgram == null) {
-			return null
-		}
-
-		let hover = findHover(
-			parsed.enrichedProgram,
-			toCursor(params.position),
-			{
-				parserProgram: parsed.program,
-				annotations: parsed.annotations,
-				text:
-					sourceDocument(params.textDocument.uri)?.getText() ?? null,
-				imported: parsed.module?.imported.protocols,
-			},
-		)
+		let hover =
+			hoverAt(
+				server,
+				params.textDocument.uri,
+				toCursor(params.position),
+				token,
+			)?.hover ?? null
 
 		if (hover === null) {
 			return null
@@ -267,6 +285,29 @@ export function serveHover(server: Server): void {
 			},
 		}
 	})
+}
+
+// What stands at a place, and the parse it was read from. Null where nothing is
+// typed.
+function hoverAt(
+	{ parseAndEnrich, sourceDocument }: Server,
+	uri: string,
+	cursor: common.Cursor,
+	cancellation: CancellationToken,
+) {
+	let parsed = parseAndEnrich(uri, { annotations: true, cancellation })
+
+	return parsed?.enrichedProgram == null
+		? null
+		: {
+				program: parsed.program,
+				hover: findHover(parsed.enrichedProgram, cursor, {
+					parserProgram: parsed.program,
+					annotations: parsed.annotations,
+					text: sourceDocument(uri)?.getText() ?? null,
+					imported: parsed.module?.imported.protocols,
+				}),
+			}
 }
 
 // Across every file, since an imported name is one symbol.
@@ -527,6 +568,16 @@ function definitionLocationsAt(
 					).map((position) => ({ filePath, position }))
 	}
 
+	return toLocations(definitions, uri)
+}
+
+// One Location, or several where there are more. The request's own document
+// keeps the URI it came in under.
+function toLocations(
+	definitions: Array<WorkspaceDefinition>,
+	uri: string,
+): Location | Array<Location> | null {
+	let filePath = filePathOfUri(uri)
 	let locations = definitions.map((definition) => ({
 		uri:
 			definition.filePath === filePath ? uri : uriOf(definition.filePath),

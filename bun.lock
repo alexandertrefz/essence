@@ -171,12 +171,12 @@
         "@essence-lang/formatter": "workspace:*",
         "@essence-lang/interfaces": "workspace:*",
         "@essence-lang/runtime": "workspace:*",
+        "@essence-lang/standard-library": "workspace:*",
         "vscode-languageserver": "10.1.0",
         "vscode-languageserver-textdocument": "1.0.12",
       },
       "devDependencies": {
         "@essence-lang/fixtures": "workspace:*",
-        "@essence-lang/standard-library": "workspace:*",
       },
     },
     "packages/runtime": {
