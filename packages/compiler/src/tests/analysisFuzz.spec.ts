@@ -376,16 +376,27 @@ describe("the same broken Program, analysed twice", () => {
 
 	// The whole report three times in one process. A counter, a wrongly keyed
 	// cache or a Map filled in another order shows only here, since other specs
-	// analyse each source once.
-	it("says the same thing three times running", () => {
-		for (let { file, mutation } of mutants) {
-			let name = `${file} ${mutation.kind}@${mutation.index}`
-			let first = fingerprints(mutation.source)
+	// analyse each source once. A test per file gives each its own time limit,
+	// which the whole corpus outgrew on a busy machine.
+	describe("says the same thing three times running", () => {
+		for (let { name: file } of files) {
+			it(`of ${file}`, () => {
+				for (let { mutation } of mutants.filter(
+					(mutant) => mutant.file === file,
+				)) {
+					let name = `${mutation.kind}@${mutation.index}`
+					let first = fingerprints(mutation.source)
 
-			expect([name, fingerprints(mutation.source)]).toEqual([name, first])
-			expect([name, fingerprints(mutation.source)]).toEqual([name, first])
+					for (let _ of ["second", "third"]) {
+						expect([name, fingerprints(mutation.source)]).toEqual([
+							name,
+							first,
+						])
+					}
+				}
+			})
 		}
-	}, 60_000)
+	})
 })
 
 // Everything a reader sees, in order: the message, its place and every line
