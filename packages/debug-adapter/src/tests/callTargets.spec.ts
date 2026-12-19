@@ -119,6 +119,41 @@ describe("the calls of a line", () => {
 		expect(await enter(0)).toBe(`first:${lineOf("// first")}`)
 	}, 60_000)
 
+	// An editor reads inline values at a stop, also while a step begins.
+	it("takes no question about the frame once the step has begun", async () => {
+		let { client, next } = await pausedAt("constant nested")
+		let frameId = (await program!.frames())[0]!.id
+		let { id } = (await targets())[0]!
+		let answers: Array<Promise<string>> = []
+		let ask = () =>
+			answers.push(
+				client.evaluateRequest({ expression: "chained", frameId }).then(
+					({ body }) => body.result,
+					(error: Error) => error.message,
+				),
+			)
+
+		expect(
+			await next(() => {
+				ask()
+
+				let stepped = client.stepInRequest({
+					threadId: 1,
+					targetId: id,
+				})
+
+				ask()
+
+				return stepped
+			}),
+		).toBe("step")
+		expect(await program!.evaluate("value")).toBe("4")
+		// The first may still be answered in time. The second came behind the step.
+		expect((await Promise.all(answers))[1]).toBe(
+			"evaluation needs a paused program.",
+		)
+	}, 60_000)
+
 	it("passes the calls of one function that come before the chosen one", async () => {
 		let { lineOf } = await pausedAt("constant nested")
 

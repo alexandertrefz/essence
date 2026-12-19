@@ -57,9 +57,9 @@ function recordSession() {
 				.join(""),
 		// For a spec that failed, since a timeout says nothing itself.
 		transcript: () =>
-			messages
-				.map(({ session: _, ...message }) => JSON.stringify(message))
-				.join("\n"),
+			messages.map(({ session: _, ...message }) =>
+				JSON.stringify(message),
+			),
 		dispose: () => registration.dispose(),
 	}
 }
@@ -103,9 +103,13 @@ function breakAt(name, line, { condition, logMessage } = {}) {
 
 async function endSession(recorded, test) {
 	if (test.state === "failed") {
-		console.error(
-			`The Debug Adapter said:\n${recorded.transcript() || "nothing"}`,
-		)
+		console.error("The Debug Adapter said:")
+
+		// A line each, and no long ones: VS Code prints nothing of a text it
+		// finds too large.
+		for (let line of recorded.transcript()) {
+			console.error(line.slice(0, 1000))
+		}
 	}
 
 	await vscode.debug.stopDebugging()

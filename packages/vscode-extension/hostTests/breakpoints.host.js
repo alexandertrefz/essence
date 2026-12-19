@@ -51,7 +51,7 @@ describe("A paused program", () => {
 		await start()
 		await recorded.event("exited")
 
-		let written = recorded.transcript()
+		let written = recorded.transcript().join("\n")
 
 		assert.match(written, /doubling 3/)
 		assert.match(written, /doubling 6/)

@@ -207,6 +207,11 @@ sets a breakpoint on the first statement of the function and steps over the line
 calling frame has to stand at the chosen call. Another call may enter the same function first, as in `f(f(1))`, and
 then the session steps out and over again. A call that is never made ends as a step over does, on the next line.
 
+Nothing else may ask about the paused frame while those breakpoints are placed. An editor does ask, since it reads
+inline values at each stop. V8 in the Node that CI runs then aborts the program with `Invalid bytecode`, in about one
+step of twenty. So the step begins before the first breakpoint, which refuses any later question, and waits for the
+`inspections` that are still to be answered.
+
 ### The entry pause
 
 `--inspect-brk` holds the program before its first statement. The launch sends `Runtime.runIfWaitingForDebugger`

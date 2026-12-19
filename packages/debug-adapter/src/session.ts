@@ -566,12 +566,34 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
+	// What the client asked of the paused frame and has no answer to yet.
+	private inspections = new Set<Promise<void>>()
+
+	private async inspecting(answer: Promise<void>): Promise<void> {
+		this.inspections.add(answer)
+
+		try {
+			await answer
+		} finally {
+			this.inspections.delete(answer)
+		}
+	}
+
 	// Runs on until the chosen call enters its function. The step over the line
 	// goes along with it, so a call that is never made ends on the next line.
 	private async stepIntoTarget(target: CallTarget): Promise<void> {
 		let { callFrames } = this.lastPause!
 		let { scriptId } = callFrames[0]!.location
 		let entries = [...target.entries]
+
+		// Begun before the breakpoints are placed, so no question about the frame
+		// comes in between. See "Choosing a call" in DEVELOPMENT.md.
+		this.beginStep("next")
+		this.pendingStep!.target = {
+			places: target.places,
+			depth: callFrames.length,
+		}
+		await Promise.allSettled(this.inspections)
 
 		if (target.value !== null) {
 			let entry = await this.entryOfValue(
@@ -598,11 +620,6 @@ export class EssenceDebugSession extends DebugSession {
 				.catch(() => {})
 		}
 
-		this.beginStep("next")
-		this.pendingStep!.target = {
-			places: target.places,
-			depth: callFrames.length,
-		}
 		await this.debuggee?.cdp.send("Debugger.stepOver").catch(() => {})
 	}
 
@@ -1216,6 +1233,13 @@ export class EssenceDebugSession extends DebugSession {
 		response: DebugProtocol.VariablesResponse,
 		args: DebugProtocol.VariablesArguments,
 	): Promise<void> {
+		await this.inspecting(this.answerVariables(response, args))
+	}
+
+	private async answerVariables(
+		response: DebugProtocol.VariablesResponse,
+		args: DebugProtocol.VariablesArguments,
+	): Promise<void> {
 		let container = this.variableHandles.get(args.variablesReference)
 		let debuggee = this.debuggee
 
@@ -1493,7 +1517,7 @@ export class EssenceDebugSession extends DebugSession {
 		args: DebugProtocol.EvaluateArguments,
 	): Promise<void> {
 		try {
-			await this.answerEvaluation(response, args)
+			await this.inspecting(this.answerEvaluation(response, args))
 		} catch {
 			// Compiling takes a while, and the frame is gone once the program is
 			// continued in the meantime.
@@ -1532,7 +1556,12 @@ export class EssenceDebugSession extends DebugSession {
 		let position = positionOf(
 			this.lastPause!.callFrames[frame?.callFrameIndex ?? 0]!,
 		)
+		let pause = this.lastPause
 		let evaluated = await this.evaluated(args.expression, position, "shown")
+
+		if (this.lastPause !== pause) {
+			throw new Error("The frame is gone.")
+		}
 
 		if ("problem" in evaluated) {
 			this.sendProblem(response, 1005, evaluated.problem)
