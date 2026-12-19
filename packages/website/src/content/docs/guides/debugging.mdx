@@ -60,15 +60,15 @@ Save it as `Weather.es` and keep it exactly as shown. The rest of the guide refe
 
 | Line | What is on it |
 | --- | --- |
-| 5 | a [`//` comment](/docs/reference/syntax-glossary#comment) |
-| 7 | the [`if`](/docs/language/conditions) inside `warmer` |
-| 8 | `<- reading` |
-| 13 | a blank line |
-| 16 | `constant initial` |
-| 18 | the `reduce` call |
-| 20 | the string `warmest` returns |
-| 23 | `constant week` |
-| 29 | [`terminal::print`](/docs/library/terminal#print) |
+| 9 | a [`//` comment](/docs/reference/syntax-glossary#comment) |
+| 11 | the [`if`](/docs/language/conditions) inside `warmer` |
+| 12 | `<- reading` |
+| 17 | a blank line |
+| 20 | `constant initial` |
+| 22 | the `reduce` call |
+| 24 | the string `warmest` returns |
+| 27 | `constant week` |
+| 33 | [`terminal::print`](/docs/library/terminal#print) |
 
 </StepItem>
 
@@ -141,7 +141,7 @@ A debug adapter is the program between the editor and your running program: it s
 
 The extension runs the CLI that the `essence.cli.path` setting names. Without the setting, it runs `packages/cli/bin/essence` when the first workspace folder is a checkout of the Essence repository. Otherwise it runs an installed `essence`, looked for the way `node` is. An installed `essence` runs on Node. A `.js` file named by the setting runs on VS Code's own Node. A checkout's `packages/cli/bin/essence`, or any other file the setting names, runs on Bun, which the `essence.bun.path` setting can name. The `Essence` channel of the Output panel records which CLI started, on a line that begins `Starting the Debug Adapter through the`.
 
-If the program does not compile, nothing runs. Change line 16 so that `degrees` holds a string:
+If the program does not compile, nothing runs. Change line 20 so that `degrees` holds a string:
 
 ```essence
 // fragment
@@ -153,28 +153,28 @@ Press F5 again. Each error arrives in the Debug Console as one line, with its pa
 <div class="error-output">
 
 ```
-/Users/you/weather/Weather.es:16:31 — This value does not fit the declared Type of Constant 'initial' [assignment-type-mismatch]
+/Users/you/weather/Weather.es:20:57 — This value does not fit the declared Type of Constant 'initial' [assignment-type-mismatch]
 ```
 
 </div>
 
-The launch then fails with `'Weather.es' did not compile — see the session output.` [`essence check`](/docs/reference/cli#check) reports the same [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch) with its span drawn. Put line 16 back before the next step.
+The launch then fails with `'Weather.es' did not compile — see the session output.` [`essence check`](/docs/reference/cli#check) reports the same [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch) with its span drawn. Put line 20 back before the next step.
 
 </StepItem>
 
 <StepItem title="Stop on a line and read it">
 
-Click in the gutter beside line 18 and press F5. The program stops before `reduce` runs.
+Click in the gutter beside line 22 and press F5. The program stops before `reduce` runs.
 
 Essence has no `debugger` statement. Written in a program, `debugger` is an unknown name, and the compiler refuses it with [`unknown-name`](/docs/reference/diagnostics#unknown-name). A breakpoint is always set from the editor.
 
-A breakpoint binds when the session finds a statement for it. A breakpoint on a line with no statement moves to the next line that has one. Ask for lines 18, 13 and 5, and they bind at 18, 16 and 7. Line 13 is blank, so its breakpoint moves to `constant initial` on line 16. Line 5 is a comment, so its breakpoint moves into `warmer` and lands on the `if` on line 7.
+A breakpoint binds when the session finds a statement for it. A breakpoint on a line with no statement moves to the next line that has one. Ask for lines 22, 17 and 9, and they bind at 22, 20 and 11. Line 17 is blank, so its breakpoint moves to `constant initial` on line 20. Line 9 is a comment, so its breakpoint moves into `warmer` and lands on the `if` on line 11.
 
-At the stop on line 18, the Call Stack view shows two frames, and both are yours:
+At the stop on line 22, the Call Stack view shows two frames, and both are yours:
 
 ```
-warmest      Weather.es:18:3
-Weather.es   Weather.es:29:17
+warmest      Weather.es:22:19
+Weather.es   Weather.es:33:18
 ```
 
 A file's top level is named after the file. Below it sit the frames of Node's own module loading, which ran the bundle. These are glue frames, and the stack hides them. A frame the map can place is yours. A standard-library method the bundle emits under an `$es_` name stays, greyed out, under its Essence name. Everything else is glue.
@@ -188,7 +188,7 @@ The Variables view's Local scope holds what `warmest` has bound so far:
 
 Values are rendered the way [`Terminal.inspect`](/docs/library/terminal#inspect) prints them: a record reads as a record, and a string is quoted. A long value is cut to one line with `…`, which `Terminal.inspect` does not do. Expand `readings` and its items appear under `0`, `1` and `2`. Expand `initial` and you get `day` and `degrees`.
 
-The Debug Console evaluates what you type in the frame you have selected. It speaks JavaScript over the compiled frame, not Essence. At the stop on line 18:
+The Debug Console evaluates what you type in the frame you have selected. It speaks JavaScript over the compiled frame, not Essence. At the stop on line 22:
 
 | You type | You get |
 | --- | --- |
@@ -234,7 +234,7 @@ implementation {
 }
 ```
 
-Save it as `Forecast.es` and stop on line 8, `<- counts`. Local shows:
+Save it as `Forecast.es` and stop on line 12, `<- counts`. Local shows:
 
 | Name | Value |
 | --- | --- |
@@ -247,27 +247,27 @@ Inside a method, [`@`](/docs/reference/syntax-glossary#at), the value the method
 
 <StepItem title="Step through it">
 
-From the stop on line 18, the three step commands land here:
+From the stop on line 22, the three step commands land here:
 
 | Command | Where it lands |
 | --- | --- |
-| Step Into | `warmer`, line 7, with `leader` and `reading` in Local |
-| Step Over, from line 7 | line 8, `<- reading` |
-| Step Out, from line 8 | `warmest`, line 20, with `best` now in Local |
+| Step Into | `warmer`, line 11, with `leader` and `reading` in Local |
+| Step Over, from line 11 | line 12, `<- reading` |
+| Step Out, from line 12 | `warmest`, line 24, with `best` now in Local |
 
-At line 7 the Call Stack holds three frames:
+At line 11 the Call Stack holds three frames:
 
 ```
-warmer       Weather.es:7:3
-warmest      Weather.es:18:3
-Weather.es   Weather.es:29:17
+warmer       Weather.es:11:3
+warmest      Weather.es:22:19
+Weather.es   Weather.es:33:18
 ```
 
 `reduce` calls `warmer`, but the frame of `reduce` is glue, so `warmer` sits directly on `warmest`.
 
-Step Into on line 18 goes straight into `warmer`, although it is `reduce` that calls it. When the bundle loads, the session tells V8, Node's JavaScript engine, to blackbox every range the map does not cover. A step runs through blackboxed code without stopping, the way `skipFiles: ["<node_internals>/**"]` keeps VS Code's JavaScript debugger out of Node's own code. Your code is mapped; the runtime and the standard library are not. On top of that, the adapter steps again when a step lands on unmapped code, and when a Step Over lands on the line it started from. Step Out works the same way: it does not stop inside `reduce`, and returns to `warmest` once the whole walk has finished.
+Step Into on line 22 goes straight into `warmer`, although it is `reduce` that calls it. When the bundle loads, the session tells V8, Node's JavaScript engine, to blackbox every range the map does not cover. A step runs through blackboxed code without stopping, the way `skipFiles: ["<node_internals>/**"]` keeps VS Code's JavaScript debugger out of Node's own code. Your code is mapped; the runtime and the standard library are not. On top of that, the adapter steps again when a step lands on unmapped code, and when a Step Over lands on the line it started from. Step Out works the same way: it does not stop inside `reduce`, and returns to `warmest` once the whole walk has finished.
 
-Set `"stopOnEntry": true` in a launch configuration, and the session pauses before anything else runs, on the first statement your source contains: line 23, `constant week`. The `type` and the two functions above it are declarations, and run nothing.
+Set `"stopOnEntry": true` in a launch configuration, and the session pauses before anything else runs, on the first statement your source contains: line 27, `constant week`. The `type` and the two functions above it are declarations, and run nothing.
 
 Run Without Debugging (Ctrl+F5) goes through the same adapter and the same compile, but nothing pauses. VS Code sends no breakpoints, exceptions do not break, and `stopOnEntry` is ignored.
 
@@ -345,10 +345,10 @@ tests {
 
 `tests` lists the ids of the tests to run, and an empty list runs every test in the file. An id is the file's path, any suite names and the test's name, as [`essence test --json`](/docs/reference/cli#global--json) reports it in each `test-start` event. You rarely write one, because the Test Explorer and the lens fill in the ids for you.
 
-Whichever way you start it, the session compiles the file with its `tests` block, as [`essence build --tests`](/docs/reference/cli#build--tests) does. It then starts a small runner beside the bundle, and the runner runs the chosen tests. A breakpoint in a test body binds and stops like any other. Set one on line 34, inside the first test, and the Call Stack shows the test body under the file's name:
+Whichever way you start it, the session compiles the file with its `tests` block, as [`essence build --tests`](/docs/reference/cli#build--tests) does. It then starts a small runner beside the bundle, and the runner runs the chosen tests. A breakpoint in a test body binds and stops like any other. Set one on line 38, inside the first test, and the Call Stack shows the test body under the file's name:
 
 ```
-Weather.es   Weather.es:34:10
+Weather.es   Weather.es:38:10
 ```
 
 The Debug Console shows the run:
@@ -360,7 +360,7 @@ Tuesday at 9°
 2 passed, 0 failed, 0 deselected
 ```
 
-The first line is the program's own output. Loading the bundle runs the implementation's statements before any test. A breakpoint in `warmer` therefore also stops during `warmest(week)` on line 29, before any test reaches it.
+The first line is the program's own output. Loading the bundle runs the implementation's statements before any test. A breakpoint in `warmer` therefore also stops during `warmest(week)` on line 33, before any test reaches it.
 
 </StepItem>
 
@@ -409,14 +409,14 @@ Setting `runtimeExecutable` to `"bun"` fails the launch after ten seconds, with 
 Three attributes help when the session itself seems wrong:
 
 - **`keepArtifacts: true`** leaves the scratch directory in place. The Debug Console shows `Compiled to` and the bundle's path, inside a directory whose name starts with `essence-dap-`.
-- **`glueFrames: "subtle"`** turns the two frames at line 18 into nine. Below your two sit the seven frames of Node's module loading: `wrapModuleLoad`, `executeUserEntryPoint` and five anonymous ones, each shown as `match`.
-- **`artifact`** debugs a bundle you built instead of one the session compiles. Without a map beside it, each breakpoint comes back unverified, VS Code's word for a breakpoint that did not bind. The reason given is `the compiled bundle carries no source map`. An optimised bundle with its map binds and stops as well. For `Weather.es`, both give the three frames shown at line 7.
+- **`glueFrames: "subtle"`** turns the two frames at line 22 into nine. Below your two sit the seven frames of Node's module loading: `wrapModuleLoad`, `executeUserEntryPoint` and five anonymous ones, each shown as `match`.
+- **`artifact`** debugs a bundle you built instead of one the session compiles. Without a map beside it, each breakpoint comes back unverified, VS Code's word for a breakpoint that did not bind. The reason given is `the compiled bundle carries no source map`. An optimised bundle with its map binds and stops as well. For `Weather.es`, both give the three frames shown at line 11.
 
 ## `essence dap` and `esdap`
 
 The adapter speaks the Debug Adapter Protocol over standard input and output, so any editor with a client for that protocol can start it. [`essence dap`](/docs/reference/cli#dap) is the adapter run by the CLI, compiling with the CLI's own pipeline in the same process. It is what VS Code starts.
 
-`esdap` is the same adapter as a command of its own, from the `@essence-lang/debug-adapter` package. It compiles by running `essence build` with `--sourcemap` and `--no-optimise`, and with `--tests` for a test session. It runs that build in the program's directory, so a compile error names the file relative to it: `Weather.es:16:31` instead of the full path.
+`esdap` is the same adapter as a command of its own, from the `@essence-lang/debug-adapter` package. It compiles by running `essence build` with `--sourcemap` and `--no-optimise`, and with `--tests` for a test session. It runs that build in the program's directory, so a compile error names the file relative to it: `Weather.es:20:57` instead of the full path.
 
 ## Restricted Mode
 
@@ -449,7 +449,7 @@ implementation {
 }
 ```
 
-Stop on line 9, inside the literal. In the console, `limit` returns `4`, because the literal uses it. `label` fails with `ReferenceError: label is not defined`, because the literal never mentions it. Select the `warmDays` frame, one below, and `label` returns `"warm days"`. This is V8's behaviour, not Essence's. A JavaScript callback paused at the same spot gives the same `ReferenceError`.
+Stop on line 13, inside the literal. In the console, `limit` returns `4`, because the literal uses it. `label` fails with `ReferenceError: label is not defined`, because the literal never mentions it. Select the `warmDays` frame, one below, and `label` returns `"warm days"`. This is V8's behaviour, not Essence's. A JavaScript callback paused at the same spot gives the same `ReferenceError`.
 
 **A function literal the library calls is named `match`.** Where a JavaScript debugger shows an anonymous frame, this one shows `match`. The literal above, which [`everyItem`](/docs/library/list#everyItem) calls, appears as `match` in the Call Stack. Under `glueFrames: "subtle"`, a glue frame with no name of its own is shown as `match` too. A declared function, such as `warmer`, keeps its own name.
 
