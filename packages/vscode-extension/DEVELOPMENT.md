@@ -171,6 +171,10 @@ The released API writes to the Testing view and reads nothing back. The proposed
 it, so `hostTests/` is an extension of its own. It needs a `main`, since VS Code
 tells whose file is calling only for an extension that has one.
 
+Each version works on a copy of `hostTests/workspace`, which has an `essence.json`
+of its own. Without one, `essence test` would walk up to the repository's and run
+every file there. The spec files run in the order `.vscode-test.mjs` lists them.
+
 A wait in a spec ends on an event and never on a clock. A spec that fails prints
 what the Debug Adapter said, and the run prints the extension's output channels.
 
@@ -298,6 +302,18 @@ after a task found a mistake in it. A `tasks.json` can switch the matcher off wi
 The Run button is no task. It goes through the Debug Adapter with `noDebug`, as
 Ctrl+F5 does, and the program prints into the Debug Console. That console has no
 input, so a program that reads from its terminal finds it empty.
+
+## The walkthrough
+
+`walkthrough.js` holds what the buttons of the Getting Started walkthrough do, and
+`walkthrough/` its pages and the sample program. The walkthrough is the active
+editor while a button is pressed, so every button opens the sample before it acts
+on it. The sample is written once. A `hello.es` that is there already is the
+reader's, so it is never written over.
+
+A button has to work before anything else activated the extension. VS Code
+activates it for a contributed command, so the five are contributed and kept out
+of the palette with `"when": "false"`.
 
 ## The status entries
 

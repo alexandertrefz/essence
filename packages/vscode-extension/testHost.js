@@ -3,6 +3,7 @@
 // the package forgets is missing here too. See "The extension-host suite" in
 // DEVELOPMENT.md.
 import {
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -72,8 +73,13 @@ try {
 
 	for (let [index, version] of versions.entries()) {
 		let profile = path.join(scratch, String(index))
+		let workspace = path.join(profile, "workspace")
 
 		mkdirSync(profile)
+		// A copy, since the specs write into it.
+		cpSync(path.join(directory, "hostTests", "workspace"), workspace, {
+			recursive: true,
+		})
 		console.log(`\nRunning the extension in VS Code ${version}.`)
 
 		// Every version runs, so one push shows every failure. Without `--bun`,
@@ -83,6 +89,7 @@ try {
 				ESSENCE_PACKAGE: path.join(scratch, "extension"),
 				ESSENCE_PROFILE: profile,
 				ESSENCE_VSCODE: version,
+				ESSENCE_WORKSPACE: workspace,
 			}) !== 0
 		) {
 			failed.push(version)

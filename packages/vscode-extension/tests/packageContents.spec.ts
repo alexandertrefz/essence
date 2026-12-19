@@ -53,6 +53,12 @@ describe("The packaged extension", () => {
 			"schemas/essence.schema.json",
 			"snippets/essence.code-snippets",
 			"syntaxes/essence.tmLanguage.json",
+			"walkthrough/debug.md",
+			"walkthrough/hello.es",
+			"walkthrough/program.md",
+			"walkthrough/project.md",
+			"walkthrough/run.md",
+			"walkthrough/test.md",
 		])
 	})
 })

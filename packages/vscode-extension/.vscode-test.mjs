@@ -1,19 +1,24 @@
 import { defineConfig } from "@vscode/test-cli"
 
 // Which VS Code `bun run test:host` starts, and what it loads into it.
-// `testHost.js` unpacks the package and names all three. See "The extension-host
+// `testHost.js` unpacks the package and names them all. See "The extension-host
 // suite" in DEVELOPMENT.md.
-let { ESSENCE_PACKAGE, ESSENCE_PROFILE, ESSENCE_VSCODE } = process.env
+let { ESSENCE_PACKAGE, ESSENCE_PROFILE, ESSENCE_VSCODE, ESSENCE_WORKSPACE } =
+	process.env
 
 if (ESSENCE_PACKAGE === undefined) {
 	throw new Error("Start the suite with 'bun run test:host'.")
 }
 
 export default defineConfig({
-	files: "hostTests/*.host.js",
+	// In this order, which a glob would leave to the file system. The walkthrough
+	// writes a program into the workspace, so it comes last.
+	files: ["testExplorer", "debugger", "tasks", "editing", "walkthrough"].map(
+		(name) => `hostTests/${name}.host.js`,
+	),
 	version: ESSENCE_VSCODE,
 	extensionDevelopmentPath: [ESSENCE_PACKAGE, "hostTests"],
-	workspaceFolder: "hostTests/workspace",
+	workspaceFolder: ESSENCE_WORKSPACE,
 	launchArgs: [
 		"--disable-extensions",
 		"--enable-proposed-api=essence.essence-host-tests",

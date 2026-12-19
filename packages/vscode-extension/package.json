@@ -307,6 +307,26 @@
 				"shortTitle": "Essence Module"
 			},
 			{
+				"command": "essence.walkthrough.project",
+				"title": "Essence: Getting Started — Create a project"
+			},
+			{
+				"command": "essence.walkthrough.program",
+				"title": "Essence: Getting Started — Write a program"
+			},
+			{
+				"command": "essence.walkthrough.run",
+				"title": "Essence: Getting Started — Run it"
+			},
+			{
+				"command": "essence.walkthrough.test",
+				"title": "Essence: Getting Started — Test it"
+			},
+			{
+				"command": "essence.walkthrough.debug",
+				"title": "Essence: Getting Started — Debug it"
+			},
+			{
 				"command": "essence.test.runFailed",
 				"title": "Essence: Re-run Failed Tests"
 			},
@@ -336,6 +356,26 @@
 				{
 					"command": "essence.debug",
 					"when": "editorLangId == essence"
+				},
+				{
+					"command": "essence.walkthrough.project",
+					"when": "false"
+				},
+				{
+					"command": "essence.walkthrough.program",
+					"when": "false"
+				},
+				{
+					"command": "essence.walkthrough.run",
+					"when": "false"
+				},
+				{
+					"command": "essence.walkthrough.test",
+					"when": "false"
+				},
+				{
+					"command": "essence.walkthrough.debug",
+					"when": "false"
 				}
 			],
 			"file/newFile": [
@@ -405,6 +445,70 @@
 						"file": 1,
 						"line": 2,
 						"column": 3
+					}
+				]
+			}
+		],
+		"walkthroughs": [
+			{
+				"id": "gettingStarted",
+				"title": "Get Started with Essence",
+				"description": "Write, run, test and debug your first program.",
+				"steps": [
+					{
+						"id": "project",
+						"title": "Create a project",
+						"description": "Open a folder and give it an `essence.json`, which holds the settings of a project.\n[Create essence.json](command:essence.walkthrough.project)",
+						"media": {
+							"markdown": "walkthrough/project.md"
+						},
+						"completionEvents": [
+							"onCommand:essence.walkthrough.project"
+						]
+					},
+					{
+						"id": "program",
+						"title": "Write a program",
+						"description": "A single file is a program. This one greets somebody and has a test.\n[Create hello.es](command:essence.walkthrough.program)",
+						"media": {
+							"markdown": "walkthrough/program.md"
+						},
+						"completionEvents": [
+							"onCommand:essence.walkthrough.program"
+						]
+					},
+					{
+						"id": "run",
+						"title": "Run it",
+						"description": "Run the open file with the ▶ above it. The output appears in the Debug Console.\n[Run hello.es](command:essence.walkthrough.run)",
+						"media": {
+							"markdown": "walkthrough/run.md"
+						},
+						"completionEvents": [
+							"onCommand:essence.walkthrough.run"
+						]
+					},
+					{
+						"id": "test",
+						"title": "Test it",
+						"description": "Tests live in a `tests` block and run again as you type. The Testing view lists them all.\n[Run the Test](command:essence.walkthrough.test)",
+						"media": {
+							"markdown": "walkthrough/test.md"
+						},
+						"completionEvents": [
+							"onCommand:essence.walkthrough.test"
+						]
+					},
+					{
+						"id": "debug",
+						"title": "Debug it",
+						"description": "Stop the program on a line, read its values and step through it.\n[Debug hello.es](command:essence.walkthrough.debug)",
+						"media": {
+							"markdown": "walkthrough/debug.md"
+						},
+						"completionEvents": [
+							"onCommand:essence.walkthrough.debug"
+						]
 					}
 				]
 			}

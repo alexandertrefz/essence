@@ -15,6 +15,42 @@ const commands = {
 	test: { files: [], group: vscode.TaskGroup.Test },
 }
 
+// Runs one CLI command in a folder, in a terminal the reader sees, and waits for
+// its end.
+export async function runCommand(resolveCli, folder, command) {
+	let cli = await resolveCli()
+
+	if (cli === undefined) {
+		return
+	}
+
+	let task = new vscode.Task(
+		{ type: taskType, command },
+		folder,
+		command,
+		"essence",
+		new vscode.ProcessExecution(cli.command, [...cli.args, command], {
+			cwd: folder.uri.fsPath,
+			env: cli.env,
+		}),
+	)
+	let subscription
+	let ended = new Promise((resolve) => {
+		subscription = vscode.tasks.onDidEndTask(({ execution }) => {
+			if (execution.task.definition.command === command) {
+				resolve(undefined)
+			}
+		})
+	})
+
+	try {
+		await vscode.tasks.executeTask(task)
+		await ended
+	} finally {
+		subscription.dispose()
+	}
+}
+
 // `resolveCli` answers the executable, its arguments and its environment, or
 // nothing where no CLI can run, which it has reported by then.
 export function createTaskProvider(resolveCli) {

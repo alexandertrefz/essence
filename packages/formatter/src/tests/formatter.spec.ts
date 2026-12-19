@@ -13,7 +13,7 @@ import { format, guarded } from "../index"
 import { commentAnchors } from "../trivia"
 
 // Every `.es` source in the standard library, the fixtures, the examples, the
-// client's test Modules and the VS Code extension's test workspace. The Diagnostic showcase files are included, since
+// client's test Modules, and the VS Code extension's test workspace and sample. The Diagnostic showcase files are included, since
 // all but those in `REFUSED` parse cleanly and only fail later.
 function corpus(): Array<{ name: string; filePath: string; source: string }> {
 	let files = readStdlibFiles().map((file) => ({
@@ -50,14 +50,14 @@ function corpus(): Array<{ name: string; filePath: string; source: string }> {
 		})
 	}
 
-	for (let filePath of essenceFilesUnder(EXTENSION_WORKSPACE_DIRECTORY)) {
-		files.push({
-			name:
-				"extension/" +
-				path.relative(EXTENSION_WORKSPACE_DIRECTORY, filePath),
-			filePath,
-			source: readFileSync(filePath, "utf8"),
-		})
+	for (let directory of EXTENSION_DIRECTORIES) {
+		for (let filePath of essenceFilesUnder(directory)) {
+			files.push({
+				name: "extension/" + path.basename(filePath),
+				filePath,
+				source: readFileSync(filePath, "utf8"),
+			})
+		}
 	}
 
 	return files
@@ -72,9 +72,9 @@ const CLIENT_MODULES_DIRECTORY = path.join(
 	"packages/client/src/tests/files",
 )
 
-const EXTENSION_WORKSPACE_DIRECTORY = path.join(
-	REPOSITORY_ROOT,
-	"packages/vscode-extension/hostTests/workspace",
+const EXTENSION_DIRECTORIES = ["hostTests/workspace", "walkthrough"].map(
+	(directory) =>
+		path.join(REPOSITORY_ROOT, "packages/vscode-extension", directory),
 )
 
 function essenceFilesUnder(directory: string): Array<string> {

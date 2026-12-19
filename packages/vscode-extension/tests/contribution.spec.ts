@@ -103,6 +103,51 @@ describe("the debugger contribution", () => {
 	})
 })
 
+describe("the walkthrough", () => {
+	const [walkthrough] = manifest.contributes.walkthroughs
+	const directory = path.join(import.meta.dirname, "..")
+
+	// A button works before anything else activated the extension, and VS Code
+	// activates it for a contributed command only.
+	it("gives every step a button whose command is contributed", () => {
+		let contributed = manifest.contributes.commands.map(
+			({ command }) => command,
+		)
+
+		for (let step of walkthrough!.steps) {
+			let command = `essence.walkthrough.${step.id}`
+
+			expect(contributed).toContain(command)
+			expect(step.description).toContain(`](command:${command})`)
+			expect(step.completionEvents).toEqual([`onCommand:${command}`])
+		}
+	})
+
+	it("shows the sample it writes, which passes its own test", async () => {
+		let sample = readFileSync(
+			path.join(directory, "walkthrough", "hello.es"),
+			"utf8",
+		)
+		let fenced = (page: string) =>
+			/```\n(.*?)```/s.exec(
+				readFileSync(
+					path.join(directory, "walkthrough", `${page}.md`),
+					"utf8",
+				),
+			)![1]!
+
+		expect(sample).toBe(`${fenced("program")}\n${fenced("test")}`)
+
+		let compiled = await compileToMemory(
+			path.join(directory, "walkthrough", "hello.es"),
+			{ tests: true },
+		)
+
+		expect(compiled.diagnostics).toEqual([])
+		expect(compiled.code).not.toBe("")
+	})
+})
+
 describe("the task contribution", () => {
 	const [matcher] = manifest.contributes.problemMatchers
 
@@ -165,8 +210,14 @@ describe("the test session contribution", () => {
 		// A lens command such as `essence.test.run` needs the ids its lens
 		// carries, which the palette cannot pass. Only commands without
 		// arguments are offered.
+		let hidden = manifest.contributes.menus.commandPalette
+			.filter(({ when }) => when === "false")
+			.map(({ command }) => command)
+
 		expect(
-			manifest.contributes.commands.map((command) => command.command),
+			manifest.contributes.commands
+				.map((command) => command.command)
+				.filter((command) => !hidden.includes(command)),
 		).toEqual([
 			"essence.restartServer",
 			"essence.run",

@@ -18,7 +18,7 @@
 		"generate:snippets": "bun scripts/generateSnippets.ts",
 		"test": "bun test --parallel",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p packages/vscode-extension && bun scripts/typecheckExamples.ts",
-		"format:essence": "bun packages/formatter/bin/esfmt 'packages/standard-library/sources/*.es' 'packages/fixtures/files/*.es' packages/fixtures/files/modules packages/vscode-extension/hostTests/workspace examples",
+		"format:essence": "bun packages/formatter/bin/esfmt 'packages/standard-library/sources/*.es' 'packages/fixtures/files/*.es' packages/fixtures/files/modules packages/vscode-extension/hostTests/workspace packages/vscode-extension/walkthrough examples",
 		"publish:stage": "bun scripts/publishing/stage.ts",
 		"publish:pack": "bun scripts/publishing/stage.ts --pack",
 		"publish:smoke": "bun scripts/publishing/smoke.ts",

@@ -23,8 +23,9 @@ import {
 import { openNewModule } from "./newModule.js"
 import { revealForRename } from "./renameAt.js"
 import { createStatus } from "./status.js"
-import { createTaskProvider, taskType } from "./tasks.js"
+import { createTaskProvider, runCommand, taskType } from "./tasks.js"
 import { createTestView } from "./testView.js"
+import { createWalkthrough } from "./walkthrough.js"
 
 let client
 // The Test Explorer, the gutter marks and the test output channel. Created
@@ -657,6 +658,17 @@ export async function activate(context) {
 		},
 	})
 
+	let cliExecutable = () =>
+		executableOf(
+			resolveCli(settings().get("cli.path"), programContext(context)),
+		)
+	let walkthrough = createWalkthrough({
+		extensionPath: context.extensionPath,
+		runCli: (folder, command) => runCommand(cliExecutable, folder, command),
+		runTests: (filePath) => testView.runIds([], [filePath]),
+		startFile,
+	})
+
 	context.subscriptions.push(
 		outputChannel,
 		status,
@@ -680,14 +692,10 @@ export async function activate(context) {
 		),
 		vscode.tasks.registerTaskProvider(
 			taskType,
-			createTaskProvider(() =>
-				executableOf(
-					resolveCli(
-						settings().get("cli.path"),
-						programContext(context),
-					),
-				),
-			),
+			createTaskProvider(cliExecutable),
+		),
+		...Object.entries(walkthrough).map(([step, act]) =>
+			vscode.commands.registerCommand(`essence.walkthrough.${step}`, act),
 		),
 		vscode.commands.registerCommand("essence.newModule", () =>
 			openNewModule(context.extensionPath),

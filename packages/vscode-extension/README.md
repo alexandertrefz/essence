@@ -7,6 +7,12 @@ outline, call hierarchy, completion, signature help, formatting, folding,
 selection ranges, code lenses, inlay hints and the live test session all come
 from the Essence Language Server.
 
+## Getting started
+
+The **Get Started with Essence** walkthrough opens after the first install. Its
+five buttons create a project, write a small program, and run, test and debug it.
+**Welcome: Open Walkthrough…** brings it back.
+
 ## Features
 
 ### Diagnostics
