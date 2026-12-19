@@ -19,7 +19,8 @@
  * Most samples are programs whose frame says nothing: host imports and the
  * `implementation` block. The page folds that frame. A fence opened with
  * ```` ```essence whole ```` starts with it shown, for a program a reader is
- * told to save or that the text cites by line.
+ * told to save or that the text cites by line. A fence opened with `{8,12-14}`
+ * marks those lines, counted from the first line of the whole program.
  *
  * Nothing here imports Astro or Shiki, so the root `tsc` program can check it
  * on a fresh clone.
@@ -105,6 +106,32 @@ const ESSENCE_FENCE = /```essence[^\n]*\n([\s\S]*?)```/g
 
 const EXPECTED_OUTPUT =
 	/(?:terminal::print|Terminal\.inspect)\(.*\)\s*\/\/ (.*)$/
+
+/**
+ * The column where a printing line's `// …` comment starts, which holds what
+ * the line prints, or undefined.
+ */
+export function resultColumn(line: string): number | undefined {
+	let match = EXPECTED_OUTPUT.exec(line)
+
+	return match === null ? undefined : line.length - `// ${match[1]}`.length
+}
+
+/** The lines a fence's opening names in braces, counted from 1. */
+export function markedLines(opening: string): Set<number> {
+	let ranges = /\{([\d,\s-]+)\}/.exec(opening)?.[1]?.split(",") ?? []
+
+	return new Set(
+		ranges.flatMap((range) => {
+			let [first, last = first] = range.split("-").map(Number)
+
+			return Array.from(
+				{ length: last! - first! + 1 },
+				(_, index) => first! + index,
+			)
+		}),
+	)
+}
 
 // A JavaScript block that opens with `// file: name.js` is a file the Essence
 // samples beside it import with `from javascript`.

@@ -147,6 +147,38 @@ pre.astro-code {
 	opacity: 0.55;
 }
 
+/* What a line prints, in place of the comment that says so in the source. */
+.result {
+	padding: 1px 7px 1px 6px;
+	border-radius: 5px;
+	background: var(--code-chip-bg);
+}
+
+.astro-code .result,
+.astro-code .result span {
+	color: var(--text-body);
+	font-style: normal;
+}
+
+.result::before {
+	content: "→ ";
+	color: var(--accent);
+}
+
+.result__slashes {
+	display: none;
+}
+
+/* A line the text points to, from edge to edge of the block. */
+.line[data-marked] {
+	display: inline-block;
+	min-width: calc(100% + 40px);
+	margin-inline: -20px;
+	padding-inline: 20px;
+	background: var(--accent-soft-bg);
+	box-shadow: inset 2px 0 0 var(--accent-strong);
+}
+
 .code-fence {
 	position: relative;
 }
@@ -207,5 +239,11 @@ pre.astro-code {
 
 	.code-fence .line:first-child {
 		padding-right: 42px;
+	}
+
+	.line[data-marked] {
+		min-width: calc(100% + 32px);
+		margin-inline: -16px;
+		padding-inline: 16px;
 	}
 }

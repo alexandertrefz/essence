@@ -7,7 +7,7 @@
  */
 
 import { element, type FrameChild, type FrameElement } from "./codeFence.ts"
-import type { ProgramFrame } from "./samples.ts"
+import { type ProgramFrame, resultColumn } from "./samples.ts"
 
 export function textOf(node: FrameChild): string {
 	return node.type === "text"
@@ -79,6 +79,39 @@ export function wrapColumns(
 	line.children.splice(first, end - first, span)
 
 	return span
+}
+
+/**
+ * Marks what each printing line prints. The `//` gets a span of its own, so the
+ * page can show an arrow in its place.
+ */
+export function markResults(pre: FrameElement): void {
+	let code = codeOf(pre)
+
+	for (let line of code === undefined ? [] : linesOf(code)) {
+		let text = textOf(line)
+		let column = resultColumn(text)
+
+		if (column !== undefined) {
+			let result = wrapColumns(line, column, text.length, "result")
+
+			wrapColumns(result, 0, "// ".length, "result__slashes")
+		}
+	}
+}
+
+/** Marks the lines a fence names. They are counted before any is folded. */
+export function markLines(pre: FrameElement, marked: Set<number>): void {
+	let code = codeOf(pre)
+
+	for (let [index, line] of (code === undefined
+		? []
+		: linesOf(code)
+	).entries()) {
+		if (marked.has(index + 1)) {
+			line.properties["data-marked"] = ""
+		}
+	}
 }
 
 /**
