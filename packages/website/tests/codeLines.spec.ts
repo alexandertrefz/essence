@@ -1,8 +1,14 @@
 import { describe, expect, it } from "bun:test"
 
 import { element, type FrameElement } from "../src/lib/codeFence.ts"
-import { markFrame, textOf, wrapColumns } from "../src/lib/codeLines.ts"
-import { programFrame } from "../src/lib/samples.ts"
+import {
+	markFrame,
+	markLines,
+	markResults,
+	textOf,
+	wrapColumns,
+} from "../src/lib/codeLines.ts"
+import { markedLines, programFrame } from "../src/lib/samples.ts"
 
 // A block as Shiki writes it: a line is a run of tokens, and newlines stand
 // between the lines. Here a token is a word with the space before it.
@@ -106,6 +112,67 @@ describe("the frame of a program", () => {
 		markFrame(pre, programFrame(PROGRAM)!)
 
 		expect(textOf(pre)).toBe(PROGRAM)
+	})
+})
+
+function classed(node: FrameElement, name: string): Array<FrameElement> {
+	return node.children.flatMap((child) =>
+		child.type === "text"
+			? []
+			: [
+					...(child.properties.className?.includes(name)
+						? [child]
+						: []),
+					...classed(child, name),
+				],
+	)
+}
+
+describe("a printed result", () => {
+	let source = [
+		'terminal::print("a // b") // a // b',
+		"Terminal.inspect([1]) // List(1)",
+		"constant a = 1 // not printed",
+		"terminal::print(a)",
+	].join("\n")
+
+	it("should be the comment that ends a printing line", () => {
+		let pre = highlighted(source)
+
+		markResults(pre)
+
+		expect(classed(pre, "result").map(textOf)).toEqual([
+			"// a // b",
+			"// List(1)",
+		])
+		expect(classed(pre, "result__slashes").map(textOf)).toEqual([
+			"// ",
+			"// ",
+		])
+		expect(textOf(pre)).toBe(source)
+	})
+})
+
+describe("marked lines", () => {
+	it("should be read off the opening of a fence", () => {
+		expect([...markedLines("whole {2, 4-6}")]).toEqual([2, 4, 5, 6])
+		expect([...markedLines("{7}")]).toEqual([7])
+		expect([...markedLines("whole")]).toEqual([])
+	})
+
+	it("should be counted in the whole program, also where its frame folds", () => {
+		let pre = highlighted(PROGRAM)
+
+		markLines(pre, new Set([6]))
+		markFrame(pre, programFrame(PROGRAM)!)
+
+		let code = pre.children[0] as FrameElement
+		let marked = code.children.filter(
+			(child) =>
+				child.type === "element" && "data-marked" in child.properties,
+		)
+
+		expect(marked.map(textOf)).toEqual(["\tconstant total = 1::add(2)"])
 	})
 })
 

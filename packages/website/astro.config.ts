@@ -9,9 +9,10 @@ import {
 	type FrameElement,
 	frameFence,
 } from "./src/lib/codeFence.ts"
-import { markFrame } from "./src/lib/codeLines.ts"
+import { markFrame, markLines, markResults } from "./src/lib/codeLines.ts"
 import { foldReports } from "./src/lib/markdownPlugins.ts"
 import {
+	markedLines,
 	type ProgramFrame,
 	programFrame,
 	readSampleMarker,
@@ -111,6 +112,17 @@ export default defineConfig({
 
 						let block = pre as FrameElement
 						let sample = samples.get(this.meta)
+
+						markLines(
+							block,
+							markedLines(this.options.meta?.__raw ?? ""),
+						)
+
+						// Only a sample has one, so a block in another
+						// language keeps its comments as they are.
+						if (sample !== undefined) {
+							markResults(block)
+						}
 
 						if (sample?.frame !== undefined) {
 							markFrame(block, sample.frame)

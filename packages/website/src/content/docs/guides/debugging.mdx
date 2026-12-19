@@ -212,7 +212,7 @@ In TypeScript, `readings` is an Array and `degrees` a number. In the Essence con
 
 A [dictionary](/docs/language/dictionaries) and a [method](/docs/language/namespaces-and-methods) read a little differently. This program counts the days of a forecast into a [`Dictionary`](/docs/library/dictionary), from inside a method:
 
-```essence whole
+```essence whole {12}
 import {
 	from host { terminal }
 }
@@ -426,7 +426,7 @@ VS Code blocks debug sessions in a workspace you have not trusted, which it call
 
 **A callback sees only what it captured.** A [function literal](/docs/language/functions-as-values) closes over the names its body uses, and no others:
 
-```essence whole
+```essence whole {13}
 import {
 	from host { terminal }
 }
