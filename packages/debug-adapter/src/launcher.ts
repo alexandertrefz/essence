@@ -11,7 +11,13 @@ type LaunchedProgram = {
 
 const listeningPattern = /Debugger listening on (ws:\/\/\S+)/
 const inspectorNoise =
-	/^(?:Debugger listening on ws:\/\/|For help, see: |Debugger attached\.|Waiting for the debugger to disconnect\.\.\.)/
+	/^(?:Debugger listening on ws:\/\/|Debugger ending on ws:\/\/|For help, see: |Debugger attached\.|Waiting for the debugger to disconnect\.\.\.)/
+
+// Whether Node's inspector wrote the line, rather than the program. Which of them
+// a session gets to see depends on how fast the program ends.
+export function isInspectorNoise(line: string): boolean {
+	return inspectorNoise.test(line)
+}
 
 export function launchProgram(options: {
 	runtime: string
@@ -82,7 +88,7 @@ export function launchProgram(options: {
 					continue
 				}
 
-				if (!inspectorNoise.test(line)) {
+				if (!isInspectorNoise(line)) {
 					options.onStderr(`${line}\n`)
 				}
 			}

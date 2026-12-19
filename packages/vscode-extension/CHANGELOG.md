@@ -640,6 +640,8 @@
 - The extension needs VS Code 1.101 or newer.
 - `esdap` compiles in its own process instead of running `essence build`, and
   names a file in a compile error by its full path.
+- The Debug Console no longer shows Node's `Debugger ending on ws://…` when a
+  program ends.
 - A Getting Started walkthrough opens after the first install: create a project,
   write a program, run, test and debug it.
 - A ▶ button above an Essence file runs it, with **Debug** beside it.
