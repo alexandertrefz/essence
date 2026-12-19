@@ -146,10 +146,10 @@ function runsOf(
 let language = [
 	grouped("language/generics", 190, "Abstraction"),
 	grouped("language/method-calls", 20, "Basics"),
-	grouped("language/records", 50, "Modelling data"),
+	grouped("language/records", 50, "Modelling Data"),
 	grouped("language/programs-and-values", 10, "Basics"),
 	grouped("language/protocols", 200, "Abstraction"),
-	grouped("language/optional", 70, "Modelling data"),
+	grouped("language/optional", 70, "Modelling Data"),
 ]
 
 let withGroups = [
@@ -167,7 +167,7 @@ describe("the sidebar's groups", () => {
 				"Basics",
 				["language/programs-and-values", "language/method-calls"],
 			],
-			["Modelling data", ["language/records", "language/optional"]],
+			["Modelling Data", ["language/records", "language/optional"]],
 			["Abstraction", ["language/generics", "language/protocols"]],
 		])
 		expect(section.groups.flatMap((group) => group.items)).toEqual(
@@ -229,11 +229,11 @@ describe("the sidebar's groups", () => {
 	it("refuses a group on a page written under another", () => {
 		let nested = [
 			...withGroups,
-			grouped("language/records/with", 55, "Modelling data"),
+			grouped("language/records/with", 55, "Modelling Data"),
 		]
 
 		expect(() => getSidebar(nested)).toThrow(
-			'language/records/with names the group "Modelling data", but it is written under language/records',
+			'language/records/with names the group "Modelling Data", but it is written under language/records',
 		)
 	})
 
@@ -241,7 +241,7 @@ describe("the sidebar's groups", () => {
 		let nested = [...withGroups, entry("language/records/with", 55)]
 		let records = getSidebar(nested)
 			.find((s) => s.id === "language")!
-			.groups.find((group) => group.label === "Modelling data")!
+			.groups.find((group) => group.label === "Modelling Data")!
 			.items.find((item) => item.id === "language/records")!
 
 		expect(records.children.map((child) => child.id)).toEqual([
@@ -266,7 +266,7 @@ describe("what the rail folds", () => {
 		let groups = getSidebar([
 			...withGroups,
 			grouped("language/asynchrony", 240, "asynchrony"),
-			grouped("language/modules", 250, "Files and tests"),
+			grouped("language/modules", 250, "Files and Tests"),
 		]).find((s) => s.id === "language")!.groups
 
 		expect(groups.filter(isOnePage).map((group) => group.label)).toEqual([
@@ -323,15 +323,27 @@ function readPage(file: string): DocEntryLike {
 describe("the published sidebar", () => {
 	let published = pagesUnder(DOCS_DIRECTORY).map(readPage)
 
-	it("groups every Language page, one run per label, in the order the pages already have", () => {
-		let section = getSidebar(published).find((s) => s.id === "language")!
-		let labels = section.groups.map((group) => group.label)
+	for (let id of ["language", "library"]) {
+		it(`groups every ${id} page, one run per label, in the order the pages already have`, () => {
+			let section = getSidebar(published).find((s) => s.id === id)!
+			let labels = section.groups.map((group) => group.label)
 
-		expect(section.groups).not.toEqual([])
-		expect(section.groups.flatMap((group) => group.items)).toEqual(
-			section.items,
-		)
-		expect(new Set(labels).size).toBe(labels.length)
+			expect(section.groups).not.toEqual([])
+			expect(section.groups.flatMap((group) => group.items)).toEqual(
+				section.items,
+			)
+			expect(new Set(labels).size).toBe(labels.length)
+		})
+	}
+
+	it("shows the library's overview as a page and not as a group", () => {
+		let section = getSidebar(published).find((s) => s.id === "library")!
+
+		expect(
+			section.groups
+				.filter(isOnePage)
+				.map((group) => group.items.map((item) => item.id)),
+		).toEqual([["library/overview"]])
 	})
 })
 

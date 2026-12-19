@@ -210,6 +210,7 @@ function frontmatter(page: LibraryPage, preserved: Preserved): string {
 		],
 		["section", " library"],
 		["order", ` ${page.definition.order}`],
+		["group", ` ${page.definition.sidebarGroup}`],
 		["template", " type"],
 		["tocDepth", " 2"],
 		["searchDepth", " 3"],

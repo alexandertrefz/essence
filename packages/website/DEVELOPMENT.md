@@ -77,6 +77,9 @@ Inside a page, the reader groups come from `scripts/libraryTable.ts`, keyed `Nam
 on a page, provided and derived ones included, must sit in exactly one of its groups, or the generator throws. A
 Method the sources gain needs a decision about where a reader will look for it.
 
+The same table gives each page its `order` and its `sidebarGroup`, the run it sits under in the rail, such as
+`Collections`. `getSidebar` throws when a page names no group, or when a group's pages do not stand together.
+
 ### Generated pages
 
 `scripts/generateStdlibDocs.ts` writes one page per Type and a member manifest beside each. A page is generated whole

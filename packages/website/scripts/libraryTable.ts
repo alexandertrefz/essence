@@ -24,6 +24,11 @@ export interface PageDefinition {
 	title: string
 	/** The sidebar's order; the hand-written overview is 10. */
 	order: number
+	/**
+	 * The run the page sits under in the sidebar, by what its Type is for, in
+	 * title case. The pages of a run stand next to each other in `order`.
+	 */
+	sidebarGroup: string
 	/** Seeds the page's frontmatter `description` when the generator creates it. */
 	description: string
 	/** Seeds the page's "Taught on" line: the Language pages that teach the type. */
@@ -46,6 +51,7 @@ export const PAGES: PageDefinition[] = [
 		slug: "integer",
 		title: "Integer",
 		order: 20,
+		sidebarGroup: "Numbers",
 		description:
 			"Whole numbers of any size that never overflow: arithmetic, parsing, testing and printing.",
 		taughtOn: [
@@ -143,6 +149,7 @@ export const PAGES: PageDefinition[] = [
 		slug: "rational",
 		title: "Rational",
 		order: 30,
+		sidebarGroup: "Numbers",
 		description:
 			"Exact fractions in lowest terms: arithmetic, rounding, and the forms a Rational prints in.",
 		taughtOn: ["language/method-calls", "language/numbers"],
@@ -229,6 +236,7 @@ export const PAGES: PageDefinition[] = [
 		slug: "number",
 		title: "Number",
 		order: 40,
+		sidebarGroup: "Numbers",
 		description:
 			"The union of Integer and Rational: π, τ, e and φ to the places asked for, totals, parsing, and comparing across kinds.",
 		taughtOn: ["language/numbers", "language/unions-and-type-aliases"],
@@ -282,7 +290,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "irrational",
 		title: "Irrational",
-		order: 45,
+		order: 50,
+		sidebarGroup: "Numbers",
 		description:
 			"The exact side of the tower, from `essence:irrational`: exact roots and constants, and ordering across every kind of number.",
 		taughtOn: ["language/numbers"],
@@ -331,7 +340,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "algebraic",
 		title: "Algebraic",
-		order: 50,
+		order: 60,
+		sidebarGroup: "Numbers",
 		description:
 			"Exact irrational numbers such as square roots: arithmetic, comparison, rounding and printing.",
 		taughtOn: ["language/numbers"],
@@ -391,7 +401,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "transcendental",
 		title: "Transcendental",
-		order: 60,
+		order: 70,
+		sidebarGroup: "Numbers",
 		description:
 			"Exact numbers built on π and e, such as `Irrational.Pi`: arithmetic, testing, rounding and printing.",
 		taughtOn: ["language/numbers"],
@@ -440,7 +451,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "boolean",
 		title: "Boolean",
-		order: 70,
+		order: 80,
+		sidebarGroup: "Core",
 		description:
 			"The methods on `true` and `false`: logic, comparison and printing.",
 		taughtOn: ["language/method-calls", "language/conditions"],
@@ -478,7 +490,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "string",
 		title: "String",
-		order: 80,
+		order: 90,
+		sidebarGroup: "Core",
 		description:
 			"Text, measured in characters: searching, cutting, building, changing case, and comparing.",
 		taughtOn: ["language/programs-and-values", "language/strings"],
@@ -589,7 +602,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "list",
 		title: "List",
-		order: 90,
+		order: 130,
+		sidebarGroup: "Collections",
 		description:
 			"Ordered collections of items: reading, searching, transforming, sorting and totalling, each method returning a new List.",
 		taughtOn: ["language/lists", "language/iteration"],
@@ -829,7 +843,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "dictionary",
 		title: "Dictionary",
-		order: 100,
+		order: 140,
+		sidebarGroup: "Collections",
 		description:
 			"Values found by key: reading, testing, changing entries and transforming, each change returning a new Dictionary.",
 		taughtOn: ["language/dictionaries"],
@@ -901,7 +916,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "optional",
 		title: "Optional",
-		order: 110,
+		order: 160,
+		sidebarGroup: "Missing Values and Errors",
 		description:
 			"A value that is there or is not, and the methods that test, read, transform and fall back from it.",
 		taughtOn: ["language/optional"],
@@ -956,7 +972,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "result",
 		title: "Result",
-		order: 120,
+		order: 170,
+		sidebarGroup: "Missing Values and Errors",
 		description:
 			"A value or the reason it is missing, and the methods that test, read, transform and recover from it.",
 		taughtOn: ["language/result"],
@@ -1004,7 +1021,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "record",
 		title: "Record",
-		order: 130,
+		order: 100,
+		sidebarGroup: "Core",
 		description:
 			"The methods every record has: equality, printing and reading its keys.",
 		taughtOn: ["language/records"],
@@ -1023,7 +1041,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "ordering",
 		title: "Ordering",
-		order: 140,
+		order: 110,
+		sidebarGroup: "Core",
 		description:
 			"What `compare` returns, `#Less`, `#Equal` or `#Greater`, and `then` for ordering by a second key.",
 		taughtOn: ["language/protocols", "language/lists"],
@@ -1042,7 +1061,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "loop",
 		title: "loop and Step",
-		order: 150,
+		order: 270,
+		sidebarGroup: "Asynchrony and Iteration",
 		description:
 			"The `loop` functions and `Step`: repeat a function while a condition holds, across a range of integers, or until it returns `#Done`.",
 		taughtOn: ["language/iteration"],
@@ -1069,7 +1089,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "randomness",
 		title: "Randomness",
-		order: 160,
+		order: 250,
+		sidebarGroup: "Input and Output",
 		description:
 			"A source of random values: seed one, draw Booleans, Integers, Rationals and Strings, and pick or shuffle.",
 		taughtOn: ["language/tests"],
@@ -1097,7 +1118,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "terminal",
 		title: "Terminal",
-		order: 170,
+		order: 210,
+		sidebarGroup: "Input and Output",
 		description:
 			"Printing for the program's reader, inspecting for its author, and reading its input.",
 		taughtOn: ["language/programs-and-values"],
@@ -1123,7 +1145,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "future",
 		title: "Future",
-		order: 190,
+		order: 260,
+		sidebarGroup: "Asynchrony and Iteration",
 		description:
 			"Work that has not run: a description to start, and one run of it to wait for.",
 		taughtOn: ["language/asynchrony"],
@@ -1160,7 +1183,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "http",
 		title: "Http",
-		order: 200,
+		order: 230,
+		sidebarGroup: "Input and Output",
 		description:
 			"Requests to other hosts through the host's `http`, as work that has not run: what to send, what comes back, and why sometimes nothing does.",
 		taughtOn: ["language/asynchrony"],
@@ -1198,7 +1222,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "instant",
 		title: "Instant",
-		order: 210,
+		order: 180,
+		sidebarGroup: "Time",
 		description:
 			"Exact points and lengths of time, and the host's `clock`, which reads the current one.",
 		taughtOn: ["language/modules"],
@@ -1275,7 +1300,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "date",
 		title: "Date",
-		order: 215,
+		order: 190,
+		sidebarGroup: "Time",
 		description:
 			"Calendar dates and times of day in no zone: building, reading, moving and comparing them.",
 		taughtOn: ["language/modules"],
@@ -1341,7 +1367,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "date-time",
 		title: "DateTime",
-		order: 216,
+		order: 200,
+		sidebarGroup: "Time",
 		description:
 			"A date and a time of day on a wall clock, and the zones that turn one into an Instant and back.",
 		taughtOn: ["language/modules"],
@@ -1385,7 +1412,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "set",
 		title: "Set",
-		order: 105,
+		order: 150,
+		sidebarGroup: "Collections",
 		description:
 			"Items that each occur once: building, testing, adding and removing items, and the union, intersection and difference of two Sets.",
 		taughtOn: ["language/dictionaries"],
@@ -1430,6 +1458,7 @@ export const PAGES: PageDefinition[] = [
 		slug: "files",
 		title: "Files",
 		order: 220,
+		sidebarGroup: "Input and Output",
 		description:
 			"The host's `files`, read and written as work that has not run, and a store in memory that a test runs with.",
 		taughtOn: ["language/modules"],
@@ -1456,7 +1485,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "json",
 		title: "Json",
-		order: 230,
+		order: 240,
+		sidebarGroup: "Input and Output",
 		description:
 			"Decoders that read JSON into a Program's own types, the tree a JSON text reads as, and why a text was refused.",
 		taughtOn: ["guides/reading-json"],
@@ -1519,7 +1549,8 @@ export const PAGES: PageDefinition[] = [
 	{
 		slug: "protocols",
 		title: "Protocols",
-		order: 180,
+		order: 120,
+		sidebarGroup: "Core",
 		description:
 			"The six protocols of the standard library: what each one requires, what it provides, and who conforms.",
 		taughtOn: ["language/protocols"],

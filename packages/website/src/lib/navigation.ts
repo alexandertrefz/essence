@@ -70,7 +70,7 @@ export interface SidebarItem extends DocLink {
 
 /**
  * A labelled run of a section's top-level pages: the Language section's
- * "Basics", "Modelling data" and the rest.
+ * "Basics", "Modelling Data" and the rest.
  */
 export interface SidebarGroup {
 	label: string
