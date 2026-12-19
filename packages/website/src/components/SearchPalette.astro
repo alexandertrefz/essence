@@ -13,7 +13,8 @@
  * delegated rather than bound per button — the mobile menu's field lives in a
  * panel that is hidden at load, not created at open.
  *
- * Keyboard. This component owns ⌘K / Ctrl-K; nothing else listens for it.
+ * Keyboard. This component owns ⌘K / Ctrl-K and `/`; nothing else listens for
+ * them. `/` does nothing while the reader types in a field.
  *
  * Element. `id="search-palette"`, which is what the triggers point at with
  * `aria-controls`.
@@ -111,6 +112,7 @@ import { SCOPES } from "../lib/search.ts"
 
 <script>
 	import { EVERYTHING, search, type SearchEntry, termsOf } from "../lib/search.ts"
+	import { isShortcut } from "../lib/shortcuts.ts"
 
 	let dialog = document.getElementById(
 		"search-palette",
@@ -594,6 +596,10 @@ import { SCOPES } from "../lib/search.ts"
 				} else {
 					open(null)
 				}
+			} else if (!palette.open && isShortcut(event, "/")) {
+				// Firefox would open its own search.
+				event.preventDefault()
+				open(null)
 			}
 		})
 	}

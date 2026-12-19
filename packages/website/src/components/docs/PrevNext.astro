@@ -5,6 +5,8 @@
  *
  * Both slots are optional: the first page of the chain has no previous and the
  * last has no next, and neither leaves a hole where the other card sits.
+ *
+ * `[` and `]` follow them, which each card says where there is a keyboard.
  */
 
 import type { DocLink } from "../../lib/navigation.ts"
@@ -21,7 +23,7 @@ let { previous, next } = Astro.props
 	(previous !== undefined || next !== undefined) && (
 		<nav class="prevnext" aria-label="Page navigation">
 			{previous !== undefined && (
-				<a class="card" href={previous.href} rel="prev">
+				<a class="card" href={previous.href} rel="prev" aria-keyshortcuts="[">
 					<span class="card__eyebrow">
 						<svg
 							class="card__arrow"
@@ -37,14 +39,16 @@ let { previous, next } = Astro.props
 							<path d="M5 12l6 -6" />
 						</svg>
 						Previous
+						<kbd class="card__key">[</kbd>
 					</span>
 					<span class="card__title">{previous.title}</span>
 				</a>
 			)}
 
 			{next !== undefined && (
-				<a class="card card--next" href={next.href} rel="next">
+				<a class="card card--next" href={next.href} rel="next" aria-keyshortcuts="]">
 					<span class="card__eyebrow">
+						<kbd class="card__key">]</kbd>
 						Next
 						<svg
 							class="card__arrow"
@@ -66,6 +70,28 @@ let { previous, next } = Astro.props
 		</nav>
 	)
 }
+
+<script>
+	import { isShortcut } from "../../lib/shortcuts.ts"
+
+	document.addEventListener("keydown", (event) => {
+		// The search palette is over the page, and its chips are no text field.
+		if (document.documentElement.dataset.searchOpen !== undefined) {
+			return
+		}
+
+		for (let [key, rel] of [
+			["[", "prev"],
+			["]", "next"],
+		] as const) {
+			if (isShortcut(event, key)) {
+				document
+					.querySelector<HTMLAnchorElement>(`.prevnext a[rel="${rel}"]`)
+					?.click()
+			}
+		}
+	})
+</script>
 
 <style>
 	.prevnext {
@@ -112,6 +138,21 @@ let { previous, next } = Astro.props
 		width: 1.3em;
 		height: 1.3em;
 		flex: none;
+	}
+
+	.card__key {
+		padding: 0 6px;
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		font-family: var(--font-mono);
+		font-size: 11px;
+		line-height: 17px;
+	}
+
+	@media (hover: none) {
+		.card__key {
+			display: none;
+		}
 	}
 
 	.card__title {
