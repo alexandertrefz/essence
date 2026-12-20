@@ -119,6 +119,37 @@ export function slugify(name: string): string {
 		.toLowerCase()
 }
 
+/**
+ * Where each Namespace, Type, Protocol and free Function is documented, by its
+ * name, as `list` or `list#NonEmptyList`. The editor's hovers link by it.
+ */
+export function addressesOf(manifests: PageManifest[]): Record<string, string> {
+	let addresses = manifests.flatMap(({ slug, ...manifest }) => {
+		let names = [
+			...manifest.namespaces,
+			...manifest.refinements.map((refinement) => refinement.name),
+			...manifest.modes.map((mode) => mode.name),
+			...manifest.tower.map((alias) => alias.name),
+			...manifest.protocols.map((protocol) => protocol.name),
+			...manifest.groups
+				.flatMap((group) => group.members)
+				.filter((member) => member.kind === "function")
+				.map((member) => member.namespace),
+		]
+
+		return names.map((name): [string, string] => [
+			name,
+			name !== manifest.title && manifest.anchors.includes(name)
+				? `${slug}#${name}`
+				: slug,
+		])
+	})
+
+	return Object.fromEntries(
+		addresses.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+	)
+}
+
 /** The labels that tell a `loop` entry from the rest of its family. */
 export function loopLabel(entry: Entry): string {
 	return entry.parameters

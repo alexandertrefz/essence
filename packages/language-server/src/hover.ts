@@ -27,6 +27,11 @@ import {
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { documentationOf, renderDocumentation } from "./documentation"
+import {
+	libraryMemberLink,
+	libraryProtocolLink,
+	libraryValueLink,
+} from "./libraryPages"
 import { contains, isSmaller } from "./positions"
 import { protocolSpellings } from "./protocolSpellings"
 import { typedProgramNodes, typedProgramSections } from "./sections"
@@ -342,8 +347,15 @@ function considerSignatures(
 	signatures: Array<common.BaseFunction>,
 	label: string,
 	fallback: common.Documentation | null,
-	// The Protocol that provided this Method, under its documentation.
-	providedBy: string | null = null,
+	{
+		providedBy = null,
+		link = null,
+	}: {
+		// The Protocol that provided this Method, under its documentation.
+		providedBy?: string | null
+		// Where the website documents it, last.
+		link?: string | null
+	} = {},
 ) {
 	if (!wins(state, position)) {
 		return
@@ -360,12 +372,7 @@ function considerSignatures(
 	state.best = {
 		position,
 		content: describeSignatures(signatures, label, state.protocolSpelling),
-		documentation:
-			provided === null
-				? documentation
-				: documentation === null
-					? provided
-					: `${documentation}\n\n${provided}`,
+		documentation: withNote(withNote(documentation, provided), link),
 		type: signatures.length === 1 ? signatures[0]!.returnType : null,
 	}
 }
@@ -432,7 +439,7 @@ function visitModuleSections(
 								? ""
 								: ` for ${printType(type.targetType)}`
 						}`,
-						documentation: null,
+						documentation: libraryValueLink(type.name, type),
 						type,
 					}
 				}
@@ -599,7 +606,9 @@ function visitNode(node: TypedNode, state: State): void {
 			// made-up name at the span written, so it is skipped. What was
 			// written there answers for its own.
 			if (!isSynthesizedName(node.content)) {
-				visitIdentifier(node, state)
+				visitIdentifier(node, state, {
+					note: libraryValueLink(node.content, node.type),
+				})
 			}
 
 			return
@@ -1147,17 +1156,26 @@ function visitInvokedMethod(
 		return
 	}
 
+	// A Method from a Protocol names that Protocol, so the reader can find its
+	// declaration. A bounded receiver's witness answers per member.
+	let providedBy =
+		node.namespace.type.providedBy ??
+		node.namespace.type.providedMembers?.[node.member.name] ??
+		null
+
 	considerSignatures(
 		state,
 		node.member.position,
 		signatures,
 		node.member.name,
 		documentationOf(node.namespace.type.methods[node.member.name]),
-		// A Method from a Protocol names that Protocol, so the reader can find its
-		// declaration. A bounded receiver's witness answers per member.
-		node.namespace.type.providedBy ??
-			node.namespace.type.providedMembers?.[node.member.name] ??
-			null,
+		{
+			providedBy,
+			link:
+				providedBy === null
+					? libraryMemberLink(node.namespace.type, node.member.name)
+					: libraryProtocolLink(state.protocols[providedBy]),
+		},
 	)
 }
 
@@ -1185,10 +1203,20 @@ function visitLookup(node: common.typed.LookupNode, state: State) {
 					signatures,
 					child.content,
 					documentationOf(child.type),
-					node.providedBy,
+					{
+						providedBy: node.providedBy,
+						link: libraryProtocolLink(
+							state.protocols[node.providedBy],
+						),
+					},
 				)
 			} else {
-				visitIdentifier(child, state)
+				visitIdentifier(child, state, {
+					note:
+						node.base.type.kind === "Namespace"
+							? libraryMemberLink(node.base.type, child.content)
+							: null,
+				})
 			}
 		},
 		state,
@@ -1349,7 +1377,10 @@ function visitProtocolReference(
 	state.best = {
 		position,
 		content: describeProtocol(name, protocolType, state.protocolSpelling),
-		documentation: renderDocumentation(protocolType.documentation ?? null),
+		documentation: withNote(
+			renderDocumentation(protocolType.documentation ?? null),
+			libraryProtocolLink(protocolType),
+		),
 		type: null,
 	}
 }

@@ -154,7 +154,8 @@ as Arguments are typed, listing every Overload where a Method is overloaded.
 ### Hovers, semantic tokens & inlay hints
 
 Hovering shows the inferred Type of any Expression, with full signatures for
-Functions and Methods. Semantic tokens classify each Identifier by what it
+Functions and Methods, their documentation and its examples. A name from the
+standard library links to its page on the website. Semantic tokens classify each Identifier by what it
 resolves to, which a grammar alone cannot determine — including which names
 come from the standard library. Inlay hints annotate declarations written
 without a Type annotation, and double-clicking one writes it into the source;

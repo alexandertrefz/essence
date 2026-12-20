@@ -304,7 +304,7 @@ implementation {
 
 A test is named after the declaration it documents. A function's example is `total example`. A method's is written with its namespace, as in `Price::dollars example`, and so is a static method's and a protocol's. A static value's uses a dot, as in `Price.zero example`. A type alias, a constant, a variable, a choice, a protocol and a namespace go by their own names. An example on a parameter is named after the declaration the parameter belongs to. A second example on the same declaration is `total example 2`.
 
-JSDoc has `@example` too, but nothing runs it. Here each example is a test, and the hover leaves it out. The nearest relatives are the doctests of Python and Rust.
+JSDoc has `@example` too, but nothing runs it. Here each example is a test, and the hover shows it as code. The nearest relatives are the doctests of Python and Rust.
 
 An example is the body of a test. It may declare constants, and it checks results with [`expect` and `require`](/docs/language/tests). It runs in the file's own scope, so it can call anything the file declares, whether or not it is [exported](/docs/language/modules). A file needs no `tests` block for its examples to run. Tests covers suites and both assertions.
 
@@ -499,12 +499,12 @@ warning[unknown-documentation-parameter]: This '@param' names a Parameter that d
 
 An editor shows a block in three places:
 
-- **Hover.** The block without its examples, with each `@param` under its parameter's name and `@returns` under **Returns**. Hovering a call shows the block of the declaration the call reaches. For an overload, that is the entry it reaches.
+- **Hover.** The whole block, with each `@param` under its parameter's name, `@returns` under **Returns** and each `@example` as code under **Example**. Hovering a call shows the block of the declaration the call reaches. For an overload, that is the entry it reaches.
 - **Signature help.** The description with the signature, and each parameter's text beside that parameter. An overload entry without its own block gets the set's description, and the set's `@param` lines show only in the hover.
 - **Completion.** The description beside the suggested name. For an overload, every entry shows the set's description.
 
 Hovering a provided method, one whose body the protocol writes, shows the protocol's block and the line "Provided by `Describable`.", as `announce()` does in `OrderState#Shipped::announce()`. Hovering `describe()` in `OrderState.initial::describe()` shows the namespace's own block instead. A requirement's block shows on a call made through a bound, the protocol a type parameter must conform to, like TypeScript's `T extends Describable`.
 
-The standard library is documented with the same blocks. Its reference pages are generated from the `///` blocks in its sources, so a hover and the reference show one text. Hovering `append` in `"Hello, "::append("World")` shows "Joins another String onto the end of this one.", and so does the entry for [`append`](/docs/library/string#append) in the reference. How the reference is organised is on [The standard library](/docs/library/overview).
+The standard library is documented with the same blocks. Its reference pages are generated from the `///` blocks in its sources, so a hover and the reference show one text. The hover ends with a link to the entry there. Hovering `append` in `"Hello, "::append("World")` shows "Joins another String onto the end of this one.", and so does the entry for [`append`](/docs/library/string#append) in the reference. How the reference is organised is on [The standard library](/docs/library/overview).
 
 `//?` at the end of a line is not documentation. It is a [value comment](/docs/reference/syntax-glossary#value-comment), which asks a test for the value of its line. Tests covers it.

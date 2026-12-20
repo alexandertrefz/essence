@@ -3,7 +3,8 @@
  * manifest beside it.
  *
  *   bun scripts/generateStdlibDocs.ts          write the pages that do not exist yet
- *   bun scripts/generateStdlibDocs.ts --sync   rewrite every page from the sources
+ *   bun scripts/generateStdlibDocs.ts --sync   rewrite every page from the sources,
+ *                                              and the addresses hovers link to
  *
  * A person writes only a page's `description` and its "Taught on" line; the
  * rest is regenerated. See "Generated pages" in DEVELOPMENT.md.
@@ -20,7 +21,8 @@ import {
 } from "node:fs"
 import * as path from "node:path"
 
-import { buildLibrary } from "./libraryPages.ts"
+import type { PageManifest } from "./libraryManifest.ts"
+import { addressesOf, buildLibrary } from "./libraryPages.ts"
 import { GENERATED_MARKER, readPreserved, renderPage } from "./libraryRender.ts"
 import { readSurface } from "./stdlibSurface.ts"
 
@@ -30,6 +32,12 @@ export const LIBRARY_DIRECTORY = path.resolve(
 )
 
 const REPOSITORY = path.resolve(import.meta.dirname, "../../..")
+
+/** The language server's copy of the addresses, which its hovers link by. */
+export const ADDRESSES_FILE = path.join(
+	REPOSITORY,
+	"packages/language-server/src/libraryPages.json",
+)
 
 /** The manifest as it is written, before the formatter lays it out. */
 export function serializeManifest(manifest: unknown): string {
@@ -115,6 +123,7 @@ function main(): void {
 	let pages = buildLibrary(surface)
 	let counts = { created: 0, rewritten: 0, unchanged: 0, removed: 0 }
 	let written: string[] = []
+	let manifests: PageManifest[] = []
 
 	mkdirSync(LIBRARY_DIRECTORY, { recursive: true })
 
@@ -155,6 +164,12 @@ function main(): void {
 		writeFileSync(file, mdx)
 		writeFileSync(manifestFile, serializeManifest(manifest))
 		written.push(manifestFile)
+		manifests.push(manifest)
+	}
+
+	if (sync) {
+		writeFileSync(ADDRESSES_FILE, serializeManifest(addressesOf(manifests)))
+		written.push(ADDRESSES_FILE)
 	}
 
 	format(written)

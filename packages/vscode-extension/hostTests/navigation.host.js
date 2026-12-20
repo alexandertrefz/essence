@@ -55,6 +55,19 @@ describe("Navigation", () => {
 		)
 	})
 
+	it("shows an example and a link to the website over a library method", async () => {
+		let [hover] = await ask("vscode.executeHoverProvider", "multiply(")
+		let text = hover.contents.map(({ value }) => value).join("\n")
+
+		assert.match(text, /\*\*Example\*\*\s+```essence\n/)
+		assert.ok(
+			text.includes(
+				"(https://essencelang.org/docs/library/integer#multiply)",
+			),
+			text,
+		)
+	})
+
 	it("leads from a value to its type", async () => {
 		let found = await ask("vscode.executeTypeDefinitionProvider", "tile:")
 

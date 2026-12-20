@@ -5,11 +5,16 @@ import * as path from "node:path"
 import GithubSlugger from "github-slugger"
 
 import {
+	ADDRESSES_FILE,
 	LIBRARY_DIRECTORY,
 	serializeManifest,
 } from "../scripts/generateStdlibDocs.ts"
 import type { PageManifest } from "../scripts/libraryManifest.ts"
-import { buildLibrary, loopLabel } from "../scripts/libraryPages.ts"
+import {
+	addressesOf,
+	buildLibrary,
+	loopLabel,
+} from "../scripts/libraryPages.ts"
 import {
 	GENERATED_MARKER,
 	readPreserved,
@@ -304,6 +309,38 @@ describe("the library's addresses", () => {
 		})
 
 		expect(missing).toEqual([])
+	})
+
+	it("lands every link an editor's hover makes", () => {
+		let addresses: Record<string, string> = JSON.parse(
+			readFileSync(ADDRESSES_FILE, "utf8"),
+		)
+
+		expect(addresses, SYNC).toEqual(addressesOf([...manifests.values()]))
+
+		let members = surface.namespaces.flatMap((namespace) =>
+			namespace.members.map(
+				(member) =>
+					`${addresses[namespace.name]?.split("#")[0]}#${member.name}`,
+			),
+		)
+		let declared = [
+			...surface.protocols.map((protocol) => protocol.name),
+			...surface.functions.map((family) => family.name),
+		]
+
+		expect(declared.filter((name) => !(name in addresses))).toEqual([])
+		expect(
+			[...Object.values(addresses), ...members].filter((address) => {
+				let [slug, id] = address.split("#")
+				let carried = ids.get(slug!)
+
+				return (
+					carried === undefined ||
+					(id !== undefined && !carried.includes(id))
+				)
+			}),
+		).toEqual([])
 	})
 
 	it("answers every refinement, mode and union alias by its name", () => {

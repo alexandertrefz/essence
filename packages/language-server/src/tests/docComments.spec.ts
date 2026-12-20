@@ -304,4 +304,138 @@ describe("Documentation Comments", () => {
 			"Adds an Integer proven not to be negative to this PositiveInteger.",
 		)
 	})
+
+	it("should show each `@example` as code under the rest", () => {
+		let source = [
+			"implementation {",
+			"\t/// Doubles a number.",
+			"\t///",
+			"\t/// @example",
+			"\t///   constant twice = double(2)",
+			"\t///",
+			"\t///   require twice::isGreaterThan(3) {",
+			"\t///   \texpect twice::is(4)",
+			"\t///   }",
+			"\t///",
+			"\t/// @returns — twice the number.",
+			"\tfunction double(_ number: Integer) -> Integer {",
+			"\t\t<- number::multiply(with 2)",
+			"\t}",
+			"}",
+		].join("\n")
+
+		expect(hover(source, { line: 12, column: 12 })?.documentation).toBe(
+			[
+				"Doubles a number.",
+				"**Returns** — twice the number.",
+				"**Example**",
+				[
+					"```essence",
+					"constant twice = double(2)",
+					"",
+					"require twice::isGreaterThan(3) {",
+					"\texpect twice::is(4)",
+					"}",
+					"```",
+				].join("\n"),
+			].join("\n\n"),
+		)
+	})
+
+	it("should show several examples apart, inside a fence they can not close", () => {
+		let source = [
+			"implementation {",
+			"\t/// @example",
+			"\t///   expect one::is(1)",
+			"\t/// @example",
+			'\t///   constant fence = "```"',
+			"\tconstant one = 1",
+			"}",
+		].join("\n")
+
+		expect(hover(source, { line: 6, column: 12 })?.documentation).toBe(
+			[
+				"**Examples**",
+				"```essence\nexpect one::is(1)\n```",
+				'````essence\nconstant fence = "```"\n````',
+			].join("\n\n"),
+		)
+	})
+
+	describe("Links to the website", () => {
+		let link = (name: string, page: string) =>
+			`[\`${name}\` on essencelang.org](https://essencelang.org/docs/library/${page})`
+		// The Hover at `|` in the one line of an implementation.
+		let documentationAt = (line: string, before: Array<string> = []) =>
+			hover(
+				[
+					"implementation {",
+					...before,
+					line.replace("|", ""),
+					"}",
+				].join("\n"),
+				{ line: before.length + 2, column: line.indexOf("|") + 1 },
+			)?.documentation ?? null
+
+		it("should end a library member with its page, under its example", () => {
+			let documentation = documentationAt(
+				"constant lengths = List.of(integersFrom 1, through 3)::m|ap((n) { <- n })",
+			)
+
+			expect(documentation).toContain("**Example**\n\n```essence\n")
+			expect(documentation).toEndWith(
+				`\n\n${link("List::map", "list#map")}`,
+			)
+			expect(
+				documentationAt(
+					"constant range = List.o|f(integersFrom 1, through 3)",
+				),
+			).toEndWith(link("List.of", "list#of"))
+		})
+
+		it("should link a library Namespace, Protocol and Function", () => {
+			expect(
+				documentationAt(
+					"constant range = Li|st.of(integersFrom 1, through 3)",
+				),
+			).toBe(link("List", "list"))
+			expect(
+				documentationAt(
+					"namespace Size for Integer is Compa|rable { compare(to other: Integer) -> Ordering { <- #Same } }",
+				),
+			).toEndWith(link("Comparable", "protocols#Comparable"))
+			expect(
+				documentationAt(
+					"constant sum = lo|op(from 1, through 3, startingWith 0, (n, sum) { <- sum::add(n) })",
+				),
+			).toEndWith(link("loop", "loop"))
+		})
+
+		it("should link a provided Method to the Protocol that wrote it", () => {
+			expect(
+				documentationAt("constant held = 5::cl|amp(between 1, and 3)"),
+			).toEndWith(
+				`Provided by \`Orderable\`.\n\n${link("Orderable", "protocols#Orderable")}`,
+			)
+		})
+
+		it("should not link a declaration of the user's under a library name", () => {
+			let clock = [
+				"namespace Clock {",
+				"\tstatic noon = 12",
+				"\tstatic now() -> Integer { <- 12 }",
+				"}",
+			]
+
+			expect(
+				documentationAt("constant a = Cl|ock.now()", clock),
+			).toBeNull()
+			expect(
+				documentationAt("constant a = Clock.no|w()", clock),
+			).toBeNull()
+			expect(
+				documentationAt("constant a = Clock.no|on", clock),
+			).toBeNull()
+		})
+	})
 })

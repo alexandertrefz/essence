@@ -614,6 +614,17 @@ A declaration whose name would only repeat itself answers with what the name sta
 
 Everywhere else a value answers with its Type's name, as `printType` prints it.
 
+### Links to the website
+
+A Method, a Namespace, a Protocol or the `loop` Function of the standard library ends its Hover with a link to the
+website's reference. `src/libraryPages.json` holds the page of each declaration by name. A member's heading there
+carries the member's name, so `List::map` is `list#map` and needs no entry of its own. The website's generator writes
+the file, since it decides the pages, and `packages/website/tests/stdlibMembers.spec.ts` checks that every link lands.
+
+A name alone does not say that a declaration is the library's, since a Program may declare a `Clock` of its own. So
+`src/libraryPages.ts` compares by identity: the library's tables are loaded once, and every Program shares their Types.
+A Method a Protocol provides links to the Protocol, which is also right for a Namespace of the user's.
+
 ## Call Hierarchy
 
 `src/callHierarchy.ts` reads the files a call may cross through `CallFiles`. `callFilesOf` in `src/workspace.ts` answers

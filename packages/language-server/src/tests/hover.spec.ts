@@ -1430,7 +1430,12 @@ describe("Hover of a standard library Method", () => {
 			"negate() -> Boolean",
 		)
 		expect(hoverDocumentation(source, { line: 2, column: 26 })).toBe(
-			"Answers the opposite truth value: `false` for `true`, and `true` for `false`.",
+			[
+				"Answers the opposite truth value: `false` for `true`, and `true` for `false`.",
+				"**Example**",
+				"```essence\nexpect true::negate()::is(false)\nexpect false::negate()\n```",
+				"[`Boolean::negate` on essencelang.org](https://essencelang.org/docs/library/boolean#negate)",
+			].join("\n\n"),
 		)
 	})
 
@@ -1443,6 +1448,9 @@ describe("Hover of a standard library Method", () => {
 				"Answers whether the Boolean has the same truth value as another.",
 				"**other** — the Boolean to compare against",
 				"**Returns** — `true` when both are equal.",
+				"**Example**",
+				"```essence\nexpect true::is(true)\nexpect true::is(false)::negate()\n```",
+				"[`Boolean::is` on essencelang.org](https://essencelang.org/docs/library/boolean#is)",
 			].join("\n\n"),
 		)
 	})

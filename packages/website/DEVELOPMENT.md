@@ -96,6 +96,9 @@ The reference is generated because hundreds of hand-kept members would go stale 
 `tests/stdlibMembers.spec.ts` is the other half: it fails when a member has no place, or a place the library does not
 back. So adding a Method breaks the build until someone decides where it goes and runs `--sync`.
 
+`--sync` also writes `packages/language-server/src/libraryPages.json`, the page of every declaration by its name. The
+editor's hovers link by it, and the same spec checks that each link lands on an id.
+
 ### Heading ids
 
 A generated page is a skeleton of Markdown headings and component calls. The components draw what goes under each

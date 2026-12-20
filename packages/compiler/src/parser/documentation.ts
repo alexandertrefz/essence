@@ -192,6 +192,22 @@ function holdsCode(line: common.DocumentationLine): boolean {
 	return stripPrefix(line.text).trim() !== ""
 }
 
+// The Essence an `@example` holds, without the sigils and the indentation its
+// lines share.
+export function exampleText(example: common.DocumentationExample): string {
+	let lines = example.lines.map((line) => stripPrefix(line.text))
+	let shared = Math.min(
+		...lines
+			.filter((line) => line.trim() !== "")
+			.map((line) => line.length - line.trimStart().length),
+	)
+
+	return lines
+		.map((line) => line.slice(shared).trimEnd())
+		.join("\n")
+		.replace(/^\n+|\n+$/g, "")
+}
+
 // One leading space after the sigil is the separator rather than content.
 // Everything past it is kept, so indentation inside Markdown survives.
 function stripPrefix(line: string): string {

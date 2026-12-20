@@ -5,6 +5,7 @@
  * reference" in DEVELOPMENT.md.
  */
 
+import { exampleText } from "@essence-lang/compiler/parser"
 import { parseStdlibSource } from "@essence-lang/compiler/stdlib/load"
 import type { common } from "@essence-lang/interfaces"
 import { readStdlibFiles } from "@essence-lang/standard-library"
@@ -215,22 +216,6 @@ function sliceDeclaration(text: string, position: common.Position): string {
 	)
 }
 
-/*
- * Takes off the indentation every line of an `@example` block shares, keeping
- * the code's own.
- */
-function dedentExample(lines: string[]): string {
-	let indents = lines
-		.filter((line) => line.trim() !== "")
-		.map((line) => /^[ \t]*/.exec(line)![0]!.length)
-	let shared = indents.length === 0 ? 0 : Math.min(...indents)
-
-	return lines
-		.map((line) => line.slice(shared).trimEnd())
-		.join("\n")
-		.replace(/^\n+|\n+$/g, "")
-}
-
 function documentationOf(
 	documentation: common.Documentation | null | undefined,
 ): Documentation | null {
@@ -241,14 +226,7 @@ function documentationOf(
 	return {
 		description: documentation.description,
 		returns: documentation.returns,
-		// A line arrives as written, `///` and all.
-		examples: documentation.examples.map((example) =>
-			dedentExample(
-				example.lines.map((line) =>
-					line.text.replace(/^\s*\/\/\//, ""),
-				),
-			),
-		),
+		examples: documentation.examples.map(exampleText),
 	}
 }
 
