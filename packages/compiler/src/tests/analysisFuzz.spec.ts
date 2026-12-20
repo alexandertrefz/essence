@@ -245,87 +245,113 @@ const mutants = files.flatMap((file) =>
 	mutantsOf(file).map((mutation) => ({ file: file.name, mutation })),
 )
 
-// The sweeps restate the budget `scripts/testBudget.ts` gives every spec.
-// None asserts performance: each walks a fixed set of mutants.
+// One test per file, so each gets a time limit of its own. The whole corpus
+// outgrew a single one on a busy machine.
+function eachFile(check: (file: string, mutants: Array<Mutation>) => void) {
+	for (let { name } of files) {
+		it(`of ${name}`, () => {
+			check(
+				name,
+				mutants
+					.filter(({ file }) => file === name)
+					.map(({ mutation }) => mutation),
+			)
+		})
+	}
+}
+
 describe("analysing a broken Program", () => {
 	it("has a corpus to break", () => {
 		expect(files.length).toBeGreaterThan(20)
 		expect(mutants.length).toBeGreaterThan(200)
 	})
 
-	it("starts from Programs with nothing wrong with them", () => {
+	describe("starts from Programs with nothing wrong with them", () => {
 		for (let file of files) {
-			expect([
-				file.name,
-				analyseSource(file.text)
-					.diagnostics.filter(
-						(diagnostic) => diagnostic.severity === "error",
+			it(`of ${file.name}`, () => {
+				expect(
+					analyseSource(file.text)
+						.diagnostics.filter(
+							(diagnostic) => diagnostic.severity === "error",
+						)
+						.map((diagnostic) => diagnostic.code),
+				).toEqual([])
+			})
+		}
+	})
+
+	describe("never throws and never blames itself", () => {
+		eachFile((file, mutations) => {
+			for (let mutation of mutations) {
+				let name = `${file} ${mutation.kind}@${mutation.index}`
+				let codes: Array<string> = []
+
+				expect(() => {
+					codes = analyseSource(mutation.source).diagnostics.map(
+						(diagnostic) => diagnostic.code,
 					)
-					.map((diagnostic) => diagnostic.code),
-			]).toEqual([file.name, []])
-		}
-	}, 60_000)
+				}).not.toThrow()
 
-	it("never throws and never blames itself", () => {
-		for (let { file, mutation } of mutants) {
-			let name = `${file} ${mutation.kind}@${mutation.index}`
-			let codes: Array<string> = []
-
-			expect(() => {
-				codes = analyseSource(mutation.source).diagnostics.map(
-					(diagnostic) => diagnostic.code,
-				)
-			}).not.toThrow()
-
-			// An `internal-error` here would blame the Compiler for a real mistake.
-			expect([
-				name,
-				codes.filter((code) => code === "internal-error"),
-			]).toEqual([name, []])
-		}
-	}, 60_000)
+				// An `internal-error` here would blame the Compiler for a real mistake.
+				expect([
+					name,
+					codes.filter((code) => code === "internal-error"),
+				]).toEqual([name, []])
+			}
+		})
+	})
 
 	// No cascade. A Validator Diagnostic inside a span the Enricher typed
 	// Error is about a hole. Two Diagnostics at one Position report one mistake
 	// twice.
-	it("says nothing about a hole, and nothing twice about one place", () => {
-		for (let { file, mutation } of mutants) {
-			let name = `${file} ${mutation.kind}@${mutation.index}`
-			let analysed = analyseSource(mutation.source)
-			let holes = errorSpans(analysed.program)
-			let inHole = analysed.diagnostics.filter(
-				(diagnostic) =>
-					VALIDATOR_ONLY_CODES.has(diagnostic.code) &&
-					diagnostic.position !== null &&
-					holes.some((hole) => inside(diagnostic.position!, hole)),
-			)
-
-			expect([name, inHole.map((diagnostic) => diagnostic.code)]).toEqual(
-				[name, []],
-			)
-
-			// Only doubles that include a Validator code count. The Parser's
-			// own doubles are outside this spec.
-			let seen = new Map<string, Array<string>>()
-
-			for (let diagnostic of analysed.diagnostics) {
-				let place = positionKey(diagnostic)
-
-				seen.set(place, [...(seen.get(place) ?? []), diagnostic.code])
-			}
-
-			let doubled = [...seen]
-				.filter(
-					([place, codes]) =>
-						place !== "-" &&
-						codes.length > 1 &&
-						codes.some((code) => VALIDATOR_ONLY_CODES.has(code)),
+	describe("says nothing about a hole, and nothing twice about one place", () => {
+		eachFile((file, mutations) => {
+			for (let mutation of mutations) {
+				let name = `${file} ${mutation.kind}@${mutation.index}`
+				let analysed = analyseSource(mutation.source)
+				let holes = errorSpans(analysed.program)
+				let inHole = analysed.diagnostics.filter(
+					(diagnostic) =>
+						VALIDATOR_ONLY_CODES.has(diagnostic.code) &&
+						diagnostic.position !== null &&
+						holes.some((hole) =>
+							inside(diagnostic.position!, hole),
+						),
 				)
-				.map(([place, codes]) => `${place} ${codes.join("+")}`)
 
-			expect([name, doubled]).toEqual([name, []])
-		}
-	}, 60_000)
+				expect([
+					name,
+					inHole.map((diagnostic) => diagnostic.code),
+				]).toEqual([name, []])
+
+				// Only doubles that include a Validator code count. The Parser's
+				// own doubles are outside this spec.
+				let seen = new Map<string, Array<string>>()
+
+				for (let diagnostic of analysed.diagnostics) {
+					let place = positionKey(diagnostic)
+
+					seen.set(place, [
+						...(seen.get(place) ?? []),
+						diagnostic.code,
+					])
+				}
+
+				let doubled = [...seen]
+					.filter(
+						([place, codes]) =>
+							place !== "-" &&
+							codes.length > 1 &&
+							codes.some((code) =>
+								VALIDATOR_ONLY_CODES.has(code),
+							),
+					)
+					.map(([place, codes]) => `${place} ${codes.join("+")}`)
+
+				expect([name, doubled]).toEqual([name, []])
+			}
+		})
+	})
 })
 
 // A Diagnostic is text that Snapshots record and bug reports quote. No name
@@ -335,23 +361,25 @@ describe("the same broken Program, analysed twice", () => {
 	// A callee's Type Parameters are renamed for one invocation with a
 	// zero-width space and a process-wide counter. No source Generic holds that
 	// separator, so the spec searches every message for it.
-	it("names no Type Parameter the Compiler invented", () => {
-		for (let { file, mutation } of mutants) {
-			let name = `${file} ${mutation.kind}@${mutation.index}`
-			let leaked = analyseSource(mutation.source)
-				.diagnostics.filter((diagnostic) =>
-					[
-						diagnostic.message,
-						...(diagnostic.notes ?? []),
-						...(diagnostic.helps ?? []),
-						...diagnostic.labels.map((label) => label.message),
-					].some((text) => text?.includes("​") === true),
-				)
-				.map((diagnostic) => diagnostic.code)
+	describe("names no Type Parameter the Compiler invented", () => {
+		eachFile((file, mutations) => {
+			for (let mutation of mutations) {
+				let name = `${file} ${mutation.kind}@${mutation.index}`
+				let leaked = analyseSource(mutation.source)
+					.diagnostics.filter((diagnostic) =>
+						[
+							diagnostic.message,
+							...(diagnostic.notes ?? []),
+							...(diagnostic.helps ?? []),
+							...diagnostic.labels.map((label) => label.message),
+						].some((text) => text?.includes("​") === true),
+					)
+					.map((diagnostic) => diagnostic.code)
 
-			expect([name, leaked]).toEqual([name, []])
-		}
-	}, 60_000)
+				expect([name, leaked]).toEqual([name, []])
+			}
+		})
+	})
 
 	// A derived Method borrows its Choice's Type Parameters under the separator
 	// with no counter, and a Case is shown with its Type Arguments.
@@ -376,26 +404,21 @@ describe("the same broken Program, analysed twice", () => {
 
 	// The whole report three times in one process. A counter, a wrongly keyed
 	// cache or a Map filled in another order shows only here, since other specs
-	// analyse each source once. A test per file gives each its own time limit,
-	// which the whole corpus outgrew on a busy machine.
+	// analyse each source once.
 	describe("says the same thing three times running", () => {
-		for (let { name: file } of files) {
-			it(`of ${file}`, () => {
-				for (let { mutation } of mutants.filter(
-					(mutant) => mutant.file === file,
-				)) {
-					let name = `${mutation.kind}@${mutation.index}`
-					let first = fingerprints(mutation.source)
+		eachFile((file, mutations) => {
+			for (let mutation of mutations) {
+				let name = `${file} ${mutation.kind}@${mutation.index}`
+				let first = fingerprints(mutation.source)
 
-					for (let _ of ["second", "third"]) {
-						expect([name, fingerprints(mutation.source)]).toEqual([
-							name,
-							first,
-						])
-					}
+				for (let _ of ["second", "third"]) {
+					expect([name, fingerprints(mutation.source)]).toEqual([
+						name,
+						first,
+					])
 				}
-			})
-		}
+			}
+		})
 	})
 })
 
@@ -731,72 +754,77 @@ describe("a name nothing declares, in a Program that parsed", () => {
 		"method-not-on-protocol",
 	])
 
-	it("is reported where it is written", () => {
-		let misses: Array<string> = []
-
+	describe("is reported where it is written", () => {
 		for (let file of files) {
-			let tokens = tokensOf(file.text)
-			// The implementation only. A `tests { … }` block is not enriched
-			// unless the compile asks for tests.
-			let testsLine =
-				file.text.split("\n").findIndex((line) => line === "tests {") +
-				1
-			let sites = tokens
-				.map((token, index) => ({ token, index }))
-				.filter(
-					({ token, index }) =>
-						token.type === TokenType.Identifier &&
-						(testsLine === 0 ||
-							token.position.start.line < testsLine) &&
-						readsAName(tokens, index),
-				)
-			let stride = Math.max(1, Math.floor(sites.length / SITES_PER_FILE))
-
-			for (let [step, { token, index }] of sites.entries()) {
-				if (step % stride !== 0) {
-					continue
-				}
-
-				let source =
-					file.text.slice(0, token.start) +
-					"zqNotDeclared" +
-					file.text.slice(token.end)
-
-				// Only a mutation that broke the parse is excused.
-				if (
-					(parseWithDiagnostics(source).program.recovery?.lines
-						.length ?? 0) > 0
-				) {
-					continue
-				}
-
-				let name = `${file.name} undeclare@${index}`
-				let errors = analyseSource(source).diagnostics.filter(
-					(diagnostic) => diagnostic.severity === "error",
-				)
-				let here = errors.filter(
-					(diagnostic) =>
-						NAME_CODES.has(diagnostic.code) &&
-						diagnostic.position?.start.line ===
-							token.position.start.line &&
-						diagnostic.position.start.column ===
-							token.position.start.column,
+			it(`of ${file.name}`, () => {
+				let misses: Array<string> = []
+				let tokens = tokensOf(file.text)
+				// The implementation only. A `tests { … }` block is not enriched
+				// unless the compile asks for tests.
+				let testsLine =
+					file.text
+						.split("\n")
+						.findIndex((line) => line === "tests {") + 1
+				let sites = tokens
+					.map((token, index) => ({ token, index }))
+					.filter(
+						({ token, index }) =>
+							token.type === TokenType.Identifier &&
+							(testsLine === 0 ||
+								token.position.start.line < testsLine) &&
+							readsAName(tokens, index),
+					)
+				let stride = Math.max(
+					1,
+					Math.floor(sites.length / SITES_PER_FILE),
 				)
 
-				if (here.length === 0) {
-					let reported = errors.map(
-						(error) => `${error.code}@${positionKey(error)}`,
+				for (let [step, { token, index }] of sites.entries()) {
+					if (step % stride !== 0) {
+						continue
+					}
+
+					let source =
+						file.text.slice(0, token.start) +
+						"zqNotDeclared" +
+						file.text.slice(token.end)
+
+					// Only a mutation that broke the parse is excused.
+					if (
+						(parseWithDiagnostics(source).program.recovery?.lines
+							.length ?? 0) > 0
+					) {
+						continue
+					}
+
+					let name = `${file.name} undeclare@${index}`
+					let errors = analyseSource(source).diagnostics.filter(
+						(diagnostic) => diagnostic.severity === "error",
+					)
+					let here = errors.filter(
+						(diagnostic) =>
+							NAME_CODES.has(diagnostic.code) &&
+							diagnostic.position?.start.line ===
+								token.position.start.line &&
+							diagnostic.position.start.column ===
+								token.position.start.column,
 					)
 
-					misses.push(
-						`${name} '${token.value}' -> ${reported.join(" ")}`,
-					)
+					if (here.length === 0) {
+						let reported = errors.map(
+							(error) => `${error.code}@${positionKey(error)}`,
+						)
+
+						misses.push(
+							`${name} '${token.value}' -> ${reported.join(" ")}`,
+						)
+					}
 				}
-			}
+
+				expect(misses).toEqual([])
+			})
 		}
-
-		expect(misses).toEqual([])
-	}, 60_000)
+	})
 })
 
 // An empty List leaves `reduce`'s `ItemType` unbound, so the key's bound is
