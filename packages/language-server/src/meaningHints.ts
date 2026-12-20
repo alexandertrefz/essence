@@ -47,8 +47,8 @@ export function inlayHintSettingsOf(section: unknown): InlayHintSettings {
 	}
 }
 
-// What is known of a name on the way down a body, as printed: the Type it was
-// declared with, and the one it was last read at.
+// What is known of a name on the way down a body. `declared` is the Type it was
+// declared with, and `current` the one it was last read at, both as printed.
 type Known = { declared: string; current: string }
 type Names = Map<string, Known>
 
