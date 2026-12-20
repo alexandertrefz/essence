@@ -113,6 +113,8 @@ describe("A stack out of a bundle", () => {
 				read(
 					[
 						"RangeError: Maximum call stack size exceeded",
+						// Where Node runs out of stack: the head, not a call.
+						`    at spin (file://${directory}/tests.mjs:${line + 1}:14)`,
 						`    at spin (${place})`,
 						`    at Object.spin [as run] (${place})`,
 						`    at ${place}`,

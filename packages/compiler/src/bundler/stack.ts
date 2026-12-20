@@ -16,6 +16,8 @@ export type EssenceFrame = {
 // `at name (place)` or `at place`. Node writes a place as a URL, Bun as a path.
 const framePattern = /^\s+at (?:async )?(?:(.+) \()?(.+):(\d+):(\d+)\)?$/
 
+const functionHead = /^\s*(?:async )?function\b/
+
 // Reads the stacks of one bundle. `fileName` ends the path it was imported from.
 export async function stackReader(
 	code: string,
@@ -53,12 +55,19 @@ export async function stackReader(
 			: consumer.originalPositionFor({ line, column: mapped })
 	}
 
+	let generated = code.slice(0, map.start).split("\n")
+
 	return (stack) => {
 		let frames = stack.split("\n").flatMap((text) => {
 			let [, name = "", place = "", line, column] =
 				framePattern.exec(text) ?? []
 
 			if (!place.replaceAll("\\", "/").endsWith(fileName)) {
+				return []
+			}
+
+			// Node runs out of stack at the head of a function, which is no call.
+			if (functionHead.test(generated[Number(line) - 1] ?? "")) {
 				return []
 			}
 
