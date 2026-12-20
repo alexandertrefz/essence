@@ -287,6 +287,7 @@ export async function emitToMemory(
 		// debugger shows the `.es` source.
 		sourcemap: true,
 		mapsLibrary: options.mapsLibrary,
+		debuggable: options.debuggable,
 		transformSources: options.transformSources,
 	})
 

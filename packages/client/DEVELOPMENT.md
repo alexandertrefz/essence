@@ -127,6 +127,18 @@ is served again. Whether that happens depends on a race with the analysis of the
 node. By `transform` the node exists, so the edge is drawn either way. The `load` call stays, because it is also what
 puts the file under the real watcher.
 
+### Debuggable modules
+
+The Essence debugger attaches to a running app and finds an Essence module by its map, which names the `.es` file and
+holds its text. While a dev server is serving, `essence` therefore compiles for a debugger: no optimiser pass runs, and
+each Module keeps its names and the runtime in the store "Debuggable bundles" in
+packages/compiler/src/rewriter/DEVELOPMENT.md describes. `DEBUG_ID` serves the Module they go through, once for the
+whole build as the prelude is. A build gets none of it.
+
+Vite gets the map beside the text, through `withMap`. A map inside the text reaches a browser as it is. For a module run
+on the server Vite writes one of its own over it, whose source is the emitted JavaScript. The wrapper answers with an
+empty map for the same reason: it bears the `.es` file's name and holds none of its code.
+
 ### Under Bun
 
 `essenceBun` serves two hosts. Under `Bun.build` it is a bundler plugin like the esbuild one. Under the runtime,

@@ -7,6 +7,8 @@ import { canonicalPath } from "@essence-lang/compiler/modules"
 import {
 	type CompiledModule,
 	createCompiler,
+	DEBUG_ID,
+	debugRequested,
 	essenceFile,
 	type EssenceCompiler,
 	HOST_ID,
@@ -33,6 +35,15 @@ export type ResolvedConfig = {
 	root?: string
 }
 
+export type VitePluginOptions = PluginOptions & {
+	// Whether the Essence debugger can attach to the app. On by default while a
+	// dev server is serving. Never part of a build unless it is asked for.
+	debuggable?: boolean
+}
+
+// A module's text, and its map where it has one.
+export type LoadResult = string | { code: string; map: object }
+
 export type VitePlugin = {
 	name: string
 	enforce?: "pre" | "post"
@@ -48,7 +59,7 @@ export type VitePlugin = {
 	load: (
 		this: PluginContext | undefined,
 		id: string,
-	) => Promise<string | null>
+	) => Promise<LoadResult | null>
 	transform: (
 		this: PluginContext | undefined,
 		code: string,
@@ -56,7 +67,27 @@ export type VitePlugin = {
 	) => null
 }
 
-export function essence(options: PluginOptions = {}): VitePlugin {
+const INLINE_MAP = "//# sourceMappingURL=data:application/json;base64,"
+
+// Vite reads a map a load hook answers with. One inside the text it leaves to
+// the browser, and writes another over it for a module run on the server.
+function withMap(code: string): LoadResult {
+	let start = code.lastIndexOf(INLINE_MAP)
+
+	return start === -1
+		? code
+		: {
+				code: code.slice(0, start),
+				map: JSON.parse(
+					Buffer.from(
+						code.slice(start + INLINE_MAP.length).trim(),
+						"base64",
+					).toString("utf8"),
+				) as object,
+			}
+}
+
+export function essence(options: VitePluginOptions = {}): VitePlugin {
 	// Whether Vite runs a dev server rather than a build, known once it says.
 	let serving = false
 	// The project root Vite resolved. A dev server spells ids such as
@@ -108,7 +139,11 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 		configResolved(config) {
 			serving = config.command === "serve"
 			root = canonicalPath(config.root ?? process.cwd())
-			compiler = createCompiler(options, root)
+			compiler = createCompiler(
+				options,
+				root,
+				options.debuggable ?? serving,
+			)
 		},
 		// A rebuild forgets everything, and a changed file what was compiled
 		// from it. See "Watch files under Vite" in DEVELOPMENT.md.
@@ -125,6 +160,7 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 			if (source.startsWith("\0")) {
 				return rawFile(source) !== null ||
 					source === `\0${PRELUDE_ID}` ||
+					source === `\0${DEBUG_ID}` ||
 					source === `\0${HOST_ID}`
 					? source
 					: null
@@ -140,6 +176,10 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 			// per file" in DEVELOPMENT.md.
 			if (preludeRequested(source)) {
 				return `\0${PRELUDE_ID}`
+			}
+
+			if (debugRequested(source)) {
+				return `\0${DEBUG_ID}`
 			}
 
 			// The app's `installHost`, built for this build.
@@ -193,6 +233,10 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 				return compiler.prelude()
 			}
 
+			if (id === `\0${DEBUG_ID}`) {
+				return compiler.debug()
+			}
+
 			if (id === `\0${HOST_ID}`) {
 				return hostModule(options, root)
 			}
@@ -208,7 +252,7 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 
 				served(this, id, module.files)
 
-				return module.code
+				return withMap(module.code)
 			}
 
 			let file = essenceFile(id)
@@ -222,12 +266,17 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 			await declare(compiled, "javascript")
 			served(this, id, compiled.files)
 
-			return wrapperFor(
-				compiled.entryPath,
-				compiled.descriptor,
-				compiled.types,
-				options,
-			)
+			return {
+				code: wrapperFor(
+					compiled.entryPath,
+					compiled.descriptor,
+					compiled.types,
+					options,
+				),
+				// Says that it has none. Vite would write one that names the `.es`
+				// file, and a debugger would take the wrapper for the Module.
+				map: { mappings: "" },
+			}
 		},
 		// Changes no text and only names the sources again, through `served`.
 		transform(_code, id) {

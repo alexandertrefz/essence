@@ -2,7 +2,7 @@ import type * as estree from "estree"
 
 import { generateProgram } from "./generate"
 import { MODULE_SCHEME } from "./moduleSources"
-import { DEBUGGER_GLOBAL } from "./names"
+import { DEBUG_STORE, SCOPE_NAME } from "./names"
 import { allRuntimeNames, runtimeImports } from "./rewrite"
 import type { Rewriting } from "./rewriting"
 
@@ -24,44 +24,54 @@ export function debugModule(rewriting: Rewriting): string {
 	})
 
 	return `${imports}
-globalThis.${DEBUGGER_GLOBAL}?.adopt({ ${names.join(", ")} })
+const store = (globalThis[Symbol.for(${JSON.stringify(DEBUG_STORE)})] ??= { modules: new Map() })
+store.runtime = { ${names.join(", ")} }
 export function expose(module, scope) {
-	globalThis.${DEBUGGER_GLOBAL}?.expose(module, scope)
+	store.modules.set(module, scope)
+	return scope
 }
 `
 }
 
-// The import and the call that expose a Module's top level, given the Statements
-// that make it up. A getter per name reads the value at the time it is asked
-// for, and keeps a name the bundler would drop as unused.
+// The import and the Statement that expose a Module's top level, given the
+// Statements that make it up. A getter per name reads the value at the time it is
+// asked for, and keeps a name the bundler would drop as unused. One of them is
+// `SCOPE_NAME` itself, so V8 keeps that for every function of the Module.
 export function exposedScope(
 	spelling: string,
 	statements: ReadonlyArray<estree.Program["body"][number]>,
-): Array<estree.ImportDeclaration | estree.ExpressionStatement> {
+): Array<estree.ImportDeclaration | estree.VariableDeclaration> {
+	let names = new Set([...declaredIn(statements), SCOPE_NAME])
+
 	return [
 		debugImport(),
 		{
-			type: "ExpressionStatement",
-			expression: {
-				type: "CallExpression",
-				optional: false,
-				callee: {
-					type: "MemberExpression",
-					computed: false,
-					optional: false,
-					object: { type: "Identifier", name: DEBUG_ALIAS },
-					property: { type: "Identifier", name: "expose" },
-				},
-				arguments: [
-					{ type: "Literal", value: spelling },
-					{
-						type: "ObjectExpression",
-						properties: [...new Set(declaredIn(statements))].map(
-							getterOf,
-						),
+			type: "VariableDeclaration",
+			kind: "const",
+			declarations: [
+				{
+					type: "VariableDeclarator",
+					id: { type: "Identifier", name: SCOPE_NAME },
+					init: {
+						type: "CallExpression",
+						optional: false,
+						callee: {
+							type: "MemberExpression",
+							computed: false,
+							optional: false,
+							object: { type: "Identifier", name: DEBUG_ALIAS },
+							property: { type: "Identifier", name: "expose" },
+						},
+						arguments: [
+							{ type: "Literal", value: spelling },
+							{
+								type: "ObjectExpression",
+								properties: [...names].map(getterOf),
+							},
+						],
 					},
-				],
-			},
+				},
+			],
 		},
 	]
 }

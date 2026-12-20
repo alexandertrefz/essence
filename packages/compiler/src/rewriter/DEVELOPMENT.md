@@ -241,13 +241,16 @@ each Module, also the ones nothing else reads: the bundler drops those, and V8 k
 read.
 
 With `debuggable`, `src/rewriter/debugging.ts` adds both. `debugModule` is one more Module, under `DEBUG_SPECIFIER`. It
-imports every runtime module and hands them to the global named by `DEBUGGER_GLOBAL`, which the debugger has put there
-before the program starts. `exposedScope` adds a call to the head of each Module that hands over a getter per name. A
-getter reads its name when it is asked, so it can be handed over before the Module's body has run. Without a debugger
-the global is missing, and nothing happens.
+imports every runtime module and keeps them in a store on the global object, under the registered symbol `DEBUG_STORE`
+names. A debugger may attach long after the program has started, so the store is there whether one listens or not.
+`exposedScope` adds a Statement to the head of each Module that puts a getter per name into the store. A getter reads
+its name when it is asked, so it can be there before the Module's body has run.
 
-None of this is mapped, so a debugger steps over it. It makes the bundle about 300 kB larger, so only a debug session
-asks for it.
+The Module keeps the same object as `SCOPE_NAME`. A hot reload leaves the old copy of a Module running while the store
+holds the new one, and a frame of either reads its own names through it.
+
+None of this is mapped, so a debugger steps over it. It makes a bundle about 300 kB larger, so only a debug session and
+the dev server of the Vite plugin ask for it.
 
 ## Case tags and identities
 

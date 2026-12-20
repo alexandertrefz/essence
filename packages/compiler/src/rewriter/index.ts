@@ -1,5 +1,6 @@
 // The Rewriter turns a simplified Program into JavaScript. This barrel is
 // the phase's name; `./rewrite` is the phase itself.
+export { DEBUG_SPECIFIER } from "./debugging"
 export type { SourceMapOptions } from "./generate"
 export {
 	BUNDLE_TARGET,

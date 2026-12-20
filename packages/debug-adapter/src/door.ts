@@ -1,26 +1,25 @@
-import { DEBUGGER_GLOBAL } from "@essence-lang/compiler/rewriter/names"
+import { DEBUG_STORE } from "@essence-lang/compiler/rewriter/names"
 
 import { DESCRIBE_BATCH_SOURCE, type DescribedValue } from "./render"
 
 // What the adapter puts into the program, under the one name it adds to the
-// global object. A debuggable bundle hands its runtime and names to it, and
-// breakpoints and evaluations call it. See "Evaluating Essence" in
+// global object. Breakpoints and evaluations call it, and it reads what a
+// debuggable program keeps under `DEBUG_STORE`. See "Evaluating Essence" in
 // DEVELOPMENT.md.
 
-export { DEBUGGER_GLOBAL }
+export const DEBUGGER_GLOBAL = "$essenceDebugger"
 
 // A hit count: how the number of hits compares with the one given.
 export type HitRule = [operator: string, count: number]
 
 type Evaluate = (...values: Array<unknown>) => unknown
 type Make = (runtime: Record<string, unknown>) => Evaluate
-type Door = ((payload: string) => void) & {
-	// What a debuggable bundle hands over as it starts: the namespace of each
-	// runtime module, and the names at the top of each Module.
-	runtime: Record<string, unknown> | null
+// The namespace of each runtime module, and the names at the top of each Module.
+type Store = {
+	runtime: Record<string, unknown>
 	modules: Map<string, Record<string, unknown>>
-	adopt(runtime: Record<string, unknown>): void
-	expose(module: string, scope: Record<string, unknown>): void
+}
+type Door = ((payload: string) => void) & {
 	// What an evaluation reads: a name at the top of a Module, and the Function
 	// its `make` answers once the runtime is there.
 	read(module: string, name: string, shown: string): unknown
@@ -40,6 +39,7 @@ type Door = ((payload: string) => void) & {
 // `render.ts` do. `send` is the binding, which takes a String.
 function installDoor(
 	send: Door,
+	storeName: string,
 	describe: (...values: Array<unknown>) => string,
 ): void {
 	let counts = new Map<string, number>()
@@ -51,17 +51,15 @@ function installDoor(
 		}
 	}
 
-	send.runtime = null
-	send.modules = new Map()
-	send.adopt = (runtime) => {
-		send.runtime = runtime
-	}
-	send.expose = (module, scope) => {
-		send.modules.set(module, scope)
-	}
+	// Asked for at each use, since the program makes it as it starts.
+	let store = () =>
+		(globalThis as Record<symbol, unknown>)[Symbol.for(storeName)] as
+			| Store
+			| undefined
 
 	send.read = (module, name, shown) => {
-		let scope = [send.modules.get(module), ...send.modules.values()].find(
+		let modules = store()?.modules ?? new Map()
+		let scope = [modules.get(module), ...modules.values()].find(
 			(each) => each !== undefined && name in each,
 		)
 
@@ -81,13 +79,15 @@ function installDoor(
 		return scope[name]
 	}
 	send.start = (make) => {
-		if (send.runtime === null) {
+		let runtime = store()?.runtime
+
+		if (runtime === undefined) {
 			throw new Error(
 				"This bundle was not built by a debug session, so only names can be evaluated in it.",
 			)
 		}
 
-		return make(send.runtime)
+		return make(runtime)
 	}
 
 	let makes = new Map<string, Make>()
@@ -174,5 +174,5 @@ export const INSTALL_DOOR_SOURCE = `(() => {
 	let send = globalThis[name]
 
 	Object.defineProperty(globalThis, name, { enumerable: false })
-	;(${installDoor.toString()})(send, ${DESCRIBE_BATCH_SOURCE})
+	;(${installDoor.toString()})(send, ${JSON.stringify(DEBUG_STORE)}, ${DESCRIBE_BATCH_SOURCE})
 })()`

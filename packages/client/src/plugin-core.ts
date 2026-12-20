@@ -11,8 +11,14 @@ import {
 	runtimeBridgeModules,
 } from "@essence-lang/compiler/embed"
 import { canonicalPath, type ModuleHost } from "@essence-lang/compiler/modules"
-import type { OptimiserOptions } from "@essence-lang/compiler/optimiser"
-import { RUNTIME_PACKAGE } from "@essence-lang/compiler/rewriter"
+import {
+	type OptimiserOptions,
+	unoptimisedOptions,
+} from "@essence-lang/compiler/optimiser"
+import {
+	DEBUG_SPECIFIER,
+	RUNTIME_PACKAGE,
+} from "@essence-lang/compiler/rewriter"
 import {
 	MODULE_SCHEME,
 	PRELUDE_SPECIFIER,
@@ -73,6 +79,10 @@ export const RAW_SCHEME = "essence-raw:"
 // build. See "One module per file" in DEVELOPMENT.md.
 export const PRELUDE_ID = "essence-prelude"
 
+// What a debuggable Module keeps its names through, one module for the whole
+// build too.
+export const DEBUG_ID = "essence-debug"
+
 // What an app imports `installHost` from. A plugin serves the module
 // `hostModule` writes in its place.
 export const HOST_SPECIFIER = "@essence-lang/client/host"
@@ -116,9 +126,13 @@ export function essenceFile(id: string): string | null {
 }
 
 // The file a served Module's import names, resolved against the build's root,
-// or `null` for the prelude. See "One module per file" in DEVELOPMENT.md.
+// or `null` for one that is no file. See "One module per file" in DEVELOPMENT.md.
 export function servedFile(source: string, root: string): string | null {
-	if (!source.startsWith(MODULE_SCHEME) || source === PRELUDE_SPECIFIER) {
+	if (
+		!source.startsWith(MODULE_SCHEME) ||
+		source === PRELUDE_SPECIFIER ||
+		source === DEBUG_SPECIFIER
+	) {
 		return null
 	}
 
@@ -127,6 +141,10 @@ export function servedFile(source: string, root: string): string | null {
 
 export function preludeRequested(source: string): boolean {
 	return source === PRELUDE_SPECIFIER
+}
+
+export function debugRequested(source: string): boolean {
+	return source === DEBUG_SPECIFIER
 }
 
 export function hostRequested(source: string): boolean {
@@ -176,6 +194,7 @@ export type EssenceCompiler = {
 	// nothing compiled yet is compiled as an entry, which emits the same text.
 	serve: (filePath: string) => Promise<ServedModule>
 	prelude: () => string
+	debug: () => string
 	declare: (compiled: CompiledModule, view: DeclarationView) => Promise<void>
 	// Forgets what was compiled from a graph that read the file, or everything
 	// when no file is named.
@@ -191,6 +210,9 @@ export function createCompiler(
 	// The host's project root, from the bundler's configuration. Everything the
 	// build emits is spelled relative to it, so it is one directory for every entry.
 	root: string,
+	// Whether a debugger can attach to what is served. See "Debuggable modules" in
+	// DEVELOPMENT.md.
+	debuggable: boolean = false,
 ): EssenceCompiler {
 	// Canonical, since every path the build looks up is canonical too.
 	let directory = canonicalPath(root)
@@ -198,6 +220,7 @@ export function createCompiler(
 	// Keyed by canonical path, so one file reached by two spellings is one module.
 	let served = new Map<string, Served>()
 	let prelude: string | null = null
+	let debug: string | null = null
 	// Promises, so a wrapper and its raw door asked for together share a compile.
 	let pending = new Map<string, Promise<Compiled>>()
 	// A count stepped by every invalidation, and the step at which each file, or
@@ -224,7 +247,11 @@ export function createCompiler(
 		let startedAt = invalidations
 		let result = await emitToMemory(entry, {
 			host: options.sources,
-			optimisation: options.optimisation,
+			// A pass drops Statements and names a debugger stops on.
+			optimisation:
+				options.optimisation ??
+				(debuggable ? unoptimisedOptions : undefined),
+			debuggable,
 			emit: target,
 			embed: true,
 			capabilities: options.capabilities,
@@ -243,6 +270,12 @@ export function createCompiler(
 		for (let [specifier, code] of result.sources.sources) {
 			if (preludeRequested(specifier)) {
 				prelude = code
+
+				continue
+			}
+
+			if (debugRequested(specifier)) {
+				debug = code
 
 				continue
 			}
@@ -334,6 +367,17 @@ export function createCompiler(
 			}
 
 			return prelude
+		},
+		debug() {
+			if (debug === null) {
+				throw new EssenceBuildError(
+					"The debugger's module was asked for before any debuggable " +
+						"Essence Module was compiled. Nothing else imports it, " +
+						"so this is a bug in the plugin.",
+				)
+			}
+
+			return debug
 		},
 		declare: writeDeclarations,
 		invalidate(filePath) {

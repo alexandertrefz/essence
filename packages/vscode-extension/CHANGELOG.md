@@ -662,6 +662,9 @@
   Essence, such as `fee::isGreaterThan(1)`, checked by the compiler as if written
   on the paused line. Any function or method in scope can be called, and the Debug
   Console completes names, members, methods and cases as the editor does.
+- The Vite plugin's dev server serves Essence a debugger can read: unoptimised, and
+  mapped to its `.es` files on the server side too. `debuggable: false` turns it
+  off. Builds are as before.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

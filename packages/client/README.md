@@ -638,6 +638,10 @@ and where TypeScript looks for the declarations of a `.es` import under
 `allowArbitraryExtensions`. `declarations` turns it on in a build or off in a
 server.
 
+Vite's dev server serves Essence the debugger can attach to: unoptimised, with
+the names of each Module kept. `debuggable: false` serves what a build would
+hold instead. A build is always optimised and keeps nothing for a debugger.
+
 ### `?raw`
 
 The raw door, in a build: `?raw` serves the compiled Module itself,

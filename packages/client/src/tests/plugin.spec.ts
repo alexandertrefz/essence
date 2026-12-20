@@ -24,7 +24,7 @@ import {
 	PRELUDE_ID,
 	rawSpecifier,
 } from "../plugin-core"
-import { essence, type PluginContext } from "../vite-plugin"
+import { essence, type LoadResult, type PluginContext } from "../vite-plugin"
 import { REPOSITORY, typecheck } from "./typecheck"
 
 const MATH_MODULE = `implementation {
@@ -832,6 +832,11 @@ export const slugged = slugOf("Hello World")
 	})
 })
 
+// The text of what a load hook answers.
+function textOf(result: LoadResult | null): string {
+	return typeof result === "string" ? result : (result?.code ?? "")
+}
+
 describe("The wrapper a build imports", () => {
 	async function wrapper(
 		options: Parameters<typeof essence>[0] = {},
@@ -843,7 +848,7 @@ describe("The wrapper a build imports", () => {
 			path.join(directory, "Math.es"),
 		)
 
-		return code ?? ""
+		return textOf(code)
 	}
 
 	// The wrapper imports its Module, the interpreter and the runtime, the last
@@ -886,11 +891,12 @@ export {
 `,
 		})
 		let plugin = essence({ declarations: false })
-		let code =
-			(await plugin.load.call(
+		let code = textOf(
+			await plugin.load.call(
 				context(),
 				path.join(directory, "Ledger.es"),
-			)) ?? ""
+			),
+		)
 
 		expect(code).toContain(
 			'import * as $runtime_Dictionary from "@essence-lang/runtime/Dictionary"',
@@ -912,11 +918,9 @@ export {
 
 		let directory = project({ "Async.es": ASYNC_MODULE })
 		let plugin = essence({ declarations: false })
-		let code =
-			(await plugin.load.call(
-				context(),
-				path.join(directory, "Async.es"),
-			)) ?? ""
+		let code = textOf(
+			await plugin.load.call(context(), path.join(directory, "Async.es")),
+		)
 
 		expect(code).toContain(
 			'import * as $runtime_Future from "@essence-lang/runtime/Future"',
@@ -1085,7 +1089,7 @@ export {
 
 		plugin.configResolved({ command: "serve", root: directory })
 
-		let code = await plugin.load.call(hook, entry)
+		let code = textOf(await plugin.load.call(hook, entry))
 
 		expect(code).toContain("bind($raw,")
 		expect(code).toContain("export { $export_answer as answer }")
@@ -1110,11 +1114,34 @@ export {
 		)
 
 		// A Module that imports the runtime by name, carrying no copy.
-		expect(code).toContain('from "@essence-lang/runtime/Integer"')
-		expect(code).not.toContain("typeKeySymbol = Symbol")
-		expect(code).toContain("export {")
-		// Its source map is inline, the only place for one without a file.
-		expect(code).toContain("//# sourceMappingURL=data:application/json;")
+		expect(textOf(code)).toContain('from "@essence-lang/runtime/Integer"')
+		expect(textOf(code)).not.toContain("typeKeySymbol = Symbol")
+		expect(textOf(code)).toContain("export {")
+		// Vite gets the map beside the text, not inside it.
+		expect(textOf(code)).not.toContain("sourceMappingURL")
+		expect(code).toMatchObject({
+			map: { sources: [path.join(directory, "Math.es")] },
+		})
+	})
+
+	// Only a dev server serves what a debugger needs, unless a build asks for it.
+	it("puts nothing for a debugger into a build", async () => {
+		let directory = project({ "Math.es": MATH_MODULE })
+		let built = async (options: Parameters<typeof essence>[0]) => {
+			let plugin = essence({ declarations: false, ...options })
+
+			plugin.configResolved({ command: "build", root: directory })
+
+			return textOf(
+				await plugin.load.call(
+					context(),
+					`\0${rawSpecifier(path.join(directory, "Math.es"))}`,
+				),
+			)
+		}
+
+		expect(await built({})).not.toContain("$scope")
+		expect(await built({ debuggable: true })).toContain("$scope")
 	})
 
 	// Ids with a query, such as `/src/Main.es?import`, are claimed too.
@@ -1270,15 +1297,15 @@ export {
 		writeFileSync(entry, MATH_MODULE.replace("314/100", "22/7"))
 		plugin.watchChange(entry)
 
-		expect(await first).toContain("bind($raw,")
+		expect(textOf(await first)).toContain("bind($raw,")
 
 		let second = await plugin.load.call(
 			context(),
 			`\0${rawSpecifier(entry)}`,
 		)
 
-		expect(second).toContain("22n")
-		expect(second).not.toContain("314n")
+		expect(textOf(second)).toContain("22")
+		expect(textOf(second)).not.toContain("314")
 	})
 
 	// A file two entries share is served the same text whichever compiled it.
@@ -1320,14 +1347,14 @@ export {
 			plugin.configResolved({ command: "serve", root: directory })
 			await plugin.load.call(context(), path.join(directory, entry))
 
-			return (await plugin.load.call(context(), shared)) ?? ""
+			return textOf(await plugin.load.call(context(), shared))
 		}
 
 		let throughOne = await servedThrough(path.join("app", "One.es"))
 		let throughTwo = await servedThrough("Two.es")
 
 		expect(throughOne).toBe(throughTwo)
-		expect(throughOne).toContain('"./lib/Shapes.es#Shape#Circle"')
+		expect(throughOne).toContain('"./lib/Shapes.es#Shape"')
 	})
 
 	// A served Module's imports are spelled against the root, so each resolves

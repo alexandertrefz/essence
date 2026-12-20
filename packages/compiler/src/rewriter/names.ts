@@ -26,9 +26,13 @@ export function stdlibMemberKeys<Namespace extends { name: string }>(
 	)
 }
 
-// The global a debugger puts into the program, to which a debuggable bundle
-// hands its runtime and names. A bundle that runs without one finds nothing.
-export const DEBUGGER_GLOBAL = "$essenceDebugger"
+// The registered symbol a debuggable program keeps its runtime and names under,
+// for a debugger that may come at any time.
+export const DEBUG_STORE = "essence.debugging"
+
+// What a debuggable Module calls its own names. A hot reload leaves the old copy
+// of a Module running, and each copy reads its own.
+export const SCOPE_NAME = "$scope"
 
 // The words a strict-mode JavaScript module can not bind. Essence allows
 // many of them as names, even its own keywords as a Parameter's internal name.
@@ -95,6 +99,7 @@ export const compilerOwnedNames = new Set([
 	"$local",
 	// What hands a debuggable Module's names to the debugger.
 	"$debug",
+	SCOPE_NAME,
 	// The test runtime and the names a `tests` section binds.
 	"$testing",
 	"$context",

@@ -32,7 +32,7 @@ import {
 import { loadModuleGraph } from "../modules/graph"
 import { diskModuleHost } from "../modules/host"
 import { defaultOptimiserOptions, unoptimisedOptions } from "../optimiser/index"
-import { DEBUGGER_GLOBAL } from "../rewriter/names"
+import { DEBUG_STORE } from "../rewriter/names"
 
 // A project on disk in a directory of its own, removed afterwards, as
 // `modules.spec.ts` builds its graphs.
@@ -668,7 +668,7 @@ export {
 
 			expect(debuggable.diagnostics).toEqual([])
 			expect(debuggable.bundleHash).not.toBe(plain.bundleHash)
-			expect(plain.code).not.toContain(DEBUGGER_GLOBAL)
+			expect(plain.code).not.toContain(DEBUG_STORE)
 		})
 
 		it("separates a map that reaches into the library", async () => {

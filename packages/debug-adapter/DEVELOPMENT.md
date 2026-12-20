@@ -69,7 +69,7 @@ which answers a Function over those names. A name of the paused function is pass
 read off the Module that declares it, through `read` of the object described next.
 
 `installDoor` in `src/door.ts` runs in the program at the entry pause, and extends the function under the global name
-`$essenceDebugger`. A debuggable bundle calls its `adopt` and `expose` as it starts. The expression gets the bundle's own
+`$essenceDebugger`. It reads the store a debuggable program keeps under `DEBUG_STORE`. The expression gets the program's own
 runtime from there, since a second copy would mark its values with other Type keys.
 
 A name alone is not compiled. It is read as `generatedName` finds it, which is quick enough for inline values. It also

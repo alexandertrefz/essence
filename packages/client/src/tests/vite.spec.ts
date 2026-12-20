@@ -10,10 +10,11 @@ import {
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 
+import { DEBUG_STORE } from "@essence-lang/compiler/rewriter/names"
 import { createServer, type ViteDevServer } from "vite"
 
 import { rawSpecifier } from "../plugin-core"
-import { essence } from "../vite-plugin"
+import { essence, type VitePluginOptions } from "../vite-plugin"
 import { REPOSITORY } from "./typecheck"
 
 // The plugin under a real dev server, checking hot reloading against what Vite
@@ -96,13 +97,16 @@ function squaringProject(extra: Record<string, string> = {}): string {
 
 // Middleware mode with no watcher, since the tests report changes themselves,
 // and no client. Dependency optimisation would look for an `index.html`.
-async function serve(root: string): Promise<ViteDevServer> {
+async function serve(
+	root: string,
+	options: VitePluginOptions = {},
+): Promise<ViteDevServer> {
 	return await createServer({
 		root,
 		configFile: false,
 		logLevel: "silent",
 		appType: "custom",
-		plugins: [essence({ declarations: false })],
+		plugins: [essence({ declarations: false, ...options })],
 		server: { middlewareMode: true, watch: null },
 		optimizeDeps: { noDiscovery: true, include: [] },
 	})
@@ -240,7 +244,7 @@ describe("Under a Vite dev server", () => {
 			let rawMathBefore = await transformed(server, rawUrl(math))
 			let preludeBefore = await transformed(server, PRELUDE_URL)
 
-			expect(rawMathBefore).not.toContain("Integer.sum")
+			expect(rawMathBefore).not.toContain("Integer.add")
 
 			writeFileSync(
 				math,
@@ -262,7 +266,7 @@ describe("Under a Vite dev server", () => {
 			let rawMainAfter = await transformed(server, rawUrl(main))
 			let wrapperAfter = await transformed(server, "/src/Main.es")
 
-			expect(rawMathAfter).toContain("Integer.sum")
+			expect(rawMathAfter).toContain("Integer.add")
 			// The entry's Module is served again, byte for byte the same.
 			expect(withoutTimestamps(rawMainAfter)).toBe(rawMainBefore)
 			expect(withoutTimestamps(wrapperAfter)).toBe(wrapperBefore)
@@ -408,6 +412,108 @@ export { answer }
 			// The runtime and the install, resolved as the Modules' own are.
 			expect(host).toContain("/runtime/src/Host.ts")
 			expect(host).toContain("/client/src/install-host.ts")
+		} finally {
+			await server.close()
+		}
+	})
+})
+
+// What the Essence debugger finds in a running app.
+describe("A debugger at a Vite dev server", () => {
+	it("finds the Essence source of a module on either side", async () => {
+		let root = squaringProject()
+		let server = await serve(root)
+
+		try {
+			let math = path.join(root, "src", "Math.es")
+
+			await transformed(server, "/src/Main.es")
+
+			for (let environment of [
+				server.environments.client,
+				server.environments.ssr,
+			]) {
+				await environment.transformRequest("/src/Main.es")
+
+				let { map } = (await environment.transformRequest(
+					rawUrl(math),
+				))!
+
+				expect(map).toMatchObject({
+					sources: [math],
+					sourcesContent: [
+						MATH_MODULE("value::multiply(with value)"),
+					],
+				})
+			}
+		} finally {
+			await server.close()
+		}
+	})
+
+	// The wrapper is served under the `.es` file's own name.
+	it("does not take a wrapper for the Module behind it", async () => {
+		let root = squaringProject()
+		let server = await serve(root)
+
+		try {
+			for (let environment of [
+				server.environments.client,
+				server.environments.ssr,
+			]) {
+				let wrapper =
+					(await environment.transformRequest("/src/Main.es"))!
+
+				expect(JSON.stringify(wrapper.map ?? "")).not.toContain(".es")
+				expect(wrapper.code).not.toContain("sourceMappingURL")
+			}
+		} finally {
+			await server.close()
+		}
+	})
+
+	it("finds each module's names and the runtime, whenever it comes", async () => {
+		let root = squaringProject()
+		let server = await serve(root)
+		let key = Symbol.for(DEBUG_STORE)
+		let globals = globalThis as Record<symbol, unknown>
+
+		try {
+			await server.ssrLoadModule("/src/Main.es")
+
+			let { modules, runtime } = globals[key] as {
+				modules: Map<string, Record<string, unknown>>
+				runtime: Record<string, unknown>
+			}
+
+			expect([...modules.keys()].sort()).toEqual([
+				"./src/Main.es",
+				"./src/Math.es",
+			])
+			expect(modules.get("./src/Main.es")).toHaveProperty(
+				"answer.value",
+				9,
+			)
+			expect(runtime["Integer"]).toHaveProperty("createInteger")
+		} finally {
+			delete globals[key]
+			await server.close()
+		}
+	})
+
+	it("finds nothing where it is turned off", async () => {
+		let root = squaringProject()
+		let server = await serve(root, { debuggable: false })
+
+		try {
+			await transformed(server, "/src/Main.es")
+
+			let raw = await transformed(
+				server,
+				rawUrl(path.join(root, "src", "Main.es")),
+			)
+
+			expect(raw).not.toContain("$scope")
 		} finally {
 			await server.close()
 		}

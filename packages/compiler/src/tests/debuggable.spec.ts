@@ -5,7 +5,7 @@ import * as path from "node:path"
 
 import { compileToMemory } from "../embed/index"
 import { unoptimisedOptions } from "../optimiser/index"
-import { DEBUGGER_GLOBAL } from "../rewriter/names"
+import { DEBUG_STORE, SCOPE_NAME } from "../rewriter/names"
 
 const shop = `implementation {
 	namespace Fee {
@@ -32,7 +32,7 @@ implementation {
 }
 `
 
-type Handed = {
+type Store = {
 	runtime: Record<string, unknown>
 	modules: Map<string, Record<string, unknown>>
 }
@@ -62,43 +62,43 @@ describe("a debuggable bundle", () => {
 
 	afterAll(() => rmSync(directory, { recursive: true }))
 
-	it("runs where no debugger listens", async () => {
+	// Nothing has to listen while it starts.
+	it("runs as any other", async () => {
 		expect(Object.keys(await import(`${bundlePath}?alone`))).toEqual([])
 	})
 
-	it("hands over its runtime and every top-level name", async () => {
-		let handed: Handed = { runtime: {}, modules: new Map() }
-		let globals = globalThis as Record<string, unknown>
+	it("keeps its runtime and every top-level name for a debugger", async () => {
+		let key = Symbol.for(DEBUG_STORE)
+		let globals = globalThis as Record<symbol, unknown>
 
-		globals[DEBUGGER_GLOBAL] = {
-			adopt: (runtime: Handed["runtime"]) => {
-				handed.runtime = runtime
-			},
-			expose: (module: string, scope: Record<string, unknown>) =>
-				handed.modules.set(module, scope),
-		}
+		delete globals[key]
+		await import(`${bundlePath}?debugged`)
 
-		try {
-			await import(`${bundlePath}?debugged`)
-		} finally {
-			delete globals[DEBUGGER_GLOBAL]
-		}
+		let store = globals[key] as Store
 
-		expect(Object.keys(handed.modules.get("./Shop.es")!)).toEqual([
+		delete globals[key]
+
+		expect(Object.keys(store.modules.get("./Shop.es")!)).toEqual([
 			"Fee",
 			"base",
+			SCOPE_NAME,
 		])
 		// An imported name is there as the importer calls it.
-		expect(Object.keys(handed.modules.get("./Main.es")!)).toEqual([
+		expect(Object.keys(store.modules.get("./Main.es")!)).toEqual([
 			"Fee",
 			"price",
 			"unread",
 			"total",
+			SCOPE_NAME,
 		])
-		expect(handed.modules.get("./Main.es")!["total"]).toBe(
-			handed.modules.get("./Shop.es")!["base"],
+		// A Module reaches its own names through it, whichever copy it is.
+		expect(store.modules.get("./Main.es")![SCOPE_NAME]).toBe(
+			store.modules.get("./Main.es"),
 		)
-		expect(handed.runtime["Integer"]).toHaveProperty("createInteger")
-		expect(handed.runtime["$type"]).toHaveProperty("typeKeySymbol")
+		expect(store.modules.get("./Main.es")!["total"]).toBe(
+			store.modules.get("./Shop.es")!["base"],
+		)
+		expect(store.runtime["Integer"]).toHaveProperty("createInteger")
+		expect(store.runtime["$type"]).toHaveProperty("typeKeySymbol")
 	})
 })
