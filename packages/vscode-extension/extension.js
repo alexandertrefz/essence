@@ -716,6 +716,7 @@ export async function activate(context) {
 	testView = createTestView({
 		onTally: status.setTests,
 		onLive: setLiveTests,
+		testCoverage: (params) => ask("essence/testCoverage", params),
 		// The Server answers with the cycle the results will arrive under. No
 		// running client answers null, which the view reports as nothing ran.
 		runTests: async (selection) => {

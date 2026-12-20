@@ -124,6 +124,7 @@ export type StubFileCoverage = {
 	statementCoverage: StubCount
 	branchCoverage: StubCount | undefined
 	declarationCoverage: StubCount | undefined
+	includesTests: Array<StubTestItem>
 }
 
 export type StubMessage = {
@@ -653,17 +654,20 @@ export function createStub(): Stub {
 			statementCoverage: StubCount
 			branchCoverage: StubCount | undefined
 			declarationCoverage: StubCount | undefined
+			includesTests: Array<StubTestItem>
 
 			constructor(
 				uri: StubUri,
 				statementCoverage: StubCount,
 				branchCoverage?: StubCount,
 				declarationCoverage?: StubCount,
+				includesTests: Array<StubTestItem> = [],
 			) {
 				this.uri = uri
 				this.statementCoverage = statementCoverage
 				this.branchCoverage = branchCoverage
 				this.declarationCoverage = declarationCoverage
+				this.includesTests = includesTests
 			}
 		},
 		StatementCoverage: class {

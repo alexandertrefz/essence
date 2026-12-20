@@ -772,6 +772,11 @@ cycle counts only some tests, so its coverage is not adopted. The picture the la
 lines, because only an edit within existing lines is narrowed. Switching coverage on or off discards what was counted
 and every attribution.
 
+A reader can ask what one test reached. The `coveredBy` of a whole cycle names the tests per source file, and
+`essence/testCoverage` answers for one of them from its entry's attribution. The attributions stay in the server,
+since they grow with the tests times the points. A cycle where a focus silenced a test still stores one. It is only
+kept out of `freshEntries`, so nothing is narrowed by it.
+
 ## Format Selection
 
 The formatter only takes a whole file, so a selection is formatted by formatting the file and keeping part of the

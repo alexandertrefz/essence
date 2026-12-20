@@ -693,6 +693,8 @@
   run as you type. It outranks `essence.tests.enabled` for the window.
 - Tests no longer show as running for ever when `essence.tests.enabled` is turned
   off in the middle of a run.
+- In a coverage run, **Filter Coverage by Test** shows only the lines one test
+  reached.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

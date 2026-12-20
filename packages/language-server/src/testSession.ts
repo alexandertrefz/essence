@@ -23,10 +23,13 @@ import type { TestEvent } from "@essence-lang/runtime/Testing"
 import {
 	affectedTests,
 	buildAttribution,
+	coverageOfTest,
 	type EntryAttribution,
+	testsByModule,
 } from "./affected"
 import {
 	TEST_RUN_VERSION,
+	type TestCoverage,
 	type TestRunNotification,
 	type TestSite,
 	type TestWorkerData,
@@ -109,6 +112,8 @@ export type TestSession = {
 	// The coverage of every cycle so far, laid over each other. Empty unless
 	// asked for.
 	coverage(): CoverageSummary
+	// What one test reached of one file, in its last whole run.
+	coverageOfTest(id: string, module: string): TestCoverage | null
 	// The `test-failed` Diagnostics for one file.
 	diagnosticsFor(filePath: string): Array<common.Diagnostic>
 	// Every test the session holds a result for, in the order they ran.
@@ -179,6 +184,8 @@ type Cycle = {
 	// The open buffers this cycle compiled: the text its attribution's Positions
 	// are in.
 	snapshot: Record<string, string>
+	// What the tests of each entry reached, as the Worker answers for it.
+	attributions: Array<EntryAttribution>
 }
 
 // What one session knows between calls, which the session's functions read
@@ -285,6 +292,8 @@ export function createTestSession(options: TestSessionOptions): TestSession {
 			start(options.testFiles(), "settings", [], session)
 		},
 		coverage: () => session.coverage,
+		coverageOfTest: (id, module) =>
+			coverageOfTest(session.entryAttribution.values(), id, module),
 		diagnosticsFor(filePath) {
 			let diagnostics: Array<common.Diagnostic> = []
 
@@ -450,12 +459,9 @@ function receiveEntry(
 			event.kind === "test-deselected" && event.reason === "not-focused",
 	)
 
-	if (
-		cycle.coverage &&
-		message.compiled &&
-		cycle.ids.length === 0 &&
-		!silenced
-	) {
+	session.freshEntries.delete(message.entry)
+
+	if (cycle.coverage && message.compiled && cycle.ids.length === 0) {
 		let byModule = buildAttribution(message.events)
 		let text = new Map<string, string>()
 
@@ -467,14 +473,16 @@ function receiveEntry(
 			}
 		}
 
-		session.entryAttribution.set(message.entry, {
-			entry: message.entry,
-			byModule,
-			text,
-		})
-		session.freshEntries.add(message.entry)
-	} else {
-		session.freshEntries.delete(message.entry)
+		let attribution = { entry: message.entry, byModule, text }
+
+		session.entryAttribution.set(message.entry, attribution)
+		cycle.attributions.push(attribution)
+
+		// A silenced test's lines look unreached, which narrowing must not
+		// believe. A reader who picks a test that ran still sees its lines.
+		if (!silenced) {
+			session.freshEntries.add(message.entry)
+		}
 	}
 
 	if (message.focused) {
@@ -549,6 +557,9 @@ function finish(exhausted: boolean, session: SessionState): void {
 		// This cycle's files and the session's Choices. `coverage` in
 		// `testProtocol.ts` says why they travel differently.
 		coverage: { files: counted.files, choices: session.coverage.choices },
+		coveredBy: session.coverageEnabled
+			? testsByModule(run.attributions)
+			: [],
 	})
 	options.onResults(run.entries)
 
@@ -605,6 +616,7 @@ function endUnanswered(
 		// The session's Choices all the same: `choices` replaces what the client
 		// holds, while `files` is laid over it.
 		coverage: { files: [], choices: session.coverage.choices },
+		coveredBy: [],
 	})
 }
 
@@ -650,6 +662,7 @@ function start(
 		compiled: true,
 		coverage: session.coverageEnabled,
 		snapshot,
+		attributions: [],
 	}
 
 	options.notify({
@@ -665,6 +678,7 @@ function start(
 		duration: 0,
 		compiled: true,
 		coverage: emptyCoverage,
+		coveredBy: [],
 	})
 
 	let request: TestWorkerRequest = {

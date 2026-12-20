@@ -7,7 +7,9 @@ import {
 	affectedTests,
 	buildAttribution,
 	changedRange,
+	coverageOfTest,
 	type EntryAttribution,
+	testsByModule,
 } from "../affected"
 
 // `affected.ts` is a function of its arguments, so hand-built events and buffers
@@ -80,6 +82,60 @@ describe("The attribution the session folds out of a run", () => {
 
 		expect(table.has("/B.es")).toBe(false)
 		expect(ids(table, "/A.es")).toEqual([[]])
+	})
+
+	// One test of two Modules, where the second only builds a Case.
+	let spanning = (): EntryAttribution => ({
+		entry: "/A.tests.es",
+		byModule: buildAttribution([
+			coverage("/A.es", [at(1, 1, 1, 5), at(2, 1, 2, 5)]),
+			{
+				schema: 1,
+				kind: "coverage",
+				module: "/B.es",
+				points: [
+					{
+						...point(at(1, 1, 1, 5)),
+						kind: "construction",
+						tag: "Light#Red",
+					},
+				],
+				choices: [],
+			},
+			testCoverage("t1", "/A.es", [1]),
+			testCoverage("t1", "/B.es", [0]),
+			testCoverage("t2", "/A.es", [0]),
+		]),
+		text: new Map(),
+	})
+
+	it("answers what one test reached of a file, and the Cases it built anywhere", () => {
+		expect(coverageOfTest([spanning()], "t1", "/A.es")).toEqual({
+			points: [point(at(2, 1, 2, 5))],
+			constructed: ["Light#Red"],
+		})
+		expect(coverageOfTest([spanning()], "t2", "/B.es")).toEqual({
+			points: [],
+			constructed: [],
+		})
+		expect(coverageOfTest([spanning()], "t3", "/A.es")).toBeNull()
+	})
+
+	it("names the tests that reached each Module, and leaves out the unreached", () => {
+		let other: EntryAttribution = {
+			entry: "/C.tests.es",
+			byModule: buildAttribution([
+				coverage("/A.es", [at(1, 1, 1, 5)]),
+				coverage("/C.es", [at(1, 1, 1, 5)]),
+				testCoverage("t3", "/A.es", [0]),
+			]),
+			text: new Map(),
+		}
+
+		expect(testsByModule([spanning(), other])).toEqual([
+			{ module: "/A.es", ids: ["t2", "t1", "t3"] },
+			{ module: "/B.es", ids: ["t1"] },
+		])
 	})
 
 	it("lands a test that spans two Modules in both", () => {

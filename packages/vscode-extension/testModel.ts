@@ -162,6 +162,16 @@ export type TestRunNotification = {
 	// module. `choices` is the session's whole answer. Absent without
 	// coverage.
 	coverage?: CoverageSummary
+	// Which tests of the cycle reached each counted file. Absent without
+	// coverage.
+	coveredBy?: Array<{ module: string; ids: Array<string> }>
+}
+
+// What `essence/testCoverage` answers about one test and one file. The points
+// are the ones it reached, whose `count` is the whole run's.
+export type TestCoverage = {
+	points: Array<CoveragePoint>
+	constructed: Array<string>
 }
 
 // #endregion
@@ -935,7 +945,9 @@ export function coverageOf(
 	return state.coverage.files.find((each) => each.module === file) ?? null
 }
 
-export function coverageLinesOf(file: FileCoverage): Array<CoverageLine> {
+export function coverageLinesOf({
+	points,
+}: Pick<FileCoverage, "points">): Array<CoverageLine> {
 	let lines = new Map<number, CoverageLine>()
 	let lineAt = (line: number): CoverageLine => {
 		let existing = lines.get(line)
@@ -948,7 +960,7 @@ export function coverageLinesOf(file: FileCoverage): Array<CoverageLine> {
 		return existing
 	}
 
-	for (let point of file.points) {
+	for (let point of points) {
 		if (point.kind === "construction") {
 			continue
 		}
@@ -1033,20 +1045,7 @@ export function declarationsOf(
 	state: ClientState,
 	file: string,
 ): Array<CoverageDeclaration> {
-	let coverage = coverageOf(state, file)
-	let declarations: Array<CoverageDeclaration> =
-		coverage === null
-			? []
-			: coverage.points
-					.filter((point) => point.kind === "case")
-					.map((point) => ({
-						name:
-							point.scope === ""
-								? point.label
-								: `${point.scope} › ${point.label}`,
-						count: point.count,
-						position: point.position,
-					}))
+	let declarations = armsOf(coverageOf(state, file)?.points ?? [])
 
 	for (let choice of state.coverage.choices) {
 		if (choice.module !== file) {
@@ -1054,15 +1053,55 @@ export function declarationsOf(
 		}
 
 		for (let entry of choice.cases) {
-			declarations.push({
-				name: `${choice.name}${caseNameOf(entry.tag)}`,
-				count: entry.constructed ? 1 : 0,
-				position: choice.position,
-			})
+			declarations.push(
+				caseDeclaration(choice, entry.tag, entry.constructed ? 1 : 0),
+			)
 		}
 	}
 
 	return declarations
+}
+
+// The same for one test, which leaves out what the test did not reach.
+export function declarationsOfTest(
+	state: ClientState,
+	file: string,
+	{ points, constructed }: TestCoverage,
+): Array<CoverageDeclaration> {
+	let cases = state.coverage.choices
+		.filter((choice) => choice.module === file)
+		.flatMap((choice) =>
+			choice.cases
+				.filter((entry) => constructed.includes(entry.tag))
+				.map((entry) => caseDeclaration(choice, entry.tag, 1)),
+		)
+
+	return [...armsOf(points), ...cases]
+}
+
+function armsOf(points: Array<CoveragePoint>): Array<CoverageDeclaration> {
+	return points
+		.filter((point) => point.kind === "case")
+		.map((point) => ({
+			name:
+				point.scope === ""
+					? point.label
+					: `${point.scope} › ${point.label}`,
+			count: point.count,
+			position: point.position,
+		}))
+}
+
+function caseDeclaration(
+	choice: ChoiceCoverage,
+	tag: string,
+	count: number,
+): CoverageDeclaration {
+	return {
+		name: `${choice.name}${caseNameOf(tag)}`,
+		count,
+		position: choice.position,
+	}
 }
 
 // The tag `Fixture#Forfeited` as the Case is written, `#Forfeited`.

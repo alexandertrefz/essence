@@ -2,6 +2,8 @@ import { coveringPoints } from "@essence-lang/compiler/testing"
 import type { common } from "@essence-lang/interfaces"
 import type { CoveredPoint, TestEvent } from "@essence-lang/runtime/Testing"
 
+import type { ModuleTests, TestCoverage } from "./testProtocol"
+
 // Which tests a change reached, so the live session re-runs only those. Pure
 // functions of their arguments, read off coverage attribution. See "Narrowing
 // a cycle" in DEVELOPMENT.md.
@@ -63,6 +65,62 @@ export function buildAttribution(
 	}
 
 	return byModule
+}
+
+// What one test reached of one Module, with the Cases it built in any Module,
+// or null where no entry holds the test. The counters record that a test
+// reached a point, not how often.
+export function coverageOfTest(
+	attributions: Iterable<EntryAttribution>,
+	id: string,
+	module: string,
+): TestCoverage | null {
+	for (let { byModule } of attributions) {
+		let reached = [...byModule].map(([file, { points, tests }]) => ({
+			file,
+			points: points.filter((_, index) => tests[index]!.has(id)),
+		}))
+
+		if (reached.every(({ points }) => points.length === 0)) {
+			continue
+		}
+
+		return {
+			points: reached.find(({ file }) => file === module)?.points ?? [],
+			constructed: reached.flatMap(({ points }) =>
+				points.flatMap((point) =>
+					point.tag === null ? [] : [point.tag],
+				),
+			),
+		}
+	}
+
+	return null
+}
+
+// The tests that reached each Module, for a client to offer.
+export function testsByModule(
+	attributions: Array<EntryAttribution>,
+): Array<ModuleTests> {
+	let byModule = new Map<string, Set<string>>()
+
+	for (let attribution of attributions) {
+		for (let [module, { tests }] of attribution.byModule) {
+			let ids = byModule.get(module) ?? new Set()
+
+			for (let reaching of tests) {
+				for (let id of reaching) {
+					ids.add(id)
+				}
+			}
+
+			byModule.set(module, ids)
+		}
+	}
+
+	return [...byModule].flatMap(([module, ids]) =>
+		ids.size === 0 ? [] : [{ module, ids: [...ids] }],
+	)
 }
 
 function lineCount(text: string): number {

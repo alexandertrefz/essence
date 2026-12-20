@@ -277,6 +277,10 @@ Extension Development Host, over a workspace holding at least two files that wri
   Case of a `choice` with a tick or a cross. Turning the setting off again
   stops the counting and takes every square down on the next cycle. The output
   channel writes a second line per cycle with the two percentages.
+- In a coverage run, **Filter Coverage by Test** in the Test Coverage view lists
+  the tests that reached anything. Picking one leaves only the files and lines it
+  reached. The squares in the gutter keep showing the whole run, since VS Code
+  does not tell an extension which test is picked.
 - With coverage on, editing WITHIN a line of a source file (change a literal,
   keep the line count the same) re-runs only the tests that reached that line —
   the output channel's cycle line names fewer tests, and a test file whose tests

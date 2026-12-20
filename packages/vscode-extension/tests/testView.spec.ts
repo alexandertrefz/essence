@@ -662,6 +662,80 @@ describe("the coverage it draws", () => {
 		])
 	})
 
+	// VS Code asks for one test only where the file names the tests it offers.
+	it("offers the tests that reached a file, and shows what one of them did", async () => {
+		let one = site()
+		let asked: Array<unknown> = []
+		let view = createTestView({
+			testCoverage: (params: unknown) => {
+				asked.push(params)
+
+				return Promise.resolve({
+					points: [
+						atLine(3, { count: 2 }),
+						atLine(5, { kind: "branch", label: "if", count: 2 }),
+					],
+					constructed: ["Fixture#Played"],
+				})
+			},
+		}) as View
+
+		view.handle(
+			batch({
+				sites: [one],
+				events: [started(one), passed(one)],
+				coverage: coverage(),
+				coveredBy: [{ module: SOURCE, ids: [one.id, "gone"] }],
+			}),
+		)
+
+		let [attached] = stub.runs[0]!.coverages
+
+		expect(attached!.includesTests.map((item) => item.id)).toEqual([one.id])
+
+		let details = await (
+			profileNamed("Run with Coverage") as unknown as {
+				loadDetailedCoverageForTest: (
+					run: unknown,
+					file: unknown,
+					item: unknown,
+				) => Promise<
+					Array<{
+						kind: string
+						name?: string
+						executed: boolean
+						location: { line: number }
+						branches?: Array<{ label: string }>
+					}>
+				>
+			}
+		).loadDetailedCoverageForTest(
+			null,
+			attached,
+			attached!.includesTests[0],
+		)
+
+		expect(asked).toEqual([{ id: one.id, module: SOURCE }])
+		// How often the test ran a line is not known, only that it did.
+		expect(details.every((each) => each.executed === true)).toBe(true)
+		expect(
+			details
+				.filter((each) => each.kind === "statement")
+				.map((each) => [
+					each.location.line,
+					each.branches?.map((branch) => branch.label),
+				]),
+		).toEqual([
+			[2, []],
+			[4, ["if"]],
+		])
+		expect(
+			details
+				.filter((each) => each.kind === "declaration")
+				.map((each) => each.name),
+		).toEqual(["Fixture#Played"])
+	})
+
 	// One square per counted line: green where it ran, grey where nothing
 	// did, amber where it ran but not whole. VS Code's lines are 0-based.
 	it("marks every counted line in the gutter by what ran on it", () => {

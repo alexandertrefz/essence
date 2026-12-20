@@ -11,6 +11,7 @@ import {
 	createState,
 	debugConfigurationsFor,
 	declarationsOf,
+	declarationsOfTest,
 	decorationsOf,
 	describeBatch,
 	describeCoverage,
@@ -141,6 +142,38 @@ function testItemsUnder(item, into) {
 	item.children.forEach((child) => testItemsUnder(child, into))
 
 	return into
+}
+
+// What VS Code draws for one file. `executed` says what it is told of a count.
+function detailsOf(lines, declarations, executed) {
+	/** @type {Array<vscode.FileCoverageDetail>} */
+	let details = lines.map(
+		(line) =>
+			new vscode.StatementCoverage(
+				executed(line.count),
+				new vscode.Position(line.line - 1, 0),
+				line.branches.map(
+					(branch) =>
+						new vscode.BranchCoverage(
+							executed(branch.count),
+							new vscode.Position(branch.line - 1, 0),
+							branch.label,
+						),
+				),
+			),
+	)
+
+	for (let declaration of declarations) {
+		details.push(
+			new vscode.DeclarationCoverage(
+				declaration.name,
+				executed(declaration.count),
+				toRange(declaration.position),
+			),
+		)
+	}
+
+	return details
 }
 
 // Turns `essence.tests.coverage` on, which every later run then follows.
@@ -442,6 +475,10 @@ export function createTestView(options) {
 			return
 		}
 
+		let coveredBy = new Map(
+			notification.coveredBy?.map(({ module, ids }) => [module, ids]),
+		)
+
 		for (let file of coverage.files) {
 			if (file.module === null) {
 				continue
@@ -466,6 +503,7 @@ export function createTestView(options) {
 						).length,
 						declarations.length,
 					),
+					itemsWith(coveredBy.get(file.module) ?? [], items),
 				),
 			)
 		}
@@ -480,34 +518,26 @@ export function createTestView(options) {
 			return []
 		}
 
-		/** @type {Array<vscode.FileCoverageDetail>} */
-		let details = coverageLinesOf(coverage).map(
-			(line) =>
-				new vscode.StatementCoverage(
-					line.count,
-					new vscode.Position(line.line - 1, 0),
-					line.branches.map(
-						(branch) =>
-							new vscode.BranchCoverage(
-								branch.count,
-								new vscode.Position(branch.line - 1, 0),
-								branch.label,
-							),
-					),
-				),
+		return detailsOf(
+			coverageLinesOf(coverage),
+			declarationsOf(state, file),
+			(count) => count,
 		)
+	}
 
-		for (let declaration of declarationsOf(state, file)) {
-			details.push(
-				new vscode.DeclarationCoverage(
-					declaration.name,
-					declaration.count,
-					toRange(declaration.position),
-				),
-			)
-		}
+	// The same for the test a reader picked, holding only what it reached. The
+	// counts are the whole run's, so VS Code hears that a line ran, not how often.
+	async function detailedCoverageForTest(fileCoverage, item) {
+		let file = fileCoverage.uri.fsPath
+		let reached = await options.testCoverage({ id: item.id, module: file })
 
-		return details
+		return reached === undefined
+			? []
+			: detailsOf(
+					coverageLinesOf(reached),
+					declarationsOfTest(state, file, reached),
+					() => true,
+				)
 	}
 
 	// #endregion
@@ -856,6 +886,8 @@ export function createTestView(options) {
 
 	coverageProfile.loadDetailedCoverage = (_run, fileCoverage) =>
 		Promise.resolve(detailedCoverage(fileCoverage))
+	coverageProfile.loadDetailedCoverageForTest = (_run, fileCoverage, item) =>
+		detailedCoverageForTest(fileCoverage, item)
 
 	// Refresh runs everything, not only what this client holds.
 	controller.refreshHandler = () => options.runTests({ ids: [], files: [] })

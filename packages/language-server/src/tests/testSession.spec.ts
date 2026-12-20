@@ -1606,6 +1606,42 @@ describe("A session narrowing a change to the tests it reached", () => {
 		}
 	}, 60_000)
 
+	// What a coverage view asks when a reader picks one test.
+	it("says which tests reached a file, and what one of them reached", async () => {
+		let live = mathsHarness()
+
+		try {
+			live.session.setCoverage(true)
+
+			await live.waitForRuns(1)
+
+			let doublesId = live.session.recordsFor(doublesFile)[0]!.id
+			let triplesId = live.session.recordsFor(triplesFile)[0]!.id
+			let [whole] = endNotifications(live)
+			let reaching = whole!.coveredBy.find(
+				({ module }) => module === maths,
+			)
+
+			expect([...reaching!.ids].sort()).toEqual(
+				[doublesId, triplesId].sort(),
+			)
+
+			let scopes = (id: string) => [
+				...new Set(
+					live.session
+						.coverageOfTest(id, maths)!
+						.points.map((point) => point.scope),
+				),
+			]
+
+			expect(scopes(doublesId)).toEqual(["double"])
+			expect(scopes(triplesId)).toEqual(["triple"])
+			expect(live.session.coverageOfTest("nothing", maths)).toBeNull()
+		} finally {
+			await live.session.dispose()
+		}
+	}, 60_000)
+
 	it("leaves the unaffected file's result exactly as it was", async () => {
 		let live = mathsHarness()
 

@@ -8,6 +8,9 @@ import {
 	type RunTestsResult,
 	SET_LIVE_TESTS_NOTIFICATION,
 	type SetLiveTestsParams,
+	TEST_COVERAGE_REQUEST,
+	type TestCoverage,
+	type TestCoverageParams,
 } from "../testProtocol"
 
 // The test lenses and the run requests of the live test session.
@@ -52,6 +55,17 @@ export function serveLiveTests(server: Server): void {
 			state.liveTests = params.live
 			switchSession(server)
 		},
+	)
+}
+
+// Sent by a coverage view for one test.
+export function serveTestCoverage(server: Server): void {
+	let { connection, session } = server
+
+	connection.onRequest(
+		TEST_COVERAGE_REQUEST,
+		({ id, module }: TestCoverageParams): TestCoverage | null =>
+			session.coverageOfTest(id, module),
 	)
 }
 

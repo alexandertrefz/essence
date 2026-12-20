@@ -1,5 +1,6 @@
 import type {
 	CoverageSummary,
+	CoveredPointRecord,
 	SourceRewrite,
 } from "@essence-lang/compiler/testing"
 import type { Range, TestEvent } from "@essence-lang/runtime/Testing"
@@ -85,7 +86,12 @@ export type TestRunNotification = {
 	// lay over what it has. `choices` is the session's whole answer about which
 	// Cases were constructed, which a client replaces. Empty unless asked for.
 	coverage: CoverageSummary
+	// Which tests of this cycle reached each file of `coverage`, for a client to
+	// ask about one with `essence/testCoverage`.
+	coveredBy: Array<ModuleTests>
 }
+
+export type ModuleTests = { module: string; ids: Array<string> }
 
 // #endregion
 
@@ -127,6 +133,28 @@ export type RunTestsResult = {
 	// session is off or nothing matched. A request deferred behind a running cycle
 	// gets the deferred cycle's number, which may end after a cycle started later.
 	run: number | null
+}
+
+// #endregion
+
+// #region What one test reached
+
+// `essence/testCoverage`, sent when a reader picks one test in a coverage
+// view. Answered from the test's last whole run, or null where none holds it.
+export const TEST_COVERAGE_REQUEST = "essence/testCoverage"
+
+export type TestCoverageParams = {
+	id: string
+	// The source file asked about, as an absolute path.
+	module: string
+}
+
+export type TestCoverage = {
+	// The points of the file that the test reached. A `count` is the whole run's,
+	// since nothing counts per test.
+	points: Array<CoveredPointRecord>
+	// The Cases the test built, in any file, as `Choice#Case`.
+	constructed: Array<string>
 }
 
 // #endregion

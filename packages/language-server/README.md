@@ -28,7 +28,7 @@ and two workspace-wide tag diagnostics — `similar-tags` and `lonely-tag` —
 report what no single module could see. `essence.tests.enabled` (default true)
 switches the whole of it off.
 
-Three things beyond the protocol, which a client has to know about. Their shapes
+Four things beyond the protocol, which a client has to know about. Their shapes
 are written out in `src/testProtocol.ts`.
 
 - **`essence/testRun`** — a notification, sent twice per run: once as
@@ -67,6 +67,10 @@ are written out in `src/testProtocol.ts`.
   written since the last cycle. `null` comes back where nothing matched.
   A request is answered even while `essence.tests.enabled` is false: what the
   setting declines is running on every keystroke, not running when asked.
+- **`essence/testCoverage`** — a request taking `{ id, module }` and answering
+  what one test reached of one source file, in its last whole run with coverage:
+  the `points` of the file, and the Cases it `constructed` in any file. The
+  `coveredBy` of an `essence/testRun` names the tests that can be asked about.
 - **`essence/setLiveTests`** — a notification taking `{ live }`, for an editor
   with a switch of its own. `true` and `false` outrank
   `essence.tests.enabled`, and `null` hands the decision back to it.

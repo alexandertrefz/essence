@@ -230,6 +230,10 @@ no words for is reported as declarations: every `match` arm no value took, and
 every Case of a `choice` no test ever built. Because the language is
 exhaustive, those are complete statements rather than estimates.
 
+**Filter Coverage by Test** in the Test Coverage view picks one test, and the
+view then shows only the files and lines that test reached. The marks in the
+gutter keep showing the whole run.
+
 Coverage rides `essence.tests.coverage`, which the gesture turns on for the
 workspace — instrumenting compiles a different bundle from the one a build
 produces and makes the program do more work on every keystroke, so it stays off

@@ -83,6 +83,7 @@ import {
 import {
 	serveCodeLenses,
 	serveLiveTests,
+	serveTestCoverage,
 	serveTestRuns,
 } from "./handlers/tests"
 import {
@@ -271,6 +272,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveCodeLenses,
 	serveTestRuns,
 	serveLiveTests,
+	serveTestCoverage,
 	serveIdleRequests,
 	serveShutdown,
 	serveWatchedFileChanges,
