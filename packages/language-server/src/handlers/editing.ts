@@ -5,9 +5,11 @@ import {
 	type CancellationToken,
 	type InlayHint,
 	type SelectionRange,
+	type TextEdit,
 } from "vscode-languageserver/node"
 
 import { filePathOfUri, isCancelled } from "../analyse"
+import { type ImportEdit } from "../autoImport"
 import { findCodeActions } from "../codeActions"
 import { projectFileActions } from "../codeActions/projectFile"
 import {
@@ -19,6 +21,21 @@ import { type WorkspaceCompletions, findCompletions } from "../completion"
 import { toCursor, toLspRange, toRange } from "../conversion"
 import { findFoldingRanges } from "../foldingRanges"
 import { findFormattingEdits, findRangeFormattingEdits } from "../formatting"
+import {
+	copiedImports,
+	droppedFileEdits,
+	pastedImportEdits,
+} from "../importTransfer"
+import {
+	COPIED_IMPORTS_REQUEST,
+	type CopiedImport,
+	type CopiedImportsParams,
+	DROPPED_FILES_REQUEST,
+	type DroppedFilesParams,
+	type ImportEdits,
+	PASTED_IMPORTS_REQUEST,
+	type PastedImportsParams,
+} from "../importTransferProtocol"
 import { findInlayHints } from "../inlayHints"
 import { findInlineValues } from "../inlineValues"
 import { javascriptFilesOf } from "../javascriptFiles"
@@ -528,4 +545,54 @@ export function serveCompiledStages(server: Server): void {
 				: compiledStageOf(filePathOfUri(uri), stage, workspace.host)
 		},
 	)
+}
+
+// The imports that travel with copied text and dropped files. A copy names
+// what its text reads, and a paste hands that back for the file it lands in.
+export function serveImportTransfers(server: Server): void {
+	let { connection, workspace, isCurrent, abandoned } = server
+
+	connection.onRequest<Array<CopiedImport>, void>(
+		COPIED_IMPORTS_REQUEST,
+		async (
+			{ uri, ranges }: CopiedImportsParams,
+			token: CancellationToken,
+		) =>
+			(await isCurrent(uri, token))
+				? copiedImports(
+						filePathOfUri(uri),
+						ranges.map(toRange),
+						workspace,
+					)
+				: abandoned(token),
+	)
+
+	connection.onRequest<ImportEdits, void>(
+		PASTED_IMPORTS_REQUEST,
+		async (
+			{ uri, imports }: PastedImportsParams,
+			token: CancellationToken,
+		) =>
+			(await isCurrent(uri, token))
+				? pastedImportEdits(filePathOfUri(uri), imports, workspace).map(
+						toLspImportEdit,
+					)
+				: abandoned(token),
+	)
+
+	connection.onRequest<ImportEdits, void>(
+		DROPPED_FILES_REQUEST,
+		async ({ uri, files }: DroppedFilesParams, token: CancellationToken) =>
+			(await isCurrent(uri, token))
+				? droppedFileEdits(
+						filePathOfUri(uri),
+						files.map(filePathOfUri),
+						workspace,
+					).map(toLspImportEdit)
+				: abandoned(token),
+	)
+}
+
+function toLspImportEdit({ range, newText }: ImportEdit): TextEdit {
+	return { range: toLspRange(range), newText }
 }

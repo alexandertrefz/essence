@@ -47,6 +47,7 @@ import {
 	serveCompletion,
 	serveFoldingRanges,
 	serveFormatting,
+	serveImportTransfers,
 	serveInlayHints,
 	serveInlineValues,
 	serveLinkedEditingRanges,
@@ -288,6 +289,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveCompletion,
 	serveSignatureHelp,
 	serveCompiledStages,
+	serveImportTransfers,
 	serveDocumentChanges,
 	serveDocumentCloses,
 ]

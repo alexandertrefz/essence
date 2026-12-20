@@ -152,6 +152,9 @@ After a value, `.match`, `.define` and `.constant` write around it. Accepting
 `match` in `light.match` gives `match light -> … { … }` with an arm for every
 Case.
 
+Code pasted from another Essence file brings the imports it needs. Holding Shift
+while dropping a `.es` file into the editor imports what it publishes.
+
 Signature help shows the invoked signature and advances the active Parameter
 as Arguments are typed, listing every Overload where a Method is overloaded.
 

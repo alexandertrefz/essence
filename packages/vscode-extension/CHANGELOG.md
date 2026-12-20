@@ -681,6 +681,10 @@
 - **Essence: Show Compiled Output…** opens what the compiler makes of a file
   beside it: the parsed, typed, simplified or optimised tree, or the JavaScript.
   It follows the active file and changes as you type.
+- Code pasted from another Essence file brings the imports it needs. A `.es` file
+  dropped into the editor, with Shift held, is imported.
+- An import added to a block that holds only `from host { … }` goes below that
+  group, where the formatter puts it. It used to go above.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

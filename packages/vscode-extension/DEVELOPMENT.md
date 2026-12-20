@@ -345,6 +345,18 @@ changes. The first line says which file that is.
 - While the file has errors, the last output of the same file stays under a line that says so. An emptied document
   would jump at every half-typed word.
 
+## Imports on paste and on drop
+
+`importTransfer.js` registers a paste and a drop provider, and the server works out the edits. On a copy it stores the
+server's answer beside the text, under a type of its own, so the source may be closed or edited before the paste. VS
+Code keeps such data to one window, and a paste in another one is an ordinary paste.
+
+Where no import is needed, the provider answers nothing, and VS Code pastes as it always does. It also stays out when
+an import edit would touch the place the paste writes to.
+
+`tests/importTransfer.spec.ts` covers both over a stub. No host spec pastes, since the command reads the system's
+clipboard and needs the window's focus.
+
 ## Applying a batch
 
 `applyBatch` in `testModel.ts` applies one `essence/testRun` batch to what the

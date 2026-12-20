@@ -221,6 +221,8 @@ VS Code opens `essence.json`, the project file covered on [Projects and essence.
 
 Snippets come from the server, not from a file in the extension. The server offers a snippet only where the code it inserts would parse. At a statement inside `implementation`, the list holds `constant`, `function`, `choice`, `namespace`, `if` and `doc` (a `///` block), among others, but no `test` or `case`.
 
+Imports also come along when you move code by hand. Copy a function from one file and paste it into another, and the names it needs are imported, whether the first file imports them or declares and exports them. A name the new file already has stays as it is. The button VS Code shows after the paste offers the text without the imports. To import a whole module, hold Shift and drop its `.es` file into the editor: the import block gains every name the file exports.
+
 Three completions write around a value you have already typed. `light.match` becomes a `match` on `light` with an arm for every case, and the return type is the one its place asks for. `light.define` starts a [`define`](/docs/language/conditions) with the value in it, as the condition if it is a Boolean. `light.constant` names the value, and is offered where a statement starts.
 
 </StepItem>

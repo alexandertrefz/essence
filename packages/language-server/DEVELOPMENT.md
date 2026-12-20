@@ -856,6 +856,22 @@ unsaved buffers. The Programs the Workspace holds are typed with their tests, wh
 imports the file at the first request, since it brings the emitter along and the Server's start should not wait for
 it. `src/compiledStageProtocol.ts` holds the part both sides of that import need.
 
+## Imports on paste and on drop
+
+VS Code asks extensions what a paste or a drop should write, and LSP has no request for it. So the extension asks the
+Server through three of its own, in `src/importTransferProtocol.ts`. `src/importTransfer.ts` answers them.
+
+- `essence/copiedImports` names what copied text reads and does not declare. It covers the entries of the import block,
+  the host's capabilities, and what the file declares and publishes. A Namespace counts where the text only calls
+  through it, which `implicitUses` of the move refactoring finds. A name the file keeps private can not be imported, so
+  it is left out.
+- `essence/pastedImports` takes that list back for the file the text lands in. A name that file binds already is left
+  alone, whatever it binds, since a second one would be an error.
+- `essence/droppedFiles` imports every name the dropped files publish. Where two publish one name, the first has it.
+
+The insertions are worked out one after another, each against the text the one before it left. Two of them may open the
+same block or join the same group. The answer is one edit over the lines that differ.
+
 ## Snippets
 
 `src/snippets.ts` holds every snippet once. Completion offers them in the blocks they parse in. The

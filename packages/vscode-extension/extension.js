@@ -14,6 +14,7 @@ import {
 } from "vscode-languageclient/node.js"
 
 import { createCompiledView } from "./compiledView.js"
+import { createImportTransfer } from "./importTransfer.js"
 import {
 	describeEnvironment,
 	describeServer,
@@ -420,20 +421,15 @@ async function startClient(context) {
 	)
 }
 
-// What one compiler stage makes of a file. Undefined where nothing can be said:
-// no server runs, or the file moved on before the answer.
-async function compiledStage(uri, stage) {
+// Asks the server for something VS Code does not ask for itself. Undefined where
+// nothing can be said: no server runs, or the file moved on before the answer.
+async function ask(method, params) {
 	if (client?.state !== State.Running) {
 		return undefined
 	}
 
 	try {
-		return (
-			(await client.sendRequest("essence/compiledStage", {
-				uri,
-				stage,
-			})) ?? undefined
-		)
+		return (await client.sendRequest(method, params)) ?? undefined
 	} catch (error) {
 		if (
 			error?.code === LSPErrorCodes.ContentModified ||
@@ -443,9 +439,17 @@ async function compiledStage(uri, stage) {
 		}
 
 		outputChannel.appendLine(
-			`Compiling '${uri}' for its ${stage} stage failed: ${error instanceof Error ? error.message : String(error)}`,
+			`The Language Server could not answer '${method}': ${error instanceof Error ? error.message : String(error)}`,
 		)
 
+		throw error
+	}
+}
+
+async function compiledStage(uri, stage) {
+	try {
+		return await ask("essence/compiledStage", { uri, stage })
+	} catch {
 		return { problem: "failed" }
 	}
 }
@@ -734,6 +738,7 @@ export async function activate(context) {
 		status,
 		testView,
 		compiledView,
+		createImportTransfer({ ask }),
 		// Decorations belong to an editor, not a document, so a newly visible
 		// editor is drawn on.
 		vscode.window.onDidChangeVisibleTextEditors((editors) => {

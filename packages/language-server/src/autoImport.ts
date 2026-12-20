@@ -205,7 +205,7 @@ export function insertImportEdit(
 	}
 
 	if (section.groups.length === 0) {
-		return insertIntoEmptyBlock(lines, section, spellGroup(entry))
+		return insertFirstGroup(lines, section, spellGroup(entry))
 	}
 
 	let successor = section.groups.find(
@@ -358,7 +358,7 @@ export function insertImportsEdits(
 		let opened = `from "${first.specifier}" { ${spelling} }`
 
 		if (section.groups.length === 0) {
-			return insertIntoEmptyBlock(lines, section, opened)
+			return insertFirstGroup(lines, section, opened)
 		}
 
 		let successor = section.groups.find(
@@ -543,6 +543,25 @@ function openExportBlock(
 		`\n\n${indentation}export {\n${indentation}\t${spelling}\n${indentation}}`,
 		(lines[line - 1] ?? "").length + 1,
 	)
+}
+
+// The first group that names a Module, which stands below the capabilities.
+function insertFirstGroup(
+	lines: Array<string>,
+	section: parser.ImportSectionNode,
+	spelling: string,
+): ImportEdit {
+	let host = section.host.at(-1)
+
+	return host === undefined
+		? insertIntoEmptyBlock(lines, section, spelling)
+		: insertAmong(
+				lines,
+				spelling,
+				null,
+				host.position,
+				section.position.end.line,
+			)
 }
 
 // A block without members, where the member goes inside the braces.

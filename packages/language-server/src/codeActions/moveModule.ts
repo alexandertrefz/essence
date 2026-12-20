@@ -859,7 +859,9 @@ function ownerOf(identity: string): { filePath: string; name: string } | null {
 
 // See `ImplicitUse`. A Type is not entered: a Namespace's Type lists every
 // Method, and the Protocols those provide are no use of anything.
-function implicitUses(program: common.typed.Program): Array<ImplicitUse> {
+export function implicitUses(
+	program: common.typed.Program,
+): Array<ImplicitUse> {
 	let uses: Array<ImplicitUse> = []
 
 	let visit = (node: unknown, position: common.Position | null): void => {
