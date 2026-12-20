@@ -15,6 +15,12 @@ import {
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import {
+	appDirectory,
+	bundledPlugin,
+	startNodeServer,
+} from "../debug-adapter/src/tests/debugApp"
+
 let directory = import.meta.dirname
 // VS Code puts a socket into its profile, and a socket's path may hold about a
 // hundred characters. So the name is short.
@@ -64,7 +70,32 @@ function showLogs(profile) {
 	}
 }
 
+// The app the attach spec finds running, which calls its function all the time.
+let app = appDirectory({
+	"src/Order.es": [
+		"implementation {",
+		"\tconstant fee = 1",
+		"\tfunction order(_ count: Integer) -> Integer {",
+		"\t\tconstant whole = count::add(fee)",
+		"\t\t<- whole",
+		"\t}",
+		"}",
+		"",
+		"export {",
+		"\torder",
+		"}",
+		"",
+	].join("\n"),
+})
+let plugin
+let server
+
 try {
+	plugin = await bundledPlugin()
+	server = await startNodeServer(plugin, app, "/src/Order.es", [
+		"setInterval(() => app.order(3), 100)",
+	])
+
 	let vsix = path.join(scratch, "essence.vsix")
 	let failed = []
 
@@ -86,6 +117,8 @@ try {
 		// which puts a Bun named `node` on the `PATH` the debugger searches.
 		if (
 			run(["bunx", "vscode-test"], {
+				ESSENCE_APP: app,
+				ESSENCE_APP_PORT: String(server.port),
 				ESSENCE_PACKAGE: path.join(scratch, "extension"),
 				ESSENCE_PROFILE: profile,
 				ESSENCE_VSCODE: version,
@@ -102,5 +135,12 @@ try {
 		process.exitCode = 1
 	}
 } finally {
-	rmSync(scratch, { recursive: true, force: true })
+	server?.cdp.close()
+	await server?.stop()
+
+	for (let each of [scratch, app, plugin]) {
+		if (each !== undefined) {
+			rmSync(each, { recursive: true, force: true })
+		}
+	}
 }

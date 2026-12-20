@@ -315,6 +315,18 @@ export class Bundle {
 		)
 	}
 
+	// Whether V8's Scope that starts at a place holds the top level. It says that a
+	// function's starts at its Parameters.
+	isTopScope(position: GeneratedPosition): boolean {
+		let offset = this.offsetOf(position)
+		let { parent, start } = this.top
+
+		return (
+			offset === 0 ||
+			(parent !== null && parent.start <= offset && offset <= start)
+		)
+	}
+
 	// How the Module of a script that holds one is spelled.
 	get spelling(): string | null {
 		return this.exposed[0]?.module ?? null

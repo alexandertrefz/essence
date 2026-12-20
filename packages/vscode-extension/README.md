@@ -315,6 +315,23 @@ debug a precompiled bundle without compiling at all. "Uncaught
 Exceptions" under Breakpoints pauses runtime failures on the mapped line with
 the failure's own message.
 
+An app that runs already, such as a page of Vite's dev server, is debugged with an
+`attach` configuration:
+
+```json
+{
+	"type": "essence",
+	"request": "attach",
+	"name": "Essence in the app",
+	"port": 9222
+}
+```
+
+`port` is the one given to Chrome's `--remote-debugging-port` or to Node's
+`--inspect`. VS Code's JavaScript debugger opens Chrome that way when its own
+configuration has a `port`, and both can be attached at once. `url` picks a page by
+a part of its address.
+
 The Debug Console, watches, conditions and log messages take Essence. An
 expression means what it would mean on the paused line, and the compiler says what
 is wrong with one that has a mistake.

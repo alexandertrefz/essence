@@ -17,6 +17,7 @@ export default defineConfig({
 		"testExplorer",
 		"debugger",
 		"breakpoints",
+		"attaching",
 		"tasks",
 		"editing",
 		"navigation",

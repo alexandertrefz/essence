@@ -1,5 +1,6 @@
 import { DEBUG_STORE } from "@essence-lang/compiler/rewriter/names"
 
+import type { CdpConnection } from "./cdp"
 import { DESCRIBE_BATCH_SOURCE, type DescribedValue } from "./render"
 
 // What the adapter puts into the program, under the one name it adds to the
@@ -19,7 +20,7 @@ type Store = {
 	runtime: Record<string, unknown>
 	modules: Map<string, Record<string, unknown>>
 }
-type Door = ((payload: string) => void) & {
+type Installed = ((payload: string) => void) & {
 	// What an evaluation reads: a name at the top of its Module, and the Function
 	// its `make` answers once the runtime is there.
 	read(
@@ -42,7 +43,7 @@ type Door = ((payload: string) => void) & {
 // Runs in the program, so it must stay self-contained, as the functions of
 // `render.ts` do. `send` is the binding, which takes a String.
 function installDoor(
-	send: Door,
+	send: Installed,
 	storeName: string,
 	describe: (...values: Array<unknown>) => string,
 ): void {
@@ -174,10 +175,77 @@ function installDoor(
 }
 
 // Tested here as a value and sent to the program as its source text.
-export const INSTALL_DOOR_SOURCE = `(() => {
+const INSTALL_DOOR_SOURCE = `(() => {
 	let name = ${JSON.stringify(DEBUGGER_GLOBAL)}
 	let send = globalThis[name]
 
 	Object.defineProperty(globalThis, name, { enumerable: false })
 	;(${installDoor.toString()})(send, ${JSON.stringify(DEBUG_STORE)}, ${DESCRIBE_BATCH_SOURCE})
 })()`
+
+// The adapter's side of it.
+export class Door {
+	private readonly definitions = new Map<string, string>()
+	// The script a page runs before its own, which holds all of this.
+	private onNewDocument: string | null = null
+
+	constructor(
+		private readonly cdp: CdpConnection,
+		// A page that loads anew starts without it.
+		private readonly isPage = false,
+	) {}
+
+	// The binding is there from now on, so reports can be listened for.
+	async install(): Promise<void> {
+		await this.cdp.send("Runtime.addBinding", { name: DEBUGGER_GLOBAL })
+		await this.cdp.send("Runtime.evaluate", {
+			expression: INSTALL_DOOR_SOURCE,
+		})
+
+		if (this.isPage) {
+			await this.cdp.send("Page.enable")
+			await this.keepForNewDocuments()
+		}
+	}
+
+	// What the breakpoints evaluate, each under the key its use names.
+	async define(definitions: Array<[string, string]>): Promise<void> {
+		for (let [key, make] of definitions) {
+			this.definitions.set(key, make)
+			await this.cdp.send("Runtime.evaluate", {
+				expression: definitionOf(key, make),
+			})
+		}
+
+		if (this.isPage && definitions.length > 0) {
+			await this.keepForNewDocuments()
+		}
+	}
+
+	private async keepForNewDocuments(): Promise<void> {
+		let former = this.onNewDocument
+		let { identifier } = await this.cdp.send<{ identifier: string }>(
+			"Page.addScriptToEvaluateOnNewDocument",
+			{
+				source: [
+					INSTALL_DOOR_SOURCE,
+					...[...this.definitions].map(([key, make]) =>
+						definitionOf(key, make),
+					),
+				].join("\n;"),
+			},
+		)
+
+		this.onNewDocument = identifier
+
+		if (former !== null) {
+			await this.cdp.send("Page.removeScriptToEvaluateOnNewDocument", {
+				identifier: former,
+			})
+		}
+	}
+}
+
+function definitionOf(key: string, make: string): string {
+	return `${DEBUGGER_GLOBAL}.define(${JSON.stringify(key)}, ${make})`
+}

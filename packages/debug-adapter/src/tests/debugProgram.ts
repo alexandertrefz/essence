@@ -32,6 +32,28 @@ export async function debugProgram(
 		writeFileSync(path.join(directory, name), text)
 	}
 
+	return session(directory, files, "launch", {
+		program: path.join(directory, "Main.es"),
+		...launch,
+	})
+}
+
+// An app that runs already, with its `.es` files in `directory`. A spec sets its
+// breakpoints and then calls `ready`.
+export function debugApp(
+	directory: string,
+	files: Record<string, string>,
+	attach: object,
+) {
+	return session(directory, files, "attach", attach)
+}
+
+async function session(
+	directory: string,
+	files: Record<string, string>,
+	request: "launch" | "attach",
+	configuration: object,
+) {
 	let client = new DebugClient("bun", adapterBinary, "essence")
 	let output: Array<DebugProtocol.OutputEvent["body"]> = []
 
@@ -50,15 +72,15 @@ export async function debugProgram(
 
 	initialized.catch(() => {})
 
-	let launched = client.launch({
-		program: path.join(directory, "Main.es"),
-		...launch,
-	} as never)
+	let started =
+		request === "launch"
+			? client.launch(configuration as never)
+			: client.attachRequest(configuration as never)
 
 	// A program that does not compile says why on the way to failing.
 	await Promise.race([
 		initialized,
-		launched.catch((error: Error) => {
+		started.catch((error: Error) => {
 			throw new Error(
 				`${error.message}\n${output.map((each) => each.output).join("")}`,
 			)
@@ -114,8 +136,12 @@ export async function debugProgram(
 		run: () =>
 			next(async () => {
 				await client.configurationDoneRequest()
-				await launched
+				await started
 			}),
+		ready: async () => {
+			await client.configurationDoneRequest()
+			await started
+		},
 		next,
 		resume: () => next(() => client.continueRequest({ threadId: 1 })),
 		// Where the program stands, as `name:line`.
@@ -159,7 +185,10 @@ export async function debugProgram(
 		outputs: output,
 		stop: async () => {
 			await client.stop()
-			rmSync(directory, { recursive: true, force: true })
+
+			if (request === "launch") {
+				rmSync(directory, { recursive: true, force: true })
+			}
 		},
 	}
 }

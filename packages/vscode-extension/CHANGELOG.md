@@ -662,6 +662,11 @@
   Essence, such as `fee::isGreaterThan(1)`, checked by the compiler as if written
   on the paused line. Any function or method in scope can be called, and the Debug
   Console completes names, members, methods and cases as the editor does.
+- The debugger attaches to a running app: the Essence modules of a page on Vite's
+  dev server, or of a server that Node runs. An `attach` configuration names the
+  `port` of Chrome's `--remote-debugging-port` or Node's `--inspect`. It works
+  beside VS Code's JavaScript debugger, and breakpoints move into a module that
+  was edited.
 - The Vite plugin's dev server serves Essence a debugger can read: unoptimised, and
   mapped to its `.es` files on the server side too. `debuggable: false` turns it
   off. Builds are as before.

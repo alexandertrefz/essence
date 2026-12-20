@@ -1,3 +1,4 @@
+import type { Bundle } from "./bundle"
 import { demangleName, isCompilerBinding } from "./names"
 
 // The pure half of the Variables view: which bindings a scope shows and under
@@ -39,14 +40,17 @@ export function scopeTitle(
 		type: string
 		startLocation?: { lineNumber: number; columnNumber?: number }
 	},
-	hasBundle: boolean,
+	bundle: Pick<Bundle, "isTopScope"> | null,
 ): string | null {
 	let isWhole =
 		type === "module" ||
-		(startLocation?.lineNumber === 0 &&
-			(startLocation.columnNumber ?? 0) === 0)
+		(startLocation !== undefined &&
+			bundle?.isTopScope({
+				line: startLocation.lineNumber,
+				column: startLocation.columnNumber ?? 0,
+			}) === true)
 
-	if (isWhole && hasBundle) {
+	if (isWhole && bundle !== null) {
 		return "Module"
 	}
 

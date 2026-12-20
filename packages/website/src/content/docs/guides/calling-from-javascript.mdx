@@ -964,6 +964,8 @@ installHost({
 
 Each plugin serves that import itself, so `installHost` throws in a program no plugin built. A capability you leave out stays the host's own. `essenceEsbuild({ capabilities: ["random", "terminal"] })` says what the app hands in: a module that names another fails the build with [`missing-capability`](/docs/reference/diagnostics#missing-capability), and `installHost` refuses any other name. Imports run before the code that imports them, so a module's constants are built with the standard capabilities. Call `installHost` in a module of its own, imported ahead of the `.es` files, when that matters. A capability a module defines must be listed in `capabilities`, as in `essenceEsbuild({ capabilities: ["storage"] })`, before `installHost` takes it.
 
+**Debugging.** The [Essence debugger](/docs/guides/debugging#debug-essence-inside-an-app) attaches to a page of Vite's dev server, and to a server that Node runs. For that, the dev server turns the optimiser off and keeps the names of each module. `essence({ debuggable: false })` serves what a build would hold instead. A build is the same either way.
+
 **`?raw`.** `import * as raw from "./Pricing.es?raw"` imports the compiled module without the conversion: Essence's own values, under the names the module exports. Vite uses `?raw` for a file's text; here it means the module's unconverted values. Step 7 shows what those look like.
 
 </StepItem>

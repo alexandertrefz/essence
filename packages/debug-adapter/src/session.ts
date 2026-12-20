@@ -5,6 +5,9 @@ import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import {
+	BreakpointEvent,
+	CapabilitiesEvent,
+	ContinuedEvent,
 	DebugSession,
 	ExitedEvent,
 	Handles,
@@ -17,25 +20,18 @@ import {
 } from "@vscode/debugadapter"
 import type { DebugProtocol } from "@vscode/debugprotocol"
 
-import { planBreakpoint, statementAt } from "./breakpoints"
 import { Bundle, type CallTarget } from "./bundle"
 import { CdpConnection } from "./cdp"
+import { ClientBreakpoints, type Program } from "./clientBreakpoints"
 import { ClientPaths } from "./clientPaths"
 import type { CompileDiagnostic, CompileFunction } from "./compile"
-import {
-	breakpointExpression,
-	type BreakpointReport,
-	type BreakpointRules,
-} from "./conditions"
-import { DEBUGGER_GLOBAL, INSTALL_DOOR_SOURCE } from "./door"
+import type { BreakpointReport } from "./conditions"
+import { Door, DEBUGGER_GLOBAL } from "./door"
+import { findTarget } from "./endpoint"
 import { type Evaluation, Evaluator, failureOf } from "./evaluation"
 import { type CdpCallFrame, type PresentedFrame, presentFrames } from "./frames"
 import { launchProgram } from "./launcher"
-import {
-	BundleMap,
-	type GeneratedPosition,
-	type OriginalPosition,
-} from "./maps"
+import { BundleMap, type GeneratedPosition } from "./maps"
 import { isSingleWord } from "./names"
 import {
 	type DescribedValue,
@@ -118,12 +114,27 @@ type EssenceLaunchArguments = DebugProtocol.LaunchRequestArguments & {
 // The bundle runs on one thread, and DAP still speaks in thread ids.
 const MAIN_THREAD_ID = 1
 
-type Debuggee = {
-	child: ChildProcess
-	cdp: CdpConnection
-	scripts: Scripts
+type EssenceAttachArguments = DebugProtocol.AttachRequestArguments & {
+	// Where the app listens for a debugger.
+	port?: number
+	address?: string
+	// A part of the page's address, where the browser shows several.
+	url?: string
+	glueFrames?: "hide" | "subtle"
+}
+
+type Debuggee = Program & {
+	// Null for an app the session did not start.
+	child: ChildProcess | null
+	breakpoints: ClientBreakpoints
 	scratchDirectory: string | null
 	keepArtifacts: boolean
+}
+
+type ServedScript = {
+	scriptId: string
+	hash: string
+	sourceMapURL?: string
 }
 
 type PausedParameters = {
@@ -217,13 +228,14 @@ export class EssenceDebugSession extends DebugSession {
 			let map = BundleMap.load(bundlePath!)
 			let bundle = map === null ? null : Bundle.load(bundlePath!, map)
 
-			this.debuggee = {
-				child: launched.child,
-				cdp: await CdpConnection.connect(launched.webSocketUrl),
+			let cdp = await CdpConnection.connect(launched.webSocketUrl)
+			let program: Program = {
+				cdp,
+				door: new Door(cdp),
 				scripts: new Scripts([
 					{
 						id: null,
-						url: pathToFileURL(bundlePath!).href,
+						address: { url: pathToFileURL(bundlePath!).href },
 						map,
 						bundle,
 						evaluator:
@@ -240,6 +252,16 @@ export class EssenceDebugSession extends DebugSession {
 									}),
 					},
 				]),
+			}
+
+			this.debuggee = {
+				...program,
+				child: launched.child,
+				breakpoints: this.breakpointsOf(program, () =>
+					program.scripts.hasMap
+						? "this file is not part of the launched program"
+						: "the compiled bundle carries no source map",
+				),
 				scratchDirectory,
 				keepArtifacts: args.keepArtifacts === true,
 			}
@@ -254,11 +276,11 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
-		let { child, cdp } = this.debuggee
+		let { child, cdp, door } = this.debuggee
 
 		// Wired before anything runs. `ExitedEvent` carries the code and
 		// `TerminatedEvent` ends the session, each sent exactly once.
-		child.on("exit", (code, signal) => {
+		child!.on("exit", (code, signal) => {
 			this.removeScratchDirectory(
 				this.debuggee?.scratchDirectory ?? null,
 				args,
@@ -312,6 +334,27 @@ export class EssenceDebugSession extends DebugSession {
 			state: this.pauseOnExceptionsState,
 		})
 
+		this.listenForReports(cdp)
+		await cdp.send("Runtime.runIfWaitingForDebugger")
+		await entryPause
+		await door.install()
+
+		this.sendEvent(new InitializedEvent())
+		this.sendResponse(response)
+	}
+
+	private breakpointsOf(
+		program: Program,
+		missingFile: () => string,
+	): ClientBreakpoints {
+		return new ClientBreakpoints(program, {
+			evaluated: (text, place, use) => this.evaluated(text, place, use),
+			spell: (source) => this.clientPaths.spell(source),
+			missingFile,
+		})
+	}
+
+	private listenForReports(cdp: CdpConnection): void {
 		cdp.on<{ name: string; payload: string }>(
 			"Runtime.bindingCalled",
 			({ name, payload }) => {
@@ -320,15 +363,211 @@ export class EssenceDebugSession extends DebugSession {
 				}
 			},
 		)
-		await cdp.send("Runtime.addBinding", { name: DEBUGGER_GLOBAL })
-		await cdp.send("Runtime.runIfWaitingForDebugger")
-		await entryPause
-		await cdp.send("Runtime.evaluate", {
-			expression: INSTALL_DOOR_SOURCE,
-		})
+	}
 
+	// Set once the client has gone, which it may while the app is looked for.
+	private isOver = false
+
+	protected override async attachRequest(
+		response: DebugProtocol.AttachResponse,
+		// A client leaves them out where the configuration says nothing.
+		{ port, address, url, glueFrames }: EssenceAttachArguments = {},
+	): Promise<void> {
+		this.glueFramesMode = glueFrames === "subtle" ? "subtle" : "hide"
+
+		if (typeof port !== "number") {
+			this.sendErrorResponse(
+				response,
+				1001,
+				"the attach configuration names no 'port'.",
+			)
+
+			return
+		}
+
+		try {
+			let app = await findTarget({
+				port,
+				address: address ?? "127.0.0.1",
+				url: url ?? null,
+			})
+			let cdp = await CdpConnection.connect(app.webSocketUrl)
+
+			if (this.isOver) {
+				cdp.close()
+
+				return
+			}
+
+			let program: Program = {
+				cdp,
+				door: new Door(cdp, app.isPage),
+				scripts: new Scripts(),
+			}
+
+			this.debuggee = {
+				...program,
+				child: null,
+				breakpoints: this.breakpointsOf(
+					program,
+					() => "the app has loaded no module made from this file",
+				),
+				scratchDirectory: null,
+				keepArtifacts: false,
+			}
+			this.entryPauseSeen = true
+			await this.listenToApp(program)
+		} catch (error) {
+			this.sendErrorResponse(
+				response,
+				1002,
+				error instanceof Error ? error.message : String(error),
+			)
+
+			return
+		}
+
+		// The JavaScript debugger stops on exceptions, and V8 has one setting for
+		// all that are attached.
+		this.sendEvent(
+			new CapabilitiesEvent({ exceptionBreakpointFilters: [] }),
+		)
 		this.sendEvent(new InitializedEvent())
 		this.sendResponse(response)
+	}
+
+	private async listenToApp({ cdp, door }: Program): Promise<void> {
+		cdp.onClose(() => {
+			if (this.debuggee?.cdp === cdp) {
+				this.debuggee = null
+				this.sendEvent(new TerminatedEvent())
+			}
+		})
+		cdp.on<PausedParameters>("Debugger.paused", (params) =>
+			this.onAppPaused(params),
+		)
+		cdp.on("Debugger.resumed", () => this.onAppResumed())
+		cdp.on<ServedScript>("Debugger.scriptParsed", (served) => {
+			// Told of on the way out, after the session has let the app go.
+			if (this.debuggee === null) {
+				return
+			}
+
+			let map = BundleMap.inline(served.sourceMapURL ?? "")
+
+			if (map === null) {
+				this.passOver(served)
+
+				return
+			}
+
+			let taken = this.takeIn(served, map)
+
+			this.arriving.add(taken)
+			void taken.finally(() => this.arriving.delete(taken))
+		})
+		// The page is loading anew.
+		cdp.on("Runtime.executionContextsCleared", () => {
+			this.debuggee?.scripts.clear()
+		})
+		this.listenForReports(cdp)
+
+		await cdp.send("Runtime.enable")
+		// Every script the app has read so far is told of before this is answered.
+		await cdp.send("Debugger.enable")
+		await door.install()
+		await Promise.all(this.arriving)
+	}
+
+	// V8 skips every script that is not Essence, so a step that leaves Essence ends
+	// where the app comes back to it.
+	private passOver({ scriptId }: ServedScript): void {
+		this.debuggee?.cdp
+			.send("Debugger.setBlackboxedRanges", {
+				scriptId,
+				positions: [{ lineNumber: 0, columnNumber: 0 }],
+			})
+			.catch(() => {})
+	}
+
+	// The Essence scripts the app has read whose text is still to come.
+	private arriving = new Set<Promise<void>>()
+
+	private async takeIn(
+		{ scriptId, hash }: ServedScript,
+		map: BundleMap,
+	): Promise<void> {
+		let { cdp, scripts, breakpoints } = this.debuggee!
+
+		try {
+			let { scriptSource } = await cdp.send<{ scriptSource: string }>(
+				"Debugger.getScriptSource",
+				{ scriptId },
+			)
+			let script = scripts.addServed(
+				{ id: scriptId, hash },
+				scriptSource,
+				map,
+			)
+
+			this.blackbox(script)
+
+			for (let breakpoint of await breakpoints.addScript(script)) {
+				this.sendEvent(new BreakpointEvent("changed", breakpoint))
+			}
+		} catch {
+			// The page left while it was asked.
+		}
+	}
+
+	// A pause that another debugger of the app asked for, or a `debugger`
+	// Statement in its JavaScript. The client hears nothing of it.
+	private foreignPause: PausedParameters | null = null
+
+	// Counts the pauses and resumes, since a pause may have to wait.
+	private turns = 0
+
+	// Set from a pause request to the pause it earns.
+	private pauseAsked = false
+
+	private onAppPaused(params: PausedParameters): void {
+		let turn = ++this.turns
+
+		// A breakpoint at the top of a Module is hit right after it was read.
+		void Promise.allSettled(this.arriving).then(() => {
+			if (turn !== this.turns) {
+				return
+			}
+
+			let [top] = params.callFrames
+			let isStep =
+				this.pendingStep !== null &&
+				top !== undefined &&
+				this.debuggee?.scripts.withId(top.location.scriptId) != null
+
+			if (
+				isStep ||
+				this.pauseAsked ||
+				(params.hitBreakpoints?.length ?? 0) > 0
+			) {
+				this.onPaused(params)
+			} else if (params.reason === "Break on start") {
+				this.debuggee?.cdp.send("Debugger.resume").catch(() => {})
+			} else {
+				this.foreignPause = params
+			}
+		})
+	}
+
+	// Another debugger may resume what this one shows.
+	private onAppResumed(): void {
+		this.turns += 1
+		this.foreignPause = null
+
+		if (this.lastPause !== null) {
+			this.forgetPause()
+			this.sendEvent(new ContinuedEvent(MAIN_THREAD_ID, true))
+		}
 	}
 
 	// Tells V8 what to step over.
@@ -408,15 +647,19 @@ export class EssenceDebugSession extends DebugSession {
 				: isEntry
 					? "entry"
 					: hits.length === 0
-						? "step"
+						? this.pauseAsked
+							? "pause"
+							: "step"
 						: hits.some(
 									(identifier) =>
-										!this.functionBreakpoints.includes(
+										this.debuggee?.breakpoints.isFunctions(
 											identifier,
-										),
+										) !== true,
 							  )
 							? "breakpoint"
 							: "function breakpoint"
+
+		this.pauseAsked = false
 
 		if (reason !== "step" || this.pendingStep === null) {
 			this.pendingStep = null
@@ -721,7 +964,10 @@ export class EssenceDebugSession extends DebugSession {
 	protected override async configurationDoneRequest(
 		response: DebugProtocol.ConfigurationDoneResponse,
 	): Promise<void> {
-		if (this.debuggee !== null) {
+		if (this.debuggee?.child === null) {
+			// For a server that was started to wait.
+			await this.debuggee.cdp.send("Runtime.runIfWaitingForDebugger")
+		} else if (this.debuggee !== null) {
 			if (this.stopOnEntry) {
 				await this.placeEntryBreakpoints()
 			}
@@ -736,19 +982,19 @@ export class EssenceDebugSession extends DebugSession {
 	// first statement the author wrote.
 	private async placeEntryBreakpoints(): Promise<void> {
 		let { scripts, cdp } = this.debuggee!
-		let entries = [...scripts].flatMap(({ url, bundle }) =>
+		let entries = [...scripts].flatMap(({ address, bundle }) =>
 			(bundle?.entryStatements() ?? []).map((entry) => ({
-				url,
+				address,
 				...entry,
 			})),
 		)
 
 		this.entryBreakpoints = []
 
-		for (let { url, line, column } of entries) {
+		for (let { address, line, column } of entries) {
 			await cdp
 				.send<{ breakpointId: string }>("Debugger.setBreakpointByUrl", {
-					url,
+					...address,
 					lineNumber: line,
 					columnNumber: column,
 				})
@@ -771,181 +1017,58 @@ export class EssenceDebugSession extends DebugSession {
 	protected override async pauseRequest(
 		response: DebugProtocol.PauseResponse,
 	): Promise<void> {
-		await this.debuggee?.cdp.send("Debugger.pause").catch(() => {})
+		let foreign = this.foreignPause
+
+		this.pauseAsked = true
 		this.sendResponse(response)
+
+		if (foreign === null) {
+			await this.debuggee?.cdp.send("Debugger.pause").catch(() => {})
+		} else {
+			// The app stands already, where something else stopped it.
+			this.foreignPause = null
+			this.onPaused(foreign)
+		}
 	}
-
-	// The CDP breakpoints set per client source. `setBreakpoints` replaces a
-	// source's set, so the previous ones are removed first.
-	private breakpointLedger = new Map<string, Array<string>>()
-
-	// Where each breakpoint that reports something stands, by its key.
-	private reportingBreakpoints = new Map<string, OriginalPosition>()
 
 	protected override async setBreakPointsRequest(
 		response: DebugProtocol.SetBreakpointsResponse,
 		args: DebugProtocol.SetBreakpointsArguments,
 	): Promise<void> {
-		let clientPath = args.source.path ?? ""
+		let requested = args.breakpoints ?? []
 
 		if (args.source.path !== undefined) {
 			this.clientPaths.learn(args.source.path)
 		}
 
-		let requested = args.breakpoints ?? []
-		let debuggee = this.debuggee
-
-		if (debuggee === null) {
-			response.body = {
-				breakpoints: requested.map(({ line }) => ({
-					verified: false,
-					line,
-					message: "no program is running yet",
-				})),
-			}
-			this.sendResponse(response)
-
-			return
+		response.body = {
+			breakpoints:
+				this.debuggee === null
+					? requested.map(({ line }) => ({
+							verified: false,
+							line,
+							message: "no program is running yet",
+						}))
+					: await this.debuggee.breakpoints.setLines(
+							args.source.path ?? "",
+							requested,
+						),
 		}
-
-		await this.removeBreakpoints(
-			this.breakpointLedger.get(clientPath) ?? [],
-		)
-		this.breakpointLedger.delete(clientPath)
-
-		let identifiers: Array<string> = []
-		let breakpoints: Array<DebugProtocol.Breakpoint> = []
-
-		for (let each of requested) {
-			let placed = await this.placeLineBreakpoint(clientPath, each)
-
-			identifiers.push(...placed.identifiers)
-			breakpoints.push(placed.breakpoint)
-		}
-
-		this.breakpointLedger.set(clientPath, identifiers)
-		response.body = { breakpoints }
 		this.sendResponse(response)
 	}
-
-	// Sets a breakpoint in each script made from a file. The client hears of the
-	// newest that took it.
-	private async placeLineBreakpoint(
-		clientPath: string,
-		{ line, column, ...rules }: DebugProtocol.SourceBreakpoint,
-	): Promise<{
-		identifiers: Array<string>
-		breakpoint: DebugProtocol.Breakpoint
-	}> {
-		let { scripts } = this.debuggee!
-		let identifiers: Array<string> = []
-		let verified: DebugProtocol.Breakpoint | null = null
-		let problem: string | null = null
-
-		for (let { script, map, source } of scripts.madeFrom(clientPath)) {
-			let plan = planBreakpoint(map, source, line)
-
-			if ("problem" in plan) {
-				problem ??= plan.problem
-
-				continue
-			}
-
-			let position =
-				(column === undefined
-					? null
-					: statementAt(script, source, line, column)) ??
-				plan.generated
-			let placed = await this.placeBreakpoint({ script, position }, rules)
-
-			if ("problem" in placed) {
-				problem ??= placed.problem
-
-				continue
-			}
-
-			identifiers.push(placed.identifier)
-			// A column in the answer makes the client draw it inside the line, so
-			// only one that was asked for has one.
-			verified ??= {
-				verified: true,
-				line: placed.original?.line ?? plan.line,
-				...(column === undefined || placed.original === null
-					? {}
-					: { column: placed.original.column + 1 }),
-			}
-		}
-
-		return {
-			identifiers,
-			breakpoint: verified ?? {
-				verified: false,
-				line,
-				message:
-					problem ??
-					(scripts.hasMap
-						? "this file is not part of the launched program"
-						: "the compiled bundle carries no source map"),
-			},
-		}
-	}
-
-	// The CDP breakpoints of the client's function breakpoints, which each request
-	// replaces as a whole.
-	private functionBreakpoints: Array<string> = []
 
 	protected override async setFunctionBreakPointsRequest(
 		response: DebugProtocol.SetFunctionBreakpointsResponse,
 		args: DebugProtocol.SetFunctionBreakpointsArguments,
 	): Promise<void> {
-		await this.removeBreakpoints(this.functionBreakpoints)
-		this.functionBreakpoints = []
-
-		let breakpoints: Array<DebugProtocol.Breakpoint> = []
-
-		for (let { name, ...rules } of args.breakpoints) {
-			let entries = [...(this.debuggee?.scripts ?? [])].flatMap(
-				(script) =>
-					(script.bundle?.functionEntries(name) ?? []).map(
-						(position) => ({ script, position }),
-					),
-			)
-			let problem = `no function the program uses is called '${name}'`
-			let first: OriginalPosition | null = null
-
-			// An overload set, or Methods of one name, are one breakpoint here.
-			for (let entry of entries) {
-				let placed = await this.placeBreakpoint(entry, rules)
-
-				if ("problem" in placed) {
-					problem = placed.problem
-				} else {
-					this.functionBreakpoints.push(placed.identifier)
-					first ??= placed.original
-				}
-			}
-
-			breakpoints.push(
-				first === null
-					? { verified: false, message: problem }
-					: {
-							verified: true,
-							line: first.line,
-							source: {
-								name: path.basename(first.source),
-								path: this.clientPaths.spell(first.source),
-							},
-						},
-			)
+		response.body = {
+			breakpoints:
+				(await this.debuggee?.breakpoints.setFunctions(
+					args.breakpoints,
+				)) ?? args.breakpoints.map(() => ({ verified: false })),
 		}
-
-		response.body = { breakpoints }
 		this.sendResponse(response)
 	}
-
-	// How many of the client's breakpoints each CDP breakpoint stands for, where
-	// more than one does.
-	private sharedBreakpoints = new Map<string, number>()
 
 	protected override breakpointLocationsRequest(
 		response: DebugProtocol.BreakpointLocationsResponse,
@@ -969,119 +1092,10 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
-	private async removeBreakpoints(identifiers: Array<string>): Promise<void> {
-		for (let breakpointId of identifiers) {
-			let others = (this.sharedBreakpoints.get(breakpointId) ?? 1) - 1
-
-			if (others > 0) {
-				this.sharedBreakpoints.set(breakpointId, others)
-				continue
-			}
-
-			this.sharedBreakpoints.delete(breakpointId)
-			this.plainBreakpoints.delete(breakpointId)
-			await this.debuggee?.cdp
-				.send("Debugger.removeBreakpoint", { breakpointId })
-				.catch(() => {})
-		}
-	}
-
-	// The breakpoints without rules, by their CDP breakpoint. V8 takes one
-	// breakpoint for each place, so a function's and a line's may be the same.
-	private plainBreakpoints = new Map<
-		string,
-		{ place: string; original: OriginalPosition | null }
-	>()
-
-	// Sets one breakpoint at a place of a script, which the script's map put there.
-	private async placeBreakpoint(
-		scriptPlace: ScriptPlace,
-		{ condition, hitCondition, logMessage }: BreakpointRules,
-	): Promise<
-		| { identifier: string; original: OriginalPosition | null }
-		| { problem: string }
-	> {
-		let { cdp } = this.debuggee!
-		let { script, position } = scriptPlace
-
-		// The same breakpoint keeps its key, and so its hit count, when the client
-		// sends a file's breakpoints again.
-		let rules = { condition, hitCondition, logMessage }
-		let key = JSON.stringify([script.url, position, rules])
-		let checked = await breakpointExpression(key, rules, (text, use) =>
-			this.evaluated(text, scriptPlace, use),
-		)
-
-		if ("problem" in checked) {
-			return checked
-		}
-
-		for (let [own, make] of checked.definitions) {
-			await cdp.send("Runtime.evaluate", {
-				expression: `${DEBUGGER_GLOBAL}.define(${JSON.stringify(own)}, ${make})`,
-			})
-		}
-
-		let place = `${script.url}:${position.line}:${position.column}`
-		let standing = [...this.plainBreakpoints].find(
-			([, each]) => each.place === place,
-		)
-
-		if (standing !== undefined && checked.expression === null) {
-			let [identifier, { original }] = standing
-
-			this.sharedBreakpoints.set(
-				identifier,
-				(this.sharedBreakpoints.get(identifier) ?? 1) + 1,
-			)
-
-			return { identifier, original }
-		}
-
-		try {
-			let { breakpointId, locations } = await cdp.send<{
-				breakpointId: string
-				locations: Array<{ lineNumber: number; columnNumber?: number }>
-			}>("Debugger.setBreakpointByUrl", {
-				url: script.url,
-				lineNumber: position.line,
-				columnNumber: position.column,
-				condition: checked.expression ?? undefined,
-			})
-
-			// V8 may slide the breakpoint to the nearest breakable position, so
-			// that position's source line is reported.
-			let [actual] = locations
-			let original =
-				script.map?.originalPositionFor(
-					actual === undefined
-						? position
-						: {
-								line: actual.lineNumber,
-								column: actual.columnNumber ?? 0,
-							},
-				) ?? null
-
-			if (original !== null) {
-				this.reportingBreakpoints.set(key, original)
-			}
-
-			if (checked.expression === null) {
-				this.plainBreakpoints.set(breakpointId, { place, original })
-			}
-
-			return { identifier: breakpointId, original }
-		} catch (error) {
-			return {
-				problem: error instanceof Error ? error.message : String(error),
-			}
-		}
-	}
-
 	// What a breakpoint logged, or why it could not decide, with the place it
 	// stands at for the client to link.
 	private reportBreakpoint({ key, text, error }: BreakpointReport): void {
-		let place = this.reportingBreakpoints.get(key)
+		let place = this.debuggee?.breakpoints.placeOfReport(key) ?? null
 		let event: DebugProtocol.OutputEvent = new OutputEvent(
 			text === undefined
 				? `The breakpoint could not be checked and does not stop: ${failureOf(error!)}\n`
@@ -1089,7 +1103,7 @@ export class EssenceDebugSession extends DebugSession {
 			text === undefined ? "stderr" : "console",
 		)
 
-		if (place !== undefined) {
+		if (place !== null) {
 			event.body.source = {
 				name: path.basename(place.source),
 				path: this.clientPaths.spell(place.source),
@@ -1110,11 +1124,13 @@ export class EssenceDebugSession extends DebugSession {
 				? "uncaught"
 				: "none"
 
-		this.debuggee?.cdp
-			.send("Debugger.setPauseOnExceptions", {
-				state: this.pauseOnExceptionsState,
-			})
-			.catch(() => {})
+		if (this.debuggee !== null && this.debuggee.child !== null) {
+			this.debuggee.cdp
+				.send("Debugger.setPauseOnExceptions", {
+					state: this.pauseOnExceptionsState,
+				})
+				.catch(() => {})
+		}
 
 		this.sendResponse(response)
 	}
@@ -1204,10 +1220,7 @@ export class EssenceDebugSession extends DebugSession {
 
 		response.body = {
 			scopes: (raw?.scopeChain ?? []).flatMap((scope) => {
-				let title = scopeTitle(
-					scope,
-					place !== null && place.script.bundle !== null,
-				)
+				let title = scopeTitle(scope, place?.script.bundle ?? null)
 				let { objectId } = scope.object
 
 				return title === null || objectId === undefined
@@ -1734,11 +1747,15 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
-	private async resumeDebuggee(): Promise<void> {
+	private forgetPause(): void {
 		this.lastPause = null
 		this.presentedFrames = []
 		this.variableHandles.reset()
 		this.releaseVariableObjects()
+	}
+
+	private async resumeDebuggee(): Promise<void> {
+		this.forgetPause()
 		await this.debuggee?.cdp.send("Debugger.resume").catch(() => {
 			// A resume can race the program's exit, which the exit path
 			// reports.
@@ -1865,21 +1882,30 @@ export class EssenceDebugSession extends DebugSession {
 	private teardown(): void {
 		let debuggee = this.debuggee
 
+		this.isOver = true
+
 		if (debuggee === null) {
 			return
+		}
+
+		let { child } = debuggee
+
+		// The app goes on without the debugger.
+		if (child === null && this.lastPause !== null) {
+			debuggee.cdp.send("Debugger.resume").catch(() => {})
 		}
 
 		this.debuggee = null
 		debuggee.cdp.close()
 
-		if (debuggee.child.exitCode === null) {
-			debuggee.child.kill()
+		if (child !== null && child.exitCode === null) {
+			child.kill()
 
 			// A program that ignores SIGTERM is killed after two seconds. The
 			// timer is unreferenced so it does not hold a clean exit open.
 			let escalation = setTimeout(() => {
-				if (debuggee.child.exitCode === null) {
-					debuggee.child.kill("SIGKILL")
+				if (child.exitCode === null) {
+					child.kill("SIGKILL")
 				}
 			}, 2_000)
 

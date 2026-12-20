@@ -602,6 +602,16 @@ function fillDebugConfiguration(config) {
 // Checks a configuration and completes it; the Debug Adapter compiles and
 // drives the program.
 async function completeDebugConfiguration(folder, config) {
+	if (config.request === "attach") {
+		if (typeof config.port !== "number") {
+			reportFailure("'port' must name the port the app listens on.")
+
+			return undefined
+		}
+
+		return config
+	}
+
 	// A source launch is checked here, before a session starts. A precompiled
 	// `artifact` is left to the Adapter.
 	if (typeof config.artifact !== "string") {

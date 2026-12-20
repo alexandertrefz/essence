@@ -265,6 +265,36 @@
 								"description": "Debug tests rather than the program: 'program' is compiled with its tests section and these test ids are run. An empty array runs every test in the file."
 							}
 						}
+					},
+					"attach": {
+						"required": [
+							"port"
+						],
+						"properties": {
+							"port": {
+								"type": "number",
+								"description": "Where the app listens for a debugger: the port given to Chrome's '--remote-debugging-port' or to Node's '--inspect'.",
+								"default": 9222
+							},
+							"address": {
+								"type": "string",
+								"description": "The address the app listens on.",
+								"default": "127.0.0.1"
+							},
+							"url": {
+								"type": "string",
+								"description": "A part of the page's address, such as 'localhost:5173', for a browser that shows several pages."
+							},
+							"glueFrames": {
+								"type": "string",
+								"enum": [
+									"hide",
+									"subtle"
+								],
+								"description": "What becomes of compiler-generated stack frames: hidden entirely, or shown greyed out.",
+								"default": "hide"
+							}
+						}
 					}
 				},
 				"initialConfigurations": [
@@ -284,6 +314,16 @@
 							"request": "launch",
 							"name": "Debug ${1:Program}",
 							"program": "^\"\\${workspaceFolder}/${1:Program}.es\""
+						}
+					},
+					{
+						"label": "Essence: Attach",
+						"description": "Debug the Essence modules of a running app, such as a page of Vite's dev server",
+						"body": {
+							"type": "essence",
+							"request": "attach",
+							"name": "Attach to ${1:the app}",
+							"port": 9222
 						}
 					}
 				]

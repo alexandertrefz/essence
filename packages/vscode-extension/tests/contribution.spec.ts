@@ -30,6 +30,12 @@ describe("the debugger contribution", () => {
 		])
 	})
 
+	it("requires a port to attach to", () => {
+		expect(debuggers[0]!.configurationAttributes.attach.required).toEqual([
+			"port",
+		])
+	})
+
 	// A starter configuration missing a required attribute would need repair
 	// before first use.
 	it("writes complete starter configurations", () => {
@@ -41,8 +47,15 @@ describe("the debugger contribution", () => {
 
 		for (let snippet of debuggers[0]!.configurationSnippets) {
 			expect(snippet.body.type).toBe("essence")
-			expect(snippet.body.request).toBe("launch")
-			expect(typeof snippet.body.program).toBe("string")
+
+			let { required } =
+				debuggers[0]!.configurationAttributes[
+					snippet.body.request as "launch" | "attach"
+				]
+
+			for (let attribute of required) {
+				expect(snippet.body).toHaveProperty(attribute)
+			}
 		}
 	})
 

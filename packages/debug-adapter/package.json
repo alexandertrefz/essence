@@ -38,8 +38,10 @@
 		"source-map": "0.6.1"
 	},
 	"devDependencies": {
+		"@essence-lang/client": "workspace:*",
 		"@essence-lang/fixtures": "workspace:*",
 		"@essence-lang/runtime": "workspace:*",
-		"@vscode/debugadapter-testsupport": "1.68.0"
+		"@vscode/debugadapter-testsupport": "1.68.0",
+		"vite": "8.1.5"
 	}
 }

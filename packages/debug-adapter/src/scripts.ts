@@ -8,11 +8,15 @@ import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
 // The scripts of the program that hold Essence. A launched program has one, its
 // bundle. A dev server serves each Module as one, and again after an edit. See "The scripts of a program" in DEVELOPMENT.md.
 
+// A served script goes by its text. The page may load the same one again, and V8
+// then puts the breakpoints into that one as well.
+export type ScriptAddress = { url: string } | { scriptHash: string }
+
 export type Script = {
 	// What V8 calls it, known once the program has read it.
 	id: string | null
 	// What a breakpoint calls it.
-	url: string
+	address: ScriptAddress
 	// Null where it has none. It binds no breakpoints then.
 	map: BundleMap | null
 	// Null where it has no map to name its bindings by.
@@ -24,6 +28,10 @@ export type Script = {
 // A place in one of them.
 export type ScriptPlace = { script: Script; position: GeneratedPosition }
 
+export function addressKey({ address }: Script): string {
+	return "url" in address ? address.url : address.scriptHash
+}
+
 export class Scripts {
 	private all: Array<Script>
 
@@ -31,9 +39,20 @@ export class Scripts {
 		this.all = all
 	}
 
-	// The newest first, since an edited file is served again as another script.
+	// The newest first, since an edited file is served again as another script. Of
+	// those with the same text, one stands for all.
 	[Symbol.iterator](): IterableIterator<Script> {
-		return this.all.toReversed().values()
+		let byAddress = new Map<string, Script>()
+
+		for (let script of this.all.toReversed()) {
+			let key = addressKey(script)
+
+			if (!byAddress.has(key)) {
+				byAddress.set(key, script)
+			}
+		}
+
+		return byAddress.values()
 	}
 
 	get hasMap(): boolean {
@@ -41,7 +60,16 @@ export class Scripts {
 	}
 
 	withUrl(url: string): Script | null {
-		return this.all.find((script) => script.url === url) ?? null
+		return (
+			this.all.find(
+				({ address }) => "url" in address && address.url === url,
+			) ?? null
+		)
+	}
+
+	// A page that loads anew leaves its scripts behind.
+	clear(): void {
+		this.all = []
 	}
 
 	placeOf(frame: CdpCallFrame): ScriptPlace | null {
@@ -62,14 +90,14 @@ export class Scripts {
 
 	// Takes in a script that a dev server made of one `.es` file.
 	addServed(
-		{ id, url }: { id: string; url: string },
+		{ id, hash }: { id: string; hash: string },
 		text: string,
 		map: BundleMap,
 	): Script {
 		let bundle = Bundle.parseOrNull(text, map)
 		let script: Script = {
 			id,
-			url,
+			address: { scriptHash: hash },
 			map,
 			bundle,
 			evaluator:

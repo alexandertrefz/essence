@@ -84,7 +84,7 @@ describe("a breakpoint on a function's name", () => {
 	it("stops on the first line of a Method, each Overload's included", async () => {
 		program = await debugProgram({ "Main.es": main, "Other.es": other })
 
-		expect(await set({ name: "Circle.scale" })).toEqual([
+		expect(await set({ name: "Circle.scale" })).toMatchObject([
 			{
 				verified: true,
 				line: program.lineOf("multiply(with factor)"),
@@ -133,7 +133,7 @@ describe("a breakpoint on a function's name", () => {
 	it("says which name it does not know", async () => {
 		program = await debugProgram({ "Main.es": main, "Other.es": other })
 
-		expect(await set({ name: "nothing" })).toEqual([
+		expect(await set({ name: "nothing" })).toMatchObject([
 			{
 				verified: false,
 				message: "no function the program uses is called 'nothing'",

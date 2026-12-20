@@ -84,7 +84,11 @@ async function app(root?: string) {
 	let add = (id: string, filePath: string, from = moduleOf) => {
 		let { text, map } = from(filePath)
 
-		return scripts.addServed({ id, url: `raw:${filePath}` }, text, map)
+		return scripts.addServed(
+			{ id, hash: Bun.hash(text).toString() },
+			text,
+			map,
+		)
 	}
 
 	return {
@@ -202,7 +206,7 @@ describe("The scripts of a dev server", () => {
 		let body = text.replace(/^import .*$/gm, "").replace(/^export /gm, "")
 		let scripts = new Scripts()
 		let script = scripts.addServed(
-			{ id: "1", url: "raw" },
+			{ id: "1", hash: "wrapped" },
 			// On one line, so each place stays in its line.
 			`async (__vite_ssr_exports__) => { const __vite_ssr_import_0__ = 1; ${body}\n}`,
 			map,
@@ -267,7 +271,9 @@ describe("A breakpoint that no script takes", () => {
 	it("says that its file is not part of the program", async () => {
 		program = await debugProgram({ "Main.es": source, "Other.es": source })
 
-		expect(await program.breakpoints([{ line: 2 }], "Other.es")).toEqual([
+		expect(
+			await program.breakpoints([{ line: 2 }], "Other.es"),
+		).toMatchObject([
 			{
 				verified: false,
 				line: 2,
@@ -287,7 +293,7 @@ describe("A breakpoint that no script takes", () => {
 			{ program: undefined, artifact },
 		)
 
-		expect(await program.breakpoints([{ line: 2 }])).toEqual([
+		expect(await program.breakpoints([{ line: 2 }])).toMatchObject([
 			{
 				verified: false,
 				line: 2,

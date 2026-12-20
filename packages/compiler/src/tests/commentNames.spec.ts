@@ -43,7 +43,6 @@ const OUTSIDE_NAMES = new Map([
 	["FileOperationPatternOptions", "the Language Server Protocol's type"],
 	["ignoreCase", "the field of `FileOperationPatternOptions`"],
 	["fixAll", "the Language Server Protocol's `source.fixAll` kind"],
-	["setBreakpoints", "the Debug Adapter Protocol's request"],
 	["configurationDone", "the Debug Adapter Protocol's request"],
 	["strictFunctionTypes", "the TypeScript compiler option"],
 	["compressHTML", "the Astro configuration option"],

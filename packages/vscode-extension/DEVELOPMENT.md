@@ -185,9 +185,12 @@ what the Debug Adapter said, and the run prints the extension's output channels.
 The extension-host suite checks F5 without a launch.json, a breakpoint with the
 frame and the values it shows, and a breakpoint inside a test. It also checks a
 condition, a log message, a breakpoint by name, inline values, the choice of a
-call, the step into the library, and Essence evaluated and completed at a stop. The rest is checked by hand for a release, in
-the Extension Development Host:
+call, the step into the library, Essence evaluated and completed at a stop, and a
+session attached to a dev server that `testHost.js` runs under Node. The rest is
+checked by hand for a release, in the Extension Development Host:
 
+- In `examples/client-2048`, a `chrome` launch with a `port` and an `essence`
+  attach to the same port stop in `Game.es` when an arrow key is pressed.
 - The entry F5 uses without a launch.json appears in the Run and Debug view's
   picker too.
 - Stepping over a `match` treats it as one statement while stepping in enters

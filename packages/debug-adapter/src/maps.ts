@@ -23,6 +23,7 @@ export type OriginalPosition = {
 export class BundleMap {
 	private consumer: SourceMapConsumer
 	readonly sources: Array<string>
+	private knownColumns: Map<number, Array<number>> | null = null
 
 	constructor(raw: RawSourceMap) {
 		this.consumer = new SourceMapConsumer(raw)
@@ -55,14 +56,12 @@ export class BundleMap {
 		}
 
 		try {
-			let map = new BundleMap(
-				JSON.parse(
-					Buffer.from(data, "base64").toString("utf-8"),
-				) as RawSourceMap,
-			)
+			let raw = JSON.parse(
+				Buffer.from(data, "base64").toString("utf-8"),
+			) as RawSourceMap
 
-			return map.sources.some((source) => source.endsWith(".es"))
-				? map
+			return raw.sources.some((source) => source?.endsWith(".es"))
+				? new BundleMap(raw)
 				: null
 		} catch {
 			return null
@@ -106,11 +105,24 @@ export class BundleMap {
 		return null
 	}
 
+	// The compiler's own maps end a mapping behind its name, and V8 says that a
+	// `return` is left there. So the last place of the line that has one counts.
 	originalPositionFor(position: GeneratedPosition): OriginalPosition | null {
+		let line = position.line + 1
 		let original = this.consumer.originalPositionFor({
-			line: position.line + 1,
+			line,
 			column: position.column,
 		})
+
+		if (original.source === null) {
+			let column = this.mappedColumns
+				.get(position.line)
+				?.findLast((each) => each <= position.column)
+
+			if (column !== undefined) {
+				original = this.consumer.originalPositionFor({ line, column })
+			}
+		}
 
 		if (original.source === null || original.line === null) {
 			return null
@@ -121,6 +133,25 @@ export class BundleMap {
 			line: original.line,
 			column: original.column ?? 0,
 		}
+	}
+
+	// Where a mapping to a source starts, by the generated line.
+	private get mappedColumns(): Map<number, Array<number>> {
+		if (this.knownColumns === null) {
+			let columns = new Map<number, Array<number>>()
+
+			this.eachMapping(({ source, generatedLine, generatedColumn }) => {
+				if (source !== null) {
+					let known = columns.get(generatedLine) ?? []
+
+					known.push(generatedColumn)
+					columns.set(generatedLine, known)
+				}
+			})
+			this.knownColumns = columns
+		}
+
+		return this.knownColumns
 	}
 
 	// The Essence text of a source, which the compiler puts into the map.
@@ -143,7 +174,8 @@ export class BundleMap {
 			visit({
 				generatedLine: mapping.generatedLine - 1,
 				generatedColumn: mapping.generatedColumn,
-				source: mapping.source,
+				// The library names the source of one that maps to nothing `.`.
+				source: mapping.originalLine === null ? null : mapping.source,
 				originalLine: mapping.originalLine,
 				name: mapping.name ?? null,
 			})

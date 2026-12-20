@@ -20,6 +20,12 @@ author wrote — a `match` reads as one frame, standard-library frames as
 the runtime and, with `justMyCode`, over the standard library, and the Variables view renders values the way
 `Terminal.inspect` spells them, live inside the debuggee.
 
+An attach takes the `port` of an app that runs already: Chrome with
+`--remote-debugging-port`, or Node with `--inspect`. `address` and `url` narrow down
+which one. The session then debugs each Essence module that a dev server serves the
+app, through the map the module carries, and leaves everything else to the
+JavaScript debugger.
+
 What compiling *means* is a capability the host injects. `essence dap` hands in
 the CLI's pipeline, with its bundle cache. `esdap` and the VS Code extension hand
 in this package's own `compileInProcess`, which needs no CLI. It builds the

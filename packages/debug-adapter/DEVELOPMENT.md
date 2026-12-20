@@ -17,6 +17,31 @@ made from its file, `madeFrom` answers the newest first, and the client hears of
 spelling depends on the directory the server spells its Modules from. `root` in `Scripts` works that directory out, and
 the `FragmentCompiler` is told of it.
 
+`ClientBreakpoints` in `src/clientBreakpoints.ts` keeps what the client asked for, and looks for the place of each in
+every script that arrives. A served script is addressed by its hash. V8 then binds the breakpoint in each copy with the
+same text, also one that a page reads after it was loaded anew, before its first statement runs.
+
+## Attaching
+
+`findTarget` in `src/endpoint.ts` waits for the app and asks it what can be attached to, which Node and Chrome answer
+alike. `Debugger.enable` then tells of every script the app has read. One whose map names a `.es` file is taken in by
+`takeIn`. Any other is blackboxed as a whole by `passOver`, so a step never stops in the app's JavaScript.
+
+There is no entry pause, and the app runs on while the session is set up. What differs from a launch:
+
+- A script's text has to be asked for, so a pause waits for the Essence scripts that are still `arriving`.
+- A page that loads anew loses what the session put into it. The binding stays, and `Door` in `src/door.ts` has the page
+  run the rest before its own scripts, with the `definitions` of every breakpoint.
+- A second debugger may be attached, and V8 tells each of every pause. `onAppPaused` reports one only for a breakpoint
+  of this session, a step that ended in Essence, or a pause the client asked for. Any other is kept as `foreignPause`,
+  which a pause request shows.
+- A resume by the other debugger is passed on as `continued`.
+- V8 has one setting for stopping on exceptions, so the session leaves it alone.
+- `teardown` resumes the app and closes the connection. It ends no process.
+
+Node handles no inspector message while it runs what another one asked for. An app paused inside another client's
+`Runtime.evaluate` therefore answers nobody, so `src/tests/attach.spec.ts` calls the server's functions from a timer.
+
 ## The call stack
 
 `presentFrames` in `src/frames.ts` turns a CDP stack into the one the user reads. Each frame from the debuggee is
@@ -87,7 +112,7 @@ read off the Module the frame stands in, through `read` of the object described 
 of its own, `SCOPE_NAME`, so an old copy of a file is read with its own values. `scopeName` in `src/bundle.ts` finds what
 the bundler made of that variable's name.
 
-`installDoor` in `src/door.ts` runs in the program at the entry pause, and extends the function under the global name
+`installDoor` in `src/door.ts` runs in the program before any breakpoint is set, and extends the function under the global name
 `$essenceDebugger`. It reads the store a debuggable program keeps under `DEBUG_STORE`. The expression gets the program's own
 runtime from there, since a second copy would mark its values with other Type keys.
 

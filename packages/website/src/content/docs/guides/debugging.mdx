@@ -345,6 +345,79 @@ The first line is the program's own output. Loading the bundle runs the implemen
 
 </Steps>
 
+## Debug Essence inside an app
+
+An app that imports `.es` files runs them itself, so there is no program to start. The debugger attaches to the running app instead. It works with [Vite's dev server](/docs/guides/calling-from-javascript), for modules that run in the browser and for modules that run on the server under Node.
+
+**In the browser.** Chrome has to be started so that a debugger can reach it, and VS Code's own JavaScript debugger can do that. This `.vscode/launch.json` opens the page and attaches to its Essence, as one entry of the Run and Debug view:
+
+```json
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"type": "chrome",
+			"request": "launch",
+			"name": "Open the app",
+			"url": "http://localhost:5173",
+			"port": 9222
+		},
+		{
+			"type": "essence",
+			"request": "attach",
+			"name": "Essence in the app",
+			"port": 9222,
+			"url": "localhost:5173"
+		}
+	],
+	"compounds": [
+		{
+			"name": "Debug the app",
+			"configurations": ["Open the app", "Essence in the app"]
+		}
+	]
+}
+```
+
+Start the dev server, then start **Debug the app**. Breakpoints in `.ts` files belong to the JavaScript debugger and those in `.es` files to this one. Both show in one editor, and you pick the session to look at in the Call Stack view. When an Essence breakpoint stops the page, the JavaScript session shows the page as paused too, and continuing in either lets it go on.
+
+You can also start Chrome yourself, with `--remote-debugging-port=9222` and a `--user-data-dir` of its own.
+
+**On the server.** Start the server under Node with `--inspect`, and attach to its port, which is 9229 unless you name another:
+
+```sh
+node --inspect node_modules/vite/bin/vite.js
+```
+
+```json
+{
+	"type": "essence",
+	"request": "attach",
+	"name": "Essence on the server",
+	"port": 9229
+}
+```
+
+An attach configuration takes four attributes:
+
+| Attribute | Default | What it does |
+| --- | --- | --- |
+| `port` | none | The port the app listens on for a debugger. Required. |
+| `address` | `"127.0.0.1"` | The address it listens on. |
+| `url` | none | A part of the page's address, for a browser that shows several pages. |
+| `glueFrames` | `"hide"` | As in a [launch configuration](#launch-attributes). |
+
+The debugger waits up to ten seconds for the app, so both may start together. Everything else works as in a program: values, expressions, conditions, log messages and steps from one module into another.
+
+- **An edit keeps its breakpoints.** When Vite loads a changed module into the page, its breakpoints move into the new version. A page may go on calling the old version, and a stop there shows the old version's values.
+- **Detaching lets the app go on.** Ending the session does not end the app.
+- **Steps stay in your Essence.** Stepping out into JavaScript lets the app run until it comes back to a `.es` file. The standard library is stepped over.
+- **Exceptions are left to the JavaScript debugger,** and so is what the app prints.
+- **Other stops are not shown.** A `debugger` statement in the app's JavaScript stops the app, but only the JavaScript debugger says so. Without one attached, press Pause to see where the app stands, and Continue to let it go on.
+- **A server that Bun runs is out of reach,** as [Bun speaks another protocol](#see-what-a-breakpoint-works-with). Its pages are not: they run in the browser.
+
+Vite's dev server serves Essence without the optimiser and keeps the names of each module, which is what the debugger reads. [`debuggable: false`](/docs/guides/calling-from-javascript) in the plugin's options turns that off. A build never holds any of it.
+
 ## Launch attributes
 
 F5 on the open file covers most sessions. For arguments, an environment or a fixed entry point, write a configuration into `.vscode/launch.json`:
@@ -366,7 +439,7 @@ F5 on the open file covers most sessions. For arguments, an environment or a fix
 }
 ```
 
-The `essence` type has one request, `launch`. Eleven attributes exist:
+A `launch` has eleven attributes. An `attach` has [others](#debug-essence-inside-an-app):
 
 | Attribute | Default | What it does |
 | --- | --- | --- |
@@ -433,7 +506,7 @@ Stop on line 13, inside the literal. In the console, `limit` returns `4`, becaus
 
 **A function literal the library calls is named `match`.** Where a JavaScript debugger shows an anonymous frame, this one shows `match`. The literal above, which [`everyItem`](/docs/library/list#everyItem) calls, appears as `match` in the Call Stack. Under `glueFrames: "subtle"`, a glue frame with no name of its own is shown as `match` too. A declared function, such as `warmer`, keeps its own name.
 
-**No attach.** The debugger starts programs and can not attach to a running one. You cannot set a value from the Variables view, restart a frame or step backwards.
+**Looking is all it does.** You cannot set a value from the Variables view, restart a frame or step backwards.
 
 **Exceptions rarely pause.** Two exception filters exist: Uncaught Exceptions, on by default, and Caught Exceptions, off. Essence reports failure as a value, a [`Result`](/docs/language/result) or an [`Optional`](/docs/language/optional), so neither fires often. A stack overflow does not pause: the `RangeError` arrives in the Debug Console, and the session ends.
 
