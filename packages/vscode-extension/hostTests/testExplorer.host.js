@@ -106,9 +106,9 @@ describe("The Test Explorer", () => {
 
 	// Read off Problems, since VS Code's observer leaves out the session's own
 	// runs. A session that is off holds no failure to publish after an edit, and
-	// starting it runs everything once. The edit is in the file under test: VS Code
-	// counts a file as open for minutes after an extension opened it, and the task
-	// specs need the test file closed.
+	// starting it runs everything once. The edit is in the file under test, since
+	// the task specs need the test file closed. VS Code counts a file as open for
+	// minutes after an extension opened it.
 	it("switches the live session with the continuous-run button", async () => {
 		let uri = vscode.Uri.file(workspaceFile("Greeting.tests.es"))
 		let failing = () =>
