@@ -12,7 +12,9 @@ import { compileToMemory } from "@essence-lang/compiler/embed"
 import type { ModuleHost } from "@essence-lang/compiler/modules"
 import { defaultOptimiserOptions } from "@essence-lang/compiler/optimiser"
 import {
+	benchmarkOrigin,
 	collectSnapshots,
+	readBenchmarks,
 	readSnapshots,
 	removeStagingDirectory,
 	type SourceRewrite,
@@ -300,6 +302,12 @@ async function runEntry(
 			each.module === null ? [] : [each.module],
 		)
 		let stored = await readSnapshots(modules)
+		// A session measures only a benchmark it is asked for by id, and only then
+		// is there a baseline to hold it to.
+		let measures = registry.tests.some(
+			({ entry: test }) =>
+				test.benchmark && request.ids.includes(test.id),
+		)
 
 		await tests.run(registry, {
 			// The bundle's own start and end events are dropped: one cycle may cover
@@ -319,6 +327,13 @@ async function runEntry(
 			// the tests it reached.
 			coverageByTest: request.coverage,
 			snapshots: stored,
+			...(measures
+				? {
+						benchmarks: await readBenchmarks(modules),
+						origin: benchmarkOrigin(),
+					}
+				: {}),
+			...(request.replay === null ? {} : request.replay),
 			update: request.update,
 		})
 

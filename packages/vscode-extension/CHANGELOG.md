@@ -693,6 +693,12 @@
   run as you type. It outranks `essence.tests.enabled` for the window.
 - Tests no longer show as running for ever when `essence.tests.enabled` is turned
   off in the middle of a run.
+- **Essence: Find Surviving Mutants** marks every change to the source that no
+  test notices.
+- A benchmark shows its last time against its baseline above itself. Run it from
+  its **Run** lens to measure it.
+- A failed property test has a **Re-run with This Seed** button in the failure
+  view, which repeats the values it failed on.
 - A failed snapshot has an **Accept Snapshot** button in the failure view.
 - A test that stops with an error shows its Essence call stack in the failure
   view, and each call opens its line. It used to show the compiled file's.

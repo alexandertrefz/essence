@@ -580,6 +580,26 @@ function benchmarkChange(benchmark: BenchmarkRecord): string | null {
 			)}, was ${formatNanoseconds(benchmark.baseline)})`
 }
 
+// One measurement against its baseline in a few words, for an editor.
+export function benchmarkSummary(benchmark: BenchmarkRecord): string {
+	let { baseline, nanoseconds, status } = benchmark
+	let difference = differenceOf(benchmark)
+	let elsewhere =
+		difference === null
+			? ""
+			: difference.machine
+				? ", recorded on another machine"
+				: ", recorded with another runtime"
+
+	if (baseline === null) {
+		return `${formatNanoseconds(nanoseconds)}, no baseline recorded`
+	}
+
+	return status === "matched"
+		? `${formatNanoseconds(nanoseconds)}, as its baseline of ${formatNanoseconds(baseline)}${elsewhere}`
+		: `${benchmarkChange(benchmark)}${elsewhere}`
+}
+
 // A regressed benchmark's measurement and change, as a note.
 export function benchmarkNotes(test: TestRecord): Array<string> {
 	let benchmark = test.benchmark

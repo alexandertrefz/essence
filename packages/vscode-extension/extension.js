@@ -23,6 +23,7 @@ import {
 	resolveRuntime,
 	resolveServer,
 } from "./launch.js"
+import { createMutantView } from "./mutants.js"
 import { openNewModule } from "./newModule.js"
 import { revealForRename } from "./renameAt.js"
 import { createStatus } from "./status.js"
@@ -742,6 +743,10 @@ export async function activate(context) {
 		executableOf(
 			resolveCli(settings().get("cli.path"), programContext(context)),
 		)
+	let mutants = createMutantView({
+		resolveCli: cliExecutable,
+		log: (text) => outputChannel.append(text),
+	})
 	let walkthrough = createWalkthrough({
 		extensionPath: context.extensionPath,
 		runCli: (folder, command) => runCommand(cliExecutable, folder, command),
@@ -754,6 +759,7 @@ export async function activate(context) {
 		status,
 		testView,
 		compiledView,
+		mutants,
 		createImportTransfer({ ask }),
 		// Decorations belong to an editor, not a document, so a newly visible
 		// editor is drawn on.
@@ -815,6 +821,15 @@ export async function activate(context) {
 							[item.test.uri.fsPath],
 						))
 			},
+		),
+		vscode.commands.registerCommand(
+			"essence.test.rerunWithSeed",
+			async (item) => {
+				await testView?.rerunWithSeed(item?.test, item?.message)
+			},
+		),
+		vscode.commands.registerCommand("essence.test.findMutants", () =>
+			mutants.find(),
 		),
 		// Runs the failed tests by id rather than their whole files.
 		vscode.commands.registerCommand("essence.test.runFailed", async () => {

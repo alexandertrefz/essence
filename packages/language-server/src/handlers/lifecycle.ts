@@ -358,6 +358,8 @@ function clientSupportOf(capabilities: ClientCapabilities): ClientSupport {
 			documentChanges &&
 			(workspaceEdit?.resourceOperations ?? []).includes("create"),
 		workDoneProgress: capabilities.window?.workDoneProgress === true,
+		refreshesLenses:
+			capabilities.workspace?.codeLens?.refreshSupport === true,
 		resolvesHintEdits: (
 			capabilities.textDocument?.inlayHint?.resolveSupport?.properties ??
 			[]

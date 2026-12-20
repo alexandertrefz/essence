@@ -212,7 +212,7 @@ The extension has thirteen settings. The server reads eight of them and applies 
 
 Restricted Mode is how VS Code opens a workspace you have not trusted. There it ignores workspace values of the four settings that name a program to run: `essence.server.path`, `essence.cli.path`, `essence.bun.path` and `essence.node.path`. A repository cannot point them at a program it ships. The language features stay on there. Debugging is off, because VS Code blocks debug sessions in Restricted Mode.
 
-The extension adds seven commands to the Command Palette:
+The extension adds eight commands to the Command Palette:
 
 - **Essence: Restart Language Server** stops the server and starts it again.
 - **Essence: Run File** runs the open file, as the ▶ button above it does. Its output appears in the Debug Console.
@@ -220,6 +220,7 @@ The extension adds seven commands to the Command Palette:
 - **Essence: Show Compiled Output…** opens a read-only view beside the file, with the JavaScript it compiles to or one of the compiler's trees. It follows the file you are in and changes as you type, unsaved text included. While the file has errors, the later stages keep the last output and say so. [`essence dump`](/docs/reference/cli#dump) prints the same stages in a terminal.
 - **Essence: New Module** opens an unsaved file with the sections of a [module](/docs/language/modules) in place. **File › New File…** offers the same.
 - **Essence: Re-run Failed Tests** runs only the tests that failed last.
+- **Essence: Find Surviving Mutants** marks each small change to the source that no test notices. [Running tests](/docs/guides/running-tests) explains mutants.
 - **Essence: Show Test Session Output** opens the channel where each test cycle writes its summary.
 
 **Tasks: Run Task** lists three tasks under `essence`. `check` covers the workspace, `build` compiles the open file, and `test` runs the project's tests. What they report appears in Problems. They run an Essence CLI that ships inside the extension, so nothing has to be installed. A `tasks.json` can give a task other files or options through `files` and `args`.

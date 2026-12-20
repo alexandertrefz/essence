@@ -140,7 +140,13 @@ export type RunTestsParams = {
 	// client has not heard of. `update` records every snapshot the run produces:
 	// a `__snapshots__` companion is written, a source answered as an edit.
 	update?: boolean
+	// The draws of an earlier run, so a property test fails again as it did.
+	replay?: Replay
 }
+
+// What `property` events carry: the run's seed, and how many cases it was asked
+// for, since a case's size grows over the whole run.
+export type Replay = { seed: string; cases: number }
 
 export type RunTestsResult = {
 	// The number of the cycle that will run this request, or null where the
@@ -229,6 +235,8 @@ export type TestWorkerRequest =
 			// Whether every snapshot is recorded. A source comes back as `rewrites`;
 			// companion files are written in place.
 			update: boolean
+			// The draws to repeat, or null for fresh ones.
+			replay: Replay | null
 			// Whether to instrument and count coverage. It changes the emitted bytes, so
 			// the bundles are compiled anew.
 			coverage: boolean

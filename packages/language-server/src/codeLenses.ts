@@ -1,4 +1,8 @@
 import {
+	type BenchmarkRecord,
+	benchmarkSummary,
+} from "@essence-lang/compiler/testing"
+import {
 	nameTemplate,
 	testIdentityKey,
 } from "@essence-lang/compiler/testing/identity"
@@ -70,6 +74,8 @@ export function findTestLenses(
 	// The tests whose last run left a snapshot to accept. Only they get an
 	// "Accept snapshot" lens.
 	pendingSnapshots: ReadonlySet<string> = new Set(),
+	// What each benchmark measured last, by id.
+	benchmarks: ReadonlyMap<string, BenchmarkRecord> = new Map(),
 ): Array<TestLens> {
 	let lenses: Array<TestLens> = []
 	let accepting = (ids: Array<string>): boolean =>
@@ -106,6 +112,23 @@ export function findTestLenses(
 						position: node.keywordPosition,
 						title: "Accept snapshot",
 						command: "essence.test.acceptSnapshot",
+						arguments: { ids, filePath, title: name },
+					})
+				}
+
+				// The slowest row against its baseline, for a table. Pressing it
+				// measures again.
+				let [measured] = ids
+					.flatMap((id) => benchmarks.get(id) ?? [])
+					.sort(
+						(left, right) => (right.ratio ?? 0) - (left.ratio ?? 0),
+					)
+
+				if (measured !== undefined) {
+					lenses.push({
+						position: node.keywordPosition,
+						title: benchmarkSummary(measured),
+						command: "essence.test.run",
 						arguments: { ids, filePath, title: name },
 					})
 				}

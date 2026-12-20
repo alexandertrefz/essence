@@ -710,6 +710,12 @@ The Worker stops esbuild's service once `BUNDLER_GRACE_IN_MILLISECONDS` passes w
 the memory it grew and the extension's WebAssembly build grows large. A run in flight holds the countdown, and the
 end of every run starts it again. See "The test session's esbuild" in packages/vscode-extension/DEVELOPMENT.md.
 
+### Benchmarks
+
+A run measures a benchmark only when a request names it by id, since a measurement takes long and typing disturbs it.
+The Worker then reads the baselines `essence test --bench` recorded, and writes none. What was measured last stays in
+`benchmarks` until it is measured again, for the lens above the benchmark.
+
 ### Stacks
 
 An error's stack names the staged bundle, which nobody can open. The Worker reads it back through the source map at

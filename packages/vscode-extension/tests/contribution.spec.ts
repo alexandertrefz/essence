@@ -11,6 +11,7 @@ import {
 } from "@essence-lang/language-server/semanticTokens"
 
 import manifest from "../package.json"
+import { contextOf, replayOf } from "../testModel.js"
 
 // Nothing type-checks the manifest, and a mistake in it fails silently in VS
 // Code, so its contract is pinned here.
@@ -246,21 +247,39 @@ describe("the test session contribution", () => {
 			"essence.newModule",
 			"essence.test.runFailed",
 			"essence.test.showOutput",
+			"essence.test.findMutants",
 		])
 	})
 
-	// `testView.js` gives the message of a snapshot this value.
-	it("offers to accept a snapshot where a failure shows one", () => {
+	// `contextOf` gives a message the value these ask about.
+	it("offers what a failure can be answered with, and only there", () => {
 		for (let menu of [
 			"testing/message/content",
 			"testing/message/context",
 		] as const) {
-			expect(manifest.contributes.menus[menu]).toMatchObject([
-				{
-					command: "essence.test.acceptSnapshot",
-					when: "testMessage == essence.snapshot",
-				},
-			])
+			let offered = new Map(
+				manifest.contributes.menus[menu].map(({ command, when }) => [
+					command,
+					when,
+				]),
+			)
+
+			expect(offered.get("essence.test.acceptSnapshot")).toBe(
+				"testMessage == essence.snapshot",
+			)
+
+			let property = /^testMessage =~ \/(.*)\/$/.exec(
+				offered.get("essence.test.rerunWithSeed")!,
+			)![1]!
+			let failure = (cases: number) =>
+				contextOf({
+					snapshot: false,
+					replay: { seed: "00ff", cases },
+				})!
+
+			expect(failure(100)).toMatch(new RegExp(property))
+			expect(replayOf(failure(40))).toEqual({ seed: "00ff", cases: 40 })
+			expect("essence.snapshot").not.toMatch(new RegExp(property))
 		}
 	})
 

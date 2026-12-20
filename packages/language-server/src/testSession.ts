@@ -5,6 +5,7 @@ import { Worker } from "node:worker_threads"
 
 import {
 	collectCoverage,
+	type BenchmarkRecord,
 	collectTestRun,
 	type CoverageSummary,
 	emptyCoverage,
@@ -29,6 +30,7 @@ import {
 } from "./affected"
 import {
 	TEST_RUN_VERSION,
+	type Replay,
 	type TestCoverage,
 	type TestRunNotification,
 	type TestSite,
@@ -100,6 +102,7 @@ export type TestSession = {
 		ids?: Array<string>
 		files?: Array<string>
 		update?: boolean
+		replay?: Replay
 	}): number | null
 	setEnabled(enabled: boolean): void
 	isEnabled(): boolean
@@ -120,6 +123,9 @@ export type TestSession = {
 	// Every test the session holds a result for, in the order they ran.
 	records(): Array<TestRecord>
 	recordsFor(filePath: string): Array<TestRecord>
+	// What each benchmark measured last, by id. A later run leaves it, since a
+	// session measures only what it is asked to.
+	benchmarks(): ReadonlyMap<string, BenchmarkRecord>
 	// One file's events, for the value hints, which read `probe` and `expect`
 	// events.
 	eventsFor(filePath: string): Array<TestEvent>
@@ -141,19 +147,24 @@ type PendingRequest = {
 	entries: Set<string>
 	ids: Set<string>
 	whole: boolean
-	update: boolean
+	asked: Asked
 	requested: boolean
 	// The number the cycle taking these will carry, fixed when the first was
 	// deferred. Null until something waits.
 	run: number | null
 }
 
+// What a request wants of its run beyond the tests.
+type Asked = { update: boolean; replay: Replay | null }
+
+const nothingAsked: Asked = { update: false, replay: null }
+
 function freshPending(): PendingRequest {
 	return {
 		entries: new Set(),
 		ids: new Set(),
 		whole: false,
-		update: false,
+		asked: nothingAsked,
 		requested: false,
 		run: null,
 	}
@@ -214,6 +225,7 @@ type SessionState = {
 	runCounter: number
 	// One stream per entry file, replaced when that entry runs again.
 	eventsByEntry: Map<string, Array<TestEvent>>
+	benchmarks: Map<string, BenchmarkRecord>
 	focusedEntries: Set<string>
 	dirty: Set<string>
 	// The files that changed, kept raw until the window fires, since working out
@@ -247,6 +259,7 @@ export function createTestSession(options: TestSessionOptions): TestSession {
 		worker: null,
 		runCounter: 0,
 		eventsByEntry: new Map(),
+		benchmarks: new Map(),
 		focusedEntries: new Set(),
 		dirty: new Set(),
 		changedFiles: new Set(),
@@ -323,6 +336,7 @@ export function createTestSession(options: TestSessionOptions): TestSession {
 				(events) => collectTestRun(events).tests,
 			),
 		recordsFor: (filePath) => recordsOf(filePath, session),
+		benchmarks: () => session.benchmarks,
 		eventsFor: (filePath) => session.eventsByEntry.get(filePath) ?? [],
 		async dispose() {
 			session.disposed = true
@@ -450,6 +464,15 @@ function receiveEntry(
 				]
 
 	session.eventsByEntry.set(message.entry, events)
+
+	if (visible.some((event) => event.kind === "benchmark")) {
+		for (let { id, benchmark } of collectTestRun(visible).tests) {
+			if (benchmark !== null) {
+				session.benchmarks.set(id, benchmark)
+			}
+		}
+	}
+
 	cycle.waiting.delete(message.entry)
 	cycle.events.push(...visible)
 	cycle.sites.push(...message.sites)
@@ -631,7 +654,7 @@ function start(
 	reason: TestRunNotification["reason"],
 	ids: Array<string>,
 	session: SessionState,
-	update = false,
+	asked = nothingAsked,
 	// The number a deferred request was answered with, or null.
 	reserved: number | null = null,
 ): number | null {
@@ -646,7 +669,7 @@ function start(
 	}
 
 	if (session.inFlight !== null) {
-		return deferred(entries, reason, ids, update, reserved, session)
+		return deferred(entries, reason, ids, asked, reserved, session)
 	}
 
 	let { options } = session
@@ -664,7 +687,7 @@ function start(
 		events: [],
 		sites: [],
 		rewrites: [],
-		update,
+		update: asked.update,
 		compiled: true,
 		coverage: session.coverageEnabled,
 		snapshot,
@@ -706,7 +729,8 @@ function start(
 			),
 		},
 		ids,
-		update,
+		update: asked.update,
+		replay: asked.replay,
 		coverage: session.coverageEnabled,
 	}
 
@@ -729,7 +753,7 @@ function deferred(
 	entries: Array<string>,
 	reason: TestRunNotification["reason"],
 	ids: Array<string>,
-	update: boolean,
+	asked: Asked,
 	reserved: number | null,
 	session: SessionState,
 ): number {
@@ -748,7 +772,11 @@ function deferred(
 		}
 	}
 
-	pending.update ||= update
+	pending.asked = {
+		update: pending.asked.update || asked.update,
+		// The gesture made last wins, as in the Test Explorer.
+		replay: asked.replay ?? pending.asked.replay,
+	}
 	pending.requested ||= reason === "request"
 	// So the gesture receives its own batch. Fixed once per pending cycle.
 	pending.run ??= numberFor(reserved, session)
@@ -843,7 +871,7 @@ function startWindow(session: SessionState): void {
 		waiting.requested ? "request" : "change",
 		asked ?? ids ?? [],
 		session,
-		waiting.update,
+		waiting.asked,
 		waiting.run,
 	)
 
@@ -922,18 +950,15 @@ function runRequested(
 ): number | null {
 	let ids = request.ids ?? []
 	let files = request.files ?? []
-	let update = request.update ?? false
+	let asked: Asked = {
+		update: request.update ?? false,
+		replay: request.replay ?? null,
+	}
 
 	// Asking for neither means every test file, as a Test Explorer's Run and
 	// Refresh do. It also finds files the client has never heard of.
 	if (ids.length === 0 && files.length === 0) {
-		return start(
-			session.options.testFiles(),
-			"request",
-			[],
-			session,
-			update,
-		)
+		return start(session.options.testFiles(), "request", [], session, asked)
 	}
 
 	let known = new Set(session.options.testFiles())
@@ -955,7 +980,7 @@ function runRequested(
 		// Files without ids run whole.
 		entries.size > 0 && ids.length === 0 ? [] : ids,
 		session,
-		update,
+		asked,
 	)
 }
 

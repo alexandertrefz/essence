@@ -52,6 +52,7 @@ describe("The packaged extension", () => {
 			"icons/essence-file-light.svg",
 			"importTransfer.js",
 			"language-configuration.json",
+			"mutants.js",
 			"package.json",
 			"schemas/essence.schema.json",
 			"snippets/essence.code-snippets",

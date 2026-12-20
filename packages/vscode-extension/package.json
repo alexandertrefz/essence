@@ -422,9 +422,18 @@
 				"title": "Essence: Show Test Session Output"
 			},
 			{
+				"command": "essence.test.findMutants",
+				"title": "Essence: Find Surviving Mutants"
+			},
+			{
 				"command": "essence.test.acceptSnapshot",
 				"title": "Accept Snapshot",
 				"icon": "$(check)"
+			},
+			{
+				"command": "essence.test.rerunWithSeed",
+				"title": "Re-run with This Seed",
+				"icon": "$(debug-rerun)"
 			}
 		],
 		"menus": {
@@ -444,9 +453,18 @@
 				{
 					"command": "essence.test.acceptSnapshot",
 					"when": "testMessage == essence.snapshot"
+				},
+				{
+					"command": "essence.test.rerunWithSeed",
+					"when": "testMessage =~ /^essence\\.property:/"
 				}
 			],
 			"testing/message/context": [
+				{
+					"command": "essence.test.rerunWithSeed",
+					"when": "testMessage =~ /^essence\\.property:/",
+					"group": "inline@1"
+				},
 				{
 					"command": "essence.test.acceptSnapshot",
 					"when": "testMessage == essence.snapshot",
@@ -454,6 +472,10 @@
 				}
 			],
 			"commandPalette": [
+				{
+					"command": "essence.test.rerunWithSeed",
+					"when": "false"
+				},
 				{
 					"command": "essence.test.acceptSnapshot",
 					"when": "false"

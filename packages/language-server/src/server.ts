@@ -10,6 +10,7 @@ import type { common, parser } from "@essence-lang/interfaces"
 import { stackOf } from "@essence-lang/runtime/errorText"
 import { TextDocument } from "vscode-languageserver-textdocument"
 import {
+	CodeLensRefreshRequest,
 	type CancellationToken,
 	type CodeAction,
 	CodeActionKind,
@@ -249,6 +250,8 @@ export type ClientSupport = {
 	workDoneProgress: boolean
 	// Whether it resolves an Inlay Hint's `textEdits` lazily.
 	resolvesHintEdits: boolean
+	// Whether the client asks for its lenses again when told to.
+	refreshesLenses: boolean
 }
 
 // What changes while the Server runs. `inlayHints` is the client's
@@ -386,6 +389,7 @@ function serverCore(options: { connection?: Connection }) {
 			createsFiles: false,
 			workDoneProgress: false,
 			resolvesHintEdits: false,
+			refreshesLenses: false,
 		},
 		tags: null,
 		testsEnabled: true,
@@ -433,6 +437,13 @@ function serverCore(options: { connection?: Connection }) {
 			loop.reanalyse([...filePaths])
 
 			connection.languages.inlayHint.refresh().catch(() => {})
+
+			// A run can leave a snapshot to accept or a measurement to show.
+			if (state.client.refreshesLenses) {
+				connection
+					.sendRequest(CodeLensRefreshRequest.type)
+					.catch(() => {})
+			}
 		},
 		onProblem: (filePath, problem) => {
 			connection.console.log(

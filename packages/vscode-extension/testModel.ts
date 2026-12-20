@@ -738,9 +738,13 @@ export type Message = {
 	range: Range | null
 	// Whether recording again would settle it, which the view offers.
 	snapshot: boolean
+	// The draws of a property test that failed, which a run can repeat.
+	replay: Replay | null
 	// Empty for an assertion, whose range says where it stands.
 	stack: Array<StackFrame>
 }
+
+export type Replay = { seed: string; cases: number }
 
 // Each failed assertion as the terminal says it: the assertion, every traced
 // sub-expression, then what the comparison held.
@@ -751,6 +755,11 @@ export function messagesOf(
 	// The generated values a property test failed for, shown above each of
 	// its assertions.
 	let counterexample = counterexampleOf(record.property)
+	let { property } = record
+	let replay =
+		property === null || property.counterexample === null
+			? null
+			: { seed: property.seed, cases: property.requested }
 
 	for (let failure of record.failures) {
 		let span = failure.span
@@ -816,6 +825,7 @@ export function messagesOf(
 			actual,
 			range: { start: span.start, end: span.end },
 			snapshot: comparison?.kind === "snapshot",
+			replay,
 			stack: [],
 		})
 	}
@@ -835,11 +845,34 @@ export function messagesOf(
 			actual: null,
 			range: null,
 			snapshot: false,
+			replay,
 			stack: record.stack,
 		})
 	}
 
 	return messages
+}
+
+// The draws in a message's context value, where `contextOf` put them. A live
+// session draws anew on every run, so the test's last result may hold others.
+const replayContext = /^essence\.property:([^:]+):(\d+)$/
+
+export function contextOf(
+	message: Pick<Message, "snapshot" | "replay">,
+): string | undefined {
+	if (message.snapshot) {
+		return "essence.snapshot"
+	}
+
+	return message.replay === null
+		? undefined
+		: `essence.property:${message.replay.seed}:${message.replay.cases}`
+}
+
+export function replayOf(context: string | undefined): Replay | null {
+	let [, seed, cases] = replayContext.exec(context ?? "") ?? []
+
+	return seed === undefined ? null : { seed, cases: Number(cases) }
 }
 
 // Drops the engine's frames, which name a bundle in a temporary directory.

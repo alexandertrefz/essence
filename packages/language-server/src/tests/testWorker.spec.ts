@@ -52,6 +52,7 @@ function runRequest(run: number, text: string): TestWorkerRequest {
 		filters: {},
 		ids: [],
 		update: false,
+		replay: null,
 		coverage: false,
 	}
 }

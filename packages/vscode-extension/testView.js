@@ -5,6 +5,7 @@ import * as vscode from "vscode"
 import { createContinuousRun } from "./continuousRun.js"
 import {
 	applyBatch,
+	contextOf,
 	coverageLinesOf,
 	coverageMarksOf,
 	coverageOf,
@@ -20,6 +21,7 @@ import {
 	forgetFile,
 	messagesOf,
 	outputOf,
+	replayOf,
 	tagsOf,
 	tallyOf,
 	TEST_RUN_VERSION,
@@ -142,6 +144,41 @@ function testItemsUnder(item, into) {
 	item.children.forEach((child) => testItemsUnder(child, into))
 
 	return into
+}
+
+// One failure as VS Code shows it, with what its menus and its stack need.
+function testMessage(message, uri, item) {
+	let built =
+		message.expected === null
+			? new vscode.TestMessage(message.text)
+			: vscode.TestMessage.diff(
+					message.text,
+					message.expected,
+					message.actual,
+				)
+
+	built.location = new vscode.Location(
+		uri,
+		message.range === null
+			? (item.range ?? new vscode.Range(0, 0, 0, 0))
+			: toRange(message.range),
+	)
+
+	// What `testing/message/…` menus of the manifest ask about.
+	built.contextValue = contextOf(message)
+
+	if (message.stack.length > 0) {
+		built.stackTrace = message.stack.map(
+			(frame) =>
+				new vscode.TestMessageStackFrame(
+					frame.label,
+					vscode.Uri.file(frame.file),
+					new vscode.Position(frame.line - 1, frame.column - 1),
+				),
+		)
+	}
+
+	return built
 }
 
 // What VS Code draws for one file. `executed` says what it is told of a count.
@@ -380,42 +417,6 @@ export function createTestView(options) {
 				}
 			}
 		}
-	}
-
-	function testMessage(message, uri, item) {
-		let built =
-			message.expected === null
-				? new vscode.TestMessage(message.text)
-				: vscode.TestMessage.diff(
-						message.text,
-						message.expected,
-						message.actual,
-					)
-
-		built.location = new vscode.Location(
-			uri,
-			message.range === null
-				? (item.range ?? new vscode.Range(0, 0, 0, 0))
-				: toRange(message.range),
-		)
-
-		// What `testing/message/…` menus of the manifest ask about.
-		if (message.snapshot) {
-			built.contextValue = "essence.snapshot"
-		}
-
-		if (message.stack.length > 0) {
-			built.stackTrace = message.stack.map(
-				(frame) =>
-					new vscode.TestMessageStackFrame(
-						frame.label,
-						vscode.Uri.file(frame.file),
-						new vscode.Position(frame.line - 1, frame.column - 1),
-					),
-			)
-		}
-
-		return built
 	}
 
 	// Every test of every file the cycle covered, told to VS Code. A file the
@@ -1029,6 +1030,26 @@ export function createTestView(options) {
 		)
 	}
 
+	// What the failure view of a property test sends: the same test with the
+	// draws it failed on.
+	async function rerunWithSeed(item, message) {
+		let replay = replayOf(message?.contextValue)
+
+		// A message can outlive its test, and then names none.
+		if (item === undefined || replay === null) {
+			return
+		}
+
+		await ask(
+			enqueue(
+				controller.createTestRun(new vscode.TestRunRequest([item])),
+				[item],
+			),
+			{ ids: [item.id], files: [item.uri.fsPath], replay },
+			undefined,
+		)
+	}
+
 	// A restarted Language Server starts a new session that re-runs
 	// everything, so all held state goes.
 	function reset() {
@@ -1084,6 +1105,7 @@ export function createTestView(options) {
 		runIds,
 		debugIds,
 		acceptSnapshots,
+		rerunWithSeed,
 		runFailed,
 		reset,
 		dispose,

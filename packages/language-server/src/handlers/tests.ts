@@ -19,7 +19,7 @@ import {
 // Offered with the session off too: that setting declines running on every
 // keystroke, not running when asked.
 export function serveCodeLenses(server: Server): void {
-	let { connection, pendingSnapshots, parsedOf } = server
+	let { connection, pendingSnapshots, parsedOf, session } = server
 
 	connection.onCodeLens((params) => {
 		let program = parsedOf(params.textDocument.uri)
@@ -34,6 +34,7 @@ export function serveCodeLenses(server: Server): void {
 			program,
 			filePath,
 			pendingSnapshots(filePath),
+			session.benchmarks(),
 		).map((lens) => ({
 			range: toLspRange(lens.position),
 			command: {
@@ -87,6 +88,7 @@ export function serveTestRuns(server: Server): void {
 				ids: params.ids,
 				files: params.files,
 				update: params.update,
+				replay: params.replay,
 			}),
 		}),
 	)

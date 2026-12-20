@@ -63,13 +63,16 @@ are written out in `src/testProtocol.ts`.
   - `stacks` says where each test that threw was, innermost call first and the
     test last, as Essence names and positions. A failed `expect` has none, since
     its event carries a span.
-- **`essence/runTests`** — a request taking `{ ids?, files? }` and answering
+- **`essence/runTests`** — a request taking `{ ids?, files?, update?, replay? }`
+  and answering
   `{ run }`, the number the notifications for it will carry. Naming neither runs
   every test file of the workspace, which is what a Test Explorer's Run and
   Refresh buttons mean — and the only way to reach a file whose first test was
   written since the last cycle. `null` comes back where nothing matched.
   A request is answered even while `essence.tests.enabled` is false: what the
   setting declines is running on every keystroke, not running when asked.
+  `replay` takes the `seed` and the number of `cases` a `property` event carries,
+  and draws the same values again.
 - **`essence/testCoverage`** — a request taking `{ id, module }` and answering
   what one test reached of one source file, in its last whole run with coverage:
   the `points` of the file, and the Cases it `constructed` in any file. The

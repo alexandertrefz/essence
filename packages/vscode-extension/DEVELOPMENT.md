@@ -300,6 +300,13 @@ Extension Development Host, over a workspace holding at least two files that wri
   Snapshot** button, which does what the lens does. No other failure has it.
 - A test that recurses without an end shows `RangeError` and a stack of the
   function and the test. Clicking a call opens its line.
+- A failed property test has **Re-run with This Seed** in the failure view. It
+  fails again on the values the message shows, also after the live session drew
+  others.
+- **Run** above a benchmark measures it, and a lens with the time appears. After
+  `essence test --bench --update` and another **Run** it names the baseline.
+- **Essence: Find Surviving Mutants** shows progress that can be cancelled, and
+  marks each survivor as it is judged. Typing in a marked file drops its marks.
 - `Essence: Restart Language Server` empties the tree and fills it in again.
 
 ## Tasks
@@ -481,6 +488,26 @@ does not press it, for two reasons:
 
 Switching off in the middle of a cycle stops the Worker. The Server ends that
 cycle under its number, so nothing in the view keeps spinning.
+
+## Surviving mutants
+
+`mutants.js` starts the CLI that ships in the extension with
+`test --mutate --json` and reads one event per line. A mutation run compiles the
+project once per mutant, so it has a process of its own and never shares the live
+session's Worker. The CLI writes each verdict as it is reached, which is when its
+mark appears.
+
+A mark is a Diagnostic of its own collection, so Problems lists it. Nothing is
+wrong with the line, so its severity is Information. A mutant no test reaches is
+left to coverage. The positions are those of the files on disk: the command saves
+first, and an edit drops the file's marks, also while the run goes on.
+
+## Seeds
+
+The value a failure's menus ask about is `contextValue`. For a property test it
+holds the seed and the number of cases, as `contextOf` writes them. They are read
+out of the message rather than the test's last result, since the live session
+draws new values on every run.
 
 ## The test session's esbuild
 

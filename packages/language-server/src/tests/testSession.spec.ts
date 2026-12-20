@@ -1004,6 +1004,99 @@ describe("A session asked for coverage", () => {
 		}
 	}, 60_000)
 
+	// A session measures only a benchmark it is asked for, and a later run of the
+	// file keeps what it measured.
+	it("holds a benchmark to its recorded baseline", async () => {
+		let file = path.join(root, "Measured.tests.es")
+		let baselines = path.join(root, "__benchmarks__")
+
+		writeFileSync(
+			file,
+			'tests {\n\tbenchmark "adds" {\n\t\tconstant _ = 2::add(2)\n\t}\n}\n',
+		)
+		mkdirSync(baselines, { recursive: true })
+		writeFileSync(
+			path.join(baselines, "Measured.tests.es.bench"),
+			'benchmark "adds"\n\t3600000000000 ns\n',
+		)
+
+		let live = harness({ files: [file] })
+
+		try {
+			live.session.runAll("open")
+			await live.waitForRuns(1)
+
+			let { id } = live.session.recordsFor(file)[0]!
+
+			expect(live.session.benchmarks().size).toBe(0)
+
+			live.session.run({ ids: [id], files: [file] })
+			await live.waitForRuns(2)
+
+			expect(live.session.benchmarks().get(id)).toMatchObject({
+				baseline: 3_600_000_000_000,
+				status: "improved",
+			})
+
+			live.session.runAll("open")
+			await live.waitForRuns(3)
+
+			expect(live.session.benchmarks().has(id)).toBe(true)
+		} finally {
+			await live.session.dispose()
+			rmSync(file, { force: true })
+			rmSync(baselines, { recursive: true, force: true })
+		}
+	}, 60_000)
+
+	it("repeats the draws a request names", async () => {
+		let file = path.join(root, "Draws.tests.es")
+
+		writeFileSync(
+			file,
+			'tests {\n\ttest "is small" for any (number: Integer) {\n\t\texpect number::isLessThan(5)\n\t}\n}\n',
+		)
+
+		let live = harness({ files: [file] })
+		let drawn = () => {
+			let event = live.session
+				.eventsFor(file)
+				.find((each) => each.kind === "property")
+
+			return event?.kind === "property"
+				? [event.seed, event.requested, event.counterexample]
+				: null
+		}
+
+		try {
+			live.session.run({
+				files: [file],
+				replay: { seed: "00c0ffee", cases: 60 },
+			})
+			await live.waitForRuns(1)
+
+			let first = drawn()
+
+			expect(first?.slice(0, 2)).toEqual(["00c0ffee", 60])
+
+			live.session.run({
+				files: [file],
+				replay: { seed: "00c0ffee", cases: 60 },
+			})
+			await live.waitForRuns(2)
+
+			expect(drawn()).toEqual(first)
+
+			live.session.run({ files: [file] })
+			await live.waitForRuns(3)
+
+			expect(drawn()?.[0]).not.toBe("00c0ffee")
+		} finally {
+			await live.session.dispose()
+			rmSync(file, { force: true })
+		}
+	}, 60_000)
+
 	it("carries what the counters counted, per source file", async () => {
 		let live = harness({ files: [library] })
 

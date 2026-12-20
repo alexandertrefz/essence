@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import { parseDocument } from "@essence-lang/compiler/documents"
+import type { BenchmarkRecord } from "@essence-lang/compiler/testing"
 import { testIdentityKey } from "@essence-lang/compiler/testing/identity"
 
 import { findTestLenses } from "../codeLenses"
@@ -192,6 +193,60 @@ describe("Test lenses", () => {
 				.filter((lens) => lens.title === "Accept snapshot")
 				.map((lens) => lens.arguments.title),
 		).toEqual(["counts a win", "the season"])
+	})
+
+	it("shows what a benchmark measured last against its baseline", () => {
+		let source =
+			'tests {\n\tbenchmark "adds" {\n\t\tconstant _ = 1\n\t}\n}\n'
+		let id = testIdentityKey({
+			modulePath: "/Season.tests.es",
+			suitePath: [],
+			name: "adds",
+		})
+		let here = {
+			machine: "Apple M3 Pro (darwin arm64)",
+			runtime: "Node 24",
+		}
+		let titlesOf = (measured: Partial<BenchmarkRecord>) =>
+			findTestLenses(
+				parseDocument(source, "/Season.tests.es").program,
+				"/Season.tests.es",
+				new Set(),
+				new Map([
+					[
+						id,
+						{
+							id,
+							module: "/Season.tests.es",
+							key: "adds",
+							nanoseconds: 1_500,
+							iterations: 1,
+							samples: 7,
+							baseline: 1_000,
+							ratio: 1.5,
+							status: "regressed",
+							origin: here,
+							baselineOrigin: here,
+							...measured,
+						},
+					],
+				]),
+			).map((lens) => lens.title)
+
+		expect(titlesOf({})).toEqual([
+			"Run",
+			"Debug",
+			"1.5× slower than its baseline (1.50 µs, was 1.00 µs)",
+		])
+		expect(titlesOf({ ratio: 1.02, status: "matched" })[2]).toBe(
+			"1.50 µs, as its baseline of 1.00 µs",
+		)
+		expect(
+			titlesOf({ baselineOrigin: { ...here, runtime: "Bun 1.4.5" } })[2],
+		).toEndWith("was 1.00 µs), recorded with another runtime")
+		expect(
+			titlesOf({ baseline: null, ratio: null, status: "written" })[2],
+		).toBe("1.50 µs, no baseline recorded")
 	})
 
 	it("offers nothing for a file with no tests section", () => {

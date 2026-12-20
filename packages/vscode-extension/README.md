@@ -212,7 +212,16 @@ text of its own beside them. They are inlay hints in the full sense, so
 
 A failure opens beside its line with the expected and the actual value. One of a
 snapshot has an **Accept Snapshot** button there. A test that stopped with an
-error shows its call stack, where each call opens its line.
+error shows its call stack, where each call opens its line. A property test has a
+**Re-run with This Seed** button, which draws the values it failed on again.
+
+A benchmark runs when you press its **Run** lens. A second lens then shows the
+time against the baseline that `essence test --bench` recorded.
+
+**Essence: Find Surviving Mutants** changes the source in small ways, one at a
+time, and runs the tests that reach each change. A change no test notices is
+marked in the editor and listed in Problems. It saves your files first, can take
+a while in a large project and can be cancelled. Editing a file drops its marks.
 
 VS Code's continuous-run button, in the Testing view and beside each test, stops
 and starts the runs as you type. It outranks `essence.tests.enabled` until the

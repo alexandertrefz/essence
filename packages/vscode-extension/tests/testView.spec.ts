@@ -121,6 +121,7 @@ type View = {
 	handle: (notification: TestRunNotification) => void
 	runIds: (ids: Array<string>, files: Array<string>) => Promise<void>
 	acceptSnapshots: (ids: Array<string>, files: Array<string>) => Promise<void>
+	rerunWithSeed: (item: unknown, message: unknown) => Promise<void>
 	runFailed: () => Promise<void>
 	reset: () => void
 	dispose: () => void
@@ -414,6 +415,51 @@ describe("what it tells VS Code a run found", () => {
 				({ messages }) => messages[0]!.contextValue,
 			),
 		).toEqual([undefined, "essence.snapshot"])
+	})
+
+	// The seed is the message's own, since a live session has drawn others since.
+	it("repeats the draws a property test failed on", async () => {
+		let session = live(() => ({ run: 2 }))
+		let one = site()
+
+		session.view.handle(
+			batch({
+				sites: [one],
+				events: [
+					started(one),
+					failed(one),
+					{
+						schema: 1,
+						kind: "property",
+						id: one.id,
+						cases: 7,
+						requested: 100,
+						seed: "00c0ffee",
+						shrinks: 2,
+						counterexample: [{ name: "number", value: "50" }],
+					},
+				],
+			}),
+		)
+
+		let [message] = stub.runs[0]!.failedTests[0]!.messages
+
+		session.view.handle(
+			batch({ sites: [one], events: [started(one), passed(one)] }),
+		)
+		await session.view.rerunWithSeed(children(fileItem())[0], message)
+
+		expect(session.asked).toMatchObject([
+			{
+				ids: [one.id],
+				files: [FILE],
+				replay: { seed: "00c0ffee", cases: 100 },
+			},
+		])
+
+		await session.view.rerunWithSeed(undefined, message)
+
+		expect(session.asked).toHaveLength(1)
 	})
 
 	it("hands over where a test that threw was, in place of the engine's frames", () => {
