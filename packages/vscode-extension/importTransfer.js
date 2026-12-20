@@ -147,7 +147,7 @@ export function createImportTransfer({ ask }) {
 	}
 
 	let drop = {
-		async provideDocumentDropEdits(document, position, dataTransfer) {
+		async provideDocumentDropEdits(document, _position, dataTransfer) {
 			let list = await dataTransfer.get(uriListType)?.asString()
 			let files = (list ?? "")
 				.split(/\r?\n/)
