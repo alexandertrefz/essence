@@ -678,6 +678,9 @@
   `editor.semanticTokenColorCustomizations` can style.
 - Completion after a value offers `.match`, `.define` and `.constant`, which write
   around it. `light.match` becomes a `match` with an arm for every case.
+- **Essence: Show Compiled Output…** opens what the compiler makes of a file
+  beside it: the parsed, typed, simplified or optimised tree, or the JavaScript.
+  It follows the active file and changes as you type.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

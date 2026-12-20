@@ -92,8 +92,13 @@ describe("the compilation seam", () => {
 		)
 
 		expect(new Set(suspensions)).toEqual(
-			new Set(["isCurrent", "yieldToConnection"]),
+			new Set(["import", "isCurrent", "yieldToConnection"]),
 		)
+		// Loading the emitter suspends too, so it comes before the check.
+		expect(server.match(/await import\([^]*?await isCurrent/g)).toEqual([
+			expect.not.stringContaining("connection.on"),
+		])
+		expect(suspensions.filter((name) => name === "import")).toHaveLength(1)
 		// The one inside `isCurrent`, which every other suspension goes through.
 		expect(
 			suspensions.filter((name) => name === "yieldToConnection"),

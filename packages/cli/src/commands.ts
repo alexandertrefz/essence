@@ -328,7 +328,8 @@ export const shells = ["zsh", "bash", "fish"] as const
 
 export type Shell = (typeof shells)[number]
 
-// What `essence dump` can print, in pipeline order.
+// What `essence dump` can print, in pipeline order. A spec checks it against the
+// Compiler's `compileStages`.
 export const dumpStages = [
 	"parsed",
 	"typed",

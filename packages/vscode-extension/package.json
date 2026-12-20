@@ -365,6 +365,10 @@
 				"icon": "$(debug-alt)"
 			},
 			{
+				"command": "essence.showCompiled",
+				"title": "Essence: Show Compiled Output…"
+			},
+			{
 				"command": "essence.newModule",
 				"title": "Essence: New Module",
 				"shortTitle": "Essence Module"
@@ -418,6 +422,10 @@
 				},
 				{
 					"command": "essence.debug",
+					"when": "editorLangId == essence"
+				},
+				{
+					"command": "essence.showCompiled",
 					"when": "editorLangId == essence"
 				},
 				{

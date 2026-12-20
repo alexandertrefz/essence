@@ -45,6 +45,7 @@ describe("The packaged extension", () => {
 			"CHANGELOG.md",
 			"LICENSE",
 			"README.md",
+			"compiledView.js",
 			"icon.png",
 			"icons/essence-file-dark.svg",
 			"icons/essence-file-light.svg",

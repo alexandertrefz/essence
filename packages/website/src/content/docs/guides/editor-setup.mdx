@@ -199,11 +199,12 @@ The extension has nine settings. The server reads four of them and applies a cha
 
 Restricted Mode is how VS Code opens a workspace you have not trusted. There it ignores workspace values of the four settings that name a program to run: `essence.server.path`, `essence.cli.path`, `essence.bun.path` and `essence.node.path`. A repository cannot point them at a program it ships. The language features stay on there. Debugging is off, because VS Code blocks debug sessions in Restricted Mode.
 
-The extension adds six commands to the Command Palette:
+The extension adds seven commands to the Command Palette:
 
 - **Essence: Restart Language Server** stops the server and starts it again.
 - **Essence: Run File** runs the open file, as the ▶ button above it does. Its output appears in the Debug Console.
 - **Essence: Debug File** starts the open file under the debugger. The arrow beside ▶ offers it as well.
+- **Essence: Show Compiled Output…** opens a read-only view beside the file, with the JavaScript it compiles to or one of the compiler's trees. It follows the file you are in and changes as you type, unsaved text included. While the file has errors, the later stages keep the last output and say so. [`essence dump`](/docs/reference/cli#dump) prints the same stages in a terminal.
 - **Essence: New Module** opens an unsaved file with the sections of a [module](/docs/language/modules) in place. **File › New File…** offers the same.
 - **Essence: Re-run Failed Tests** runs only the tests that failed last.
 - **Essence: Show Test Session Output** opens the channel where each test cycle writes its summary.

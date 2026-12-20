@@ -42,6 +42,7 @@ import { enrichDocument, parseDocument } from "./compilation"
 import { type CompletionEntry, type CompletionKind } from "./completion"
 import { toCursor, toLspRange } from "./conversion"
 import {
+	serveCompiledStages,
 	serveCodeActions,
 	serveCompletion,
 	serveFoldingRanges,
@@ -286,6 +287,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveInlineValues,
 	serveCompletion,
 	serveSignatureHelp,
+	serveCompiledStages,
 	serveDocumentChanges,
 	serveDocumentCloses,
 ]

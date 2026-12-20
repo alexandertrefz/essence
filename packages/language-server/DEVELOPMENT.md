@@ -129,7 +129,8 @@ workspace folders, is retired by that batch and its list cleared.
 
 A request handler suspends once, in `isCurrent`, before it compiles anything. It answers only if the request was not
 cancelled and its document is still at the version whose Positions the request named. Nothing after that check
-suspends, so the answer reads the version that was checked. `compilationSeam.spec.ts` holds the rule.
+suspends, so the answer reads the version that was checked. `compilationSeam.spec.ts` holds the rule. The one handler
+that loads code on demand, for `essence/compiledStage`, does so before the check.
 
 `yieldToConnection` waits one macrotask. `$/cancelRequest` is a message on the same connection. A handler that ran
 straight through would read its token before that message was read off the socket. A microtask runs before any I/O, so
@@ -843,6 +844,17 @@ Only a name that means the same declaration as it does at the paused place is an
 `count`, and the debugger knows the value of one. A read counts up to the paused line and only in the bodies around it.
 The definition counts wherever it stands, so a Constant of the file shows its value where it is declared. A capability
 such as `terminal` is left out: it is the same at every pause, and is no value a reader looks for.
+
+## Compiled output
+
+`essence/compiledStage` answers what one Compiler stage makes of a document: `{ text }`, or `{ problem }` where the
+Program has errors and the stage needs one without. `laterStage` in the Compiler's `src/embed/stages.ts` produces the
+text, for `essence dump` as well, so both print the same.
+
+`compiledStageOf` in `src/compiledStage.ts` links the graph on its own, through the Workspace's host, so it reads
+unsaved buffers. The Programs the Workspace holds are typed with their tests, which a build leaves out. The handler
+imports the file at the first request, since it brings the emitter along and the Server's start should not wait for
+it. `src/compiledStageProtocol.ts` holds the part both sides of that import need.
 
 ## Snippets
 

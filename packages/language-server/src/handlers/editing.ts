@@ -1,11 +1,20 @@
 import type { common } from "@essence-lang/interfaces"
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 import { TextDocument } from "vscode-languageserver-textdocument"
-import { type InlayHint, type SelectionRange } from "vscode-languageserver/node"
+import {
+	type CancellationToken,
+	type InlayHint,
+	type SelectionRange,
+} from "vscode-languageserver/node"
 
 import { filePathOfUri, isCancelled } from "../analyse"
 import { findCodeActions } from "../codeActions"
 import { projectFileActions } from "../codeActions/projectFile"
+import {
+	COMPILED_STAGE_REQUEST,
+	type CompiledStage,
+	type CompiledStageParams,
+} from "../compiledStageProtocol"
 import { type WorkspaceCompletions, findCompletions } from "../completion"
 import { toCursor, toLspRange, toRange } from "../conversion"
 import { findFoldingRanges } from "../foldingRanges"
@@ -494,4 +503,29 @@ function workspaceCompletionsFor(
 		specifiers: workspace.specifiersFor(filePath),
 		javascript: javascriptFilesOf(workspace, filePath),
 	}
+}
+
+// What one Compiler stage makes of the buffer, for a document beside it. The
+// emitter is loaded at the first request, so no other one waits for it. That
+// comes before the check, so nothing suspends between the check and the read.
+export function serveCompiledStages(server: Server): void {
+	let { connection, workspace, sourceDocument, isCurrent, abandoned } = server
+
+	connection.onRequest<CompiledStage | null, void>(
+		COMPILED_STAGE_REQUEST,
+		async (
+			{ uri, stage }: CompiledStageParams,
+			token: CancellationToken,
+		) => {
+			let { compiledStageOf } = await import("../compiledStage")
+
+			if (!(await isCurrent(uri, token))) {
+				return abandoned(token)
+			}
+
+			return sourceDocument(uri) === undefined
+				? null
+				: compiledStageOf(filePathOfUri(uri), stage, workspace.host)
+		},
+	)
 }

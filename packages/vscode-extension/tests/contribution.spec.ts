@@ -241,6 +241,7 @@ describe("the test session contribution", () => {
 			"essence.restartServer",
 			"essence.run",
 			"essence.debug",
+			"essence.showCompiled",
 			"essence.newModule",
 			"essence.test.runFailed",
 			"essence.test.showOutput",

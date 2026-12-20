@@ -43,6 +43,7 @@
 		"./embed/capabilities": "./src/embed/capabilities.ts",
 		"./embed/describe": "./src/embed/describe.ts",
 		"./embed/hash": "./src/embed/hash.ts",
+		"./embed/stages": "./src/embed/stages.ts",
 		"./diagnostics": "./src/diagnostics/index.ts",
 		"./diagnostics/policy": "./src/diagnostics/policy.ts",
 		"./diagnostics/readError": "./src/diagnostics/readError.ts",

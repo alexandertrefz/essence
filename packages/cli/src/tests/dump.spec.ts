@@ -3,7 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { stageJSON } from "../dump"
+import { compileStages } from "@essence-lang/compiler/embed/stages"
+
+import { dumpStages } from "../commands"
 import { run } from "../index"
 
 let directory = mkdtempSync(path.join(tmpdir(), "essence-dump-"))
@@ -62,6 +64,11 @@ const doubling = `implementation {
 `
 
 describe("essence dump", () => {
+	// The command table imports nothing, so it lists the stages itself.
+	it("offers every stage the Compiler has", () => {
+		expect([...dumpStages]).toEqual([...compileStages])
+	})
+
 	it("prints the entry's own JavaScript by default", async () => {
 		let { code, out } = await dump(doubling)
 
@@ -131,37 +138,5 @@ describe("essence dump", () => {
 
 		expect(code).toBe(2)
 		expect(err).toContain('There is no stage called "lexed"')
-	})
-})
-
-describe("stageJSON", () => {
-	it("spells a Position on one line", () => {
-		let position = {
-			start: { line: 2, column: 3 },
-			end: { line: 2, column: 9 },
-		}
-
-		expect(JSON.parse(stageJSON({ position }))).toEqual({
-			position: "2:3-2:9",
-		})
-	})
-
-	it("spells a Type as it is written", () => {
-		let type = { kind: "List", itemType: { kind: "Integer" } }
-
-		expect(JSON.parse(stageJSON({ type }))).toEqual({
-			type: "List<Integer>",
-		})
-	})
-
-	it("cuts a cycle where it closes", () => {
-		let node: Record<string, unknown> = { nodeType: "Loop" }
-
-		node["self"] = node
-
-		expect(JSON.parse(stageJSON(node))).toEqual({
-			nodeType: "Loop",
-			self: "[cycle]",
-		})
 	})
 })

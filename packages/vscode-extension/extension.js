@@ -8,10 +8,12 @@ import * as vscode from "vscode"
 // `exports` map.
 import {
 	LanguageClient,
+	LSPErrorCodes,
 	State,
 	TransportKind,
 } from "vscode-languageclient/node.js"
 
+import { createCompiledView } from "./compiledView.js"
 import {
 	describeEnvironment,
 	describeServer,
@@ -30,6 +32,8 @@ import { createWalkthrough } from "./walkthrough.js"
 let client
 // The Test Explorer, the gutter marks and the test output channel. Created
 // once on activation, it outlives a client and is reset on a restart.
+// The documents beside the source that show what it compiles to.
+let compiledView
 let testView
 // The `essence/testRun` subscription, which belongs to the client it was made
 // on and is made again for each new client.
@@ -311,6 +315,7 @@ async function launch(server) {
 		testListener = client.onNotification("essence/testRun", (payload) => {
 			testView?.handle(payload)
 		})
+		compiledView?.refresh()
 
 		return true
 	} catch (error) {
@@ -413,6 +418,36 @@ async function startClient(context) {
 				? "That server is what 'essence.server.path' names; clear the setting to fall back to the bundled server — rebuild it with 'bun run build' in packages/vscode-extension."
 				: "Rebuild the bundled server with 'bun run build' in packages/vscode-extension, or point 'essence.server.path' at a checkout's 'packages/language-server/bin/esls'."),
 	)
+}
+
+// What one compiler stage makes of a file. Undefined where nothing can be said:
+// no server runs, or the file moved on before the answer.
+async function compiledStage(uri, stage) {
+	if (client?.state !== State.Running) {
+		return undefined
+	}
+
+	try {
+		return (
+			(await client.sendRequest("essence/compiledStage", {
+				uri,
+				stage,
+			})) ?? undefined
+		)
+	} catch (error) {
+		if (
+			error?.code === LSPErrorCodes.ContentModified ||
+			error?.code === LSPErrorCodes.RequestCancelled
+		) {
+			return undefined
+		}
+
+		outputChannel.appendLine(
+			`Compiling '${uri}' for its ${stage} stage failed: ${error instanceof Error ? error.message : String(error)}`,
+		)
+
+		return { problem: "failed" }
+	}
 }
 
 async function stopClient() {
@@ -681,6 +716,8 @@ export async function activate(context) {
 		},
 	})
 
+	compiledView = createCompiledView({ ask: compiledStage })
+
 	let cliExecutable = () =>
 		executableOf(
 			resolveCli(settings().get("cli.path"), programContext(context)),
@@ -696,6 +733,7 @@ export async function activate(context) {
 		outputChannel,
 		status,
 		testView,
+		compiledView,
 		// Decorations belong to an editor, not a document, so a newly visible
 		// editor is drawn on.
 		vscode.window.onDidChangeVisibleTextEditors((editors) => {
@@ -708,6 +746,9 @@ export async function activate(context) {
 				await stopClient()
 				await startClient(context)
 			}),
+		),
+		vscode.commands.registerCommand("essence.showCompiled", (stage) =>
+			compiledView.show(stage),
 		),
 		vscode.commands.registerCommand("essence.run", () => startFile(true)),
 		vscode.commands.registerCommand("essence.debug", () =>

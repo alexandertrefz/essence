@@ -330,6 +330,21 @@ The entry for the project file looks for the nearest `essence.json` above the fi
 compiler does. The extension does not import that one, since it would bundle the compiler's reader of the whole file
 to find a path.
 
+## Compiled output
+
+`compiledView.js` shows what `essence/compiledStage` answers, in a read-only document per stage. Their addresses are
+fixed, such as `essence-compiled:/Compiled.js`, so a tab stays where the reader put it while the file it shows
+changes. The first line says which file that is.
+
+- The source is the last active Essence file. The view's own document can be active too, and leaves the source as it
+  is.
+- A refresh compiles every module the file reaches, so it waits until typing rests for 200 milliseconds, and only
+  documents on screen are refreshed. Each stage has one request at a time, and whatever arrives meanwhile asks once
+  more.
+- The server refuses a request the file has overtaken. The view then keeps its text, since the edit has asked again.
+- While the file has errors, the last output of the same file stays under a line that says so. An emptied document
+  would jump at every half-typed word.
+
 ## Applying a batch
 
 `applyBatch` in `testModel.ts` applies one `essence/testRun` batch to what the

@@ -166,6 +166,12 @@ modifier `capability` and a colour of their own. Inlay hints annotate declaratio
 without a Type annotation, and double-clicking one writes it into the source;
 `essence.inlayHints.enabled` turns them off.
 
+### Compiled output
+
+**Essence: Show Compiled Output…** opens what the compiler makes of a file
+beside it: the JavaScript, or the parsed, typed, simplified or optimised tree.
+The view follows the active file and changes as you type.
+
 ### Tests, live
 
 The workspace's tests run as you type. Saving — or simply typing — re-runs the

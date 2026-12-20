@@ -526,6 +526,6 @@ essence dump app.es --without-optimisation inline-loops > without.js
 diff with.js without.js
 ```
 
-When no pass is at fault, `essence dump --stage typed` and `--stage simplified` show what the compiler made of the source before any pass ran.
+When no pass is at fault, `essence dump --stage typed` and `--stage simplified` show what the compiler made of the source before any pass ran. In VS Code, **Essence: Show Compiled Output…** shows the same stages beside the source and follows your edits.
 
 A run that ends in `COMPILER CRASHED` has met a compiler bug as well. It names [a report file](/docs/reference/cli#when-the-compiler-crashes) with the whole trace, and an address that opens a new issue with the basics filled in.

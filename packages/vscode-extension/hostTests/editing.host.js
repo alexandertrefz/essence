@@ -139,6 +139,60 @@ describe("The editor", () => {
 		)
 	})
 
+	it("shows what a file compiles to, and follows its edits", async () => {
+		await open("Totals.es")
+
+		let source = vscode.window.activeTextEditor.document
+
+		await vscode.commands.executeCommand(
+			"essence.showCompiled",
+			"javascript",
+		)
+
+		let shown = vscode.workspace.textDocuments.find(
+			({ uri }) => uri.scheme === "essence-compiled",
+		)
+		let becomes = (pattern) =>
+			eventually(vscode.workspace.onDidChangeTextDocument, () =>
+				pattern.test(shown.getText()) ? shown.getText() : undefined,
+			)
+		let replace = async (from, to) => {
+			let change = new vscode.WorkspaceEdit()
+			let at = source.getText().indexOf(from)
+
+			change.replace(
+				source.uri,
+				new vscode.Range(
+					source.positionAt(at),
+					source.positionAt(at + from.length),
+				),
+				to,
+			)
+			await vscode.workspace.applyEdit(change)
+		}
+
+		assert.equal(shown.languageId, "javascript")
+		assert.match(
+			await becomes(/function double\(/),
+			/^\/\/ JavaScript — Totals\.es\n/,
+		)
+		// Nobody saved the file, and the source keeps the focus.
+		assert.equal(vscode.window.activeTextEditor.document, source)
+
+		await replace("function double", "function twofold")
+		await becomes(/has errors[^]*function double\(/)
+		await replace("double(double(lowest))", "twofold(twofold(lowest))")
+		await becomes(/^\/\/ JavaScript — Totals\.es\n[^]*function twofold\(/)
+
+		await open("Greeting.es")
+		await becomes(/^\/\/ JavaScript — Greeting\.es\n[^]*function greet\(/)
+
+		await open("Totals.es")
+		await vscode.commands.executeCommand(
+			"workbench.action.revertAndCloseActiveEditor",
+		)
+	})
+
 	it("formats the selected lines alone", async () => {
 		let document = await untidy()
 		let before = document.getText().split("\n")
