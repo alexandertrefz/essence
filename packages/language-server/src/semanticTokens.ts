@@ -1,12 +1,15 @@
+import { isCapabilityType } from "@essence-lang/compiler/enricher/storedCapabilities"
 import {
 	forEachParserChild,
+	forEachTypedChild,
 	type ParserNode,
+	type TypedNode,
 } from "@essence-lang/compiler/visitor"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { sameStart } from "./positions"
 import { type DeclarationKind, indexProgram, type ProgramIndex } from "./rename"
-import { programBodies } from "./sections"
+import { programBodies, typedProgramSections } from "./sections"
 
 // Semantic Tokens classify Identifiers by what they resolve to, mostly as a
 // projection of the rename index. An unresolved name gets no Token, leaving
@@ -28,6 +31,7 @@ type SemanticTokenModifier =
 	| "readonly"
 	| "static"
 	| "defaultLibrary"
+	| "capability"
 
 // The legend the server hands the client; Tokens carry indices into it. New
 // entries go at the end, or a client holding the old legend recolours tokens.
@@ -48,6 +52,7 @@ export const semanticTokenModifiers: Array<SemanticTokenModifier> = [
 	"readonly",
 	"static",
 	"defaultLibrary",
+	"capability",
 ]
 
 type SemanticToken = {
@@ -109,9 +114,14 @@ export function findSemanticTokens(
 		}
 	}
 
+	let capabilities = capabilityPlaces(enrichedProgram)
+
 	for (let occurrence of index) {
 		let { position, declaration } = occurrence
-		let type = tokenTypes[declaration.kind]
+		// The host declares no more than the name, so nothing is left to ask.
+		let type = declaration.isCapability
+			? "variable"
+			: tokenTypes[declaration.kind]
 
 		if (type === null) {
 			continue
@@ -126,7 +136,7 @@ export function findSemanticTokens(
 			modifiers.push("declaration")
 		}
 
-		if (readonlyKinds.has(declaration.kind)) {
+		if (declaration.isCapability || readonlyKinds.has(declaration.kind)) {
 			modifiers.push("readonly")
 		}
 
@@ -140,10 +150,91 @@ export function findSemanticTokens(
 			modifiers.push("defaultLibrary")
 		}
 
+		if (
+			declaration.isCapability ||
+			(declaration.kind !== "label" &&
+				(capabilities.values.has(placeKey(position)) ||
+					capabilities.members.has(placeKey(position))))
+		) {
+			modifiers.push("capability")
+		}
+
 		pushToken(tokens, position, type, modifiers)
+		capabilities.members.delete(placeKey(position))
+	}
+
+	// What is left is the library's, as `print` in `terminal::print(…)`.
+	for (let { position, type } of capabilities.members.values()) {
+		pushToken(tokens, position, type, [
+			"readonly",
+			"defaultLibrary",
+			"capability",
+		])
 	}
 
 	return sortTokens(tokens)
+}
+
+type CapabilityPlaces = {
+	values: Set<string>
+	// What is called or read on one, with the Token it takes where the index
+	// has none. It leaves out every library member.
+	members: Map<
+		string,
+		{ position: common.Position; type: "method" | "property" }
+	>
+}
+
+// Where a Program writes a capability, and each Method or member it reaches
+// through one. A pure language has its effects there and nowhere else.
+function capabilityPlaces(
+	program: common.typed.Program | null,
+): CapabilityPlaces {
+	let places: CapabilityPlaces = { values: new Set(), members: new Map() }
+
+	let visit = (node: TypedNode) => {
+		if (node.nodeType === "Identifier" && isCapability(node)) {
+			places.values.add(placeKey(node.position))
+		}
+
+		if (
+			(node.nodeType === "MethodInvocation" ||
+				node.nodeType === "Lookup") &&
+			isCapability(node.base)
+		) {
+			let { position } = node.member
+
+			places.members.set(placeKey(position), {
+				position,
+				type: node.nodeType === "Lookup" ? "property" : "method",
+			})
+		}
+
+		forEachTypedChild(node, visit)
+	}
+
+	if (program !== null) {
+		for (let section of typedProgramSections(program)) {
+			for (let node of [...section.head, ...section.nodes]) {
+				visit(node)
+			}
+		}
+	}
+
+	return places
+}
+
+// A host name is one whatever its Type, such as a capability the Module
+// defined. Any other value is one by its Type.
+function isCapability(node: common.typed.ExpressionNode): boolean {
+	return (
+		(node.nodeType === "Identifier" && node.host === true) ||
+		isCapabilityType(node.type)
+	)
+}
+
+function placeKey({ start }: common.Position): string {
+	return `${start.line}:${start.column}`
 }
 
 // Identifiers never span lines; a multi-line Position would corrupt every

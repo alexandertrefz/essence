@@ -157,7 +157,8 @@ Hovering shows the inferred Type of any Expression, with full signatures for
 Functions and Methods, their documentation and its examples. A name from the
 standard library links to its page on the website. Semantic tokens classify each Identifier by what it
 resolves to, which a grammar alone cannot determine — including which names
-come from the standard library. Inlay hints annotate declarations written
+come from the standard library. A capability, such as `terminal`, and what is called on it carry the
+modifier `capability` and a colour of their own. Inlay hints annotate declarations written
 without a Type annotation, and double-clicking one writes it into the source;
 `essence.inlayHints.enabled` turns them off.
 

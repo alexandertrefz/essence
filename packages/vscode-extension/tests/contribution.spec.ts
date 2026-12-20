@@ -4,6 +4,10 @@ import * as path from "node:path"
 
 import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { compileToMemory } from "@essence-lang/compiler/embed"
+import {
+	semanticTokenModifiers,
+	semanticTokenTypes,
+} from "@essence-lang/language-server/semanticTokens"
 
 import manifest from "../package.json"
 
@@ -298,5 +302,44 @@ describe("the test session contribution", () => {
 				},
 			])
 		})
+	})
+})
+
+describe("the semantic token contribution", () => {
+	// A selector naming what the server never sends colours nothing.
+	it("styles types and modifiers the server sends", () => {
+		let modifiers = new Set<string>(semanticTokenModifiers)
+		let types = new Set<string>(semanticTokenTypes)
+
+		for (let { scopes } of manifest.contributes.semanticTokenScopes) {
+			for (let selector of Object.keys(scopes)) {
+				let [type, ...named] = selector.split(".")
+
+				expect(types.has(type!), selector).toBe(true)
+				expect(
+					named.filter((name) => !modifiers.has(name)),
+					selector,
+				).toEqual([])
+			}
+		}
+
+		for (let { id } of manifest.contributes.semanticTokenModifiers) {
+			expect(modifiers.has(id), id).toBe(true)
+		}
+	})
+
+	it("gives a capability one colour, whatever stands there", () => {
+		let [{ scopes }] = manifest.contributes.semanticTokenScopes
+
+		expect(
+			Object.entries(scopes)
+				.filter(([selector]) => selector.endsWith(".capability"))
+				.map(([selector, names]) => [selector, names]),
+		).toEqual(
+			["variable", "parameter", "property", "method"].map((type) => [
+				`${type}.capability`,
+				["keyword.other.unit.capability.essence"],
+			]),
+		)
 	})
 })

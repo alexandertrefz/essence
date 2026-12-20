@@ -291,6 +291,123 @@ describe("Semantic Tokens", () => {
 	})
 })
 
+describe("Semantic Tokens for capabilities", () => {
+	// The text each marked Token covers, with its line.
+	let marked = (source: string, tests = false) => {
+		let { program } = parseWithDiagnostics(source)
+		let { program: enrichedProgram } = enrich(program, { tests })
+		let lines = source.split("\n")
+
+		return findSemanticTokens(program, enrichedProgram)
+			.filter((token) => token.modifiers.includes("capability"))
+			.map(
+				({ line, column, length, type }) =>
+					`${line} ${type} ${lines[line - 1]!.slice(column - 1, column - 1 + length)}`,
+			)
+	}
+
+	it("should mark a host name and what is called on it", () => {
+		let source = [
+			"import {",
+			"\tfrom host { terminal }",
+			"}",
+			"",
+			"implementation {",
+			'\tconstant text = "a"::append("b")',
+			"\tterminal::print(text)",
+			"}",
+		].join("\n")
+
+		expect(marked(source)).toEqual([
+			"2 variable terminal",
+			"7 variable terminal",
+			"7 method print",
+		])
+		expect(tokenAt(source, 2, 14)?.modifiers).toContain("declaration")
+		expect(tokenAt(source, 7, 12)?.modifiers).toContain("defaultLibrary")
+	})
+
+	it("should mark a Parameter that takes a capability, not its label", () => {
+		expect(
+			marked(
+				[
+					"implementation {",
+					"\tfunction greet(_ name: String, into out: Terminal) -> {} {",
+					"\t\tout::print(name)",
+					"\t\t<- {}",
+					"\t}",
+					"}",
+				].join("\n"),
+			),
+		).toEqual(["2 parameter out", "3 parameter out", "3 method print"])
+	})
+
+	it("should mark the host's random draws, not a seeded source's", () => {
+		expect(
+			marked(
+				[
+					"import {",
+					"\tfrom host { random }",
+					'\tfrom "essence:randomness" { Randomness }',
+					"}",
+					"",
+					"implementation {",
+					"\tconstant drawn = random::drawInteger(between 1, and 6)",
+					"\tconstant seeded = Randomness.seeded(7)",
+					"\tconstant again = seeded::drawInteger(between 1, and 6)",
+					"}",
+				].join("\n"),
+			),
+		).toEqual([
+			"2 variable random",
+			"7 variable random",
+			"7 method drawInteger",
+		])
+	})
+
+	it("should mark a capability the Module defined, and its member", () => {
+		expect(
+			marked(
+				[
+					"import {",
+					"\tfrom host { logger: Logger }",
+					"}",
+					"",
+					"implementation {",
+					"\ttype Logger = { log: (_: String) -> {} }",
+					'\tlogger.log("started")',
+					"}",
+				].join("\n"),
+			),
+		).toEqual(["2 variable logger", "7 variable logger", "7 property log"])
+	})
+
+	it("should mark a capability in a test's body", () => {
+		expect(
+			marked(
+				[
+					"import {",
+					"\tfrom host { terminal }",
+					"}",
+					"",
+					"implementation {}",
+					"",
+					"tests {",
+					'\ttest "prints" {',
+					'\t\tterminal::print("a")',
+					"\t}",
+					"}",
+				].join("\n"),
+				true,
+			),
+		).toEqual([
+			"2 variable terminal",
+			"9 variable terminal",
+			"9 method print",
+		])
+	})
+})
+
 describe("Semantic Tokens for Cases", () => {
 	let source = [
 		"implementation {",
@@ -453,7 +570,7 @@ describe("the Semantic Token legend", () => {
 	// appended. An insertion recolours everything after it.
 	it("should carry the new entries at its end", () => {
 		expect(semanticTokenTypes.at(-1)).toBe("enumMember")
-		expect(semanticTokenModifiers.at(-1)).toBe("defaultLibrary")
+		expect(semanticTokenModifiers.at(-1)).toBe("capability")
 	})
 
 	it("should keep the indices the encoding depends on stable", () => {

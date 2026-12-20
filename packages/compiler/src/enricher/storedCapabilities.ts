@@ -75,6 +75,12 @@ function heldCapability(
 	}
 }
 
+// Whether a value of `type` is itself a capability, such as a `Terminal` a
+// Function takes. A Randomness is not: a seed builds one that has no effect.
+export function isCapabilityType(type: common.Type): boolean {
+	return ownCapability(type) !== null
+}
+
 // The capability `type` is, by name. A standard library Type's identity is its
 // bare name, which no Module's own Type can carry.
 function ownCapability(type: common.Type | common.GenericUse): string | null {

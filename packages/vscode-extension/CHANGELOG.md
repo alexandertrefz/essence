@@ -672,6 +672,10 @@
   off. Builds are as before.
 - A hover shows the `@example` blocks of what it describes. A standard library
   method, namespace or protocol links to its page on the website.
+- A capability has a colour of its own, as `terminal` and `print` in
+  `terminal::print(…)`, so the calls that reach the outside world stand out. The
+  semantic token modifier is `capability`, which themes and
+  `editor.semanticTokenColorCustomizations` can style.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

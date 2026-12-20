@@ -45,6 +45,43 @@ describe("The editor", () => {
 		)
 	})
 
+	it("marks a capability and what is called on it", async () => {
+		let uri = vscode.Uri.file(workspaceFile("Greeting.es"))
+		let document = await vscode.workspace.openTextDocument(uri)
+		let legend = await vscode.commands.executeCommand(
+			"vscode.provideDocumentSemanticTokensLegend",
+			uri,
+		)
+		let { data } = await vscode.commands.executeCommand(
+			"vscode.provideDocumentSemanticTokens",
+			uri,
+		)
+		let bit = 1 << legend.tokenModifiers.indexOf("capability")
+		let marked = []
+		let line = 0
+		let character = 0
+
+		for (let at = 0; at < data.length; at += 5) {
+			character = data[at] === 0 ? character + data[at + 1] : data[at + 1]
+			line += data[at]
+
+			if ((data[at + 4] & bit) !== 0) {
+				marked.push(
+					document.getText(
+						new vscode.Range(
+							line,
+							character,
+							line,
+							character + data[at + 2],
+						),
+					),
+				)
+			}
+		}
+
+		assert.deepEqual(marked, ["terminal", "terminal", "print"])
+	})
+
 	it("formats the selected lines alone", async () => {
 		let document = await untidy()
 		let before = document.getText().split("\n")

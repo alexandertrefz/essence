@@ -167,6 +167,14 @@ function waiting(_ Light) -> Boolean
 
 `constant crossing` has no type written. An inlay hint is text the editor draws into a line that is not in the file. Here the editor draws a faint `: Boolean` after `crossing`. Double-click the hint and `: Boolean` is written into the source. The lightbulb on that line offers the same edit as **Add explicit Type annotation ': Boolean'**.
 
+A [capability](/docs/language/modules#the-hosts-capabilities), such as `terminal`, has a colour of its own, and so does the method called on it. So the lines that reach the outside world stand out from the pure ones. To pick the colour yourself, name the modifier `capability` in your settings:
+
+```json
+"editor.semanticTokenColorCustomizations": {
+	"rules": { "*.capability:essence": "#e0a458" }
+}
+```
+
 The server also runs your tests while you type, as Wallaby does for a JavaScript project. After an edit, this live test session re-runs only the test files the edit reached. Those are the edited file, if it has a [`tests { … }`](/docs/language/tests) section, and every test file that imports it, directly or through other modules. A failed `expect` is a [`test-failed`](/docs/reference/diagnostics#test-failed) error in Problems, even in a file you have not opened. The values a run recorded show as inlay hints beside the lines that produced them. A code lens is a clickable line of text the editor draws above code, and **Run** and **Debug** lenses sit above every `test` and `suite`. The Testing view, coverage and the test settings are on [Running tests](/docs/guides/running-tests).
 
 </StepItem>
@@ -266,7 +274,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Workspace symbols | `workspace/symbol` | Declarations across the workspace, found by name. |
 | Call hierarchy | `textDocument/prepareCallHierarchy` | What calls a function or method and what it calls, across the workspace. |
 | Type hierarchy | `textDocument/prepareTypeHierarchy` | What a protocol extends, and the protocols and namespaces whose `is` list names it. |
-| Semantic tokens | `textDocument/semanticTokens/full` | Names classified by what they resolve to. |
+| Semantic tokens | `textDocument/semanticTokens/full` | Names classified by what they resolve to. A capability and what is called on it carry the modifier `capability`. |
 | Document links | `textDocument/documentLink` | The file a `from` clause names, and the URLs in `///` comments. |
 | Folding | `textDocument/foldingRange` | The import block, the sections and every body. |
 | Selection ranges | `textDocument/selectionRange` | A selection that grows through the syntax tree. |

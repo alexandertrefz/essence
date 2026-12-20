@@ -544,6 +544,7 @@ describe("LSP", () => {
 						"readonly",
 						"static",
 						"defaultLibrary",
+						"capability",
 					],
 				},
 				full: true,

@@ -90,6 +90,12 @@
 				"path": "./syntaxes/essence.tmLanguage.json"
 			}
 		],
+		"semanticTokenModifiers": [
+			{
+				"id": "capability",
+				"description": "A capability of the host, such as `terminal`, and what is called on it."
+			}
+		],
 		"semanticTokenScopes": [
 			{
 				"language": "essence",
@@ -108,6 +114,18 @@
 					],
 					"enumMember": [
 						"variable.other.enummember.essence"
+					],
+					"variable.capability": [
+						"keyword.other.unit.capability.essence"
+					],
+					"parameter.capability": [
+						"keyword.other.unit.capability.essence"
+					],
+					"property.capability": [
+						"keyword.other.unit.capability.essence"
+					],
+					"method.capability": [
+						"keyword.other.unit.capability.essence"
 					]
 				}
 			}

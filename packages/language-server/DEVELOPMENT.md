@@ -788,6 +788,20 @@ has just closed it, so the call around it is the answer.
 
 Each label carries the callee's name, so it shows the whole call, `append(_ String) -> String`.
 
+## Semantic Tokens
+
+`findSemanticTokens` in `src/semanticTokens.ts` projects the rename index into Tokens, so a name that resolves to
+nothing gets none and keeps the grammar's colour. The index leaves out the members of the standard library, which no
+rename targets, so `append` in `"a"::append("b")` has no Token either.
+
+A capability and what is called on it carry the modifier `capability`. `capabilityPlaces` finds them in the typed
+Program. A name `from host { … }` binds is one whatever its Type. Any other value is one by its Type, so a Parameter
+of type `Terminal` counts. A `Randomness` does not, since `Randomness.seeded(7)` builds one that answers the same at
+every run. A library Method called on a capability gets a Token of its own, as the index has none to mark.
+
+The extension's manifest gives the modifier the scope `keyword.other.unit`. That is the one colour that differs from
+keywords, names and Methods in each of VS Code's own themes.
+
 ## Inlay Hints
 
 `findInlayHints` in `src/inlayHints.ts` makes a Hint for each annotation the source left out. Its label prints the Type
