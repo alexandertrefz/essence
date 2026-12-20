@@ -32,7 +32,8 @@ The session itself imports only naming rules from the compiler:
 bindings the compiler made from the ones the author wrote,
 `withoutOverloadSuffix`, to drop an Overload's mangled suffix, `writtenName`,
 to spell a name written with a leading `_` as the bundle does, and the rewriter's
-`DEBUG_STORE`, under which a debuggable program keeps its names,
+`DEBUG_STORE`, under which a debuggable program keeps its names, `SCOPE_NAME`, the
+variable each Module keeps its own in,
 `mangledNamePrefix`, `reservedJavaScriptWords` and `escapeName`, to read an
 emitted name back as the author spelled it and to spell a name typed into the
 debug console the way the bundle does. It parses the bundle with `acorn` to undo

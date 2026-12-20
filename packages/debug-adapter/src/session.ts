@@ -17,7 +17,7 @@ import {
 } from "@vscode/debugadapter"
 import type { DebugProtocol } from "@vscode/debugprotocol"
 
-import { planBreakpoints } from "./breakpoints"
+import { planBreakpoint, statementAt } from "./breakpoints"
 import { Bundle, type CallTarget } from "./bundle"
 import { CdpConnection } from "./cdp"
 import { ClientPaths } from "./clientPaths"
@@ -29,12 +29,7 @@ import {
 } from "./conditions"
 import { DEBUGGER_GLOBAL, INSTALL_DOOR_SOURCE } from "./door"
 import { type Evaluation, Evaluator, failureOf } from "./evaluation"
-import {
-	type CdpCallFrame,
-	positionOf,
-	type PresentedFrame,
-	presentFrames,
-} from "./frames"
+import { type CdpCallFrame, type PresentedFrame, presentFrames } from "./frames"
 import { launchProgram } from "./launcher"
 import {
 	BundleMap,
@@ -48,6 +43,7 @@ import {
 	DICTIONARY_ENTRIES_SOURCE,
 	LIST_ITEMS_SOURCE,
 } from "./render"
+import { type Script, type ScriptPlace, Scripts } from "./scripts"
 import { blackboxPositions } from "./stepping"
 import { testRunnerSource } from "./testRunner"
 import {
@@ -125,18 +121,7 @@ const MAIN_THREAD_ID = 1
 type Debuggee = {
 	child: ChildProcess
 	cdp: CdpConnection
-	bundlePath: string
-	// The URL Node knows the bundle's script under, which a CDP breakpoint
-	// is addressed to.
-	bundleUrl: string
-	// Known once Node has read the bundle.
-	scriptId: string | null
-	map: BundleMap | null
-	// Null where the bundle has no map to name its bindings by.
-	bundle: Bundle | null
-	// Null where the session did not build the bundle, and can not know what it
-	// was built from.
-	evaluator: Evaluator | null
+	scripts: Scripts
 	scratchDirectory: string | null
 	keepArtifacts: boolean
 }
@@ -152,8 +137,8 @@ type PausedParameters = {
 // members, or a List or Dictionary, whose view the debuggee is asked for.
 type VariableContainer =
 	| { kind: "members" | "list" | "dictionary"; objectId: string }
-	// `position` is where the frame stands, which says what a binding is called.
-	| { kind: "scope"; objectId: string; position: GeneratedPosition }
+	// `place` is where the frame stands, which says what a binding is called.
+	| { kind: "scope"; objectId: string; place: ScriptPlace | null }
 
 export class EssenceDebugSession extends DebugSession {
 	protected compile: CompileFunction | null
@@ -235,23 +220,26 @@ export class EssenceDebugSession extends DebugSession {
 			this.debuggee = {
 				child: launched.child,
 				cdp: await CdpConnection.connect(launched.webSocketUrl),
-				bundlePath: bundlePath!,
-				bundleUrl: pathToFileURL(bundlePath!).href,
-				scriptId: null,
-				map,
-				bundle,
-				evaluator:
-					map === null ||
-					bundle === null ||
-					args.artifact !== undefined ||
-					args.program === undefined
-						? null
-						: new Evaluator(
-								args.program,
-								map,
-								bundle,
-								args.tests !== undefined,
-							),
+				scripts: new Scripts([
+					{
+						id: null,
+						url: pathToFileURL(bundlePath!).href,
+						map,
+						bundle,
+						evaluator:
+							map === null ||
+							bundle === null ||
+							args.artifact !== undefined ||
+							args.program === undefined
+								? null
+								: new Evaluator({
+										entryPath: args.program,
+										map,
+										bundle,
+										tests: args.tests !== undefined,
+									}),
+					},
+				]),
 				scratchDirectory,
 				keepArtifacts: args.keepArtifacts === true,
 			}
@@ -295,9 +283,11 @@ export class EssenceDebugSession extends DebugSession {
 		cdp.on<{ scriptId: string; url: string }>(
 			"Debugger.scriptParsed",
 			({ scriptId, url }) => {
-				if (this.debuggee !== null && url === this.debuggee.bundleUrl) {
-					this.debuggee.scriptId = scriptId
-					this.blackbox()
+				let script = this.debuggee?.scripts.withUrl(url)
+
+				if (script != null) {
+					script.id = scriptId
+					this.blackbox(script)
 				}
 			},
 		)
@@ -342,19 +332,13 @@ export class EssenceDebugSession extends DebugSession {
 	}
 
 	// Tells V8 what to step over.
-	private blackbox(): void {
-		let { debuggee } = this
-
-		if (debuggee?.map == null || debuggee.scriptId === null) {
-			return
-		}
-
-		let positions = blackboxPositions(debuggee.map)
+	private blackbox({ id, map }: Script): void {
+		let positions = map === null ? [] : blackboxPositions(map)
 
 		if (positions.length > 0) {
-			debuggee.cdp
+			this.debuggee?.cdp
 				.send("Debugger.setBlackboxedRanges", {
-					scriptId: debuggee.scriptId,
+					scriptId: id,
 					positions,
 				})
 				.catch(() => {})
@@ -443,11 +427,7 @@ export class EssenceDebugSession extends DebugSession {
 
 		let step = this.pendingStep
 		let top = params.callFrames[0]
-		let original =
-			top === undefined
-				? null
-				: (this.debuggee?.map?.originalPositionFor(positionOf(top)) ??
-					null)
+		let original = this.debuggee?.scripts.originalOf(top) ?? null
 
 		if (step.budget > 0) {
 			step.budget -= 1
@@ -484,13 +464,7 @@ export class EssenceDebugSession extends DebugSession {
 
 	private beginStep(kind: "next" | "stepIn" | "stepOut"): void {
 		let top = this.lastPause?.callFrames[0]
-		let origin =
-			top === undefined
-				? null
-				: (this.debuggee?.map?.originalPositionFor({
-						line: top.location.lineNumber,
-						column: top.location.columnNumber ?? 0,
-					}) ?? null)
+		let origin = this.debuggee?.scripts.originalOf(top) ?? null
 
 		this.pendingStep = {
 			kind,
@@ -546,10 +520,13 @@ export class EssenceDebugSession extends DebugSession {
 
 		// Only the top frame has calls still to come. One further down is in the
 		// middle of one.
-		this.callTargets =
+		let place =
 			raw === undefined || frame?.callFrameIndex !== 0
-				? []
-				: (this.debuggee?.bundle?.callTargets(positionOf(raw)) ?? [])
+				? null
+				: (this.debuggee?.scripts.placeOf(raw) ?? null)
+
+		this.callTargets =
+			place?.script.bundle?.callTargets(place.position) ?? []
 
 		response.body = {
 			targets: this.callTargets.map(
@@ -584,7 +561,7 @@ export class EssenceDebugSession extends DebugSession {
 	private async stepIntoTarget(target: CallTarget): Promise<void> {
 		let { callFrames } = this.lastPause!
 		let { scriptId } = callFrames[0]!.location
-		let entries = [...target.entries]
+		let entries = target.entries.map((position) => ({ scriptId, position }))
 
 		// Begun before the breakpoints are placed, so no question about the frame
 		// comes in between. See "Choosing a call" in DEVELOPMENT.md.
@@ -604,13 +581,13 @@ export class EssenceDebugSession extends DebugSession {
 			entries.push(...(entry === null ? [] : [entry]))
 		}
 
-		for (let { line, column } of entries) {
+		for (let { scriptId, position } of entries) {
 			await this.debuggee?.cdp
 				.send<{ breakpointId: string }>("Debugger.setBreakpoint", {
 					location: {
 						scriptId,
-						lineNumber: line,
-						columnNumber: column,
+						lineNumber: position.line,
+						columnNumber: position.column,
 					},
 				})
 				.then(({ breakpointId }) =>
@@ -626,8 +603,8 @@ export class EssenceDebugSession extends DebugSession {
 	private async entryOfValue(
 		name: string,
 		callFrameId: string,
-	): Promise<GeneratedPosition | null> {
-		let { cdp, bundle } = this.debuggee!
+	): Promise<{ scriptId: string; position: GeneratedPosition } | null> {
+		let { cdp, scripts } = this.debuggee!
 
 		try {
 			let { result } = await cdp.send<{ result: RemoteObject }>(
@@ -638,7 +615,11 @@ export class EssenceDebugSession extends DebugSession {
 				internalProperties?: Array<{
 					name: string
 					value?: {
-						value?: { lineNumber: number; columnNumber: number }
+						value?: {
+							scriptId: string
+							lineNumber: number
+							columnNumber: number
+						}
 					}
 				}>
 			}>("Runtime.getProperties", {
@@ -649,12 +630,17 @@ export class EssenceDebugSession extends DebugSession {
 				(each) => each.name === "[[FunctionLocation]]",
 			)?.value?.value
 
-			return place === undefined
-				? null
-				: (bundle?.entryOfFunctionAt({
-						line: place.lineNumber,
-						column: place.columnNumber,
-					}) ?? null)
+			if (place === undefined) {
+				return null
+			}
+
+			let { scriptId, lineNumber, columnNumber } = place
+			let position = scripts.withId(scriptId)?.bundle?.entryOfFunctionAt({
+				line: lineNumber,
+				column: columnNumber,
+			})
+
+			return position == null ? null : { scriptId, position }
 		} catch {
 			return null
 		}
@@ -749,14 +735,20 @@ export class EssenceDebugSession extends DebugSession {
 	// The pause at the start sits in runtime glue, so the program runs on to the
 	// first statement the author wrote.
 	private async placeEntryBreakpoints(): Promise<void> {
-		let { bundle, bundleUrl, cdp } = this.debuggee!
+		let { scripts, cdp } = this.debuggee!
+		let entries = [...scripts].flatMap(({ url, bundle }) =>
+			(bundle?.entryStatements() ?? []).map((entry) => ({
+				url,
+				...entry,
+			})),
+		)
 
 		this.entryBreakpoints = []
 
-		for (let { line, column } of bundle?.entryStatements() ?? []) {
+		for (let { url, line, column } of entries) {
 			await cdp
 				.send<{ breakpointId: string }>("Debugger.setBreakpointByUrl", {
-					url: bundleUrl,
+					url,
 					lineNumber: line,
 					columnNumber: column,
 				})
@@ -823,53 +815,12 @@ export class EssenceDebugSession extends DebugSession {
 
 		let identifiers: Array<string> = []
 		let breakpoints: Array<DebugProtocol.Breakpoint> = []
-		let plans = planBreakpoints(
-			debuggee.map,
-			clientPath,
-			requested.map(({ line }) => line),
-		)
 
-		for (let [index, plan] of plans.entries()) {
-			if (plan.generated === null) {
-				breakpoints.push({
-					verified: false,
-					line: plan.requestedLine,
-					message: plan.message ?? undefined,
-				})
+		for (let each of requested) {
+			let placed = await this.placeLineBreakpoint(clientPath, each)
 
-				continue
-			}
-
-			let { column, ...rules } = requested[index]!
-			let placed = await this.placeBreakpoint(
-				(column === undefined
-					? null
-					: this.statementAt(
-							clientPath,
-							plan.requestedLine,
-							column,
-						)) ?? plan.generated,
-				rules,
-			)
-
-			if ("problem" in placed) {
-				breakpoints.push({
-					verified: false,
-					line: plan.requestedLine,
-					message: placed.problem,
-				})
-			} else {
-				identifiers.push(placed.identifier)
-				// A column in the answer makes the client draw it inside the line,
-				// so only one that was asked for has one.
-				breakpoints.push({
-					verified: true,
-					line: placed.original?.line ?? plan.line,
-					...(column === undefined || placed.original === null
-						? {}
-						: { column: placed.original.column + 1 }),
-				})
-			}
+			identifiers.push(...placed.identifiers)
+			breakpoints.push(placed.breakpoint)
 		}
 
 		this.breakpointLedger.set(clientPath, identifiers)
@@ -877,27 +828,66 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
-	// The last statement of a line that starts at a column or before it, or else
-	// the line's first.
-	private statementAt(
+	// Sets a breakpoint in each script made from a file. The client hears of the
+	// newest that took it.
+	private async placeLineBreakpoint(
 		clientPath: string,
-		line: number,
-		column: number,
-	): GeneratedPosition | null {
-		let { map, bundle } = this.debuggee!
-		let source = map?.sourceFor(clientPath)
-		let statements =
-			source == null
-				? []
-				: (bundle?.statementsIn(source, line, line) ?? [])
+		{ line, column, ...rules }: DebugProtocol.SourceBreakpoint,
+	): Promise<{
+		identifiers: Array<string>
+		breakpoint: DebugProtocol.Breakpoint
+	}> {
+		let { scripts } = this.debuggee!
+		let identifiers: Array<string> = []
+		let verified: DebugProtocol.Breakpoint | null = null
+		let problem: string | null = null
 
-		return (
-			(
-				statements.findLast(
-					({ original }) => original.column < column,
-				) ?? statements[0]
-			)?.generated ?? null
-		)
+		for (let { script, map, source } of scripts.madeFrom(clientPath)) {
+			let plan = planBreakpoint(map, source, line)
+
+			if ("problem" in plan) {
+				problem ??= plan.problem
+
+				continue
+			}
+
+			let position =
+				(column === undefined
+					? null
+					: statementAt(script, source, line, column)) ??
+				plan.generated
+			let placed = await this.placeBreakpoint({ script, position }, rules)
+
+			if ("problem" in placed) {
+				problem ??= placed.problem
+
+				continue
+			}
+
+			identifiers.push(placed.identifier)
+			// A column in the answer makes the client draw it inside the line, so
+			// only one that was asked for has one.
+			verified ??= {
+				verified: true,
+				line: placed.original?.line ?? plan.line,
+				...(column === undefined || placed.original === null
+					? {}
+					: { column: placed.original.column + 1 }),
+			}
+		}
+
+		return {
+			identifiers,
+			breakpoint: verified ?? {
+				verified: false,
+				line,
+				message:
+					problem ??
+					(scripts.hasMap
+						? "this file is not part of the launched program"
+						: "the compiled bundle carries no source map"),
+			},
+		}
 	}
 
 	// The CDP breakpoints of the client's function breakpoints, which each request
@@ -914,7 +904,12 @@ export class EssenceDebugSession extends DebugSession {
 		let breakpoints: Array<DebugProtocol.Breakpoint> = []
 
 		for (let { name, ...rules } of args.breakpoints) {
-			let entries = this.debuggee?.bundle?.functionEntries(name) ?? []
+			let entries = [...(this.debuggee?.scripts ?? [])].flatMap(
+				(script) =>
+					(script.bundle?.functionEntries(name) ?? []).map(
+						(position) => ({ script, position }),
+					),
+			)
 			let problem = `no function the program uses is called '${name}'`
 			let first: OriginalPosition | null = null
 
@@ -956,15 +951,14 @@ export class EssenceDebugSession extends DebugSession {
 		response: DebugProtocol.BreakpointLocationsResponse,
 		args: DebugProtocol.BreakpointLocationsArguments,
 	): void {
-		let source = this.debuggee?.map?.sourceFor(args.source.path ?? "")
+		let [newest] =
+			this.debuggee?.scripts.madeFrom(args.source.path ?? "") ?? []
 		let statements =
-			source == null
-				? []
-				: (this.debuggee?.bundle?.statementsIn(
-						source,
-						args.line,
-						args.endLine ?? args.line,
-					) ?? [])
+			newest?.script.bundle?.statementsIn(
+				newest.source,
+				args.line,
+				args.endLine ?? args.line,
+			) ?? []
 
 		response.body = {
 			breakpoints: statements.map(({ original: { line, column } }) => ({
@@ -999,23 +993,23 @@ export class EssenceDebugSession extends DebugSession {
 		{ place: string; original: OriginalPosition | null }
 	>()
 
-	// Sets one breakpoint at a place of the bundle, which the bundle's map put
-	// there.
+	// Sets one breakpoint at a place of a script, which the script's map put there.
 	private async placeBreakpoint(
-		position: GeneratedPosition,
+		scriptPlace: ScriptPlace,
 		{ condition, hitCondition, logMessage }: BreakpointRules,
 	): Promise<
 		| { identifier: string; original: OriginalPosition | null }
 		| { problem: string }
 	> {
-		let { cdp, bundleUrl, map } = this.debuggee!
+		let { cdp } = this.debuggee!
+		let { script, position } = scriptPlace
 
 		// The same breakpoint keeps its key, and so its hit count, when the client
 		// sends a file's breakpoints again.
 		let rules = { condition, hitCondition, logMessage }
-		let key = JSON.stringify([position, rules])
+		let key = JSON.stringify([script.url, position, rules])
 		let checked = await breakpointExpression(key, rules, (text, use) =>
-			this.evaluated(text, position, use),
+			this.evaluated(text, scriptPlace, use),
 		)
 
 		if ("problem" in checked) {
@@ -1028,7 +1022,7 @@ export class EssenceDebugSession extends DebugSession {
 			})
 		}
 
-		let place = `${position.line}:${position.column}`
+		let place = `${script.url}:${position.line}:${position.column}`
 		let standing = [...this.plainBreakpoints].find(
 			([, each]) => each.place === place,
 		)
@@ -1049,7 +1043,7 @@ export class EssenceDebugSession extends DebugSession {
 				breakpointId: string
 				locations: Array<{ lineNumber: number; columnNumber?: number }>
 			}>("Debugger.setBreakpointByUrl", {
-				url: bundleUrl,
+				url: script.url,
 				lineNumber: position.line,
 				columnNumber: position.column,
 				condition: checked.expression ?? undefined,
@@ -1059,7 +1053,7 @@ export class EssenceDebugSession extends DebugSession {
 			// that position's source line is reported.
 			let [actual] = locations
 			let original =
-				map?.originalPositionFor(
+				script.map?.originalPositionFor(
 					actual === undefined
 						? position
 						: {
@@ -1150,9 +1144,8 @@ export class EssenceDebugSession extends DebugSession {
 		// resolves back to the raw CDP frame.
 		this.presentedFrames = presentFrames(
 			pause.callFrames,
-			debuggee.map,
+			(frame) => debuggee.scripts.withId(frame.location.scriptId),
 			this.glueFramesMode,
-			debuggee.bundle,
 		)
 
 		let start = args.startFrame ?? 0
@@ -1204,11 +1197,17 @@ export class EssenceDebugSession extends DebugSession {
 				? undefined
 				: this.lastPause?.callFrames[frame.callFrameIndex]
 
-		let bundle = this.debuggee?.bundle ?? null
+		let place =
+			raw === undefined
+				? null
+				: (this.debuggee?.scripts.placeOf(raw) ?? null)
 
 		response.body = {
 			scopes: (raw?.scopeChain ?? []).flatMap((scope) => {
-				let title = scopeTitle(scope, bundle !== null)
+				let title = scopeTitle(
+					scope,
+					place !== null && place.script.bundle !== null,
+				)
 				let { objectId } = scope.object
 
 				return title === null || objectId === undefined
@@ -1219,7 +1218,7 @@ export class EssenceDebugSession extends DebugSession {
 								this.variableHandles.create({
 									kind: "scope",
 									objectId,
-									position: positionOf(raw!),
+									place,
 								}),
 								false,
 							),
@@ -1253,15 +1252,17 @@ export class EssenceDebugSession extends DebugSession {
 		let entries: Array<{ name: string; value: RemoteObject }>
 
 		if (container.kind === "scope") {
-			let { position } = container
-			let { bundle } = debuggee
+			let { place } = container
 
 			entries = (await this.ownProperties(container.objectId)).flatMap(
 				(entry) => {
 					let compiled =
-						bundle === null
+						place === null || place.script.bundle === null
 							? entry.name
-							: bundle.compiledNameAt(entry.name, position)
+							: place.script.bundle.compiledNameAt(
+									entry.name,
+									place.position,
+								)
 					let name =
 						compiled === null
 							? null
@@ -1497,9 +1498,11 @@ export class EssenceDebugSession extends DebugSession {
 						? undefined
 						: presentFrames(
 								pause.callFrames,
-								this.debuggee?.map ?? null,
+								(frame) =>
+									this.debuggee?.scripts.withId(
+										frame.location.scriptId,
+									) ?? null,
 								this.glueFramesMode,
-								this.debuggee?.bundle ?? null,
 							)
 								.map((frame) =>
 									frame.source === null
@@ -1553,11 +1556,11 @@ export class EssenceDebugSession extends DebugSession {
 			return
 		}
 
-		let position = positionOf(
+		let place = debuggee.scripts.placeOf(
 			this.lastPause!.callFrames[frame?.callFrameIndex ?? 0]!,
 		)
 		let pause = this.lastPause
-		let evaluated = await this.evaluated(args.expression, position, "shown")
+		let evaluated = await this.evaluated(args.expression, place, "shown")
 
 		if (this.lastPause !== pause) {
 			throw new Error("The frame is gone.")
@@ -1647,17 +1650,18 @@ export class EssenceDebugSession extends DebugSession {
 			(before.length === 0 ? 0 : 1) +
 			this.convertClientColumnToDebugger(args.column)
 
-		// A half-written expression is no reason for a message.
-		let targets =
+		let place =
 			raw === undefined
-				? []
-				: await (
-						this.debuggee?.evaluator?.completions(
-							args.text,
-							offset,
-							positionOf(raw),
-						) ?? Promise.resolve([])
-					).catch(() => [])
+				? null
+				: (this.debuggee?.scripts.placeOf(raw) ?? null)
+		// A half-written expression is no reason for a message.
+		let targets = await (
+			place?.script.evaluator?.completions(
+				args.text,
+				offset,
+				place.position,
+			) ?? Promise.resolve([])
+		).catch(() => [])
 
 		response.body = {
 			targets: targets.map(({ start, ...target }) => ({
@@ -1672,13 +1676,20 @@ export class EssenceDebugSession extends DebugSession {
 		this.sendResponse(response)
 	}
 
-	// Essence as JavaScript for a place of the bundle.
+	// Essence as JavaScript for a place of a script.
 	private async evaluated(
 		text: string,
-		position: GeneratedPosition,
+		place: ScriptPlace | null,
 		use: "condition" | "shown",
 	): Promise<{ name: string } | Evaluation | { problem: string }> {
-		let { bundle, evaluator } = this.debuggee!
+		if (place === null) {
+			return { problem: "This frame is not Essence." }
+		}
+
+		let {
+			script: { bundle, evaluator },
+			position,
+		} = place
 		let word = text.trim()
 		let name =
 			(use === "shown" || evaluator === null) && isSingleWord(word)

@@ -33,11 +33,13 @@ function frame(
 	}
 }
 
+let scriptOf = () => ({ map: testMap(), bundle: null })
+
 describe("presentFrames", () => {
 	it("maps user frames and demangles their names", () => {
 		let presented = presentFrames(
 			[frame("$user_ok_3f_", 19, 0)],
-			testMap(),
+			scriptOf,
 			"hide",
 		)
 
@@ -59,12 +61,12 @@ describe("presentFrames", () => {
 		]
 
 		expect(
-			presentFrames(frames, testMap(), "hide").map(
+			presentFrames(frames, scriptOf, "hide").map(
 				(presented) => presented.name,
 			),
 		).toEqual(["greet", "greet"])
 
-		let subtle = presentFrames(frames, testMap(), "subtle")
+		let subtle = presentFrames(frames, scriptOf, "subtle")
 
 		expect(subtle.map((presented) => presented.kind)).toEqual([
 			"user",
@@ -76,7 +78,7 @@ describe("presentFrames", () => {
 	it("keeps standard library frames, subtle, under their Essence names", () => {
 		let presented = presentFrames(
 			[frame("$es_List_sorted__overload$1", 39, 0)],
-			testMap(),
+			scriptOf,
 			"hide",
 		)
 
@@ -90,7 +92,7 @@ describe("presentFrames", () => {
 	it("collapses a match's IIFE into its caller", () => {
 		let presented = presentFrames(
 			[frame("", 21, 0), frame("greet", 19, 1), frame("main", 23, 2)],
-			testMap(),
+			scriptOf,
 			"hide",
 		)
 
@@ -108,7 +110,7 @@ describe("presentFrames", () => {
 				frame("$es_List_map", 39, 1),
 				frame("main", 23, 2),
 			],
-			testMap(),
+			scriptOf,
 			"hide",
 		)
 
@@ -119,8 +121,12 @@ describe("presentFrames", () => {
 		])
 	})
 
-	it("works without a map at all", () => {
-		let presented = presentFrames([frame("greet", 19, 0)], null, "hide")
+	it("leaves out the frames of a script without Essence", () => {
+		let presented = presentFrames(
+			[frame("greet", 19, 0)],
+			() => null,
+			"hide",
+		)
 
 		expect(presented).toEqual([])
 	})

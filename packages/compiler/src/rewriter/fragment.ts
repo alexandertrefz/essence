@@ -2,7 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
 import { collectingConstantPool, constantPoolBand } from "./constantPool"
-import { BUNDLE_TARGET, moduleSpelling, spelledFrom } from "./emitTarget"
+import { type EmitTarget, moduleSpelling, spelledFrom } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
 import { generateProgram } from "./generate"
 import type { Prelude } from "./prelude"
@@ -34,14 +34,15 @@ export type RewrittenFragment = {
 
 export const RUNTIME_PARAMETER = "$runtime"
 
-// The rewriting the bundle's own Modules had, so a Case and a provided Method
+// The rewriting the Modules had for their target, so a Case and a provided Method
 // are called what they are called there.
 export function fragmentRewriting(
 	modules: Array<ModuleInput>,
 	entryPath: string,
 	prelude: Prelude,
+	target: EmitTarget,
 ): Rewriting {
-	let directory = spelledFrom(entryPath, BUNDLE_TARGET)
+	let directory = spelledFrom(entryPath, target)
 
 	return rewritingFor({
 		spellings: new Map(
@@ -50,7 +51,7 @@ export function fragmentRewriting(
 				moduleSpelling(directory, filePath),
 			]),
 		),
-		target: BUNDLE_TARGET,
+		target,
 		providedMembers: graphProvidedMethods(modules, prelude.namespaces)
 			.providedMembers,
 		prelude,

@@ -49,21 +49,25 @@ export function positionOf({ location }: CdpCallFrame): GeneratedPosition {
 
 export function presentFrames(
 	frames: Array<CdpCallFrame>,
-	map: BundleMap | null,
+	// The map of the script a frame stands in, and what tells how the author
+	// called a function the bundler renamed. Null for a script without Essence.
+	scriptOf: (
+		frame: CdpCallFrame,
+	) => { map: BundleMap | null; bundle: Bundle | null } | null,
 	glueFrames: "hide" | "subtle",
-	// Tells what the author called a function the bundler renamed.
-	bundle: Bundle | null = null,
 ): Array<PresentedFrame> {
 	let annotated = frames.map((frame, index) => {
 		let position = positionOf(frame)
-		let original = map?.originalPositionFor(position) ?? null
+		let script = scriptOf(frame)
+		let original = script?.map?.originalPositionFor(position) ?? null
 		let kind = classify(frame, original)
 
 		return {
 			callFrameIndex: index,
 			name:
-				(kind === "user" ? bundle?.functionNameAt(position) : null) ??
-				frame.functionName,
+				(kind === "user"
+					? script?.bundle?.functionNameAt(position)
+					: null) ?? frame.functionName,
 			kind,
 			source: original,
 		}

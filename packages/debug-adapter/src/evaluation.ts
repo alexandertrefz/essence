@@ -27,15 +27,22 @@ export type Evaluation = {
 	type: string
 }
 
+export type EvaluatedScript = {
+	entryPath: string
+	map: BundleMap
+	bundle: Bundle
+	// Whether it was compiled with its `tests { … }` block.
+	tests?: boolean
+	// What its Modules are spelled from, for one that a dev server serves.
+	root?: () => string
+	// The text another script was compiled from.
+	textOf?: (filePath: string) => string | null
+}
+
 export class Evaluator {
 	private compiler: Promise<FragmentCompiler> | null = null
 
-	constructor(
-		private readonly entryPath: string,
-		private readonly map: BundleMap,
-		private readonly bundle: Bundle,
-		private readonly tests: boolean,
-	) {}
+	constructor(private readonly script: EvaluatedScript) {}
 
 	// The expression as it would mean at a place of the bundle. A name alone needs
 	// none of this, see `generatedName`.
@@ -58,6 +65,7 @@ export class Evaluator {
 			return fragment
 		}
 
+		let { bundle } = this.script
 		let { setup, statements, module } = fragment
 		let names = freeNames(`${setup}\n${statements}`).filter(
 			(name) => name !== RUNTIME_PARAMETER,
@@ -73,14 +81,12 @@ return ${FRAGMENT_ANSWER}
 }`,
 			arguments: names.map(
 				(name) =>
-					this.bundle.localName(name, position) ??
+					bundle.localName(name, position) ??
 					`${DEBUGGER_GLOBAL}.read(${[
-						module,
-						name,
-						presentScopeVariableName(name) ?? name,
-					]
-						.map((each) => JSON.stringify(each))
-						.join(", ")})`,
+						bundle.scopeName(module) ?? "null",
+						JSON.stringify(name),
+						JSON.stringify(presentScopeVariableName(name) ?? name),
+					].join(", ")})`,
 			),
 			isBoolean: isBoolean(fragment),
 			type: typeOf(fragment),
@@ -124,7 +130,7 @@ return ${FRAGMENT_ANSWER}
 	}
 
 	private placeOf(position: GeneratedPosition): FragmentPlace | null {
-		let place = this.map.originalPositionFor(position)
+		let place = this.script.map.originalPositionFor(position)
 
 		return place === null
 			? null
@@ -142,13 +148,18 @@ return ${FRAGMENT_ANSWER}
 			import("@essence-lang/compiler/modules"),
 		])
 
-		return new FragmentCompiler(this.entryPath, {
-			tests: this.tests,
+		let { entryPath, map, tests, root, textOf } = this.script
+
+		return new FragmentCompiler(entryPath, {
+			tests,
+			emit:
+				root === undefined ? undefined : { mode: "host", root: root() },
 			// The text the program was compiled from, which the file may no longer
 			// hold.
 			host: {
 				readFile: (filePath) =>
-					this.map.sourceText(filePath) ??
+					map.sourceText(filePath) ??
+					textOf?.(filePath) ??
 					diskModuleHost.readFile(filePath),
 			},
 		})

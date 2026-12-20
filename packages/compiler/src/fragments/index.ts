@@ -14,6 +14,7 @@ import {
 } from "../modules/index"
 import { optimise, unoptimisedOptions } from "../optimiser/index"
 import { printType } from "../printType"
+import { BUNDLE_TARGET, type EmitTarget } from "../rewriter/emitTarget"
 import { fragmentRewriting, rewriteFragment } from "../rewriter/fragment"
 import type { Rewriting } from "../rewriter/rewriting"
 import { simplify } from "../simplifier/index"
@@ -41,7 +42,7 @@ export type Fragment = {
 	// Statements that bind the answer to `FRAGMENT_ANSWER`. The names of the
 	// Program are free in them, as the compiler spells them.
 	statements: string
-	// What the bundle calls the Module it stands in.
+	// What the emitted JavaScript calls the Module it stands in.
 	module: string
 	type: common.Type
 }
@@ -80,7 +81,11 @@ export class FragmentCompiler {
 
 	constructor(
 		private readonly entryPath: string,
-		private readonly options: CompileMode & { host?: ModuleHost } = {},
+		private readonly options: CompileMode & {
+			host?: ModuleHost
+			// What the Program was emitted for. A bundle, unless it says otherwise.
+			emit?: EmitTarget
+		} = {},
 	) {}
 
 	// The source of a file with an expression written in front of the Statement at
@@ -305,6 +310,7 @@ export class FragmentCompiler {
 					})),
 					linked.entryPath,
 					stdlibPrelude(unoptimisedOptions),
+					this.options.emit ?? BUNDLE_TARGET,
 				),
 			}
 		}

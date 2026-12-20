@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 
+import { SCOPE_NAME } from "@essence-lang/compiler/rewriter/names"
 import * as acorn from "acorn"
 
 import { callsOf, type SourceCall } from "./calls"
@@ -58,7 +59,8 @@ export type CallTarget = {
 	places: Array<GeneratedPosition>
 	// The first statement of each function the call may enter.
 	entries: Array<GeneratedPosition>
-	// The bundle's name of a Function value, whose entry only the program knows.
+	// What reads a Function value in the bundle, whose entry only the program
+	// knows.
 	value: string | null
 }
 
@@ -78,15 +80,24 @@ export class Bundle {
 	private readonly calls: Array<BundleCall>
 	private readonly statements: Array<Span>
 	private readonly sourceCalls = new Map<string, Array<SourceCall>>()
+	private readonly exposed: Array<ExposedModule>
+	// The Scope that holds the top level of a Module. A server may run a module
+	// inside a function of its own.
+	private readonly top: Scope
 
 	private constructor(
 		readonly text: string,
 		private readonly tree: ScopeTree,
-		{ functions, calls, statements }: Collected,
+		{ functions, calls, statements, exposed }: Collected,
 		private readonly map: BundleMap,
 	) {
 		this.calls = calls
 		this.statements = statements
+		this.exposed = exposed
+		this.top =
+			exposed[0] === undefined
+				? tree.root
+				: scopeAt(tree.root, exposed[0].name.start)
 		this.lineStarts = lineStartsOf(text)
 		let bound = (name: acorn.Identifier | null) =>
 			name === null
@@ -112,14 +123,27 @@ export class Bundle {
 	// Null where the bundle does not parse, and then names are read as they are.
 	static load(bundlePath: string, map: BundleMap): Bundle | null {
 		try {
-			return Bundle.parse(readFileSync(bundlePath, "utf-8"), map)
+			return Bundle.parseOrNull(readFileSync(bundlePath, "utf-8"), map)
+		} catch {
+			return null
+		}
+	}
+
+	static parseOrNull(text: string, map: BundleMap): Bundle | null {
+		try {
+			return Bundle.parse(text, map)
 		} catch {
 			return null
 		}
 	}
 
 	static parse(text: string, map: BundleMap): Bundle {
-		let collected: Collected = { functions: [], calls: [], statements: [] }
+		let collected: Collected = {
+			functions: [],
+			calls: [],
+			statements: [],
+			exposed: [],
+		}
 		let program = acorn.parse(text, {
 			ecmaVersion: "latest",
 			sourceType: "module",
@@ -139,6 +163,12 @@ export class Bundle {
 					name: nameOf(node, parent),
 					method: methodOf(parent, parents),
 				})
+			}
+
+			let exposed = exposedModule(node)
+
+			if (exposed !== null) {
+				collected.exposed.push(exposed)
 			}
 
 			if (isStep(node, parent)) {
@@ -184,7 +214,7 @@ export class Bundle {
 			let { source } = found
 			let name = found.name ?? binding.name
 
-			if (binding.scope === this.tree.root) {
+			if (binding.scope === this.top) {
 				let names = this.topLevel.get(source) ?? new Map()
 
 				names.set(name, binding)
@@ -200,6 +230,8 @@ export class Bundle {
 			note(binding, binding.start)
 		}
 
+		this.noteExposed()
+
 		for (let { name, start, scope } of this.tree.references) {
 			let binding = bindingOf(name, scope)
 
@@ -207,9 +239,33 @@ export class Bundle {
 			// all over a file's code.
 			if (
 				binding !== undefined &&
-				(binding.scope !== this.tree.root || this.origins.has(binding))
+				(binding.scope !== this.top || this.origins.has(binding))
 			) {
 				note(binding, start)
+			}
+		}
+	}
+
+	// A module served on its own has the names it imports as well, which the map
+	// leaves out.
+	private noteExposed(): void {
+		let [source, ...others] = this.map.sources
+		let members = this.exposed.flatMap((each) => each.members)
+
+		if (source === undefined || others.length > 0) {
+			return
+		}
+
+		let names = this.topLevel.get(source) ?? new Map<string, Binding>()
+
+		this.topLevel.set(source, names)
+
+		for (let { compiled, read } of members) {
+			let binding = bindingOf(read.name, this.top)
+
+			if (binding !== undefined && !this.origins.has(binding)) {
+				this.origins.set(binding, { name: compiled, source })
+				names.set(compiled, binding)
 			}
 		}
 	}
@@ -221,7 +277,7 @@ export class Bundle {
 
 		for (
 			let scope: Scope | null = scopeAt(this.tree.root, offset);
-			scope !== null && scope !== this.tree.root;
+			scope !== null && scope !== this.top;
 			scope = scope.parent
 		) {
 			for (let binding of scope.bindings.values()) {
@@ -250,14 +306,28 @@ export class Bundle {
 		return null
 	}
 
+	// The variable that holds the names at the top of a Module. Null where the
+	// Module was not compiled for a debugger.
+	scopeName(module: string): string | null {
+		return (
+			this.exposed.find((each) => each.module === module)?.name.name ??
+			null
+		)
+	}
+
+	// How the Module of a script that holds one is spelled.
+	get spelling(): string | null {
+		return this.exposed[0]?.module ?? null
+	}
+
 	// What the bundle calls a binding of the function around a place, given the
 	// compiler's name for it. Null for one that is declared further out.
 	localName(compiled: string, position: GeneratedPosition): string | null {
 		let offset = this.offsetOf(position)
 
 		for (
-			let scope = scopeAt(this.tree.root, offset);
-			scope.parent !== null;
+			let scope: Scope | null = scopeAt(this.tree.root, offset);
+			scope !== null && scope !== this.top;
 			scope = scope.parent
 		) {
 			for (let binding of scope.bindings.values()) {
@@ -285,11 +355,11 @@ export class Bundle {
 			scopeAt(this.tree.root, this.offsetOf(position)),
 		)
 
-		if (binding === undefined) {
+		if (binding === undefined || encloses(binding.scope, this.top)) {
 			return null
 		}
 
-		if (binding.scope !== this.tree.root) {
+		if (binding.scope !== this.top) {
 			return this.compiledName(binding)
 		}
 
@@ -559,6 +629,19 @@ export class Bundle {
 			return { entries: [], value: callee.name }
 		}
 
+		// A Namespace of another module, whose Methods only the program knows.
+		if (
+			callee.type === "MemberExpression" &&
+			owner.type === "Identifier" &&
+			binding?.isImported === true &&
+			this.origins.has(binding)
+		) {
+			return {
+				entries: [],
+				value: `${owner.name}.${(callee.property as acorn.Identifier).name}`,
+			}
+		}
+
 		return {
 			entries: this.functions
 				.filter(({ start }) => closures.includes(start))
@@ -627,6 +710,13 @@ export class Bundle {
 	}
 }
 
+function encloses(outer: Scope, scope: Scope): boolean {
+	return (
+		scope.parent !== null &&
+		(scope.parent === outer || encloses(outer, scope.parent))
+	)
+}
+
 type FunctionNode =
 	| acorn.FunctionDeclaration
 	| acorn.AnonymousFunctionDeclaration
@@ -637,12 +727,76 @@ type Collected = {
 	functions: Array<BoundFunction>
 	calls: Array<BundleCall>
 	statements: Array<Span>
+	exposed: Array<ExposedModule>
+}
+
+// A Module compiled for a debugger. `name` is the variable that holds its names, and
+// `read` the binding each of them is read off.
+type ExposedModule = {
+	module: string
+	name: acorn.Identifier
+	members: Array<{ compiled: string; read: acorn.Identifier }>
 }
 
 type BoundFunction = {
 	node: FunctionNode
 	name: acorn.Identifier | null
 	method: { owner: acorn.Identifier | null; name: string } | null
+}
+
+// A debuggable Module opens with `const $scope = expose("./Main.es", { … })`. The
+// bundler numbers the variables of one name.
+function exposedModule(node: acorn.AnyNode): ExposedModule | null {
+	if (
+		node.type !== "VariableDeclarator" ||
+		node.id.type !== "Identifier" ||
+		node.init?.type !== "CallExpression" ||
+		node.id.name.replace(/\d+$/, "") !== SCOPE_NAME
+	) {
+		return null
+	}
+
+	let [module, scope] = node.init.arguments
+
+	if (
+		module?.type !== "Literal" ||
+		typeof module.value !== "string" ||
+		scope?.type !== "ObjectExpression"
+	) {
+		return null
+	}
+
+	return {
+		module: module.value,
+		name: node.id,
+		members: scope.properties.flatMap((property) => {
+			let read = readBy(property)
+
+			return read === null ? [] : [read]
+		}),
+	}
+}
+
+// What a getter such as `get size() { return size }` hands out. Null for one that
+// reads off a server's import, which is no name of its own.
+function readBy(
+	property: acorn.Property | acorn.SpreadElement,
+): ExposedModule["members"][number] | null {
+	if (
+		property.type !== "Property" ||
+		property.key.type !== "Identifier" ||
+		property.key.name === SCOPE_NAME ||
+		property.value.type !== "FunctionExpression"
+	) {
+		return null
+	}
+
+	let [answer] = property.value.body.body
+
+	return answer?.type === "ReturnStatement" &&
+		answer.argument?.type === "Identifier"
+		? { compiled: property.key.name, read: answer.argument }
+		: null
 }
 
 // The name a function is bound to: its own, or that of the variable it is the

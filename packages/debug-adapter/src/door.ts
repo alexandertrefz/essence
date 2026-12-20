@@ -20,9 +20,13 @@ type Store = {
 	modules: Map<string, Record<string, unknown>>
 }
 type Door = ((payload: string) => void) & {
-	// What an evaluation reads: a name at the top of a Module, and the Function
+	// What an evaluation reads: a name at the top of its Module, and the Function
 	// its `make` answers once the runtime is there.
-	read(module: string, name: string, shown: string): unknown
+	read(
+		own: Record<string, unknown> | null,
+		name: string,
+		shown: string,
+	): unknown
 	start(make: Make): Evaluate
 	// The evaluations of the breakpoints, each made on its first use.
 	define(key: string, make: Make): void
@@ -57,10 +61,11 @@ function installDoor(
 			| Store
 			| undefined
 
-	send.read = (module, name, shown) => {
-		let modules = store()?.modules ?? new Map()
-		let scope = [modules.get(module), ...modules.values()].find(
-			(each) => each !== undefined && name in each,
+	// A provided Method may live in another Module, so the rest are asked too.
+	send.read = (own, name, shown) => {
+		let scope = [own, ...(store()?.modules.values() ?? [])].find(
+			(each): each is Record<string, unknown> =>
+				each !== null && name in each,
 		)
 
 		// What the compiler emits reads a few globals of JavaScript, too.

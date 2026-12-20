@@ -13,6 +13,8 @@ export type Binding = {
 	// Set on a `let`, a `const` and a `class`, which a name reaches only behind
 	// their declaration.
 	declaredUntil: number | null
+	// Whether it stands for something of another module.
+	isImported: boolean
 }
 
 export type Scope = {
@@ -108,7 +110,7 @@ function inner(
 function declare(
 	pattern: acorn.AnyNode,
 	walk: Walk,
-	{ hoists = false, until = null as number | null } = {},
+	{ hoists = false, until = null as number | null, isImported = false } = {},
 ): void {
 	for (let identifier of boundIdentifiers(pattern)) {
 		let scope = walk.scope
@@ -124,6 +126,7 @@ function declare(
 				start: identifier.start,
 				scope,
 				declaredUntil: until,
+				isImported,
 			})
 		}
 	}
@@ -231,7 +234,7 @@ function walkNode(
 			break
 		case "ImportDeclaration":
 			for (let specifier of node.specifiers) {
-				declare(specifier.local, walk)
+				declare(specifier.local, walk, { isImported: true })
 			}
 
 			return

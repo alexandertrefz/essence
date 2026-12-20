@@ -3,6 +3,20 @@
 The adapter speaks the Debug Adapter Protocol to a client. It speaks the Chrome DevTools Protocol to a Node process
 running the compiled bundle. This file explains how its parts fit together; [README.md](README.md) covers using it.
 
+## The scripts of a program
+
+`Scripts` in `src/scripts.ts` holds each script that Essence was compiled to, with its map, its index of names and its
+evaluator. Everything that speaks of a place takes the script along, as a `ScriptPlace`. A launched program has one
+script, its bundle.
+
+A dev server serves each `.es` file as a script of its own, which `addServed` takes in. After an edit it serves the file
+again as another script. The old one stays, since a page may go on calling it. So a breakpoint is placed in every script
+made from its file, `madeFrom` answers the newest first, and the client hears of the first that took it.
+
+`BundleMap.inline` reads the map out of such a script. One script may name a Case or a provided Method of another, whose
+spelling depends on the directory the server spells its Modules from. `root` in `Scripts` works that directory out, and
+the `FragmentCompiler` is told of it.
+
 ## The call stack
 
 `presentFrames` in `src/frames.ts` turns a CDP stack into the one the user reads. Each frame from the debuggee is
@@ -52,6 +66,9 @@ another Module's binding a second name, and two Modules may each have a `count`.
 - `functionEntries` answers a breakpoint on a function by its name with the first statement of each function it may
   mean. `area` means the Method of every Namespace, and an overload set has an entry for each Overload.
 
+A dev server may run a Module inside a function, so its top level is the Scope that holds `SCOPE_NAME`. What stands
+further out is the server's and is hidden. The map leaves imported names out, and `noteExposed` adds them.
+
 V8 keeps a top level binding for a function only where some function reads it. A launch compiles with `debuggable`, so
 the bundle holds a getter for each one, and all of them can be read while any function is paused. See "Debuggable
 bundles" in packages/compiler/src/rewriter/DEVELOPMENT.md.
@@ -66,7 +83,9 @@ later one takes a few milliseconds.
 
 What comes back is JavaScript with the author's names free in it. `evaluation` makes it a Function over the runtime,
 which answers a Function over those names. A name of the paused function is passed as `localName` finds it. Any other is
-read off the Module that declares it, through `read` of the object described next.
+read off the Module the frame stands in, through `read` of the object described next. The Module keeps its names in a variable
+of its own, `SCOPE_NAME`, so an old copy of a file is read with its own values. `scopeName` in `src/bundle.ts` finds what
+the bundler made of that variable's name.
 
 `installDoor` in `src/door.ts` runs in the program at the entry pause, and extends the function under the global name
 `$essenceDebugger`. It reads the store a debuggable program keeps under `DEBUG_STORE`. The expression gets the program's own
@@ -200,7 +219,8 @@ its source call starts, and the calls of a chain all start at one. The name, and
 of that name, tell them apart.
 
 A call the runtime answers is listed only where it is handed a Function literal, which is then what the step enters. There
-is nothing to step into in any other.
+is nothing to step into in any other. A call into another script is listed by the value it calls, whose place
+`entryOfValue` asks the program for.
 
 V8 can not stop at a call itself, since an outer call shares its place with the statement. `stepIntoTarget` therefore
 sets a breakpoint on the first statement of the function and steps over the line. When the breakpoint is hit, the

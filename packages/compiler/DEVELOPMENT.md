@@ -115,7 +115,8 @@ Diagnostics the editor shows.
 Only the Constant goes on to the Simplifier and the Rewriter. `rewriteFragment` in `src/rewriter/fragment.ts` emits it
 together with the standard library it reaches, since the bundle may hold none of that. It reads the runtime off a
 variable, and the Program's own names stay free for the debugger to fill in. The rewriting has the spellings and provided
-Methods of the bundle's, so a Case built in a fragment equals one of the Program's.
+Methods of the Program's own, so a Case built in a fragment equals one of the Program's. `emit` says what target that was
+emitted for, which is a bundle unless a dev server serves it.
 
 A text such as `1 } constant x = { 2` would change the source around it. `holdsOneExpression` refuses any that leaves more
 in its place than the one Constant.

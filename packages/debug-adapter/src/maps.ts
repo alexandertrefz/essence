@@ -43,6 +43,32 @@ export class BundleMap {
 		}
 	}
 
+	// The map a script carries in its own text. Null where it has none, or one that
+	// names no Essence.
+	static inline(sourceMapUrl: string): BundleMap | null {
+		let [, data] = /^data:application\/json[^,]*;base64,(.*)$/s.exec(
+			sourceMapUrl,
+		) ?? [null, null]
+
+		if (data == null) {
+			return null
+		}
+
+		try {
+			let map = new BundleMap(
+				JSON.parse(
+					Buffer.from(data, "base64").toString("utf-8"),
+				) as RawSourceMap,
+			)
+
+			return map.sources.some((source) => source.endsWith(".es"))
+				? map
+				: null
+		} catch {
+			return null
+		}
+	}
+
 	// The map's sources are absolute paths, and a client may reach a file through
 	// a symlink, so the real paths are compared.
 	sourceFor(clientPath: string): string | null {
