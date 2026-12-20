@@ -4,7 +4,7 @@ const assert = require("node:assert/strict")
 
 const vscode = require("vscode")
 
-const { activated, eventually, workspaceFile } = require("./host.js")
+const { activated, eventually, open, workspaceFile } = require("./host.js")
 
 // Nests the labels as the Testing view does.
 function tree(result) {
@@ -104,30 +104,42 @@ describe("The Test Explorer", () => {
 		assert.equal(message.location.range.start.line, 14)
 	})
 
-	// Starting runs everything once where the session was off. So a run after
-	// off and on shows that both reached the session. It is left on, as the
-	// setting has it.
+	// Read off Problems, since VS Code's observer leaves out the session's own
+	// runs. A session that is off holds no failure to publish after an edit, and
+	// starting it runs everything once. The edit is in the file under test: VS Code
+	// counts a file as open for minutes after an extension opened it, and the task
+	// specs need the test file closed.
 	it("switches the live session with the continuous-run button", async () => {
-		let newest = () => vscode.tests.testResults[0]
+		let uri = vscode.Uri.file(workspaceFile("Greeting.tests.es"))
+		let failing = () =>
+			vscode.languages
+				.getDiagnostics(uri)
+				.some(({ code }) => (code?.value ?? code) === "test-failed")
+		let failure = (expected) =>
+			eventually(vscode.languages.onDidChangeDiagnostics, () =>
+				failing() === expected ? true : undefined,
+			)
 
+		await open("Greeting.es")
+		await failure(true)
 		await vscode.commands.executeCommand("testing.startContinuousRun")
 		await vscode.commands.executeCommand("testing.stopContinuousRun")
 
-		let known = newest()
+		let edit = new vscode.WorkspaceEdit()
 
-		await vscode.commands.executeCommand("testing.startContinuousRun")
-
-		let { results } = await eventually(
-			vscode.tests.onDidChangeTestResults,
-			() => (newest() === known ? undefined : newest()),
+		edit.insert(
+			vscode.window.activeTextEditor.document.uri,
+			new vscode.Position(0, 0),
+			"\n",
 		)
+		assert.equal(await vscode.workspace.applyEdit(edit), true)
+		await failure(false)
 
-		assert.deepEqual(
-			results
-				.flatMap(leaves)
-				.map((result) => result.label)
-				.sort(),
-			["greets by name", "says goodbye"],
+		// Left on, as the setting has it.
+		await vscode.commands.executeCommand("testing.startContinuousRun")
+		await failure(true)
+		await vscode.commands.executeCommand(
+			"workbench.action.revertAndCloseActiveEditor",
 		)
 	})
 })
