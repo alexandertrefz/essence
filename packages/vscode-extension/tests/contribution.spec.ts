@@ -249,6 +249,21 @@ describe("the test session contribution", () => {
 		])
 	})
 
+	// `testView.js` gives the message of a snapshot this value.
+	it("offers to accept a snapshot where a failure shows one", () => {
+		for (let menu of [
+			"testing/message/content",
+			"testing/message/context",
+		] as const) {
+			expect(manifest.contributes.menus[menu]).toMatchObject([
+				{
+					command: "essence.test.acceptSnapshot",
+					when: "testMessage == essence.snapshot",
+				},
+			])
+		}
+	})
+
 	it("offers a new module under File › New File…", () => {
 		expect(manifest.contributes.menus["file/newFile"]).toEqual([
 			{ command: "essence.newModule" },
@@ -258,7 +273,15 @@ describe("the test session contribution", () => {
 	// The title carries the prefix, so a `category` would read as
 	// "Test: Essence: …".
 	it("names every palette command the same way", () => {
+		let inFailureView = manifest.contributes.menus[
+			"testing/message/content"
+		].map(({ command }) => command)
+
 		for (let command of manifest.contributes.commands) {
+			if (inFailureView.includes(command.command)) {
+				continue
+			}
+
 			expect(command.title.startsWith("Essence: ")).toBe(true)
 			expect(command).not.toHaveProperty("category")
 		}

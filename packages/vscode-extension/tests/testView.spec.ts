@@ -393,6 +393,82 @@ describe("what it tells VS Code a run found", () => {
 	})
 
 	// The Test Results panel is a terminal, where bare newlines staircase.
+	// The failure view's button asks for this value in its `when`.
+	it("marks the failure that recording a snapshot settles, and no other", () => {
+		let session = live()
+		let one = site()
+		let other = site({ name: "renders" })
+		let differs = failed(other)
+
+		differs.failures![0]!.comparison!.kind = "snapshot"
+
+		session.view.handle(
+			batch({
+				sites: [one, other],
+				events: [started(one), failed(one), started(other), differs],
+			}),
+		)
+
+		expect(
+			stub.runs[0]!.failedTests.map(
+				({ messages }) => messages[0]!.contextValue,
+			),
+		).toEqual([undefined, "essence.snapshot"])
+	})
+
+	it("hands over where a test that threw was, in place of the engine's frames", () => {
+		let session = live()
+		let one = site()
+
+		session.view.handle(
+			batch({
+				sites: [one],
+				events: [
+					started(one),
+					{
+						...failed(one),
+						failures: [],
+						error: "RangeError: too deep\n    at spin (/tmp/x/tests.mjs:9:9)",
+					},
+				],
+				stacks: [
+					{
+						id: one.id,
+						frames: [
+							{
+								label: "spin",
+								file: SOURCE,
+								line: 3,
+								column: 13,
+							},
+							{
+								label: one.name,
+								file: FILE,
+								line: 2,
+								column: 2,
+							},
+						],
+					},
+				],
+			}),
+		)
+
+		let [message] = stub.runs[0]!.failedTests[0]!.messages
+
+		expect(message!.text).toBe("RangeError: too deep")
+		expect(
+			message!.stackTrace!.map(({ label, uri, position }) => [
+				label,
+				uri.fsPath,
+				position.line,
+				position.character,
+			]),
+		).toEqual([
+			["spin", SOURCE, 2, 12],
+			[one.name, FILE, 1, 1],
+		])
+	})
+
 	it("puts what a test printed under that test, for a terminal", () => {
 		let session = live()
 		let one = site()

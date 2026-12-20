@@ -1,5 +1,7 @@
+import { demangleName } from "@essence-lang/compiler/rewriter/names"
+
 import type { Bundle } from "./bundle"
-import { demangleName, isCompilerBinding } from "./names"
+import { isCompilerBinding } from "./names"
 
 // The pure half of the Variables view: which bindings a scope shows and under
 // what names. The session does the CDP traffic.

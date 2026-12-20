@@ -3,7 +3,11 @@ import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parentPort, workerData } from "node:worker_threads"
 
-import { stopBundler } from "@essence-lang/compiler/bundler"
+import {
+	type EssenceFrame,
+	stackReader,
+	stopBundler,
+} from "@essence-lang/compiler/bundler"
 import { compileToMemory } from "@essence-lang/compiler/embed"
 import type { ModuleHost } from "@essence-lang/compiler/modules"
 import { defaultOptimiserOptions } from "@essence-lang/compiler/optimiser"
@@ -26,6 +30,7 @@ import {
 import type {
 	TestEntry,
 	TestSite,
+	TestStack,
 	TestWorkerData,
 	TestWorkerRequest,
 	TestWorkerResponse,
@@ -67,11 +72,18 @@ fileSystem.readSync = ((descriptor: unknown, ...rest: Array<unknown>) =>
 		? 0
 		: readSync(descriptor, ...rest)) as typeof fileSystem.readSync
 
+// The file a bundle is staged as, in a directory of its own.
+const BUNDLE_NAME = "tests.mjs"
+
+// An engine keeps ten frames of a stack by default, and the calls between a test
+// and what threw are often the runtime's.
+Error.stackTraceLimit = 50
+
 // A bundle is named for its hash, so unchanged sources reuse the Module this
 // Worker already imported.
 function stage(hash: string, code: string): string {
 	let directory = path.join(staging, hash)
-	let file = path.join(directory, "tests.mjs")
+	let file = path.join(directory, BUNDLE_NAME)
 
 	mkdirSync(directory, { recursive: true, mode: 0o700 })
 	writeFileSync(file, code)
@@ -123,6 +135,63 @@ function sitesOf(registry: Registry, entry: string): Array<TestSite> {
 	}))
 }
 
+// Where each test that threw was. The map of a bundle is read only here, since
+// most runs throw nothing.
+async function stacksOf(
+	events: Array<TestEvent>,
+	sites: Array<TestSite>,
+	bundle: string,
+	code: string,
+): Promise<Array<TestStack>> {
+	let thrown = events.flatMap((event) =>
+		event.kind === "test-fail" && event.error !== null
+			? [{ id: event.id, name: event.name, error: event.error }]
+			: [],
+	)
+
+	if (thrown.length === 0) {
+		return []
+	}
+
+	let read = await stackReader(
+		code,
+		`${path.basename(path.dirname(bundle))}/${BUNDLE_NAME}`,
+	)
+
+	return thrown.flatMap(({ id, name, error }) => {
+		let site = sites.find((each) => each.id === id)
+		let frames = read(error)
+
+		// An error without a place of its own, such as a slower benchmark.
+		if (site === undefined || frames.length === 0) {
+			return []
+		}
+
+		let { range, file } = site
+		let inTest = (frame: EssenceFrame) =>
+			frame.file === file &&
+			frame.line >= range.start.line &&
+			frame.line <= range.end.line
+		let labelled = frames.map((frame) => ({
+			label: frame.name ?? (inTest(frame) ? name : "function literal"),
+			file: frame.file,
+			line: frame.line,
+			column: frame.column,
+		}))
+		let { start } = site.keywordRange
+
+		// A deep recursion pushes the test off the stack the engine keeps.
+		return [
+			{
+				id,
+				frames: frames.some(inTest)
+					? labelled
+					: [...labelled, { label: name, file, ...start }],
+			},
+		]
+	})
+}
+
 async function runEntry(
 	request: Extract<TestWorkerRequest, { kind: "run" }>,
 	entry: TestEntry,
@@ -136,6 +205,7 @@ async function runEntry(
 		compiled = false,
 		problem = null,
 		rewrites = [],
+		stacks = [],
 	}: {
 		events?: Array<TestEvent>
 		sites?: Array<TestSite>
@@ -143,6 +213,7 @@ async function runEntry(
 		compiled?: boolean
 		problem?: string | null
 		rewrites?: Array<SourceRewrite>
+		stacks?: Array<TestStack>
 	}): TestWorkerResponse => ({
 		kind: "entry",
 		run: request.run,
@@ -153,11 +224,13 @@ async function runEntry(
 		compiled,
 		problem,
 		rewrites,
+		stacks,
 	})
 	// The project's own filters under the run's, so each project of a workspace
 	// runs as its author asked.
 	let filters = { ...request.filters, skipTags: entry.skipTags }
 	let bundle: string
+	let code: string
 
 	try {
 		let emitted = await compileToMemory(entry.filePath, {
@@ -191,7 +264,8 @@ async function runEntry(
 			})
 		}
 
-		bundle = stage(emitted.bundleHash, emitted.code)
+		code = emitted.code
+		bundle = stage(emitted.bundleHash, code)
 	} catch (error) {
 		return answer({ problem: rendered(error) })
 	}
@@ -262,9 +336,12 @@ async function runEntry(
 				})
 			: null
 
+		let sites = sitesOf(registry, entry.filePath)
+
 		return answer({
 			events,
-			sites: sitesOf(registry, entry.filePath),
+			sites,
+			stacks: await stacksOf(events, sites, bundle, code),
 			focused: (await tests.select(registry, filters)).focused,
 			compiled: true,
 			problem:

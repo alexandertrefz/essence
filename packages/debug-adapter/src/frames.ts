@@ -1,7 +1,8 @@
+import { demangleName } from "@essence-lang/compiler/rewriter/names"
+
 import type { Bundle } from "./bundle"
 import { isLibrarySource } from "./library"
 import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
-import { demangleName } from "./names"
 
 // How a CDP stack becomes the one the user reads: user, standard library and
 // glue frames, with a `match` shown as one frame. See "The call stack" in

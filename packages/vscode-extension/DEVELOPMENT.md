@@ -296,6 +296,10 @@ Extension Development Host, over a workspace holding at least two files that wri
   under the buffer, and one undo takes it back. A `matches snapshot from "…"`
   writes a `__snapshots__` file beside the source instead, and the lens goes
   once there is nothing left to accept.
+- A snapshot that differs fails its test. The failure view has an **Accept
+  Snapshot** button, which does what the lens does. No other failure has it.
+- A test that recurses without an end shows `RangeError` and a stack of the
+  function and the test. Clicking a call opens its line.
 - `Essence: Restart Language Server` empties the tree and fills it in again.
 
 ## Tasks

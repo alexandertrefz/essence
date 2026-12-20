@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs"
 
-import { SCOPE_NAME } from "@essence-lang/compiler/rewriter/names"
+import { demangleName, SCOPE_NAME } from "@essence-lang/compiler/rewriter/names"
 import * as acorn from "acorn"
 
 import { callsOf, type SourceCall } from "./calls"
 import { isLibrarySource } from "./library"
 import type { BundleMap, GeneratedPosition, OriginalPosition } from "./maps"
-import { demangleName } from "./names"
 import {
 	type Binding,
 	bindingOf,

@@ -399,6 +399,22 @@ export function createTestView(options) {
 				: toRange(message.range),
 		)
 
+		// What `testing/message/…` menus of the manifest ask about.
+		if (message.snapshot) {
+			built.contextValue = "essence.snapshot"
+		}
+
+		if (message.stack.length > 0) {
+			built.stackTrace = message.stack.map(
+				(frame) =>
+					new vscode.TestMessageStackFrame(
+						frame.label,
+						vscode.Uri.file(frame.file),
+						new vscode.Position(frame.line - 1, frame.column - 1),
+					),
+			)
+		}
+
 		return built
 	}
 

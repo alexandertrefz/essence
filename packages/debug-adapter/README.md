@@ -34,19 +34,15 @@ bundle and its map with the compiler's `compileToOutputs` under
 `stopBundler`, and reports a compiler that throws as an `internalError`.
 
 The session itself imports only naming rules from the compiler:
-`isSynthesizedName`, to tell the
-bindings the compiler made from the ones the author wrote,
-`withoutOverloadSuffix`, to drop an Overload's mangled suffix, `writtenName`,
-to spell a name written with a leading `_` as the bundle does, and the rewriter's
-`DEBUG_STORE`, under which a debuggable program keeps its names, `SCOPE_NAME`, the
-variable each Module keeps its own in,
-`mangledNamePrefix`, `reservedJavaScriptWords` and `escapeName`, to read an
-emitted name back as the author spelled it and to spell a name typed into the
-debug console the way the bundle does. It parses the bundle with `acorn` to undo
-the names the bundler changed. To list the calls a step can enter, it reads the
-source as well, with `parseWithDiagnostics` and the `forEachParserChild` walk
-over each `ParserNode`. Essence typed into the debugger goes through the
+`isSynthesizedName`, to tell the bindings the compiler made from the ones the
+author wrote, and the rewriter's `DEBUG_STORE`, under which a debuggable
+program keeps its names, `SCOPE_NAME`, the variable each Module keeps its own
+in, `stdlibMethodPrefix`, which starts the emitted name of a library Method,
+and `demangleName`, to read an emitted name back as the author spelled it. It
+parses the bundle with `acorn` to undo the names the bundler changed. To list
+the calls a step can enter, it reads the source as well, with
+`parseWithDiagnostics` and the `forEachParserChild` walk over each
+`ParserNode`. Essence typed into the debugger goes through the
 `FragmentCompiler`, which compiles one expression as if it stood at the paused
-place, a `FragmentPlace`. Debugging requires Node: the
-adapter speaks the V8 inspector
-protocol to the debuggee.
+place, a `FragmentPlace`. Debugging requires Node: the adapter speaks the V8
+inspector protocol to the debuggee.

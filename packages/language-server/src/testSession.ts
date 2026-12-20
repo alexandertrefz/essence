@@ -32,6 +32,7 @@ import {
 	type TestCoverage,
 	type TestRunNotification,
 	type TestSite,
+	type TestStack,
 	type TestWorkerData,
 	type TestWorkerRequest,
 	type TestWorkerResponse,
@@ -186,6 +187,8 @@ type Cycle = {
 	snapshot: Record<string, string>
 	// What the tests of each entry reached, as the Worker answers for it.
 	attributions: Array<EntryAttribution>
+	// Where the tests that threw were.
+	stacks: Array<TestStack>
 }
 
 // What one session knows between calls, which the session's functions read
@@ -500,6 +503,7 @@ function receiveEntry(
 	}
 
 	cycle.rewrites.push(...message.rewrites)
+	cycle.stacks.push(...message.stacks)
 }
 
 function finish(exhausted: boolean, session: SessionState): void {
@@ -560,6 +564,7 @@ function finish(exhausted: boolean, session: SessionState): void {
 		coveredBy: session.coverageEnabled
 			? testsByModule(run.attributions)
 			: [],
+		stacks: run.stacks,
 	})
 	options.onResults(run.entries)
 
@@ -617,6 +622,7 @@ function endUnanswered(
 		// holds, while `files` is laid over it.
 		coverage: { files: [], choices: session.coverage.choices },
 		coveredBy: [],
+		stacks: [],
 	})
 }
 
@@ -663,6 +669,7 @@ function start(
 		coverage: session.coverageEnabled,
 		snapshot,
 		attributions: [],
+		stacks: [],
 	}
 
 	options.notify({
@@ -679,6 +686,7 @@ function start(
 		compiled: true,
 		coverage: emptyCoverage,
 		coveredBy: [],
+		stacks: [],
 	})
 
 	let request: TestWorkerRequest = {

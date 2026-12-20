@@ -795,17 +795,25 @@ export async function activate(context) {
 
 			await testView?.runIds(item.ids ?? [], [item.filePath])
 		}),
-		// The "Accept snapshot" lens: the same run, recording what it finds.
+		// The "Accept snapshot" lens and the failure view's button: the same run,
+		// recording what it finds.
 		// Sources come back as a workspace edit, so an unsaved buffer is
 		// edited rather than overwritten.
 		vscode.commands.registerCommand(
 			"essence.test.acceptSnapshot",
 			async (item) => {
-				if (item === undefined) {
+				// A message can outlive its test, and then names none.
+				if (item?.filePath === undefined && item?.test === undefined) {
 					return
 				}
 
-				await testView?.acceptSnapshots(item.ids ?? [], [item.filePath])
+				// The failure view hands over its message and the test.
+				await (item.test === undefined
+					? testView?.acceptSnapshots(item.ids ?? [], [item.filePath])
+					: testView?.acceptSnapshots(
+							[item.test.id],
+							[item.test.uri.fsPath],
+						))
 			},
 		),
 		// Runs the failed tests by id rather than their whole files.

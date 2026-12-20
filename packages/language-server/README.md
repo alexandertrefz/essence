@@ -60,6 +60,9 @@ are written out in `src/testProtocol.ts`.
     runner — so a client that wants to show it reads this event. A session
     draws a fresh seed per cycle, so a property that only fails sometimes still
     goes red sometimes.
+  - `stacks` says where each test that threw was, innermost call first and the
+    test last, as Essence names and positions. A failed `expect` has none, since
+    its event carries a span.
 - **`essence/runTests`** — a request taking `{ ids?, files? }` and answering
   `{ run }`, the number the notifications for it will carry. Naming neither runs
   every test file of the workspace, which is what a Test Explorer's Run and

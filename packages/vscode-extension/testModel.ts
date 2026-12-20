@@ -165,6 +165,17 @@ export type TestRunNotification = {
 	// Which tests of the cycle reached each counted file. Absent without
 	// coverage.
 	coveredBy?: Array<{ module: string; ids: Array<string> }>
+	// One per test of the cycle that threw.
+	stacks?: Array<{ id: string; frames: Array<StackFrame> }>
+}
+
+// One call a test that threw was in, the innermost first. `label` is the
+// function's name, or the test's.
+export type StackFrame = {
+	label: string
+	file: string
+	line: number
+	column: number
 }
 
 // What `essence/testCoverage` answers about one test and one file. The points
@@ -217,6 +228,8 @@ export type TestRecord = {
 	expectations: number
 	failures: Array<Failure>
 	error: string | null
+	// Where a body that threw was. Empty for a failed assertion.
+	stack: Array<StackFrame>
 	output: Array<OutputChunk>
 	// What a property test's cases did, or null. The runner makes up the
 	// values, so only this says which ones failed.
@@ -247,6 +260,7 @@ function emptyRecord(id: string, name: string): TestRecord {
 		expectations: 0,
 		failures: [],
 		error: null,
+		stack: [],
 		output: [],
 		property: null,
 	}
@@ -443,6 +457,14 @@ export function applyBatch(
 	let narrowed = new Set(notification.ids ?? [])
 	let sitesByFile = groupBy(notification.sites ?? [], (site) => site.file)
 	let records = foldEvents(notification.events ?? [])
+	let stacks = new Map(
+		notification.stacks?.map(({ id, frames }) => [id, frames]),
+	)
+
+	for (let record of records) {
+		record.stack = stacks.get(record.id) ?? []
+	}
+
 	let only = notification.files.length === 1 ? notification.files[0] : null
 	// A record belongs to the file its test is written in, its `module`. In a
 	// batch over one file, a record without one belongs to that file.
@@ -714,12 +736,16 @@ export type Message = {
 	actual: string | null
 	// Null for a body that threw, which is reported against the test.
 	range: Range | null
+	// Whether recording again would settle it, which the view offers.
+	snapshot: boolean
+	// Empty for an assertion, whose range says where it stands.
+	stack: Array<StackFrame>
 }
 
 // Each failed assertion as the terminal says it: the assertion, every traced
 // sub-expression, then what the comparison held.
 export function messagesOf(
-	record: Pick<TestRecord, "failures" | "error" | "property">,
+	record: Pick<TestRecord, "failures" | "error" | "property" | "stack">,
 ): Array<Message> {
 	let messages: Array<Message> = []
 	// The generated values a property test failed for, shown above each of
@@ -789,6 +815,8 @@ export function messagesOf(
 			expected,
 			actual,
 			range: { start: span.start, end: span.end },
+			snapshot: comparison?.kind === "snapshot",
+			stack: [],
 		})
 	}
 
@@ -796,14 +824,30 @@ export function messagesOf(
 	// test.
 	if (record.error !== null) {
 		messages.push({
-			text: [...counterexample, record.error].join("\n"),
+			text: [
+				...counterexample,
+				// The frames of a stack without Essence are all there is to go by.
+				record.stack.length === 0
+					? record.error
+					: withoutFrames(record.error),
+			].join("\n"),
 			expected: null,
 			actual: null,
 			range: null,
+			snapshot: false,
+			stack: record.stack,
 		})
 	}
 
 	return messages
+}
+
+// Drops the engine's frames, which name a bundle in a temporary directory.
+function withoutFrames(error: string): string {
+	let lines = error.split("\n")
+	let frames = lines.findIndex((line) => /^\s+at\s/.test(line))
+
+	return frames === -1 ? error : lines.slice(0, frames).join("\n")
 }
 
 // The values a property test failed on and the command that replays them, as

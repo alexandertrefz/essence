@@ -2,7 +2,7 @@ import { runtimeNamespaceNames } from "@essence-lang/runtime"
 // How emitted code spells an Essence name. It imports nothing from the
 // pipeline, so a host such as the debug adapter loads it without the Rewriter.
 
-import { writtenName } from "../helpers/names"
+import { withoutOverloadSuffix, writtenName } from "../helpers/names"
 
 // The key a set of standard library members holds one member under.
 export function stdlibMemberKey(
@@ -162,4 +162,61 @@ export function entryNames(entry: {
 		escapeName(writtenName(entry.name)),
 		escapeName(writtenName(entry.alias ?? entry.name)),
 	]
+}
+
+// A standard library Method is `$es_<Namespace>_<member>`. A Protocol's provided
+// Method is `$es_<Protocol>__<member>` or `$es_<Protocol>_<n>__<member>`.
+export const stdlibMethodPrefix = "$es_"
+const providedMethod = /^([^_]+)(?:_\d+)?__(.+)$/
+
+// Mangling keeps `[A-Za-z0-9$]` and writes any other character as `_<hex>_`. No
+// Essence identifier holds a `_` past its first character.
+function demangleUserName(mangled: string): string {
+	return mangled
+		.slice(mangledNamePrefix.length)
+		.replace(/_([0-9a-f]+)_/g, (_, hex: string) =>
+			String.fromCodePoint(Number.parseInt(hex, 16)),
+		)
+}
+
+// One emitted name as the author spelled it. Each rule mirrors an injective one
+// of the Rewriter, so reading it back is exact.
+// - A name written with a leading `_` is emitted with a `$` in front, `$_x`.
+// - A reserved word is prefixed with `_`, and an overload ends `__overload$N`.
+//   The suffix is appended to an escaped name, so it comes off first.
+export function demangleName(name: string): string {
+	let base = withoutOverloadSuffix(name)
+
+	if (base.startsWith(stdlibMethodPrefix)) {
+		let rest = base.slice(stdlibMethodPrefix.length)
+		let provided = providedMethod.exec(rest)
+
+		if (provided !== null) {
+			return `${provided[1]}.${provided[2]}`
+		}
+
+		let separator = rest.indexOf("_")
+
+		if (separator > 0) {
+			return `${rest.slice(0, separator)}.${rest.slice(separator + 1)}`
+		}
+
+		return rest
+	}
+
+	if (base.startsWith(mangledNamePrefix)) {
+		return demangleUserName(base)
+	}
+
+	if (base.startsWith("$_") && base.length > 2) {
+		return base.slice(1)
+	}
+
+	// A `_new` in a frame is the user's `new`, while `_self` is the compiler's
+	// receiver.
+	if (base.startsWith("_") && reservedJavaScriptWords.has(base.slice(1))) {
+		return base.slice(1)
+	}
+
+	return base
 }

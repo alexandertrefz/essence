@@ -8,6 +8,7 @@ import type { RawSourceMap } from "source-map"
 
 import { placelessDiagnostic } from "../diagnostics/index"
 import { MODULE_SCHEME, type ModuleSources } from "../rewriter/moduleSources"
+import { inlineMapPrefix, readInlineMap } from "./inlineMap"
 
 // The esbuild namespace the plugin claims `MODULE_SCHEME` specifiers into.
 const MODULE_NAMESPACE = "essence"
@@ -212,8 +213,6 @@ async function confineMapToEssenceSources(raw: RawSourceMap): Promise<string> {
 	return generator.toString()
 }
 
-const inlineMapPrefix = "//# sourceMappingURL=data:application/json;base64,"
-
 // Finds the map by shape rather than by mode: a `.map` output when linked,
 // the last line's comment when inline.
 async function confineOutputMaps(
@@ -235,24 +234,20 @@ async function confineOutputMaps(
 			}
 
 			let text = new TextDecoder().decode(output.contents)
-			let commentStart = text.lastIndexOf(inlineMapPrefix)
+			let map = readInlineMap(text)
 
-			if (commentStart === -1) {
+			if (map === null) {
 				return output
 			}
 
-			let encoded = text.slice(commentStart + inlineMapPrefix.length)
-			let raw = JSON.parse(
-				Buffer.from(encoded.trimEnd(), "base64").toString("utf-8"),
-			) as RawSourceMap
 			let confined = Buffer.from(
-				await confineMapToEssenceSources(raw),
+				await confineMapToEssenceSources(map.raw),
 			).toString("base64")
 
 			return {
 				path: output.path,
 				contents: new TextEncoder().encode(
-					`${text.slice(0, commentStart)}${inlineMapPrefix}${confined}\n`,
+					`${text.slice(0, map.start)}${inlineMapPrefix}${confined}\n`,
 				),
 			}
 		}),
@@ -322,3 +317,6 @@ export async function writeOutputs(
 		outputs.map((output) => writeFile(output.path, output.contents)),
 	)
 }
+
+// An error's stack out of a bundle, as Essence.
+export { type EssenceFrame, stackReader } from "./stack"

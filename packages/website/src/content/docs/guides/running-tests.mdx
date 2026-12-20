@@ -522,6 +522,7 @@ The VS Code extension keeps a live session, which runs the same tests in the bac
 
 - **Tests run as you type.** An edit runs again only the test files it reached.
 - **Failures appear in Problems.** A failed `expect` appears in the Problems panel as the error [`test-failed`](/docs/reference/diagnostics#test-failed), with the labels `essence test` prints.
+- **The failure view** opens beside the failed line with the expected and the actual value. A failed snapshot has an **Accept Snapshot** button there. A test that stopped with an error shows its call stack, and each call opens its line.
 - **Values appear beside the code.** Every `constant` in a test body shows its value as an inlay hint, text the editor draws at the end of the line. So does every failed `expect`, and every line that ends in a [`//?` value comment](/docs/reference/syntax-glossary#value-comment). `essence.inlayHints.enabled` turns them off.
 - **The Testing view** lists files, then suites, then tests. It reads them from the compiled module, so a test that never ran is listed too. Each tag gets a run profile, such as **Run slow**.
 - **Run and Debug lenses** sit above each `test` and `suite`. Debug compiles the file with its tests, so a breakpoint in a test body stops like any other. [Debugging](/docs/guides/debugging) covers the debugger.

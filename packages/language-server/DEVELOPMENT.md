@@ -710,6 +710,13 @@ The Worker stops esbuild's service once `BUNDLER_GRACE_IN_MILLISECONDS` passes w
 the memory it grew and the extension's WebAssembly build grows large. A run in flight holds the countdown, and the
 end of every run starts it again. See "The test session's esbuild" in packages/vscode-extension/DEVELOPMENT.md.
 
+### Stacks
+
+An error's stack names the staged bundle, which nobody can open. The Worker reads it back through the source map at
+the end of the bundle, with `stackReader` of the compiler. A frame without a mapping is the runtime's and is dropped.
+The map is read only when a test threw. A recursion is said once. Where it pushed the test off the stack, the test is
+added as the last frame.
+
 ### Cycles
 
 A cycle compiles, loads and runs a set of test files in the Worker of `src/testWorker.ts`. It reads the open buffers

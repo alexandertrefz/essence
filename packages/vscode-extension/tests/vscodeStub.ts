@@ -132,6 +132,12 @@ export type StubMessage = {
 	expected: string | null
 	actual: string | null
 	location: { uri: StubUri; range: StubRange } | null
+	contextValue?: string
+	stackTrace?: Array<{
+		label: string
+		uri: StubUri
+		position: StubPositionValue
+	}>
 }
 
 // The methods are VS Code's; the arrays beside them are what a spec
@@ -622,6 +628,21 @@ export function createStub(): Stub {
 				}),
 			},
 		),
+		TestMessageStackFrame: class {
+			label: string
+			uri: StubUri
+			position: StubPositionValue
+
+			constructor(
+				label: string,
+				uri: StubUri,
+				position: StubPositionValue,
+			) {
+				this.label = label
+				this.uri = uri
+				this.position = position
+			}
+		},
 		TestRunRequest: class {
 			include: Array<StubTestItem> | undefined
 			exclude: Array<StubTestItem> | undefined

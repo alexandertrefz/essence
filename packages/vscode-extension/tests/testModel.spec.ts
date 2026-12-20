@@ -498,6 +498,7 @@ describe("what a failure says", () => {
 				}),
 			],
 			error: null,
+			stack: [],
 		})
 
 		// A literal renders to its own source, and the assertion's answer
@@ -526,6 +527,7 @@ describe("what a failure says", () => {
 				}),
 			],
 			error: null,
+			stack: [],
 		})
 
 		expect(message.expected).toBe("5")
@@ -551,6 +553,7 @@ describe("what a failure says", () => {
 				}),
 			],
 			error: null,
+			stack: [],
 		})
 
 		expect(message.expected).toBeNull()
@@ -576,6 +579,7 @@ describe("what a failure says", () => {
 				}),
 			],
 			error: null,
+			stack: [],
 		})
 
 		expect(message.expected).toBe("plain")
@@ -607,6 +611,7 @@ describe("what a failure says", () => {
 				}),
 			],
 			error: null,
+			stack: [],
 		})
 
 		expect(message.text).toContain(
@@ -624,6 +629,7 @@ describe("what a failure says", () => {
 			property: null,
 			failures: [],
 			error: "RangeError: out of range",
+			stack: [],
 		})
 
 		expect(messages).toHaveLength(1)
@@ -637,6 +643,7 @@ describe("what a failure says", () => {
 				property: null,
 				failures: [failure({ span: null })],
 				error: null,
+				stack: [],
 			}),
 		).toEqual([])
 	})
@@ -701,6 +708,7 @@ describe("what a property test says", () => {
 			},
 			failures: [failure({ span: span(4, 3, 20, "double(n)") })],
 			error: null,
+			stack: [],
 		})
 
 		expect(message.text.split("\n")).toEqual([
@@ -723,6 +731,7 @@ describe("what a property test says", () => {
 			},
 			failures: [],
 			error: "RangeError: out of range",
+			stack: [],
 		})
 
 		expect(message.text).toContain("after 0 cases:")

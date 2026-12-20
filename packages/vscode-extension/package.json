@@ -420,6 +420,11 @@
 			{
 				"command": "essence.test.showOutput",
 				"title": "Essence: Show Test Session Output"
+			},
+			{
+				"command": "essence.test.acceptSnapshot",
+				"title": "Accept Snapshot",
+				"icon": "$(check)"
 			}
 		],
 		"menus": {
@@ -435,7 +440,24 @@
 					"group": "navigation@2"
 				}
 			],
+			"testing/message/content": [
+				{
+					"command": "essence.test.acceptSnapshot",
+					"when": "testMessage == essence.snapshot"
+				}
+			],
+			"testing/message/context": [
+				{
+					"command": "essence.test.acceptSnapshot",
+					"when": "testMessage == essence.snapshot",
+					"group": "inline@1"
+				}
+			],
 			"commandPalette": [
+				{
+					"command": "essence.test.acceptSnapshot",
+					"when": "false"
+				},
 				{
 					"command": "essence.run",
 					"when": "editorLangId == essence"

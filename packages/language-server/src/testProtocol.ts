@@ -89,9 +89,23 @@ export type TestRunNotification = {
 	// Which tests of this cycle reached each file of `coverage`, for a client to
 	// ask about one with `essence/testCoverage`.
 	coveredBy: Array<ModuleTests>
+	// One per test of this cycle that threw. A failed `expect` has none, since its
+	// span says where it stands.
+	stacks: Array<TestStack>
 }
 
 export type ModuleTests = { module: string; ids: Array<string> }
+
+// Where a test that threw was, innermost call first and the test itself last.
+export type TestStack = { id: string; frames: Array<TestStackFrame> }
+
+// Line and column count from 1, as a Position's do.
+export type TestStackFrame = {
+	label: string
+	file: string
+	line: number
+	column: number
+}
 
 // #endregion
 
@@ -241,6 +255,7 @@ export type TestWorkerResponse =
 			// The sources an accepted snapshot would rewrite, which the Server applies as
 			// edits.
 			rewrites: Array<SourceRewrite>
+			stacks: Array<TestStack>
 	  }
 	| {
 			kind: "done"

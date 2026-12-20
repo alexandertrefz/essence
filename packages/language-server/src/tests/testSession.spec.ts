@@ -267,6 +267,7 @@ describe("A session whose run never ends", () => {
 				"\t\t\tcompiled: true,",
 				'\t\t\tproblem: "answered",',
 				"\t\t\trewrites: [],",
+				"\t\t\tstacks: [],",
 				"\t\t})",
 				"\t}",
 				"})",
@@ -948,6 +949,58 @@ describe("A session asked for coverage", () => {
 			expect(live.session.coverage().files).toEqual([])
 		} finally {
 			await live.session.dispose()
+		}
+	}, 60_000)
+
+	// The stack the engine keeps is full of the recursion, so the test is added.
+	it("says where a test that threw was, down to the test itself", async () => {
+		let file = path.join(root, "Throws.tests.es")
+
+		writeFileSync(
+			file,
+			[
+				"implementation {",
+				"\tfunction spin(_ count: Integer) -> Integer {",
+				"\t\t<- 1::add(spin(count::add(1)))",
+				"\t}",
+				"}",
+				"",
+				"tests {",
+				'\ttest "overflows" { expect spin(1)::is(2) }',
+				'\ttest "fails" { expect 1::is(2) }',
+				"}",
+				"",
+			].join("\n"),
+		)
+
+		let live = harness({ files: [file] })
+
+		try {
+			live.session.runAll("open")
+
+			await live.waitForRuns(1)
+
+			let ended = live.notifications.find(
+				(notification) => notification.kind === "end",
+			)
+
+			expect(ended?.stacks).toEqual([
+				{
+					id: live.session.recordsFor(file)[0]!.id,
+					frames: [
+						{
+							label: "spin",
+							file,
+							line: 3,
+							column: expect.any(Number),
+						},
+						{ label: "overflows", file, line: 8, column: 2 },
+					],
+				},
+			])
+		} finally {
+			await live.session.dispose()
+			rmSync(file, { force: true })
 		}
 	}, 60_000)
 

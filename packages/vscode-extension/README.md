@@ -210,6 +210,10 @@ which is one answer to one question: this extension deliberately adds no ghost
 text of its own beside them. They are inlay hints in the full sense, so
 `essence.inlayHints.enabled` turns them off along with the Type annotations.
 
+A failure opens beside its line with the expected and the actual value. One of a
+snapshot has an **Accept Snapshot** button there. A test that stopped with an
+error shows its call stack, where each call opens its line.
+
 VS Code's continuous-run button, in the Testing view and beside each test, stops
 and starts the runs as you type. It outranks `essence.tests.enabled` until the
 window closes or you change that setting. The button starts off even though the

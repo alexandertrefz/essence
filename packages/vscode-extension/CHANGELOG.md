@@ -693,6 +693,9 @@
   run as you type. It outranks `essence.tests.enabled` for the window.
 - Tests no longer show as running for ever when `essence.tests.enabled` is turned
   off in the middle of a run.
+- A failed snapshot has an **Accept Snapshot** button in the failure view.
+- A test that stops with an error shows its Essence call stack in the failure
+  view, and each call opens its line. It used to show the compiled file's.
 - In a coverage run, **Filter Coverage by Test** shows only the lines one test
   reached.
 - The debugger can read every constant, variable and function at the top of a
