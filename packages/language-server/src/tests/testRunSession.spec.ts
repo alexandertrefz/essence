@@ -224,6 +224,52 @@ describe("The Server's live test session", () => {
 		expect(ended).toMatchObject({ reason: "request" })
 	}, 60_000)
 
+	// An Editor's own switch. Switching back on runs everything once, which it
+	// would not if switching off had done nothing.
+	it("stops and starts on essence/setLiveTests", async () => {
+		let { session, pathOf } = await openWorkspace(
+			{ "Season.tests.es": passing },
+			"Season.tests.es",
+		)
+
+		await session.waitForTestRuns(1)
+		await session.client.sendNotification("essence/setLiveTests", {
+			live: false,
+		})
+		await session.change(pathOf("Season.tests.es"), failing)
+		await session.settle()
+
+		let known = session.testRuns().length
+
+		await session.client.sendNotification("essence/setLiveTests", {
+			live: true,
+		})
+
+		let run = await session.waitForTestRunWhere(
+			"reporting the edit the session slept through",
+			(ended) => ended.counts.failed > 0,
+		)
+
+		expect(run.reason).toBe("open")
+		expect(session.testRuns()[known]).toMatchObject({
+			kind: "start",
+			reason: "open",
+		})
+
+		// The setting decides again, and it is on.
+		await session.client.sendNotification("essence/setLiveTests", {
+			live: null,
+		})
+		await session.change(pathOf("Season.tests.es"), passing)
+
+		expect(
+			await session.waitForTestRunWhere(
+				"reporting the repair",
+				(ended) => ended.counts.passed > 0 && ended.run > run.run,
+			),
+		).toMatchObject({ reason: "change" })
+	}, 60_000)
+
 	// The ordering a loaded machine falls into, forced: the request goes out
 	// once the edit's cycle has started. It is deferred, and answers with the
 	// number of the cycle that will run it, which ties the gesture to its results.

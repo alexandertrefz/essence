@@ -2,6 +2,7 @@ import path from "node:path"
 
 import * as vscode from "vscode"
 
+import { createContinuousRun } from "./continuousRun.js"
 import {
 	applyBatch,
 	coverageLinesOf,
@@ -142,6 +143,39 @@ function testItemsUnder(item, into) {
 	return into
 }
 
+// Turns `essence.tests.coverage` on, which every later run then follows.
+async function askForCoverage(log) {
+	let settings = vscode.workspace.getConfiguration("essence.tests")
+
+	if (settings.get("coverage") === true) {
+		return
+	}
+
+	// A single file opened on its own has no workspace settings, so the
+	// user's settings take it.
+	let folders = vscode.workspace.workspaceFolders ?? []
+	let target =
+		folders.length === 0
+			? vscode.ConfigurationTarget.Global
+			: vscode.ConfigurationTarget.Workspace
+
+	try {
+		await settings.update("coverage", true, target)
+	} catch (error) {
+		// The tests still run; only the counting is missing.
+		log(`could not turn essence.tests.coverage on: ${String(error)}`)
+
+		return
+	}
+
+	// The Server must read the setting and compile again, so counting
+	// likely starts with the cycle after this run.
+	log(
+		"turned essence.tests.coverage on — every run counts what it " +
+			"reaches from the next cycle on, until it is turned off",
+	)
+}
+
 // #endregion
 
 export function createTestView(options) {
@@ -166,6 +200,7 @@ export function createTestView(options) {
 	// cycle.
 	let promised = new Set()
 	let tagProfiles = new Map()
+	let continuousRun = createContinuousRun({ onLive: options.onLive, log })
 
 	function log(line) {
 		output.appendLine(line)
@@ -286,6 +321,9 @@ export function createTestView(options) {
 				(notification.coverage?.files.length ?? 0) > 0
 					? coverageProfile
 					: undefined,
+				// Nobody asked for this run, so a reader's setting for
+				// automatic runs decides whether a failure opens the peek.
+				notification.reason !== "request",
 			),
 			"Essence tests",
 			// Not persisted: a burst of typing would flood the Test Results
@@ -625,6 +663,12 @@ export function createTestView(options) {
 	}
 
 	async function run(request, token) {
+		if (request.continuous === true) {
+			continuousRun.start(token)
+
+			return
+		}
+
 		let testRun = enqueue(
 			controller.createTestRun(request),
 			request.include ?? [],
@@ -788,6 +832,8 @@ export function createTestView(options) {
 		vscode.TestRunProfileKind.Run,
 		(request, token) => run(request, token),
 		true,
+		undefined,
+		true,
 	)
 	// The debugger, pointed at the selected tests rather than a Program.
 	let debugProfile = controller.createRunProfile(
@@ -802,7 +848,7 @@ export function createTestView(options) {
 		"Run with Coverage",
 		vscode.TestRunProfileKind.Coverage,
 		async (request, token) => {
-			await askForCoverage()
+			await askForCoverage(log)
 			await run(request, token)
 		},
 		false,
@@ -810,38 +856,6 @@ export function createTestView(options) {
 
 	coverageProfile.loadDetailedCoverage = (_run, fileCoverage) =>
 		Promise.resolve(detailedCoverage(fileCoverage))
-
-	async function askForCoverage() {
-		let settings = vscode.workspace.getConfiguration("essence.tests")
-
-		if (settings.get("coverage") === true) {
-			return
-		}
-
-		// A single file opened on its own has no workspace settings, so the
-		// user's settings take it.
-		let folders = vscode.workspace.workspaceFolders ?? []
-		let target =
-			folders.length === 0
-				? vscode.ConfigurationTarget.Global
-				: vscode.ConfigurationTarget.Workspace
-
-		try {
-			await settings.update("coverage", true, target)
-		} catch (error) {
-			// The tests still run; only the counting is missing.
-			log(`could not turn essence.tests.coverage on: ${String(error)}`)
-
-			return
-		}
-
-		// The Server must read the setting and compile again, so counting
-		// likely starts with the cycle after this run.
-		log(
-			"turned essence.tests.coverage on — every run counts what it " +
-				"reaches from the next cycle on, until it is turned off",
-		)
-	}
 
 	// Refresh runs everything, not only what this client holds.
 	controller.refreshHandler = () => options.runTests({ ids: [], files: [] })
@@ -1012,6 +1026,7 @@ export function createTestView(options) {
 		}
 
 		deletions.dispose()
+		continuousRun.dispose()
 		controller.dispose()
 		output.dispose()
 	}
@@ -1024,6 +1039,8 @@ export function createTestView(options) {
 		runFailed,
 		reset,
 		dispose,
+		// What a Server that has just started is told, or null for the setting.
+		live: continuousRun.live,
 		// For an editor that has just become visible.
 		drawEditor: draw,
 		show: () => output.show(true),

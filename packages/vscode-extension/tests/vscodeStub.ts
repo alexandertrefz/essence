@@ -204,6 +204,7 @@ export type StubProfile = {
 	kind: number
 	tag: { id: string } | undefined
 	isDefault: boolean
+	supportsContinuousRun: boolean
 	run: (request: unknown, token: unknown) => unknown
 	disposals: number
 	dispose: () => void
@@ -239,6 +240,11 @@ export type StubStatusItem = {
 	dispose: () => void
 }
 
+// What `workspace.onDidChangeConfiguration` hands a listener.
+export type StubConfigurationChange = {
+	affectsConfiguration: (section: string) => boolean
+}
+
 export type Stub = {
 	module: Record<string, unknown>
 	controller: {
@@ -268,6 +274,8 @@ export type Stub = {
 	statusItems: Array<StubStatusItem>
 	// Makes an editor the active one and tells who listens.
 	activate: (editor: StubEditor) => void
+	// Changes a setting as a reader would, and tells who listens.
+	changeSetting: (name: string, value: unknown) => void
 	// The client's settings, so a spec can read back one the view wrote, such
 	// as `essence.tests.coverage`.
 	settings: Record<string, unknown>
@@ -317,6 +325,8 @@ export function createStub(): Stub {
 	let statusItems: Array<StubStatusItem> = []
 	let activeEditor: StubEditor | undefined = undefined
 	let editorChanges: Array<() => void> = []
+	let configurationChanges: Array<(event: StubConfigurationChange) => void> =
+		[]
 	let answer: string | undefined = undefined
 	let settings: Record<string, unknown> = {}
 	let updates: Array<{
@@ -347,12 +357,14 @@ export function createStub(): Stub {
 			run: (request: unknown, token: unknown) => unknown,
 			isDefault: boolean,
 			tag: { id: string } | undefined,
+			supportsContinuousRun = false,
 		) => {
 			let profile: StubProfile = {
 				label,
 				kind,
 				tag,
 				isDefault,
+				supportsContinuousRun,
 				run,
 				disposals: 0,
 				dispose: () => {
@@ -519,6 +531,13 @@ export function createStub(): Stub {
 				uri.fsPath.startsWith("/repo")
 					? { uri: uriOf("/repo") }
 					: undefined,
+			onDidChangeConfiguration: (
+				listener: (event: StubConfigurationChange) => void,
+			) => {
+				configurationChanges.push(listener)
+
+				return { dispose: () => {} }
+			},
 			getConfiguration: (section: string) => ({
 				get: (key: string) => settings[`${section}.${key}`],
 				update: (key: string, value: unknown, target?: number) => {
@@ -606,15 +625,18 @@ export function createStub(): Stub {
 			include: Array<StubTestItem> | undefined
 			exclude: Array<StubTestItem> | undefined
 			profile: StubProfile | undefined
+			continuous: boolean
 
 			constructor(
 				include?: Array<StubTestItem>,
 				exclude?: Array<StubTestItem>,
 				profile?: StubProfile,
+				continuous = false,
 			) {
 				this.include = include
 				this.exclude = exclude
 				this.profile = profile
+				this.continuous = continuous
 			}
 		},
 		TestCoverageCount: class {
@@ -740,6 +762,15 @@ export function createStub(): Stub {
 			}
 		},
 		settings,
+		changeSetting: (name, value) => {
+			settings[name] = value
+
+			for (let listener of configurationChanges) {
+				listener({
+					affectsConfiguration: (section) => section === name,
+				})
+			}
+		},
 		updates,
 		answerMessageWith: (action) => {
 			answer = action
@@ -762,6 +793,7 @@ export function createStub(): Stub {
 			statusItems.length = 0
 			activeEditor = undefined
 			editorChanges.length = 0
+			configurationChanges.length = 0
 			answer = undefined
 
 			for (let key of Object.keys(settings)) {

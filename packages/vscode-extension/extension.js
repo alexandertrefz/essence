@@ -316,6 +316,12 @@ async function launch(server) {
 		testListener = client.onNotification("essence/testRun", (payload) => {
 			testView?.handle(payload)
 		})
+
+		// A new Server knows the setting only, and the button may say otherwise.
+		if (testView?.live() !== null) {
+			setLiveTests(testView?.live())
+		}
+
 		compiledView?.refresh()
 
 		return true
@@ -419,6 +425,14 @@ async function startClient(context) {
 				? "That server is what 'essence.server.path' names; clear the setting to fall back to the bundled server — rebuild it with 'bun run build' in packages/vscode-extension."
 				: "Rebuild the bundled server with 'bun run build' in packages/vscode-extension, or point 'essence.server.path' at a checkout's 'packages/language-server/bin/esls'."),
 	)
+}
+
+// Tells the server what the continuous-run button says. A server that starts
+// later is told once it runs.
+function setLiveTests(live) {
+	if (client?.state === State.Running) {
+		void client.sendNotification("essence/setLiveTests", { live })
+	}
 }
 
 // Asks the server for something VS Code does not ask for itself. Undefined where
@@ -701,6 +715,7 @@ export async function activate(context) {
 	// follows `initialized` at once.
 	testView = createTestView({
 		onTally: status.setTests,
+		onLive: setLiveTests,
 		// The Server answers with the cycle the results will arrive under. No
 		// running client answers null, which the view reports as nothing ran.
 		runTests: async (selection) => {

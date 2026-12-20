@@ -28,7 +28,7 @@ and two workspace-wide tag diagnostics — `similar-tags` and `lonely-tag` —
 report what no single module could see. `essence.tests.enabled` (default true)
 switches the whole of it off.
 
-Two things beyond the protocol, which a client has to know about. Both shapes
+Three things beyond the protocol, which a client has to know about. Their shapes
 are written out in `src/testProtocol.ts`.
 
 - **`essence/testRun`** — a notification, sent twice per run: once as
@@ -67,6 +67,9 @@ are written out in `src/testProtocol.ts`.
   written since the last cycle. `null` comes back where nothing matched.
   A request is answered even while `essence.tests.enabled` is false: what the
   setting declines is running on every keystroke, not running when asked.
+- **`essence/setLiveTests`** — a notification taking `{ live }`, for an editor
+  with a switch of its own. `true` and `false` outrank
+  `essence.tests.enabled`, and `null` hands the decision back to it.
 
 Beside `essence.inlayHints.enabled`, the server reads the `essence.tests`
 section through `workspace/configuration` whenever the client says something

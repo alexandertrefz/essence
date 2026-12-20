@@ -583,14 +583,18 @@ function numberFor(reserved: number | null, session: SessionState): number {
 	return session.runCounter
 }
 
-// Ends a promised cycle that will never run, so a client waiting on its
-// number stops waiting.
-function endPromise(run: number, session: SessionState): void {
+// Ends a cycle that will never answer, so a client waiting on its number
+// stops waiting.
+function endUnanswered(
+	run: number,
+	reason: TestRunNotification["reason"],
+	session: SessionState,
+): void {
 	session.options.notify({
 		version: TEST_RUN_VERSION,
 		run,
 		kind: "end",
-		reason: "request",
+		reason,
 		files: [],
 		ids: [],
 		events: [],
@@ -823,7 +827,7 @@ function startWindow(session: SessionState): void {
 
 	// A promised cycle with nothing left to run still ends its number.
 	if (started === null && waiting.requested && waiting.run !== null) {
-		endPromise(waiting.run, session)
+		endUnanswered(waiting.run, "request", session)
 	}
 }
 
@@ -946,9 +950,13 @@ function setEnabled(next: boolean, session: SessionState): void {
 		return
 	}
 
-	// Including a deferred request's cycle, so its number is ended.
+	// The running cycle and a deferred request's, so each number is ended.
+	if (session.inFlight !== null) {
+		endUnanswered(session.inFlight.run, session.inFlight.reason, session)
+	}
+
 	if (session.pending.requested && session.pending.run !== null) {
-		endPromise(session.pending.run, session)
+		endUnanswered(session.pending.run, "request", session)
 	}
 
 	session.dirty.clear()

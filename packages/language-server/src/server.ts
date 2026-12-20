@@ -80,7 +80,11 @@ import {
 	serveTypeHierarchy,
 	serveWorkspaceSymbols,
 } from "./handlers/navigation"
-import { serveCodeLenses, serveTestRuns } from "./handlers/tests"
+import {
+	serveCodeLenses,
+	serveLiveTests,
+	serveTestRuns,
+} from "./handlers/tests"
 import {
 	type InlayHintEdit,
 	type InlayHint as InlayHintEntry,
@@ -254,6 +258,10 @@ type ServerState = {
 	inlayHints: InlayHintSettings
 	client: ClientSupport
 	tags: Map<string, Array<common.Diagnostic>> | null
+	// `essence.tests.enabled`, and the Editor's switch over it, null while the
+	// setting decides.
+	testsEnabled: boolean
+	liveTests: boolean | null
 }
 
 // Every handler in the order it is registered.
@@ -262,6 +270,7 @@ const handlers: Array<(server: Server) => void> = [
 	serveInitialized,
 	serveCodeLenses,
 	serveTestRuns,
+	serveLiveTests,
 	serveIdleRequests,
 	serveShutdown,
 	serveWatchedFileChanges,
@@ -377,6 +386,8 @@ function serverCore(options: { connection?: Connection }) {
 			resolvesHintEdits: false,
 		},
 		tags: null,
+		testsEnabled: true,
+		liveTests: null,
 	}
 
 	// The live test session, which compiles and runs in a Worker of its own.

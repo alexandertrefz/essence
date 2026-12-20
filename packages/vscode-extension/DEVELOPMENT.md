@@ -218,8 +218,9 @@ without VS Code. `testView.js` is the half that calls the API, and
 for the API that records every call: which item was created, which run was
 ended, what was drawn on which editor. What a stand-in cannot say is whether VS
 Code agrees with it. The extension-host suite checks that the tests are listed,
-that Run All shows a failure with its expected and actual values, and that the
-Debug lens stops inside a test. The rest is checked by hand for a release, in the
+that Run All shows a failure with its expected and actual values, that the
+continuous-run button switches the live session, and that the Debug lens stops
+inside a test. The rest is checked by hand for a release, in the
 Extension Development Host, over a workspace holding at least two files that write
 `tests { … }`, one of which imports the other, plus a `suite`, a `tagged`, a
 `skipped "reason"` and a `focused`:
@@ -250,6 +251,9 @@ Extension Development Host, over a workspace holding at least two files that wri
   `✓ <name>` and a count.
 - Half-typing a line so the file stops compiling leaves the tree and the marks
   as they were rather than emptying them; the compile error is in Problems.
+- **Start Continuous Run** in the Testing view lights the button, and pressing it
+  again stops the automatic runs, also in the middle of one. Starting it again
+  runs everything once.
 - Setting `essence.tests.enabled` to false stops the automatic runs — the marks
   stop changing as you type — while ▶ and the Run lens still work. Writing a
   tag the workspace uses into `test.skipTags` of the project's `essence.json`
@@ -425,10 +429,10 @@ was deferred, so every number is held. Two gestures deferred into one cycle get
 the same number, and the run pressed last is kept.
 
 A cycle that never ends would leave its run spinning, for example when the
-session is switched off or a Worker dies. So a newer cycle's `start` ends every
-older open run that is not promised. An `end` sweeps nothing. A promised cycle
-that found nothing to run ends under its own number without starting. Sweeping
-then would end an older cycle that is still compiling.
+Worker dies. So a newer cycle's `start` ends every older open run that is not
+promised. An `end` sweeps nothing. A promised cycle that found nothing to run
+ends under its own number without starting. Sweeping then would end an older
+cycle that is still compiling.
 
 Cancelling a run only stops VS Code waiting. A cycle is a Worker compiling and
 cannot be stopped; its results still arrive, and the next batch draws them.
@@ -444,6 +448,31 @@ What a request asks for follows from how the Server selects tests:
 - A lens sends both its ids and its file. The Server can match ids only
   against a run it has already done. Before the first run, or while
   `essence.tests.enabled` is off, it has none, and ids alone would run nothing.
+
+## The continuous-run button
+
+The Run profile offers continuous run, so the Testing view and each test carry
+VS Code's button for it. The button switches the live session through
+`essence/setLiveTests` and asks for no run of its own. It outranks
+`essence.tests.enabled` for the window: on means the session runs, off means it
+does not. A reader who changes the setting while the button is off hands the
+decision back to the setting. The view holds what the button says and tells
+every Server that starts, since a new one knows only the setting.
+
+The session has no smaller scope than the workspace, so continuous run on one
+test switches the same session. It stays on until the last of them is off. Only
+one profile offers it, since VS Code asks which one to use where there are two.
+
+The button starts off although the setting starts the session. The extension
+does not press it, for two reasons:
+
+- The one command that lights it, `testing.startContinuousRun`, acts on every
+  test extension of the window. It can start another extension's watch, or open a
+  picker.
+- VS Code does not restart itself unattended while a continuous run is on.
+
+Switching off in the middle of a cycle stops the Worker. The Server ends that
+cycle under its number, so nothing in the view keeps spinning.
 
 ## The test session's esbuild
 

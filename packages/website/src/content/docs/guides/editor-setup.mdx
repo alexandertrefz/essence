@@ -199,7 +199,7 @@ The extension has thirteen settings. The server reads eight of them and applies 
 | `essence.inlayHints.rationalConversions` | `true` | server | Shows `→ Rational` after an `Integer` that is converted to a `Rational`. |
 | `essence.inlayHints.boxedValues` | `true` | server | Shows `→ any Shape` after a value that is kept as `any Shape`, for any protocol. |
 | `essence.inlayHints.narrowedTypes` | `true` | server | Shows the type a condition proved of a name, at its first use where the condition holds. |
-| `essence.tests.enabled` | `true` | server | Runs the workspace's tests as you type. When it is off, a run you start still runs. |
+| `essence.tests.enabled` | `true` | server | Runs the workspace's tests as you type. When it is off, a run you start still runs. The continuous-run button in the Testing view outranks it for the window. |
 | `essence.tests.coverage` | `false` | server | Counts what each test run reaches. **Run with Coverage** in the Testing view turns it on. |
 | `essence.tests.debounce` | `450` | server | How many milliseconds the server waits after your last keystroke before it runs the tests again. |
 | `essence.server.path` | `""` | extension | A language server to run instead of the bundled one. A `.js`, `.cjs` or `.mjs` file runs on VS Code's Node; anything else is source and runs with Bun. |

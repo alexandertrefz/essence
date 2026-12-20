@@ -760,6 +760,29 @@ describe("A session asked for one test while a run is in flight", () => {
 		}
 	}, 60_000)
 
+	// A client waits on the number of a cycle it saw start. Switching off stops
+	// the Worker, so the cycle never answers by itself.
+	it("ends the cycle that switching the session off stops", async () => {
+		let file = path.join(root, "StoppedCycle.tests.es")
+
+		writeFileSync(file, twoTests)
+
+		let { session, ends } = watching(file)
+
+		try {
+			let running = session.run({ files: [file] })
+
+			session.setEnabled(false)
+
+			expect(ends()).toMatchObject([
+				{ run: running, reason: "request", files: [] },
+			])
+		} finally {
+			await session.dispose()
+			rmSync(file, { force: true })
+		}
+	}, 60_000)
+
 	it("keeps an accept a deferred request asked for", async () => {
 		let file = path.join(root, "DeferredSnapshot.tests.es")
 

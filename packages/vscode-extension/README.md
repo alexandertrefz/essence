@@ -210,6 +210,11 @@ which is one answer to one question: this extension deliberately adds no ghost
 text of its own beside them. They are inlay hints in the full sense, so
 `essence.inlayHints.enabled` turns them off along with the Type annotations.
 
+VS Code's continuous-run button, in the Testing view and beside each test, stops
+and starts the runs as you type. It outranks `essence.tests.enabled` until the
+window closes or you change that setting. The button starts off even though the
+setting has the tests running, so press it twice to stop them.
+
 **Essence: Show Test Session Output** opens a channel where every cycle writes
 one line — what it covered, what it found, how long it took, and whether
 something would not compile.

@@ -22,6 +22,7 @@ import {
 	yieldToConnection,
 } from "../server"
 import { type TestSettings } from "../testProtocol"
+import { switchSession } from "./tests"
 
 // How the Server starts, stops, and follows the files and documents the
 // client changes.
@@ -114,7 +115,8 @@ export function serveInitialized(server: Server): void {
 
 						// Last, so a session switched on runs with the debounce
 						// just read.
-						session.setEnabled(tests?.enabled !== false)
+						state.testsEnabled = tests?.enabled !== false
+						switchSession(server)
 					})
 					.catch(() => {})
 

@@ -6,6 +6,8 @@ import {
 	RUN_TESTS_REQUEST,
 	type RunTestsParams,
 	type RunTestsResult,
+	SET_LIVE_TESTS_NOTIFICATION,
+	type SetLiveTestsParams,
 } from "../testProtocol"
 
 // The test lenses and the run requests of the live test session.
@@ -38,6 +40,25 @@ export function serveCodeLenses(server: Server): void {
 			},
 		}))
 	})
+}
+
+// Sent by an Editor's own switch for running tests as they are typed.
+export function serveLiveTests(server: Server): void {
+	let { connection, state } = server
+
+	connection.onNotification(
+		SET_LIVE_TESTS_NOTIFICATION,
+		(params: SetLiveTestsParams) => {
+			state.liveTests = params.live
+			switchSession(server)
+		},
+	)
+}
+
+// Called when either side of the decision changes. The Editor's switch
+// outranks the setting.
+export function switchSession({ session, state }: Server): void {
+	session.setEnabled(state.liveTests ?? state.testsEnabled)
 }
 
 // Sent by a lens's command and by a Test Explorer. The answer is the run

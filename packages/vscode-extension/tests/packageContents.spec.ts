@@ -46,6 +46,7 @@ describe("The packaged extension", () => {
 			"LICENSE",
 			"README.md",
 			"compiledView.js",
+			"continuousRun.js",
 			"icon.png",
 			"icons/essence-file-dark.svg",
 			"icons/essence-file-light.svg",

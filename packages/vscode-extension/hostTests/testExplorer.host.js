@@ -103,4 +103,31 @@ describe("The Test Explorer", () => {
 		// Line 15 of the file, the failed `expect`.
 		assert.equal(message.location.range.start.line, 14)
 	})
+
+	// Starting runs everything once where the session was off. So a run after
+	// off and on shows that both reached the session. It is left on, as the
+	// setting has it.
+	it("switches the live session with the continuous-run button", async () => {
+		let newest = () => vscode.tests.testResults[0]
+
+		await vscode.commands.executeCommand("testing.startContinuousRun")
+		await vscode.commands.executeCommand("testing.stopContinuousRun")
+
+		let known = newest()
+
+		await vscode.commands.executeCommand("testing.startContinuousRun")
+
+		let { results } = await eventually(
+			vscode.tests.onDidChangeTestResults,
+			() => (newest() === known ? undefined : newest()),
+		)
+
+		assert.deepEqual(
+			results
+				.flatMap(leaves)
+				.map((result) => result.label)
+				.sort(),
+			["greets by name", "says goodbye"],
+		)
+	})
 })

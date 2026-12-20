@@ -131,6 +131,20 @@ export type RunTestsResult = {
 
 // #endregion
 
+// #region The switch an Editor holds
+
+// `essence/setLiveTests`, sent by an Editor's own switch for running tests as
+// they are typed, such as VS Code's continuous run.
+export const SET_LIVE_TESTS_NOTIFICATION = "essence/setLiveTests"
+
+export type SetLiveTestsParams = {
+	// Whether the session runs by itself, whatever `essence.tests.enabled` says.
+	// Null hands the decision back to the setting.
+	live: boolean | null
+}
+
+// #endregion
+
 // #region What the Worker is told, and what it answers
 
 // One entry of a run: the file and its own project's settings, since a

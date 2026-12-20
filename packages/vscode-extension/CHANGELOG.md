@@ -689,6 +689,10 @@
   dropped into the editor, with Shift held, is imported.
 - An import added to a block that holds only `from host { … }` goes below that
   group, where the formatter puts it. It used to go above.
+- The continuous-run button in the Testing view stops and starts the tests that
+  run as you type. It outranks `essence.tests.enabled` for the window.
+- Tests no longer show as running for ever when `essence.tests.enabled` is turned
+  off in the middle of a run.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

@@ -525,6 +525,7 @@ The VS Code extension keeps a live session, which runs the same tests in the bac
 - **Values appear beside the code.** Every `constant` in a test body shows its value as an inlay hint, text the editor draws at the end of the line. So does every failed `expect`, and every line that ends in a [`//?` value comment](/docs/reference/syntax-glossary#value-comment). `essence.inlayHints.enabled` turns them off.
 - **The Testing view** lists files, then suites, then tests. It reads them from the compiled module, so a test that never ran is listed too. Each tag gets a run profile, such as **Run slow**.
 - **Run and Debug lenses** sit above each `test` and `suite`. Debug compiles the file with its tests, so a breakpoint in a test body stops like any other. [Debugging](/docs/guides/debugging) covers the debugger.
+- **The continuous-run button** in the Testing view stops and starts the runs as you type. For that window it outranks `essence.tests.enabled`, until you change the setting. The button starts off even though the setting has the tests running, so press it twice to stop them.
 - **Essence: Re-run Failed Tests** runs the failures again.
 - **Run with Coverage** turns on `essence.tests.coverage`. The gutter then marks each line: green where the tests ran it, grey where nothing did, amber where they ran only part. From then on, an edit runs only the tests that reached the lines you changed. An edit that adds or removes a line, or changes a top-level constant, still runs everything.
 

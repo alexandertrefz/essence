@@ -725,7 +725,9 @@ as they are when it starts.
 - A cycle that does not finish within the deadline takes the Worker with it. Nothing else ends a test that loops for
   ever, and every later run waits on the one in flight. What the cycle reported before it was stopped is kept, and
   only the entries it had not answered for are told they did not finish.
-- A switched-off session runs nothing by itself, but still runs what an Editor asks for, such as a Run lens.
+- A switched-off session runs nothing by itself, but still runs what an Editor asks for, such as a Run lens. An
+  Editor's own switch, `essence/setLiveTests`, outranks `essence.tests.enabled`. Switching off stops the Worker and
+  ends the running cycle under its number, with no results.
 - A cycle that recorded snapshots runs again, so the results compare against what was recorded and the lens goes.
   The Server applies a rewritten source as an edit, since the buffer the run compiled may be unsaved.
 - A `focused` test anywhere in the workspace silences the others, as on the command line. A Worker knows one bundle,

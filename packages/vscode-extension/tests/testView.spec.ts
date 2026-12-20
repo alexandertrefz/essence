@@ -126,6 +126,7 @@ type View = {
 	dispose: () => void
 	drawEditor: (editor: unknown) => void
 	show: () => void
+	live: () => boolean | null
 }
 
 type Live = {
@@ -980,6 +981,110 @@ describe("the runs it keeps", () => {
 
 		expect(stub.runs.at(-1)!.ends).toBe(1)
 		expect(stub.channel.lines.join("\n")).toContain("nothing ran")
+	})
+})
+
+describe("the continuous-run button", () => {
+	// A request as the button sends it, with the cancel that turns it off.
+	function pressed(): { off: () => void } {
+		let cancel: (() => void) | undefined
+
+		profileNamed("Run")!.run(
+			{ include: undefined, continuous: true },
+			{
+				onCancellationRequested: (listener: () => void) => {
+					cancel = listener
+				},
+			},
+		)
+
+		return { off: () => cancel!() }
+	}
+
+	function switched(): { view: View; told: Array<boolean | null> } {
+		let told: Array<boolean | null> = []
+		let view = createTestView({
+			onLive: (live: boolean | null) => told.push(live),
+		}) as View
+
+		return { view, told }
+	}
+
+	// One profile that offers it, since a second one makes VS Code ask which.
+	it("is offered by the Run profile alone", () => {
+		live()
+
+		expect(
+			stub.controller.profiles
+				.filter((profile) => profile.supportsContinuousRun)
+				.map((profile) => profile.label),
+		).toEqual(["Run"])
+	})
+
+	it("switches the live session on and off rather than asking for a run", () => {
+		let { view, told } = switched()
+
+		expect(view.live()).toBeNull()
+
+		let button = pressed()
+
+		expect(view.live()).toBe(true)
+
+		button.off()
+
+		expect(view.live()).toBe(false)
+		expect(told).toEqual([true, false])
+		expect(stub.runs).toEqual([])
+	})
+
+	it("keeps the session on until the last test it was turned on for", () => {
+		let { told } = switched()
+		let one = pressed()
+		let other = pressed()
+
+		one.off()
+
+		expect(told).toEqual([true])
+
+		other.off()
+
+		expect(told).toEqual([true, false])
+	})
+
+	it("hands the session back to the setting once a reader changes it", () => {
+		let { view, told } = switched()
+
+		pressed().off()
+		stub.changeSetting("essence.tests.debounce", 100)
+
+		expect(view.live()).toBe(false)
+
+		stub.changeSetting("essence.tests.enabled", true)
+
+		expect(view.live()).toBeNull()
+		expect(told).toEqual([true, false, null])
+	})
+
+	it("outranks a setting changed while it is on", () => {
+		let { view } = switched()
+
+		pressed()
+		stub.changeSetting("essence.tests.enabled", false)
+
+		expect(view.live()).toBe(true)
+	})
+
+	it("tells VS Code which runs nobody asked for", () => {
+		let { view } = switched()
+
+		view.handle(batch({ reason: "change" }))
+		view.handle(batch({ reason: "request", run: 2 }))
+
+		expect(
+			stub.runs.map(
+				(run) => (run.request as { continuous: boolean }).continuous,
+			),
+		).toEqual([true, false])
 	})
 })
 
