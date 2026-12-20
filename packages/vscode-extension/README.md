@@ -148,6 +148,10 @@ with a stop at each value: `replaceFirst` inserts as
 `replaceFirst(of , with )`. An overloaded name is offered once per Overload, so
 the labels inserted are the ones that Overload actually takes.
 
+After a value, `.match`, `.define` and `.constant` write around it. Accepting
+`match` in `light.match` gives `match light -> … { … }` with an arm for every
+Case.
+
 Signature help shows the invoked signature and advances the active Parameter
 as Arguments are typed, listing every Overload where a Method is overloaded.
 

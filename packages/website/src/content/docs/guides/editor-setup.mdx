@@ -220,6 +220,8 @@ VS Code opens `essence.json`, the project file covered on [Projects and essence.
 
 Snippets come from the server, not from a file in the extension. The server offers a snippet only where the code it inserts would parse. At a statement inside `implementation`, the list holds `constant`, `function`, `choice`, `namespace`, `if` and `doc` (a `///` block), among others, but no `test` or `case`.
 
+Three completions write around a value you have already typed. `light.match` becomes a `match` on `light` with an arm for every case, and the return type is the one its place asks for. `light.define` starts a [`define`](/docs/language/conditions) with the value in it, as the condition if it is a Boolean. `light.constant` names the value, and is offered where a statement starts.
+
 </StepItem>
 
 </Steps>
@@ -258,7 +260,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Diagnostics | `textDocument/publishDiagnostics` | Errors and warnings, each with a code, pushed about 200 ms after the last change. Files you have not opened are included. |
 | Quick Fixes and refactorings | `textDocument/codeAction` | Quick Fixes keyed on an error's code; refactorings that extract, inline, move or rewrite; **Remove the unused imports** as the organize-imports action. |
 | Code lenses | `textDocument/codeLens` | Run and Debug above every `test` and `suite`. |
-| Completion | `textDocument/completion` | Names, members, methods, cases and snippets for the place you are typing. A capability the module has not named yet is offered too, and accepting it names it in `from host`. Typing `.`, `:`, `<` or `#` opens the list. |
+| Completion | `textDocument/completion` | Names, members, methods, cases and snippets for the place you are typing. A capability the module has not named yet is offered too, and accepting it names it in `from host`. After a value, `.match`, `.define` and `.constant` write around it. Typing `.`, `:`, `<` or `#` opens the list. |
 | Signature help | `textDocument/signatureHelp` | The signature being called and the parameter you are on. Typing `(` or `,` opens it. |
 | Hover | `textDocument/hover` | The type of an expression, or a function's signature with its rendered `///` block and examples. A standard library name links to its page here. |
 | Inlay hints | `textDocument/inlayHint` | Types the source leaves out, and the values a test run recorded. |

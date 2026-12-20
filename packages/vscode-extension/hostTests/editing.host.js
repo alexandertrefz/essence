@@ -82,6 +82,63 @@ describe("The editor", () => {
 		assert.deepEqual(marked, ["terminal", "terminal", "print"])
 	})
 
+	it("writes a match around a value typed before '.match'", async () => {
+		let head = [
+			"implementation {",
+			"\tchoice Light { Red, Green }",
+			"",
+			"\tfunction stops(at light: Light) -> Boolean {",
+			"\t\t<- ",
+		].join("\n")
+		let tail = "\n\t}\n}\n"
+		let document = await vscode.workspace.openTextDocument({
+			language: "essence",
+			content: `${head}light.match${tail}`,
+		})
+		let editor = await vscode.window.showTextDocument(document)
+		let end = document.positionAt(`${head}light.match`.length)
+		let { items } = await vscode.commands.executeCommand(
+			"vscode.executeCompletionItemProvider",
+			document.uri,
+			end,
+			".",
+		)
+		let item = items.find(
+			({ label, kind }) =>
+				(label.label ?? label) === "match" &&
+				kind === vscode.CompletionItemKind.Snippet,
+		)
+		let word = document.getWordRangeAtPosition(end)
+
+		// What accepting does: the word gives way to the snippet, and the value
+		// before it goes.
+		await editor.edit((change) => {
+			change.delete(word)
+
+			for (let edit of item.additionalTextEdits) {
+				change.replace(edit.range, edit.newText)
+			}
+		})
+		await editor.insertSnippet(
+			item.insertText,
+			document.positionAt(head.length),
+		)
+
+		assert.equal(
+			document.getText(),
+			[
+				`${head}match light -> Boolean {`,
+				"\t\t\tcase Light#Red { <-  }",
+				"\t\t\tcase Light#Green { <-  }",
+				`\t\t}${tail}`,
+			].join("\n"),
+		)
+
+		await vscode.commands.executeCommand(
+			"workbench.action.revertAndCloseActiveEditor",
+		)
+	})
+
 	it("formats the selected lines alone", async () => {
 		let document = await untidy()
 		let before = document.getText().split("\n")

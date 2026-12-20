@@ -27,6 +27,7 @@ import { findSelectionRanges } from "../selectionRanges"
 import { findSemanticTokens } from "../semanticTokens"
 import { findSignatureHelp } from "../signatureHelp"
 import { createWorkspace, type Workspace } from "../workspace"
+import { isPostfix } from "./postfixEntries"
 
 // The answers inside the `tests { … }` block, including the binders only a test
 // has: a table's row, a property's generated Parameters and a `require`'s names.
@@ -146,8 +147,12 @@ function tokensOf(source: string) {
 	return findSemanticTokens(program, enrichedProgram)
 }
 
+// Without what a `.` can write around the value before it, which
+// `postfixCompletions.spec.ts` covers.
 function labelsOf(source: string, cursor: common.Cursor) {
-	return findCompletions(source, cursor).map((entry) => entry.label)
+	return findCompletions(source, cursor)
+		.filter((entry) => !isPostfix(entry))
+		.map((entry) => entry.label)
 }
 
 // One Program with every form the section has: setup, a suite with its own

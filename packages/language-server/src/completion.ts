@@ -54,6 +54,7 @@ import {
 	namedTypeNamespaces,
 } from "./namespaces"
 import { isAtOrBefore } from "./positions"
+import { postfixCompletions, postfixValueOf } from "./postfixCompletions"
 import { probeSourcesFor, stripNoise } from "./probe"
 import { documentProtocolSpellings } from "./protocolSpellings"
 import {
@@ -371,14 +372,24 @@ function completionsAt(
 						document,
 					},
 				)
-			: memberCompletions(
-					base.type,
-					base.program,
-					namedType !== null,
-					documentText,
-					filePath,
-					document,
-				)
+			: [
+					...memberCompletions(
+						base.type,
+						base.program,
+						namedType !== null,
+						documentText,
+						filePath,
+						document,
+					),
+					...valueCompletions({
+						program: base.program,
+						lines,
+						cursor,
+						dot: { line: cursor.line, column: match.index + 1 },
+						filePath,
+						moduleView,
+					}),
+				]
 	}
 
 	// A `#` offers Cases, never Scope names, when no `::` or `.` claimed the
@@ -550,6 +561,62 @@ function contextualCompletions(
 				? completionTiers.member + 1
 				: completionTiers.member,
 		}))
+}
+
+// What a `.` can write around the value before it, where the probe found one.
+function valueCompletions({
+	program,
+	lines,
+	cursor,
+	dot,
+	filePath,
+	moduleView,
+}: {
+	program: common.typed.Program
+	lines: Array<string>
+	cursor: common.Cursor
+	dot: common.Cursor
+	filePath: string | undefined
+	moduleView: ModuleView | null
+}): Array<CompletionEntry> {
+	let value = postfixValueOf(
+		typedProgramBodies(program).flatMap((body) => [...body]),
+		probeMemberName,
+	)
+
+	if (value === null) {
+		return []
+	}
+
+	let textBefore = ({ line, column }: common.Cursor) =>
+		[
+			...lines.slice(0, line - 1),
+			(lines[line - 1] ?? "").slice(0, column - 1),
+		].join("\n")
+	let textAfter = [
+		(lines[cursor.line - 1] ?? "").slice(cursor.column - 1),
+		...lines.slice(cursor.line),
+	].join("\n")
+	let headText = textBefore(dot)
+
+	return postfixCompletions({
+		value,
+		lines,
+		dot,
+		atStatementStart: isAtStatementStart(textBefore(value.position.start)),
+		// The whole document first, which sees what is declared further down.
+		readings: [`${headText}${textAfter}`, ...probeSourcesFor(headText)].map(
+			(source) => () => enrichProbe(source, filePath, moduleView),
+		),
+	}).map(({ label, description, insertText, removes }) => ({
+		label,
+		kind: "snippet" as const,
+		detail: description,
+		labelDetail: renderPlaceholders(insertText.split("\n")[0]!),
+		insertText,
+		additionalEdits: [{ range: removes, newText: "" }],
+		tier: completionTiers.snippet,
+	}))
 }
 
 /*********************************/

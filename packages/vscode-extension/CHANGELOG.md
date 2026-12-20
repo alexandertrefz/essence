@@ -676,6 +676,8 @@
   `terminal::print(…)`, so the calls that reach the outside world stand out. The
   semantic token modifier is `capability`, which themes and
   `editor.semanticTokenColorCustomizations` can style.
+- Completion after a value offers `.match`, `.define` and `.constant`, which write
+  around it. `light.match` becomes a `match` with an arm for every case.
 - The debugger can read every constant, variable and function at the top of a
   file, also one that the paused function does not use.
 - Step Into goes into the standard library and shows its Essence source. Methods

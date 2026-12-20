@@ -18,7 +18,7 @@ import type { CodeActionEntry } from "./index"
 
 // The value to match on, and the Type its position asks for, which the
 // scaffolded Match declares as its answer Type.
-type Scaffold = {
+type FoundValue = {
 	value: common.typed.ExpressionNode
 	answers: common.Type | null
 }
@@ -30,7 +30,7 @@ type Answers = common.Type | null
 // The requested range, and the innermost value found inside it so far.
 type Walk = {
 	range: common.Position
-	found: Scaffold | null
+	found: FoundValue | null
 }
 
 export function matchOnValueActions(
@@ -38,10 +38,28 @@ export function matchOnValueActions(
 	lines: Array<string>,
 	range: common.Position,
 ): Array<CodeActionEntry> {
-	if (enrichedProgram === null) {
-		return []
-	}
+	let scaffold =
+		enrichedProgram === null
+			? null
+			: matchScaffoldAt(enrichedProgram, range)
 
+	return scaffold === null ? [] : [actionFor(scaffold, lines)]
+}
+
+// What a Match over a value writes, which a postfix completion shares.
+export type MatchScaffold = {
+	value: common.typed.ExpressionNode
+	// The Matchers, in declaration order, with a `_` for what none can name.
+	arms: Array<string>
+	answerType: string
+}
+
+// The scaffold over the innermost value that holds the range and has several
+// Cases or Types to tell apart.
+export function matchScaffoldAt(
+	enrichedProgram: common.typed.Program,
+	range: common.Position,
+): MatchScaffold | null {
 	let walk: Walk = { range, found: null }
 
 	// The innermost Expression containing the range wins; the walk visits
@@ -53,17 +71,13 @@ export function matchOnValueActions(
 		}
 	}
 
-	return walk.found === null
-		? []
-		: scaffoldFor(walk.found, lines, enrichedProgram)
+	return walk.found === null ? null : scaffoldFor(walk.found, enrichedProgram)
 }
 
 function scaffoldFor(
-	scaffold: Scaffold,
-	lines: Array<string>,
+	{ value, answers }: FoundValue,
 	program: common.typed.Program,
-): Array<CodeActionEntry> {
-	let { value, answers } = scaffold
+): MatchScaffold | null {
 	// One Matcher answers for every application of a Case.
 	let members = flattenUnionMembers(value.type as common.UnionType)
 	let spell = programSpelling(program)
@@ -80,15 +94,9 @@ function scaffoldFor(
 	let arms = writable.length < matchers.length ? [...writable, "_"] : writable
 
 	if (arms.length === 0) {
-		return []
+		return null
 	}
 
-	// Indented by the line, since the value rarely opens it.
-	let indentation = indentationOf(lines, value.position.start.line)
-	let written = sliceOf(lines, value.position)
-	let handlers = arms
-		.map((matcher) => `${indentation}\tcase ${matcher} {}\n`)
-		.join("")
 	// A Match must declare its answer Type: the one the position asks for,
 	// or else the value's own, which the reader can change.
 	let answered =
@@ -99,40 +107,48 @@ function scaffoldFor(
 		cursor: value.position.end,
 	})
 
-	if (answerType === null) {
-		return []
-	}
+	return answerType === null ? null : { value, arms, answerType }
+}
 
-	return [
-		{
-			// Whitespace collapsed in the title, so a call over several lines
-			// reads as one entry.
-			title: `Match on '${written.replace(/\s+/g, " ")}'`,
-			kind: "refactor.rewrite",
-			diagnosticCode: null,
-			diagnosticPosition: null,
-			// Every arm is empty, a hole for the reader to fill.
-			isPreferred: false,
-			// Two insertions, so the value's own text is never retyped and a
-			// `<-` before it stays.
-			edits: [
-				{
-					range: {
-						start: value.position.start,
-						end: value.position.start,
-					},
-					newText: "match ",
+function actionFor(
+	{ value, arms, answerType }: MatchScaffold,
+	lines: Array<string>,
+): CodeActionEntry {
+	// Indented by the line, since the value rarely opens it.
+	let indentation = indentationOf(lines, value.position.start.line)
+	let written = sliceOf(lines, value.position)
+	let handlers = arms
+		.map((matcher) => `${indentation}\tcase ${matcher} {}\n`)
+		.join("")
+
+	return {
+		// Whitespace collapsed in the title, so a call over several lines
+		// reads as one entry.
+		title: `Match on '${written.replace(/\s+/g, " ")}'`,
+		kind: "refactor.rewrite",
+		diagnosticCode: null,
+		diagnosticPosition: null,
+		// Every arm is empty, a hole for the reader to fill.
+		isPreferred: false,
+		// Two insertions, so the value's own text is never retyped and a
+		// `<-` before it stays.
+		edits: [
+			{
+				range: {
+					start: value.position.start,
+					end: value.position.start,
 				},
-				{
-					range: {
-						start: value.position.end,
-						end: value.position.end,
-					},
-					newText: ` -> ${answerType} {\n${handlers}${indentation}}`,
+				newText: "match ",
+			},
+			{
+				range: {
+					start: value.position.end,
+					end: value.position.end,
 				},
-			],
-		},
-	]
+				newText: ` -> ${answerType} {\n${handlers}${indentation}}`,
+			},
+		],
+	}
 }
 
 // A field holding a name rather than a value. It is what a declaration

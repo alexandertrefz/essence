@@ -543,6 +543,21 @@ the visitor learns with no edit here. A walk names only the kinds it has somethi
   completes, which may stand in any body. It finds that declaration by its Type, since a Namespace in another body
   may share its name.
 
+### Postfix completions
+
+After a `.`, the list ends with what can be written around the value before it: `match`, `define` and `constant`.
+`postfixValueOf` in `src/postfixCompletions.ts` finds the value in the probe's Program, as the base of the made-up
+member. A Type, a Namespace and a key of an update are no value, and get nothing. Neither does a written number,
+since `4.` is a decimal being typed.
+
+`match` shares its arms and answer Type with the "Match on" refactoring through `matchScaffoldAt`. The Type depends
+on the place the value stands in, and in the probe the made-up member stands there. So the document is read once more
+without the `.`, first as a whole and then as the probe's readings close it. This happens only where the value is a
+Union. `constant` is offered only where the value starts a Statement.
+
+An entry removes the value and the `.` through an additional edit, and its snippet writes the value again. The
+protocol keeps the main edit on one line, and a value may span several.
+
 ### Ranking
 
 An Editor sorts on `sortText`, not on the order of the list, so every entry carries a tier from `completionTiers`. The

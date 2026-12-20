@@ -11,9 +11,14 @@ import { lexer } from "@essence-lang/interfaces"
 import { buildCallSnippet } from "../callSnippets"
 import { findCompletions } from "../completion"
 import { createWorkspace } from "../workspace"
+import { isPostfix } from "./postfixEntries"
 
+// Without what a `.` can write around the value before it, which
+// `postfixCompletions.spec.ts` covers.
 function labelsOf(source: string, cursor: { line: number; column: number }) {
-	return findCompletions(source, cursor).map((entry) => entry.label)
+	return findCompletions(source, cursor)
+		.filter((entry) => !isPostfix(entry))
+		.map((entry) => entry.label)
 }
 
 function entryFor(
@@ -3578,7 +3583,9 @@ describe("Completion in a Module", () => {
 	}
 
 	function labelsFor(line: string, files: Record<string, string> = {}) {
-		return offeredFor(line, files).map((entry) => entry.label)
+		return offeredFor(line, files)
+			.filter((entry) => !isPostfix(entry))
+			.map((entry) => entry.label)
 	}
 
 	it("should offer the Case listing of an imported Choice", () => {
