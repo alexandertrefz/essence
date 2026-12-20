@@ -6,6 +6,7 @@ import {
 } from "@essence-lang/compiler/visitor"
 import type { common } from "@essence-lang/interfaces"
 
+import type { MeaningHintKind } from "./meaningHints"
 import { isAtOrBefore } from "./positions"
 import { typedProgramBodies } from "./sections"
 import { spellTypeAt } from "./spellableTypes"
@@ -19,8 +20,11 @@ export type InlayHint = {
 	label: string
 	// `type` is the annotation the source left out; `value` is what a test
 	// recorded there, which has no edit.
-	kind: "type" | "value"
+	// Any other says what changes the Program's meaning there. See
+	// `meaningHints.ts`.
+	kind: "type" | "value" | MeaningHintKind
 	textEdit: InlayHintEdit | null
+	tooltip?: string
 	// Set on a Type Hint made without spelling its Type, whose `textEdit` is
 	// not known yet. `resolveInlayHint` in the Server spells it on request.
 	unspelled?: true

@@ -167,7 +167,10 @@ resolves to, which a grammar alone cannot determine — including which names
 come from the standard library. A capability, such as `terminal`, and what is called on it carry the
 modifier `capability` and a colour of their own. Inlay hints annotate declarations written
 without a Type annotation, and double-clicking one writes it into the source;
-`essence.inlayHints.enabled` turns them off.
+Others show what changes the meaning: `lazy` before an argument that runs only
+if the call needs it, `→ Rational` and `→ any Shape` after a converted value, and
+the type a condition proved of a name. Each of these has a setting, and
+`essence.inlayHints.enabled` turns all hints off.
 
 ### Compiled output
 

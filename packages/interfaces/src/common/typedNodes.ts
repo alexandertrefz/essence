@@ -434,6 +434,9 @@ export interface MethodInvocationNode {
 	// Set where a Union-typed receiver resolves per member Type. `namespace`
 	// and `overloadedMethodIndex` then hold placeholders.
 	dispatch: Array<DispatchCase> | null
+	// Set on the `toRational` the enricher calls on an Integer where a Rational
+	// is declared, which no source wrote.
+	widened?: true
 }
 
 export interface FunctionInvocationNode {
@@ -546,6 +549,8 @@ export type RationalValueNode = {
 	denominator: string
 	position: Position
 	type: RationalType | RefinementType
+	// Set where an Integer was written and a Rational is declared.
+	widened?: true
 }
 
 // Never refined, since no `where` clause may be written on a Boolean.

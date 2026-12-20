@@ -995,7 +995,7 @@ written, as `convertsAnArgument` does for a single receiver.
 **Conversion.** `convertAdmittedValues` in `widenings.ts` walks the finished typed Program once, after both
 `enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
 Integer becomes the `RationalValue` it spells, and any other value is wrapped in a `MethodInvocation` of
-`Integer::toRational`. A written List, Dictionary, Record or `define` is converted part by part, and its Type rebuilt
+`Integer::toRational`. Both carry `widened`, so the language server can tell a converted `5` from a written `5/1`. A written List, Dictionary, Record or `define` is converted part by part, and its Type rebuilt
 from the parts. An Argument is measured against the committed signature, at what the call bound. A Method's receiver
 binds its Namespace's Type Parameters, and the call's own `bindings` add the rest, as `put(halves, 3)` binds `T` to
 Rational through `halves`. A dispatch case keeps its branch's `bindings` the same way. A Type Parameter left unbound is

@@ -87,6 +87,7 @@ import {
 	findInlayHints,
 } from "./inlayHints"
 import { LoadingProgress } from "./loadingProgress"
+import { type InlayHintSettings, inlayHintSettingsOf } from "./meaningHints"
 import { Publisher } from "./publisher"
 import {
 	findOccurrence,
@@ -245,12 +246,12 @@ export type ClientSupport = {
 	resolvesHintEdits: boolean
 }
 
-// What changes while the Server runs. `inlayHintsEnabled` is the client's
-// `essence.inlayHints.enabled`, and `client` is what `onInitialize` learns the
+// What changes while the Server runs. `inlayHints` is the client's
+// `essence.inlayHints` section, and `client` is what `onInitialize` learns the
 // client supports. `tags` is what the tags of the whole workspace say about
 // each other, which no single compile sees, cached until a file changes.
 type ServerState = {
-	inlayHintsEnabled: boolean
+	inlayHints: InlayHintSettings
 	client: ClientSupport
 	tags: Map<string, Array<common.Diagnostic>> | null
 }
@@ -367,7 +368,7 @@ function serverCore(options: { connection?: Connection }) {
 
 	// What changes while the Server runs. See `ServerState`.
 	let state: ServerState = {
-		inlayHintsEnabled: true,
+		inlayHints: inlayHintSettingsOf(null),
 		client: {
 			configuration: false,
 			documentChanges: false,
@@ -928,6 +929,23 @@ export function toLspInlayHint(
 			label: hint.label,
 			kind: InlayHintKind.Parameter,
 			paddingLeft: true,
+		}
+	}
+
+	// What says more than the source, with nothing to accept either.
+	if (hint.kind !== "type") {
+		let isBefore = hint.kind === "lazyArguments"
+
+		return {
+			position,
+			label: hint.label,
+			kind: isBefore ? InlayHintKind.Parameter : InlayHintKind.Type,
+			tooltip: hint.tooltip,
+			...(isBefore ? { paddingRight: true } : {}),
+			// A narrowed Type reads as an annotation does, right after the name.
+			...(isBefore || hint.kind === "narrowedTypes"
+				? {}
+				: { paddingLeft: true }),
 		}
 	}
 

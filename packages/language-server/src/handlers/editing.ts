@@ -39,6 +39,7 @@ import {
 import { findInlayHints } from "../inlayHints"
 import { findInlineValues } from "../inlineValues"
 import { javascriptFilesOf } from "../javascriptFiles"
+import { findMeaningHints, type MeaningHintKind } from "../meaningHints"
 import { identifierPattern, indexProgram } from "../rename"
 import { findSelectionRanges } from "../selectionRanges"
 import { encodeSemanticTokens, findSemanticTokens } from "../semanticTokens"
@@ -301,7 +302,7 @@ export function serveInlayHints(server: Server): void {
 	connection.languages.inlayHint.on(async (params, token) => {
 		let uri = params.textDocument.uri
 
-		if (!state.inlayHintsEnabled) {
+		if (!state.inlayHints.enabled) {
 			return null
 		}
 
@@ -313,6 +314,7 @@ export function serveInlayHints(server: Server): void {
 			events: session.eventsFor(filePathOfUri(uri)),
 			parsed: parseAndEnrich(uri, { cancellation: token }),
 			spelled: !state.client.resolvesHintEdits,
+			meanings: state.inlayHints.meanings,
 		})
 	})
 
@@ -485,6 +487,7 @@ function inlayHintsOf(
 		events: Array<TestEvent>
 		parsed: { enrichedProgram: common.typed.Program | null } | null
 		spelled: boolean
+		meanings: ReadonlySet<MeaningHintKind>
 	},
 ): Array<InlayHint> {
 	if (document === undefined) {
@@ -497,7 +500,10 @@ function inlayHintsOf(
 	return [
 		...(program == null
 			? []
-			: findInlayHints(program, range, sources.spelled)),
+			: [
+					...findInlayHints(program, range, sources.spelled),
+					...findMeaningHints(program, range, sources.meanings),
+				]),
 		...findValueHints(sources.events, document.getText(), range),
 	].map((hint) => toLspInlayHint(hint, data))
 }

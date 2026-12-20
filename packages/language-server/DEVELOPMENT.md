@@ -835,6 +835,21 @@ Spelling is the costly part, since each name in the Type is looked up in the Sco
 - A value Hint, which a test run recorded, has no edit to spell. Neither has a bare `_` Parameter, which no annotation
   can follow.
 
+### Hints for meaning
+
+`findMeaningHints` in `src/meaningHints.ts` makes the four kinds of Hint for what changes a Program and no text
+shows. None has an edit. Each has a setting of its name under `essence.inlayHints`, which the Server asks for as one
+section.
+
+- A lazy Argument is marked where `heldArguments` says the call holds it back and it computes something. A name, a
+  literal or a value built of them runs unnoticed, so it gets no Hint. In the examples that leaves about half.
+- A conversion to a Rational is one the Enricher wrote, which it marks `widened`. Without the mark a converted `5` is
+  the same Node as a written `5/1`. A call that dispatches over a Union converts an Argument per branch, and has none.
+- A value put into an `any P` has a Node of its own, `ExistentialValue`.
+- A narrowed name is marked at its first read under a Type other than its declared one. The walk keeps what it knows
+  of each name and copies that at every branch, so the knowledge ends with the branch. The Statements of one body
+  share it, so what a guard that leaves has proved is known to the rest.
+
 ## Inline Values
 
 While its debugger is paused, an Editor asks which values to show in the text. `findInlineValues` in

@@ -681,6 +681,10 @@
 - **Essence: Show Compiled Output…** opens what the compiler makes of a file
   beside it: the parsed, typed, simplified or optimised tree, or the JavaScript.
   It follows the active file and changes as you type.
+- Inlay hints show what the text does not: `lazy` before an argument that runs
+  only if the call needs it, `→ Rational` after an Integer that is converted,
+  `→ any Shape` after a value that is kept as one, and the type a condition
+  proved of a name. Each has a setting under `essence.inlayHints`.
 - Code pasted from another Essence file brings the imports it needs. A `.es` file
   dropped into the editor, with Shift held, is imported.
 - An import added to a block that holds only `from host { … }` goes below that

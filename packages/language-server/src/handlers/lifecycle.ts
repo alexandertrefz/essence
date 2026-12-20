@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util"
+
 import { PROJECT_FILE_NAME } from "@essence-lang/compiler/configuration"
 import { loadStdlib } from "@essence-lang/compiler/stdlib/load"
 import {
@@ -11,6 +13,7 @@ import {
 import { filePathOfUri, uriOf } from "../analyse"
 import { toLspRange } from "../conversion"
 import { importRewrites } from "../fileRename"
+import { inlayHintSettingsOf } from "../meaningHints"
 import {
 	type ClientSupport,
 	IDLE_REQUEST,
@@ -82,13 +85,15 @@ export function serveInitialized(server: Server): void {
 		if (state.client.configuration) {
 			let readInlayHintSetting = () =>
 				connection.workspace
-					.getConfiguration("essence.inlayHints.enabled")
-					.then((enabled) => {
-						if (state.inlayHintsEnabled === (enabled !== false)) {
+					.getConfiguration("essence.inlayHints")
+					.then((section) => {
+						let settings = inlayHintSettingsOf(section)
+
+						if (isDeepStrictEqual(settings, state.inlayHints)) {
 							return
 						}
 
-						state.inlayHintsEnabled = enabled !== false
+						state.inlayHints = settings
 						connection.languages.inlayHint.refresh().catch(() => {})
 					})
 					.catch(() => {})

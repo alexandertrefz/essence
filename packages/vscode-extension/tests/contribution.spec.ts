@@ -4,6 +4,7 @@ import * as path from "node:path"
 
 import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { compileToMemory } from "@essence-lang/compiler/embed"
+import { meaningHintKinds } from "@essence-lang/language-server/meaningHints"
 import {
 	semanticTokenModifiers,
 	semanticTokenTypes,
@@ -340,6 +341,25 @@ describe("the semantic token contribution", () => {
 			["variable", "parameter", "property", "method"].map((type) => [
 				`${type}.capability`,
 				["keyword.other.unit.capability.essence"],
+			]),
+		)
+	})
+})
+
+describe("the inlay hint settings", () => {
+	it("has a switch for every kind the server draws for meaning, each on", () => {
+		let { properties } = manifest.contributes.configuration as {
+			properties: Record<string, { default: unknown }>
+		}
+
+		expect(
+			Object.entries(properties)
+				.filter(([name]) => name.startsWith("essence.inlayHints."))
+				.map(([name, { default: initial }]) => [name, initial]),
+		).toEqual(
+			["enabled", ...meaningHintKinds].map((name) => [
+				`essence.inlayHints.${name}`,
+				true,
 			]),
 		)
 	})

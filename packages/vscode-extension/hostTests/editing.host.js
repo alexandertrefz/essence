@@ -193,6 +193,43 @@ describe("The editor", () => {
 		)
 	})
 
+	it("hints at what the text does not show, until a setting turns it off", async () => {
+		let document = await vscode.workspace.openTextDocument({
+			language: "essence",
+			content: [
+				"implementation {",
+				"\tconstant price: Rational = 5",
+				"\tconstant sure: Boolean = true::and(1::isLessThan(2))",
+				"}",
+				"",
+			].join("\n"),
+		})
+		let hints = async () =>
+			(
+				await vscode.commands.executeCommand(
+					"vscode.executeInlayHintProvider",
+					document.uri,
+					new vscode.Range(0, 0, document.lineCount, 0),
+				)
+			).map(({ label }) => label)
+		let settings = vscode.workspace.getConfiguration("essence.inlayHints")
+
+		assert.deepEqual((await hints()).sort(), ["lazy", "→ Rational"])
+
+		await settings.update("lazyArguments", false, true)
+
+		try {
+			// The server asks for the section after it hears of the change.
+			while ((await hints()).includes("lazy")) {
+				await new Promise((resolve) => setImmediate(resolve))
+			}
+
+			assert.deepEqual(await hints(), ["→ Rational"])
+		} finally {
+			await settings.update("lazyArguments", undefined, true)
+		}
+	})
+
 	it("formats the selected lines alone", async () => {
 		let document = await untidy()
 		let before = document.getText().split("\n")

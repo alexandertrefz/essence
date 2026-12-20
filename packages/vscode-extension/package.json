@@ -163,6 +163,26 @@
 					"default": true,
 					"description": "Show inferred Types as inlay hints where the source states none — Constants, Variables, and the Parameters and return Type of contextually typed Function literals. It also governs the values a live test run records: the ghost text after a Constant in a test body, after a failed expect and on a //? line."
 				},
+				"essence.inlayHints.lazyArguments": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Show `lazy` before an argument that runs only if the call needs it, as in `open::and(lazy value::is(tile))`. An argument that computes nothing, such as a name or a number, gets no hint. `#essence.inlayHints.enabled#` turns off every hint."
+				},
+				"essence.inlayHints.rationalConversions": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Show `→ Rational` after an Integer that becomes a Rational because one is declared there. `#essence.inlayHints.enabled#` turns off every hint."
+				},
+				"essence.inlayHints.boxedValues": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Show `→ any Shape` after a value that is kept as `any Shape` from there on, for any protocol. `#essence.inlayHints.enabled#` turns off every hint."
+				},
+				"essence.inlayHints.narrowedTypes": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Show the type a condition proved of a name, at the name's first use where the condition holds, as in `divide(by played: NonZeroInteger)`. `#essence.inlayHints.enabled#` turns off every hint."
+				},
 				"essence.tests.enabled": {
 					"type": "boolean",
 					"default": true,

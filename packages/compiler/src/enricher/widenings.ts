@@ -671,6 +671,7 @@ function convertedInteger(
 			denominator: "1",
 			position: value.position,
 			type: rational,
+			widened: true,
 		}
 	}
 
@@ -690,5 +691,6 @@ function convertedInteger(
 		conformances: [],
 		omittedParameterIndices: [],
 		dispatch: null,
+		widened: true,
 	}
 }

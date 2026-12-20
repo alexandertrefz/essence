@@ -96,6 +96,7 @@ export {
 	restStep,
 	takesEveryList,
 } from "./listSteps"
+export { heldArguments } from "./lazyParameters"
 export { bodyDefinitelyReturns } from "./returns"
 export { holeHoldsAnEscape } from "./stringHoles"
 export { closestMatch, editDistance } from "./suggest"

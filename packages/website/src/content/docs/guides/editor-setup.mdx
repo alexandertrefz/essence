@@ -167,6 +167,15 @@ function waiting(_ Light) -> Boolean
 
 `constant crossing` has no type written. An inlay hint is text the editor draws into a line that is not in the file. Here the editor draws a faint `: Boolean` after `crossing`. Double-click the hint and `: Boolean` is written into the source. The lightbulb on that line offers the same edit as **Add explicit Type annotation ': Boolean'**.
 
+Four more hints show what the text leaves out and what still changes how the program runs:
+
+- `lazy` stands before an argument that runs only if the call needs it, as in `open::and(lazy value::is(tile))`. A name or a number gets no hint, since running it changes nothing.
+- `→ Rational` stands after an `Integer` that becomes a [`Rational`](/docs/language/numbers) because one is declared there.
+- `→ any Shape` stands after a value that is kept as [`any Shape`](/docs/language/protocols) from there on.
+- The type a condition proved of a name stands after the name, as in `divide(by played: NonZeroInteger)`. It shows once, at the first use where the condition holds.
+
+Rest the pointer on one to read what it means. They are not part of the code, and a double-click writes nothing.
+
 A [capability](/docs/language/modules#the-hosts-capabilities), such as `terminal`, has a colour of its own, and so does the method called on it. So the lines that reach the outside world stand out from the pure ones. To pick the colour yourself, name the modifier `capability` in your settings:
 
 ```json
@@ -181,11 +190,15 @@ The server also runs your tests while you type, as Wallaby does for a JavaScript
 
 <StepItem title="Settings, commands and status">
 
-The extension has nine settings. The server reads four of them and applies a change without a restart. The extension reads the other five.
+The extension has thirteen settings. The server reads eight of them and applies a change without a restart. The extension reads the other five.
 
 | Setting | Default | Read by | What it does |
 | --- | --- | --- | --- |
-| `essence.inlayHints.enabled` | `true` | server | Shows inferred types as inlay hints, and the values a test run recorded. |
+| `essence.inlayHints.enabled` | `true` | server | Shows inlay hints: inferred types, the values a test run recorded, and the four kinds below. |
+| `essence.inlayHints.lazyArguments` | `true` | server | Shows `lazy` before an argument that runs only if the call needs it. |
+| `essence.inlayHints.rationalConversions` | `true` | server | Shows `→ Rational` after an `Integer` that is converted to a `Rational`. |
+| `essence.inlayHints.boxedValues` | `true` | server | Shows `→ any Shape` after a value that is kept as `any Shape`, for any protocol. |
+| `essence.inlayHints.narrowedTypes` | `true` | server | Shows the type a condition proved of a name, at its first use where the condition holds. |
 | `essence.tests.enabled` | `true` | server | Runs the workspace's tests as you type. When it is off, a run you start still runs. |
 | `essence.tests.coverage` | `false` | server | Counts what each test run reaches. **Run with Coverage** in the Testing view turns it on. |
 | `essence.tests.debounce` | `450` | server | How many milliseconds the server waits after your last keystroke before it runs the tests again. |
@@ -244,7 +257,7 @@ A client needs four things:
 - **The command**: `essence lsp` or `esls`. Arguments the client adds reach the server unchanged.
 - **The files**: `.es` files, under the language id `essence`. The server also serves buffers that were never saved.
 - **The workspace folders**: send them. Cross-file references and renames, workspace symbols and the project-wide Problems list all work from them.
-- **The configuration**: the server asks for `essence.inlayHints.enabled` and the `essence.tests` section through `workspace/configuration`. A client that returns `null` gets the defaults.
+- **The configuration**: the server asks for the `essence.inlayHints` and `essence.tests` sections through `workspace/configuration`. A client that returns `null` gets the defaults.
 
 The Run and Debug code lenses carry the commands `essence.test.run` and `essence.test.debug`. A lens that accepts a new snapshot carries `essence.test.acceptSnapshot`. The server does not run these commands, so the client binds each one. Each lens passes one argument, `{ ids, filePath, title }`. Running means sending `{ ids }` as the params of the server's `essence/runTests` request. Accepting a snapshot sends `{ ids, update: true }`, which records every snapshot the run produces. Results arrive as `essence/testRun` notifications.
 
@@ -266,7 +279,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Completion | `textDocument/completion` | Names, members, methods, cases and snippets for the place you are typing. A capability the module has not named yet is offered too, and accepting it names it in `from host`. After a value, `.match`, `.define` and `.constant` write around it. Typing `.`, `:`, `<` or `#` opens the list. |
 | Signature help | `textDocument/signatureHelp` | The signature being called and the parameter you are on. Typing `(` or `,` opens it. |
 | Hover | `textDocument/hover` | The type of an expression, or a function's signature with its rendered `///` block and examples. A standard library name links to its page here. |
-| Inlay hints | `textDocument/inlayHint` | Types the source leaves out, and the values a test run recorded. |
+| Inlay hints | `textDocument/inlayHint` | Types the source leaves out, the values a test run recorded, and what else the text does not show: lazy arguments, conversions and narrowed types. |
 | Inline values | `textDocument/inlineValue` | The names whose values an editor shows in the text while its debugger is paused. |
 | Go to definition | `textDocument/definition` | The declaration of a name, in whichever module declares it. |
 | Go to type definition | `textDocument/typeDefinition` | The record, choice or alias that types a value, in whichever module declares it. |
